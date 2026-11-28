@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { serviceOrders } from "./order-stock.mjs";
 import { bindCostPrices } from "./cost-prices-ui.mjs";
 import {
@@ -57,7 +58,7 @@ const opts = (xs, value = "") =>
 const stat = (label, value, hint = "") =>
   `<article class="supply-stat"><span>${e(label)}</span><strong>${e(value)}</strong><small>${e(hint)}</small></article>`;
 const action = (view, label, description, report = "") =>
-  `<button type="button" class="supply-task" data-view="${view}" ${report ? `data-open-report="${report}"` : ""}><span>${e(label)}</span><small>${e(description)}</small><svg class="supply-task-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></button>`;
+  `<button type="button" class="supply-task" data-view="${view}" ${report ? `data-open-report="${report}"` : ""}><span>${e(label)}</span><small>${e(description)}</small>${uiIcon("upRight", "supply-task-arrow")}</button>`;
 function transferStage(t, incoming) {
   if (incoming && t.status === "in_transit" && !t.items.some((i) => i.scannedAt))
     return "pending";

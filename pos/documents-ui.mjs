@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { confirmAction } from "../shared/confirmation.mjs";
 import { escape as e, id, today, money, num } from "./core.mjs";
@@ -508,7 +509,7 @@ export function bindDocuments(s, store, ctx) {
           const selected = choices.find(
             (c) => c.id === (transfer ? l.lotId : l.productId),
           );
-          return `<div class="doc-line" data-index="${i}">${field(transfer ? "Lot asal" : "Produk", `<select data-col="${transfer ? "lotId" : "productId"}" required><option value="">Pilih barang</option>${opts(choices, transfer ? l.lotId : l.productId)}</select>`)}${field("Jumlah" + (selected ? " (" + selected.unit + ")" : ""), `<input data-col="qty" type="number" min="0.000001" step="any" value="${l.qty ?? ""}" required>`)}${field("Butir", `<input data-col="pieces" type="number" min="1" step="1" value="${l.pieces || ""}" ${selected?.fruit ? "required" : "disabled"}>`)}${field("Harga / satuan", `<input data-col="price" type="number" min="0" step="any" value="${l.price || 0}" ${transfer ? "disabled" : "required"}>`)}${field("Kedaluwarsa", `<input data-col="expiry" type="date" value="${e(l.expiry || "")}" ${transfer ? "disabled" : ""}>`)}<button type="button" class="danger" data-remove="${i}" aria-label="Hapus barang">×</button></div>`;
+          return `<div class="doc-line" data-index="${i}">${field(transfer ? "Lot asal" : "Produk", `<select data-col="${transfer ? "lotId" : "productId"}" required><option value="">Pilih barang</option>${opts(choices, transfer ? l.lotId : l.productId)}</select>`)}${field("Jumlah" + (selected ? " (" + selected.unit + ")" : ""), `<input data-col="qty" type="number" min="0.000001" step="any" value="${l.qty ?? ""}" required>`)}${field("Butir", `<input data-col="pieces" type="number" min="1" step="1" value="${l.pieces || ""}" ${selected?.fruit ? "required" : "disabled"}>`)}${field("Harga / satuan", `<input data-col="price" type="number" min="0" step="any" value="${l.price || 0}" ${transfer ? "disabled" : "required"}>`)}${field("Kedaluwarsa", `<input data-col="expiry" type="date" value="${e(l.expiry || "")}" ${transfer ? "disabled" : ""}>`)}<button type="button" class="danger" data-remove="${i}" aria-label="Hapus barang">${uiIcon("close")}</button></div>`;
         })
         .join("");
       d.querySelectorAll("[data-remove]").forEach(

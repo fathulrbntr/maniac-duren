@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { escape as e } from "./core.mjs";
 import { pageTitles, pageIcon, visibleSections, homePageId } from "./navigation.mjs";
 
@@ -25,12 +26,8 @@ const captions = {
   products: "Barang",
 };
 const temporary = new Map();
-const svg = (path) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="var(--icon-stroke, 1.45)" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
-const scanner = svg(
-  "M7 3H3v4 M17 3h4v4 M3 17v4h4 M21 17v4h-4 M7 8v8 M10 8v8 M14 8v8 M17 8v8",
-);
-const settingsIcon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
+const scanner = uiIcon("scan");
+const settingsIcon = uiIcon("more");
 
 function readSelection(key) {
   if (!key) return null;

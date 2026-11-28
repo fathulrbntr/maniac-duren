@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { confirmAction } from "../shared/confirmation.mjs";
 import { escape as e, num } from "./core.mjs";
 import { normalizeBarcode, bindBarcodeInput } from "./barcode-scanner.mjs";
@@ -106,7 +107,7 @@ export function attachFruitScanSelection(
     if (!lot || child) return;
     child = document.createElement("dialog");
     child.className = "modal weighing-dialog fruit-stock-scan-dialog";
-    child.innerHTML = `<div class="modal-head"><h2>Catat barcode buah</h2><button type="button" data-fruit-scan-close aria-label="Tutup pencatatan barcode">×</button></div><p class="fruit-scan-batch">${e(batchText(lot))}</p><form class="weigh-scan"><label>Scan barcode buah<div class="weigh-scan-controls"><input data-fruit-scan type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan label tracking 26 digit"><button type="submit" data-fruit-scan-add>Catat barcode</button></div></label><p data-fruit-scan-status role="status" aria-live="polite">Scan buah satu per satu dari batch ini.</p></form><div data-fruit-scan-list class="table-wrap"></div><p data-fruit-scan-total class="fruit-scan-total" aria-live="polite"></p><p class="form-help">Catatan terbaru tampil paling atas. Selesai mencatat menyimpan daftar sementara; stok belum berubah.</p><div class="modal-actions"><button type="button" data-fruit-scan-close class="primary">Selesai mencatat</button></div>`;
+    child.innerHTML = `<div class="modal-head"><h2>Catat barcode buah</h2><button type="button" data-fruit-scan-close aria-label="Tutup pencatatan barcode">${uiIcon("close")}</button></div><p class="fruit-scan-batch">${e(batchText(lot))}</p><form class="weigh-scan"><label>Scan barcode buah<div class="weigh-scan-controls"><input data-fruit-scan type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan label tracking 26 digit"><button type="submit" data-fruit-scan-add>Catat barcode</button></div></label><p data-fruit-scan-status role="status" aria-live="polite">Scan buah satu per satu dari batch ini.</p></form><div data-fruit-scan-list class="table-wrap"></div><p data-fruit-scan-total class="fruit-scan-total" aria-live="polite"></p><p class="form-help">Catatan terbaru tampil paling atas. Selesai mencatat menyimpan daftar sementara; stok belum berubah.</p><div class="modal-actions"><button type="button" data-fruit-scan-close class="primary">Selesai mencatat</button></div>`;
     document.body.append(child);
     scanInput = child.querySelector("[data-fruit-scan]");
     const status = child.querySelector("[data-fruit-scan-status]"),

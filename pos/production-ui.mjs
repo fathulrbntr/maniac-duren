@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { itemTypes } from "./catalog.mjs";
 import { hasUnsavedForm, confirmLeave } from "./navigation.mjs";
 import { escape as e, num, today, id } from "./core.mjs";
@@ -109,7 +110,7 @@ export function recipeDialog(s, ctx, existing) {
     d.querySelector("#recipe-lines").innerHTML = rows
       .map(
         (l, i) =>
-          `<div class="recipe-line" data-ingredient-row>${field("Bahan", `<select>${opts(inputs, l.productId)}</select>`)}${field("Jumlah (" + e(unitLabel[item(s, l.productId)?.stockUnit]) + ")", `<input type="number" min="0.000001" step="any" value="${e(l.qty)}" required>`)}<button type="button" data-remove-ingredient="${i}" aria-label="Hapus bahan ${i + 1}">×</button></div>`,
+          `<div class="recipe-line" data-ingredient-row>${field("Bahan", `<select>${opts(inputs, l.productId)}</select>`)}${field("Jumlah (" + e(unitLabel[item(s, l.productId)?.stockUnit]) + ")", `<input type="number" min="0.000001" step="any" value="${e(l.qty)}" required>`)}<button type="button" data-remove-ingredient="${i}" aria-label="Hapus bahan ${i + 1}">${uiIcon("close")}</button></div>`,
       )
       .join("");
     d.querySelectorAll("[data-remove-ingredient]").forEach(

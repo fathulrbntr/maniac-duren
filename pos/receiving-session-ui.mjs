@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { confirmAction } from "../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "./barcode-scanner.mjs";
 import { escape as e, id, num, money, today } from "./core.mjs";
@@ -246,7 +247,7 @@ export function receivingPage(s, store, space) {
     return `<section class="supply-workspace note-office">
       <header class="note-heading"><h2>${s.branchStockVersion >= 132 ? "Nota supplier" : "Nota barang masuk gudang"}</h2>
         <div class="note-actions"><button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>
-          <details class="note-tools"><summary aria-label="Tindakan nota lainnya">•••</summary><div><button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button></div></details>
+          <details class="note-tools"><summary aria-label="Tindakan nota lainnya">${uiIcon("more")}</summary><div><button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button></div></details>
         </div></header>
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}${cancelledNotes(s)}
     </section>`;

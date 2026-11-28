@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 // Installation only: no service worker registration, offline queue or asset cache.
 // The existing retirement worker remains available to retire older installations.
 let deferredPrompt = null;
@@ -12,7 +13,7 @@ function isInstalled() {
 }
 
 export function installButton() {
-  return `<div class="pos-install" data-pos-install-control hidden><button type="button" class="pos-install-button" data-pos-install aria-label="Install aplikasi Maniac Duren POS" title="Install aplikasi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg><span>Install aplikasi</span></button><span class="pos-install-status" data-pos-install-status role="status" hidden></span></div>`;
+  return `<div class="pos-install" data-pos-install-control hidden><button type="button" class="pos-install-button" data-pos-install aria-label="Install aplikasi Maniac Duren POS" title="Install aplikasi">${uiIcon("download")}<span>Install aplikasi</span></button><span class="pos-install-status" data-pos-install-status role="status" hidden></span></div>`;
 }
 
 export function bindInstall() {

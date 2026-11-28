@@ -153,12 +153,6 @@
   width: 20px;
   height: 20px;
 }
-.home-eye-slash {
-  visibility: hidden;
-}
-[data-home-eye][aria-pressed="true"] .home-eye-slash {
-  visibility: visible;
-}
 .home-hero-actions {
   display: flex;
   flex-wrap: wrap;

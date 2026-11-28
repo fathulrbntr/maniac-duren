@@ -410,7 +410,11 @@ try {
           const shortcuts = await tiles.evaluateAll((nodes) =>
             nodes.map((button) => ({
               view: button.dataset.view,
-              stroke: getComputedStyle(button.querySelector("svg")).stroke,
+              paints: Array.from(button.querySelectorAll("svg *")).flatMap((shape) => {
+                if (!(shape instanceof SVGGeometryElement)) return [];
+                const { fill, stroke } = getComputedStyle(shape);
+                return [fill, stroke].filter((paint) => paint !== "none");
+              }),
               height: button.getBoundingClientRect().height,
             })),
           );
@@ -420,7 +424,14 @@ try {
             shortcuts.length,
           );
           const green = await collapse.evaluate((el) => getComputedStyle(el).color);
-          assert(shortcuts.every((item) => item.stroke === green && item.height >= 44));
+          for (const { view, paints, height } of shortcuts) {
+            assert(paints.length > 0, `Missing icon artwork for ${view}`);
+            assert(
+              paints.every((paint) => paint === green),
+              `Icon color for ${view}`,
+            );
+            assert(height >= 44, `Shortcut touch target for ${view}`);
+          }
           await card.screenshot({
             path: path.join(output, `akses-cepat-${theme}-390.png`),
           });
