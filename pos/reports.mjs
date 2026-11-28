@@ -77,6 +77,19 @@ export function transactions(s) {
   }
   return rows;
 }
+export function cashierTransactions(s, store) {
+  const visible = (row) =>
+    !s.access || s.access.reports || (s.me?.id && row.cashierId === s.me.id);
+  const orders = (s.orders || []).filter((o) => o.store_id === store);
+  const orderIds = new Set(orders.map((o) => o.id));
+  return transactions({
+    ...s,
+    orders: orders.filter(visible),
+    sales: (s.sales || []).filter(
+      (r) => r.storeId === store && !orderIds.has(r.id) && visible(r),
+    ),
+  });
+}
 export function salesReport(s, f) {
   const tx = transactions(s).filter((t) => scope(t.storeId, f) && within(t.date, f)),
     products = new Map(),

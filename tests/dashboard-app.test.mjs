@@ -114,7 +114,7 @@ assert.equal(root.querySelector('#pos-navigation [data-view="dashboard"]'), null
 assert(root.querySelector(".dashboard-shell"));
 assert(root.querySelector(".system-dock"));
 assert.equal(reads, 1);
-assert(root.querySelector(".dash-metric").textContent.includes("5.000"));
+assert(root.querySelector(".home-financials").textContent.includes("5.000"));
 const select = async (selector, value) => {
   const el = root.querySelector(selector);
   el.value = value;
@@ -125,29 +125,28 @@ assert.equal(root.querySelector("#active-store").value, "b");
 assert.equal(manager.read().store, "b");
 assert.equal(reads, 1);
 await select("#dash-store", "");
-assert(root.querySelector(".dash-metric").textContent.includes("5.000"));
+assert(root.querySelector(".home-financials").textContent.includes("5.000"));
 assert.equal(root.querySelector("#active-store").value, "b");
 await select("#active-store", "a");
 assert.equal(root.querySelector("#dash-store").value, "a");
 assert.equal(reads, 1);
-await select("#dash-period", "month");
-await root.querySelector('[data-dash-tab="stock"]').fire("click");
-assert(root.querySelector("#dash-period").disabled);
-assert.equal(reads, 1);
-await root.querySelector('[data-dash-tab="transactions"]').fire("click");
+assert.equal(root.querySelector(".dash-tabs"), null);
+await root.querySelector("[data-home-sales]").fire("click");
+assert.equal(root.querySelector("#report-period").value, "day");
+assert.equal(root.querySelector("#report-store").value, "a");
+assert(root.querySelector(".dash-line-chart"));
+await root.querySelector('#pos-navigation [data-view="home"]').fire("click");
 await root.querySelector("#dash-refresh").fire("click");
 assert.equal(reads, 2);
 await root.querySelector("#stock-demo-toggle").fire("click");
 assert(root.textContent.includes("MODE DEMO"));
 assert.equal(reads, 2);
-assert(root.querySelector(".dash-chart-empty"));
+assert.equal(root.querySelector(".dash-tabs"), null);
 await root.querySelector("#dash-refresh").fire("click");
-await root.querySelector('[data-dash-tab="suppliers"]').fire("click");
-assert.equal(reads, 2, "Dashboard demo must not read the real database");
+assert.equal(reads, 2, "Refreshing demo must not read the real database");
 await root.querySelector("#stock-demo-toggle").fire("click");
 assert.equal(reads, 3);
-await root.querySelector('[data-dash-tab="transactions"]').fire("click");
-assert(root.querySelector(".dash-metric").textContent.includes("5.000"));
+assert(root.querySelector(".home-financials").textContent.includes("5.000"));
 console.log(
   "PASS dashboard app integration: session restore, shared outlet selector, all-store scope, local navigation, refresh, demo and live restoration.",
 );
@@ -234,7 +233,7 @@ await space("backoffice");
 assert(root.querySelector(".home-page"));
 assert.match(
   root.querySelector(".home-financials").textContent,
-  /Belum disetor.*33\.000.*Tagihan supplier.*7\.000.*Omzet hari ini.*18\.000/s,
+  /Belum disetor.*33\.000.*Tagihan supplier.*7\.000.*Omzet hari ini.*5\.000/s,
 );
 assert.equal(
   root.querySelector(".home-hero .account-profile strong").textContent,
@@ -248,34 +247,46 @@ assert.match(
   root.querySelector(".home-work .home-deposits").textContent,
   /Outlet A.*10\.000.*Outlet B.*23\.000/s,
 );
-await select("#dash-store", "b");
-assert.match(root.querySelector(".home-value").textContent, /7\.500/);
-await select("#dash-store", "");
-await root.querySelector("[data-home-sales]").fire("click");
-assert.match(root.querySelector(".dash-metric").textContent, /Omzet.*5\.000/s);
-assert.equal(root.querySelector("#dash-store").value, "");
-assert.equal(root.querySelectorAll('#pos-navigation [data-view="dashboard"]').length, 0);
 const pending = () => root.querySelector(".home-work").textContent;
 assert.match(
   pending(),
   /1Nota menunggu penerimaan.*1Transfer menunggu persetujuan.*1Pengajuan petty cash/,
 );
-await select("#dash-store", "a");
+await select("#dash-store", "b");
+assert.match(root.querySelector(".home-value").textContent, /7\.500/);
 assert.match(
-  pending(),
-  /0Nota menunggu penerimaan.*1Transfer menunggu persetujuan.*0Pengajuan petty cash/,
+  root.querySelector(".home-financials").textContent,
+  /Belum disetor.*23\.000.*Omzet hari ini.*Rp\s*0/s,
 );
-await root.querySelector('[data-dash-tab="stock"]').fire("click");
-assert.equal(
-  root.querySelector(".dash-stock-panel .dash-link").dataset.view,
-  "officeInventory",
+await root.querySelector("[data-home-sales]").fire("click");
+assert.equal(root.querySelector("#report-store").value, "b");
+assert.equal(root.querySelector("#report-from").value, today());
+assert.equal(root.querySelector("#report-to").value, today());
+assert.equal(root.querySelector("#report-period").value, "day");
+await go("home");
+assert.equal(root.querySelectorAll('#pos-navigation [data-view="dashboard"]').length, 0);
+await select("#dash-store", "a");
+assert.match(pending(), /1Transfer menunggu persetujuan/);
+assert.doesNotMatch(pending(), /Nota menunggu penerimaan|Pengajuan petty cash/);
+assert(root.querySelector('.home-work [data-branch-note="n-1"]'));
+// Each document in a multi-note queue opens its own review, within the selected branch.
+s.branchNotes.push({ ...s.branchNotes[0], id: "n-2", number: "NT-2" });
+await root.querySelector("#dash-refresh").fire("click");
+const queue = root.querySelector(".home-work-documents");
+assert.match(
+  queue.querySelector("summary").textContent,
+  /2Transfer menunggu persetujuan/,
 );
-await root.querySelector(".dash-stock-panel .dash-link").fire("click");
+assert.deepEqual(
+  queue.querySelectorAll("[data-branch-note]").map((b) => b.dataset.branchNote),
+  ["n-1", "n-2"],
+);
+await root.querySelector('.home-shortcuts [data-view="officeInventory"]').fire("click");
 assert.equal(root.querySelector("[data-inv-place]").value, "a");
 await go("home");
 await select("#dash-store", "");
 assert.match(pending(), /1Nota menunggu penerimaan/);
-await root.querySelector(".dash-stock-panel .dash-link").fire("click");
+await root.querySelector('.home-shortcuts [data-view="officeInventory"]').fire("click");
 assert(root.querySelector("[data-office-inventory]"));
 assert.equal(root.querySelector("#active-store"), null);
 assert.match(root.querySelector(".workspace-outlet").textContent, /Semua cabang/);
@@ -305,6 +316,6 @@ assert.equal(root.querySelector("#active-store").value, "b");
 assert.equal(root.querySelector("#dash-store").value, "b");
 assert.doesNotMatch(root.querySelector("#dash-store").textContent, /Semua toko/);
 assert.doesNotMatch(
-  root.querySelector(".dash-operations").textContent,
+  root.querySelector(".home-page").textContent,
   /Saldo PT. Altara Rasa Nusantara/,
 );

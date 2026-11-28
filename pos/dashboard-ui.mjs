@@ -91,7 +91,7 @@ const metricIcons = {
 function metric(label, value, items = [], note = "") {
   return `<article class="dash-metric" ${value.length > 9 ? "data-wide-value" : ""}><div class="dash-metric-heading"><span class="dash-metric-icon">${uiIcon(metricIcons[label] || "report")}</span><h2>${e(label)}</h2></div><strong class="dash-metric-value" ${value.length > 9 ? `style="--dash-value-size:${150 / value.length}cqi"` : ""} title="${e(value)}">${e(value)}</strong>${items.length ? `<dl class="dash-breakdown">${items.map(([name, value]) => `<div><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>` : ""}${note ? `<p class="dash-metric-note">${e(note)}</p>` : ""}</article>`;
 }
-function chart(a) {
+export function salesChart(a) {
   const { bins, unknown, hourly, step } = a.timeline,
     max = Math.max(0, ...bins.map((b) => b.total)),
     ceiling = max || 1;
@@ -185,7 +185,7 @@ function recentTransactions(a, s, workspace) {
 }
 function transactionPanel(a, s, f, workspace) {
   const m = financeAccess(s) ? dashboardReport(s, f).financial : null;
-  return `<div class="dash-metrics dash-summary-metrics">${metric("Omzet", money(a.total), [], "Penjualan setelah diskon")}${metric("Transaksi", num(a.tx.length), [], "Transaksi penjualan aktif")}${metric("Rata-rata transaksi", money(a.tx.length ? a.total / a.tx.length : 0), [], "Omzet ÷ transaksi")}${m ? financialMetrics(m) : ""}</div><div class="dash-sales-grid">${chart(a)}${topProducts(a, s)}</div><div class="dash-insights">${paymentPanel(a)}${stockOverview(s, f, workspace)}${m ? financeOverview(m) : ""}</div>${recentTransactions(a, s, workspace)}`;
+  return `<div class="dash-metrics dash-summary-metrics">${metric("Omzet", money(a.total), [], "Penjualan setelah diskon")}${metric("Transaksi", num(a.tx.length), [], "Transaksi penjualan aktif")}${metric("Rata-rata transaksi", money(a.tx.length ? a.total / a.tx.length : 0), [], "Omzet ÷ transaksi")}${m ? financialMetrics(m) : ""}</div><div class="dash-sales-grid">${salesChart(a)}${topProducts(a, s)}</div><div class="dash-insights">${paymentPanel(a)}${stockOverview(s, f, workspace)}${m ? financeOverview(m) : ""}</div>${recentTransactions(a, s, workspace)}`;
 }
 function stockPanel(s, f, workspace) {
   const a = dashboardStock(s, f.store),
@@ -282,6 +282,9 @@ function customerPanel(s, a) {
         )
   }<p class="dash-note">Nama yang sama digabung. Jumlah ini bukan jumlah pengunjung atau pelanggan unik.</p></section>`;
 }
+export function dashboardLocation(s, store, workspace) {
+  return filter(s, store, workspace).store;
+}
 export function dashboardStorePicker(s, activeStore, workspace, locations = s.stores) {
   const f = filter(s, activeStore, workspace);
   return `<label class="dash-store"><span>Lokasi ringkasan</span><select id="dash-store" aria-label="Lokasi ringkasan">${["store", "warehouse"].includes(workspace) ? "" : `<option value="" ${!f.store ? "selected" : ""}>Semua cabang</option>`}${locations
@@ -345,14 +348,6 @@ export function bindDashboard(s, activeStore, ctx) {
         ev.target.value = filter(s, activeStore, ctx.workspace).store;
     };
   if (!$("#dash-period")) return;
-  $("[data-home-sales]")?.addEventListener("click", () => {
-    if (!canChange()) return;
-    tab = "transactions";
-    ctx.render();
-    const selected = document.querySelector('[data-dash-tab="transactions"]');
-    selected?.focus({ preventScroll: true });
-    selected?.scrollIntoView?.({ block: "start" });
-  });
   document.querySelectorAll("[data-dash-stock-category]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -457,12 +452,16 @@ export function bindDashboard(s, activeStore, ctx) {
       b.disabled = false;
     }
   });
-  const bars = document.querySelectorAll("[data-dash-bar]");
+  bindSalesChart(document);
+}
+export function bindSalesChart(root) {
+  const bars = root.querySelectorAll("[data-dash-bar]");
   bars.forEach(
     (b) =>
       (b.onclick = () => {
         bars.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-        $("#dash-chart-detail").textContent = b.getAttribute("aria-label");
+        root.querySelector("#dash-chart-detail").textContent =
+          b.getAttribute("aria-label");
       }),
   );
 }

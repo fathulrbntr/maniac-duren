@@ -73,7 +73,7 @@ function transferBadge(t, incoming, stage = transferStage(t, incoming)) {
       : transferStatus[t.status];
   return progressBadge(stage, label);
 }
-const blocker = (s) =>
+export const warehouseNotice = (s) =>
   s.stockDemo
     ? '<div class="notice">Mode demo POS belum mendukung pengiriman gudang. Keluar dari demo untuk operasional gudang.</div>'
     : s.warehouseVersion < 107
@@ -388,7 +388,7 @@ export function supplyHome(s, store, space) {
     const metrics =
       balance +
       (dashboard && (central || s.access?.sell || s.access?.reports) ? "" : stats);
-    return `${dashboard}<section class="supply-workspace dash-operations">${blocker(s)}${heading}${metrics ? `<div class="supply-stats">${metrics}</div>` : ""}${taskGuide}${central ? locationStockTable(s, store) : ""}${!operational ? `<section class="panel"><h3>Kiriman yang belum diterima</h3>${transferTable(active.slice(0, 8), central && !(s.branchStockVersion >= 132), central)}</section>` : ""}</section>`;
+    return `${dashboard}<section class="supply-workspace dash-operations">${warehouseNotice(s)}${heading}${metrics ? `<div class="supply-stats">${metrics}</div>` : ""}${taskGuide}${central ? locationStockTable(s, store) : ""}${!operational ? `<section class="panel"><h3>Kiriman yang belum diterima</h3>${transferTable(active.slice(0, 8), central && !(s.branchStockVersion >= 132), central)}</section>` : ""}</section>`;
   }
   const desc =
     space === "backoffice"
@@ -396,7 +396,7 @@ export function supplyHome(s, store, space) {
       : space === "warehouse"
         ? "Terima barang berdasarkan nota supplier. Siapkan transfer toko atau wholesale, dan catat reject gudang."
         : "Setelah kiriman diterima, jual barang yang layak. Catat reject dari batch toko saat ditemukan.";
-  return `${dashboard}<section class="supply-workspace dash-operations">${blocker(s)}${dashboard ? "<h2>Operasional saat ini</h2>" : `<div class="supply-hero"><div><span class="supply-eyebrow">MANIAC DUREN / ${e(space === "backoffice" ? "ADMINISTRASI" : space === "warehouse" ? "DISTRIBUSI" : "PELAYANAN")}</span><h2>${title}</h2><p>${desc}</p></div><button type="button" data-supply-refresh>Perbarui</button></div>`}${taskGuide}<div class="supply-stats">${stats}</div>${
+  return `${dashboard}<section class="supply-workspace dash-operations">${warehouseNotice(s)}${dashboard ? "<h2>Operasional saat ini</h2>" : `<div class="supply-hero"><div><span class="supply-eyebrow">MANIAC DUREN / ${e(space === "backoffice" ? "ADMINISTRASI" : space === "warehouse" ? "DISTRIBUSI" : "PELAYANAN")}</span><h2>${title}</h2><p>${desc}</p></div><button type="button" data-supply-refresh>Perbarui</button></div>`}${taskGuide}<div class="supply-stats">${stats}</div>${
     space === "backoffice" ? locationStockTable(s, store) : ""
   }${operational ? "" : `<section class="panel"><h3>Kiriman yang belum diterima</h3>${transferTable(active.slice(0, 8), !workflowReady(s) || space === "backoffice")}</section>`}</section>`;
 }
@@ -434,7 +434,7 @@ export function transfersPage(s, store, incoming = false, space) {
     (s.transfers || []).some((t) => t.targetId === store && t.status === "received")
       ? storeStockActions(s.access)
       : "";
-  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">${branch ? "MUTASI ANTARCABANG" : incoming ? "PENERIMAAN TOKO" : "DISTRIBUSI GUDANG"}</span><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2><p>${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${canSend ? `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>` : ""}</div></div>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<form class="supply-filters panel" data-transfer-controls><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">${branch ? "MUTASI ANTARCABANG" : incoming ? "PENERIMAAN TOKO" : "DISTRIBUSI GUDANG"}</span><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2><p>${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${canSend ? `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>` : ""}</div></div>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<form class="supply-filters panel" data-transfer-controls><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     transferStatus,
   )
     .map(
@@ -448,7 +448,7 @@ export function transfersPage(s, store, incoming = false, space) {
 export function pricingPage(s, store) {
   if (workflowReady(s) || s.branchPricingVersion >= 123)
     return branchPricingPage(s, store);
-  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">BACK OFFICE</span><h2>Harga transfer ke toko</h2><p>Harga ini terpisah dari modal batch dan harga jual pelanggan. Invoice yang sudah terbit tetap memakai harga saat dikirim.</p></div><button type="button" data-view="products">Master harga jual</button></div><section class="panel">${table(
+  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">BACK OFFICE</span><h2>Harga transfer ke toko</h2><p>Harga ini terpisah dari modal batch dan harga jual pelanggan. Invoice yang sudah terbit tetap memakai harga saat dikirim.</p></div><button type="button" data-view="products">Master harga jual</button></div><section class="panel">${table(
     ["Produk", "Harga transfer", "Satuan", "Aksi"],
     s.products
       .filter((p) => p.itemType !== "recipe")
@@ -469,7 +469,7 @@ export function supplierNotesPage(s, store, space) {
     !p.receivedId
       ? `<button type="button" data-note-receive="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"}>Scan penerimaan</button>`
       : "";
-  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${s.access?.backoffice ? `<button type="button" data-legacy-labels>Registrasi barcode stok lama</button><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button>` : ""}</div></div>${
+  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${s.access?.backoffice ? `<button type="button" data-legacy-labels>Registrasi barcode stok lama</button><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button>` : ""}</div></div>${
     backOffice(s, space) && !s.stockDemo
       ? officeNoteOverview(s, plans, store, space, receiveAction)
       : `<section class="panel">${table(

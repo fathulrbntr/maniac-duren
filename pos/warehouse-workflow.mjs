@@ -28,7 +28,7 @@ export function pendingWorkItems(s, store, space) {
     const open = (s.receiptPlans || []).filter(
       (p) => places.has(p.storeId) && ["pending", "active"].includes(receiptProgress(p)),
     );
-    tasks.push(["supplierNotes", "Nota menunggu penerimaan", open.length]);
+    tasks.push(["supplierNotes", "Nota menunggu penerimaan", open.length, open]);
   }
   if (s.branchNoteVersion >= 135 && (central || s.access?.stock)) {
     const pending = (s.branchNotes || []).filter(
@@ -40,15 +40,14 @@ export function pendingWorkItems(s, store, space) {
       central ? "transfers" : "transferPrep",
       central ? "Transfer menunggu persetujuan" : "Transfer perlu disiapkan",
       pending.length,
+      pending,
     ]);
   }
   if (space === "store" && s.branchNoteVersion >= 135 && s.access?.stock) {
-    tasks.push([
-      "transferPrep",
-      "Siap dikirim dari toko",
-      (s.branchNotes || []).filter((n) => n.sourceId === store && n.status === "approved")
-        .length,
-    ]);
+    const approved = (s.branchNotes || []).filter(
+      (n) => n.sourceId === store && n.status === "approved",
+    );
+    tasks.push(["transferPrep", "Siap dikirim dari toko", approved.length, approved]);
   }
   if (space === "store" && s.access?.receive) {
     tasks.push([

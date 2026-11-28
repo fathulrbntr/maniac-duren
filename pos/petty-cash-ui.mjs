@@ -7,10 +7,15 @@ import { progressBadge } from "./progress-ui.mjs";
 const status = { pending: "Menunggu", paid: "Dicairkan", rejected: "Ditolak" };
 const date = (value) =>
   new Date(value).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" });
-export function pettyPanel(s, store, office = false) {
-  const rows = (s.pettyRequests || []).filter((r) => office || r.store_id === store);
+export function pettyPanel(s, store, office = false, pending = null) {
+  const rows = (s.pettyRequests || []).filter(
+    (r) =>
+      (office || r.store_id === store) &&
+      (!pending ||
+        (r.status === "pending" && (!pending.store || r.store_id === pending.store))),
+  );
   const branch = (key) => s.stores.find((b) => b.id === key)?.name || "—";
-  const pending = rows.some((r) => r.status === "pending");
+  const hasPending = rows.some((r) => r.status === "pending");
   const header = office
     ? `<div class="supply-stats petty-balances"><div class="stat"><small>Saldo ${companyName}</small><strong>${s.retailBalance == null ? "—" : money(s.retailBalance)}</strong></div><div class="stat"><small>Pengajuan menunggu</small><strong>${rows.filter((r) => r.status === "pending").length}</strong></div></div>
        <section class="panel"><div class="header-row"><h2>Petty cash per toko</h2><button data-pt-expense>Catat biaya operasional</button></div><div class="table-wrap petty-stores"><table><thead><tr><th>Toko</th><th class="numeric">Saldo petty cash</th></tr></thead><tbody>${Object.entries(
@@ -21,7 +26,7 @@ export function pettyPanel(s, store, office = false) {
              `<tr><td>${e(branch(k))}</td><td class="numeric">${money(v)}</td></tr>`,
          )
          .join("")}</tbody></table></div></section>`
-    : `<section class="panel"><div class="header-row"><div><h2>Saldo petty cash</h2><strong>${money(s.pettyBalances?.[store] || 0)}</strong></div>${pending ? '<span class="pill">Menunggu Back Office</span>' : '<button data-petty-action="petty_request">Ajukan pengisian dana</button>'}</div></section>`;
+    : `<section class="panel"><div class="header-row"><div><h2>Saldo petty cash</h2><strong>${money(s.pettyBalances?.[store] || 0)}</strong></div>${hasPending ? '<span class="pill">Menunggu Back Office</span>' : '<button data-petty-action="petty_request">Ajukan pengisian dana</button>'}</div></section>`;
   const requests = rows.length
     ? recordTable(
         ["Tanggal", ...(office ? ["Toko"] : []), "Keperluan", "Jumlah", "Status"],

@@ -274,27 +274,16 @@ try {
   await login("owner");
   await page.locator('.shell[data-page="home"] .home-hero .account-profile').waitFor();
   assert.equal(await page.locator("#dash-store").inputValue(), "");
-  assert.equal(
-    await page.locator('[data-dash-tab="stock"]').getAttribute("aria-pressed"),
-    "true",
-  );
+  assert.equal(await page.locator("[data-dash-tab]").count(), 0);
   for (const width of [320, 390, 1024]) {
     await page.setViewportSize({ width, height: 900 });
-    const amounts = page.locator(".dash-metric-value");
-    assert((await amounts.count()) >= 2);
+    assert(await page.locator(".home-hero").isVisible());
     assert(
-      await amounts.evaluateAll((values) =>
-        values.every(
-          (v) =>
-            v.scrollWidth <= v.clientWidth + 1 &&
-            v.offsetHeight <= parseFloat(getComputedStyle(v).lineHeight) + 1,
-        ),
-      ),
-      "Stock KPI fits at " + width,
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
     );
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.locator(".dash-stock-panel .dash-link").click();
+  await page.locator('.home-shortcuts [data-view="officeInventory"]').click();
   await page.locator("[data-office-inventory]").waitFor();
   await nav("supplierNotes");
   await page.locator("[data-note-open]").click();
@@ -406,11 +395,7 @@ try {
       .textContent.includes("Pemeriksaan 7 hari"),
   );
   await nav("home");
-  await page.locator(".home-task-guide > summary").click();
-  await page
-    .locator(".workspace-content")
-    .getByRole("button", { name: /Catat atau olah reject/ })
-    .click();
+  await page.locator('.home-shortcuts [data-view="waste"]').click();
   await page.locator('[data-reject-op="mark"]').click();
   const reject = page.locator("dialog.reject-modal[open]");
   await reject.locator("[data-fruit-scan-open]").click();
