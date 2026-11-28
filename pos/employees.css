@@ -357,92 +357,86 @@
   }
 }
 
-/* Employee cards follow the supplied name-left/photo-right reference. */
+/* The directory keeps identity, status and account actions together in each row. */
 .team-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-inline: var(--panel-inset);
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-shadow);
 }
-.employee-card-v22 {
+.team-grid:where(:not(:has(.employee-card:not([hidden])))) {
+  display: none;
+}
+.team-grid .employee-card-v22 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 42%);
-  grid-template-rows: minmax(0, 1fr) 64px;
-  gap: 12px;
-  padding: 24px;
-  height: 300px;
-  box-sizing: border-box;
-  position: relative;
+  align-items: center;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 12px 0;
+  margin: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.team-grid .employee-card-v22[hidden] {
+  display: none;
+}
+.employee-card-v22:not([hidden]) ~ .employee-card-v22:not([hidden]) {
+  border-top: 1px solid var(--line);
+}
+.employee-card-v22:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 .employee-card-v22 .employee-card-copy {
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  gap: 4px;
-  overflow: hidden;
 }
 .employee-card-v22 h3 {
-  font-size: clamp(22px, 2.2vw, 32px);
-  line-height: 1.08;
-  font-weight: var(--weight-bold);
-  letter-spacing: 0;
-  text-transform: uppercase;
+  font: 700 var(--text-body)/1.4 var(--font-heading);
+  margin: 0;
   overflow-wrap: anywhere;
-  margin: 0;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 2px;
-  overflow: hidden;
 }
-.employee-card-v22 .employee-username,
-.employee-card-v22 .employee-role {
-  font-size: var(--text-lg);
-  line-height: 1.3;
-  font-style: normal;
-  color: var(--ink);
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.employee-card-copy p {
+  margin: 3px 0 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .employee-card-photo {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  border-radius: 18px;
-  background: transparent;
+  grid-area: 1 / 1;
+  align-self: center;
+  width: 44px;
+  height: 44px;
 }
-.employee-card-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: transparent;
-  border-radius: 18px;
-}
+.employee-card-photo img,
 .employee-photo-placeholder {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  border: 1px dashed var(--line);
-  border-radius: 18px;
-  color: var(--muted);
-  font-size: 36px;
-  font-weight: var(--weight-bold);
+  object-fit: cover;
+  border-radius: 50%;
 }
 .employee-card-footer {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
-  min-width: 0;
+}
+@media (max-width: 480px) {
+  .employee-card-footer {
+    flex-direction: column;
+    align-items: flex-end;
+  }
 }
 .employee-status {
   padding: 6px 16px;
@@ -463,7 +457,11 @@
 .employee-more summary {
   cursor: pointer;
   list-style: none;
-  padding: 6px;
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border-radius: var(--radius-pill);
   color: var(--muted);
 }
 .employee-more summary::-webkit-details-marker {
@@ -471,7 +469,7 @@
 }
 .employee-more > div {
   position: absolute;
-  left: 0;
+  inset-inline-end: 0;
   bottom: 100%;
   display: grid;
   gap: 6px;
@@ -490,56 +488,6 @@ img.employee-photo,
 .ktp-preview {
   background: transparent;
   object-fit: contain;
-}
-@media (max-width: 700px) {
-  .team-grid {
-    grid-template-columns: 1fr;
-  }
-  .employee-card-v22 {
-    padding: 18px;
-    gap: 12px;
-    height: 280px;
-    grid-template-columns: minmax(0, 1fr) minmax(110px, 40%);
-  }
-  .employee-card-v22 h3 {
-    font-size: var(--text-3xl);
-  }
-  .employee-card-v22 .employee-username,
-  .employee-card-v22 .employee-role {
-    font-size: var(--text-body);
-  }
-  .employee-card-photo img,
-  .employee-photo-placeholder {
-    height: 100%;
-  }
-  .employee-card-footer {
-    gap: 7px;
-  }
-  .employee-status {
-    padding: 5px 10px;
-  }
-  .employee-more > div {
-    left: 0;
-    right: auto;
-  }
-}
-
-.employee-card-v22 {
-  cursor: pointer;
-  transition:
-    transform 0.14s ease,
-    border-color 0.14s ease,
-    box-shadow 0.14s ease;
-}
-.employee-card-v22:hover,
-.employee-card-v22:focus-visible {
-  transform: translateY(-2px);
-  border-color: var(--green);
-  box-shadow: 0 8px 20px #15211110;
-}
-.employee-card-v22:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 3px;
 }
 .employee-recap-dialog {
   width: min(680px, 94vw);
@@ -589,15 +537,6 @@ img.employee-photo,
 .employee-password-dialog .modal-actions {
   margin-top: 16px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .employee-card-v22 {
-    transition: none;
-  }
-  .employee-card-v22:hover,
-  .employee-card-v22:focus-visible {
-    transform: none;
-  }
-}
 @media (max-width: 700px) {
   .employee-recap-dialog,
   .employee-password-dialog {
@@ -606,20 +545,6 @@ img.employee-photo,
   .employee-recap-dialog .employee-info {
     grid-template-columns: 1fr 1fr;
   }
-}
-
-.employee-card-v22 h3 > span {
-  display: block;
-  width: 100%;
-  overflow-wrap: anywhere;
-}
-.employee-card-footer {
-  justify-content: space-between;
-  gap: 0;
-}
-.employee-more summary {
-  padding: 0 6px;
-  line-height: 24px;
 }
 
 /* Optional emergency contact and bank details in the employee editor. */

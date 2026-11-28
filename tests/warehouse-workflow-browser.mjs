@@ -273,6 +273,7 @@ try {
   await page.locator("[data-workspace=backoffice]").click();
   await nav("pricing");
   await page.getByRole("heading", { name: "Harga Jual", exact: true }).waitFor();
+  await page.getByText("Filter barang", { exact: true }).click();
   const outlet = page.locator("[data-retail-store]");
   await outlet.selectOption(store);
   const priceButton = page.locator(`[data-edit-retail="${product}"]`);

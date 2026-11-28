@@ -234,6 +234,7 @@ try {
   await nav("home");
   assert.equal(await page.locator('#pos-navigation [data-view="storehome"]').count(), 0);
   await nav("receiving");
+  await page.getByText("Filter kiriman", { exact: true }).click();
   await page.locator("[data-transfer-search]").fill("SJ-ARN");
   await page.locator("[data-transfer]").click();
   await page.locator("[data-receive-code]").fill(code(3));

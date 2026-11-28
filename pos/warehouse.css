@@ -1,19 +1,15 @@
 .supply-workspace {
   container: supply-workspace / inline-size;
   display: grid;
-  gap: 22px;
+  gap: var(--section-space);
   min-width: 0;
 }
 .supply-hero {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 26px 28px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--glass-panel);
-  box-shadow: var(--glass-shadow);
+  flex-wrap: wrap;
+  gap: 12px;
 }
 .supply-hero > div {
   min-width: 0;
@@ -25,12 +21,13 @@
   margin: 4px 0 0;
 }
 .supply-hero h2 {
-  font-size: var(--text-page);
-  line-height: 1.2;
-  margin: 8px 0;
+  font-size: var(--page-heading-size);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  margin: 0;
 }
 .supply-hero p {
-  margin: 0;
+  margin: 6px 0 0;
   max-width: 670px;
   color: var(--muted);
   font-size: 14px;
@@ -399,11 +396,7 @@
     gap: 16px;
   }
   .supply-hero {
-    gap: 16px;
-    padding: 16px;
-  }
-  .supply-hero h2 {
-    font-size: 23px;
+    gap: 12px;
   }
   .supply-filters,
   .supply-detail-head {
@@ -443,7 +436,7 @@
 
 /* Supplier notes use one balance selector and keep the full receipt in its detail dialog. */
 .note-office {
-  gap: clamp(12px, 2vw, 22px);
+  gap: var(--section-space);
 }
 .note-heading,
 .note-actions {
@@ -456,7 +449,8 @@
   flex-wrap: wrap;
 }
 .note-heading h2 {
-  font-size: clamp(22px, 3vw, 32px);
+  flex: 1 1 9rem;
+  font-size: var(--page-heading-size);
   line-height: 1.1;
   letter-spacing: -0.05em;
   margin: 0;
@@ -466,6 +460,11 @@
 }
 .note-actions > :is(button, details) {
   margin: 0;
+}
+.transfer-instructions {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 .note-tools {
   position: relative;
@@ -510,7 +509,7 @@
 .note-summary {
   display: grid;
   gap: 13px;
-  padding: clamp(15px, 2.2vw, 26px);
+  padding: var(--panel-inset);
   border: 1px solid var(--glass-rim);
   border-radius: var(--radius-card);
   background: var(--glass-panel);
@@ -546,24 +545,6 @@
 .note-summary:has(input[value="payable"]:checked) [data-balance="payable"],
 .note-summary:has(input[value="settled"]:checked) [data-balance="settled"] {
   display: grid;
-}
-.note-filter summary {
-  list-style: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-height);
-  padding: 6px 16px;
-  border: 1px solid var(--line);
-  background: var(--glass-control);
-  border-radius: var(--radius-pill);
-  font-weight: var(--weight-semibold);
-}
-.note-filter summary::-webkit-details-marker {
-  display: none;
-}
-.note-filter form {
-  margin-top: 8px;
 }
 .note-filter .toolbar {
   margin-top: 12px;
@@ -1044,4 +1025,51 @@
 .note-detail [data-note-proof-image][hidden],
 .note-detail [data-view-note-proof][hidden] {
   display: none;
+}
+
+.price-list .table-wrap {
+  border: 0;
+  border-radius: 0;
+}
+.price-list table {
+  min-width: 0;
+}
+.price-list td:nth-child(2),
+.price-list td:last-child {
+  text-align: end;
+}
+@media (max-width: 600px) {
+  .price-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .price-list :is(table, tbody) {
+    display: block;
+  }
+  .price-list tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 4px 12px;
+    padding-block: 12px;
+  }
+  .price-list tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .price-list td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .price-list td:last-child {
+    grid-column: 1 / -1;
+  }
+  .price-list td button {
+    margin: 0;
+  }
 }

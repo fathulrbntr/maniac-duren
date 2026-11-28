@@ -815,9 +815,11 @@ function stockHistoryPage() {
 
 function directoryPage(kind) {
   if (kind === "stores") return storesPage(state);
-  const isStore = kind === "stores",
-    label = isStore ? "Store" : "Supplier";
-  return `<div class="intro"><div><h2>Master ${label}</h2><p class="muted">${isStore ? "Ubah nama toko dan lokasi melalui tombol Edit toko." : "Kelola supplier, nomor telepon, dan alamat."}</p></div><button class="primary" data-master="${kind}">Tambah ${label}</button></div><section class="panel"><div class="table-wrap"><table><thead><tr><th>NAMA</th>${isStore ? "<th>LOKASI</th>" : "<th>NOMOR TELEPON</th><th>ALAMAT</th>"}<th>ACTION</th></tr></thead><tbody>${state[kind].map((p) => `<tr><td><b>${e(p.name)}</b></td>${isStore ? `<td>${e(p.location || "—")}</td>` : `<td>${e(p.phone || "—")}</td><td>${e(p.address || "—")}</td>`}<td><button class="small" data-edit-kind="${kind}" data-edit-id="${e(p.id)}">${icon("edit")}${isStore ? "Edit toko" : "Edit"}</button></td></tr>`).join("") || `<tr><td colspan="${isStore ? 3 : 4}" class="empty">Belum ada ${label.toLowerCase()}.</td></tr>`}</tbody></table></div></section>`;
+  const rows = state.suppliers.map(
+    (supplier) =>
+      `<li><div><strong>${e(supplier.name)}</strong><small>${e([supplier.phone, supplier.address].filter(Boolean).join(" · ") || "Kontak belum diisi")}</small></div><button type="button" class="small" data-edit-kind="suppliers" data-edit-id="${e(supplier.id)}" aria-label="Edit ${e(supplier.name)}">${icon("edit")} Edit</button></li>`,
+  );
+  return `<header class="note-heading"><h2>Master Supplier</h2><button class="primary" data-master="suppliers">+ Tambah supplier</button></header><section class="panel"><h3>Daftar supplier</h3>${rows.length ? `<ul class="directory-rows">${rows.join("")}</ul>` : '<p class="empty">Belum ada supplier.</p>'}</section>`;
 }
 async function changeStore(next) {
   if (

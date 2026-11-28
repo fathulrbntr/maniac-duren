@@ -301,7 +301,10 @@ assert.match(root.querySelector("[data-retail-rows]").textContent, /Outlet B/);
 await select("[data-retail-store]", "a");
 await go("transfers");
 assert(root.querySelector("[data-transfer-new]"));
-assert.doesNotMatch(root.querySelector(".supply-hero").textContent, /Outlet [AB]/);
+assert.doesNotMatch(
+  root.querySelector("[data-transfer-heading]").textContent,
+  /Outlet [AB]/,
+);
 await go("payments");
 assert.equal(root.querySelector("#office-branch").value, "");
 await select("#office-branch", "a");

@@ -631,7 +631,7 @@ footer {
 /* Keep customer totals and pairing aligned with cashier surfaces. */
 .welcome,
 .payment-panel {
-  background: var(--glass-hero);
+  background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
   color: var(--ink);
   border: 1px solid var(--border);
@@ -669,6 +669,6 @@ footer {
   border-color: var(--success-bg);
 }
 .pair-intro {
-  background: var(--glass-hero);
+  background: var(--glass-panel);
   color: var(--ink);
 }

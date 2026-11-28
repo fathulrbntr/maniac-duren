@@ -6,7 +6,7 @@ import {
   branchNoteList,
   openBranchEstimate,
 } from "./branch-notes-ui.mjs";
-import { recordTable, table, workflowList } from "./supply-session-ui.mjs";
+import { pageActions, recordTable, table, workflowList } from "./supply-session-ui.mjs";
 import { openBranchDispatch } from "./branch-dispatch-ui.mjs";
 import { confirmAction } from "../shared/confirmation.mjs";
 import { dashboardPage } from "./dashboard-ui.mjs";
@@ -434,7 +434,15 @@ export function transfersPage(s, store, incoming = false, space) {
     (s.transfers || []).some((t) => t.targetId === store && t.status === "received")
       ? storeStockActions(s.access)
       : "";
-  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">${branch ? "MUTASI ANTARCABANG" : incoming ? "PENERIMAAN TOKO" : "DISTRIBUSI GUDANG"}</span><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2><p>${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${canSend ? `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>` : ""}</div></div>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<form class="supply-filters panel" data-transfer-controls><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  const refresh = '<button type="button" data-supply-refresh>Perbarui</button>';
+  const actions = canSend
+    ? pageActions(
+        `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>`,
+        refresh,
+        "Tindakan transfer lainnya",
+      )
+    : refresh;
+  return `<section class="supply-workspace">${warehouseNotice(s)}<header class="note-heading" data-transfer-heading><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2>${actions}</header><p class="transfer-instructions">${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<details class="page-filter"><summary>Filter kiriman</summary><form class="supply-filters panel" data-transfer-controls><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     transferStatus,
   )
     .map(
@@ -443,7 +451,7 @@ export function transfersPage(s, store, incoming = false, space) {
     )
     .join(
       "",
-    )}</select><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></form><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
+    )}</select><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></form></details><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
 }
 export function pricingPage(s, store) {
   if (workflowReady(s) || s.branchPricingVersion >= 123)

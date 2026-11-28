@@ -27,7 +27,7 @@ function rows(catalog, query = "") {
   );
   if (!products.length) return '<p class="muted">Produk tidak ditemukan.</p>';
   return table(
-    ["Produk", "Harga modal", "Sumber modal", "Aksi"],
+    ["Produk", "Harga modal", "Aksi"],
     products.map(({ product, batches }) => {
       const stocked = batches.filter((b) => b.remaining > 0);
       const basis = stocked.length ? stocked : batches.slice(0, 1);
@@ -47,7 +47,7 @@ function rows(catalog, query = "") {
           : "Batch terakhir · Stok habis";
       }
       return `<tr data-cost-product="${e(product.id)}"><td><b>${e(product.name)}</b><small>${e(product.sku)}</small></td>
-       <td>${price}</td><td>${source}</td><td><button type="button" data-cost-detail="${e(product.id)}" ${batches.length ? "" : "disabled"}>Lihat batch</button></td></tr>`;
+       <td>${price}<small>${source}</small></td><td><button type="button" data-cost-detail="${e(product.id)}" ${batches.length ? "" : "disabled"}>Lihat batch</button></td></tr>`;
     }),
   );
 }
@@ -95,11 +95,9 @@ export function costPricesPage(s, activeStore, workspace) {
   if (!shops.length)
     return '<section class="panel"><p>Belum ada lokasi stok.</p></section>';
   const selected = shops.find((l) => l.id === activeStore)?.id || "";
-  return `<section class="supply-workspace" data-cost-prices><section class="panel"><div class="form-grid">
+  return `<section class="supply-workspace" data-cost-prices><header class="note-heading"><h2>Harga modal</h2><button type="button" data-cost-refresh>Perbarui harga</button></header><details class="page-filter"><summary>Filter barang</summary><div class="panel form-grid">
     ${field("Cabang toko", `<select data-cost-store><option value="">Semua cabang</option>${options(shops, selected)}</select>`)}
-    ${field("Cari produk", '<input type="search" data-cost-search placeholder="Nama produk atau SKU">')}</div>
-    <button type="button" data-cost-refresh>Perbarui harga</button>
-    <div data-cost-rows>${rows(costCatalog(s, selected))}</div></section></section>`;
+    ${field("Cari produk", '<input type="search" data-cost-search placeholder="Nama produk atau SKU">')}</div></details><section class="panel price-list"><h3>Daftar harga</h3><div data-cost-rows>${rows(costCatalog(s, selected))}</div></section></section>`;
 }
 export function bindCostPrices(s, store, ctx) {
   const root = document.querySelector("[data-cost-prices]");

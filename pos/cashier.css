@@ -139,12 +139,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 3px;
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding: 3px;
-  border-bottom: 0;
+  border-radius: var(--radius-card);
   overflow: visible;
 }
 .order-category {
@@ -159,10 +158,10 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
-  border: 1px solid var(--action-bg);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--glass-control);
-  color: var(--action-bg);
+  background: transparent;
+  color: var(--muted);
 }
 .order-category span {
   overflow-wrap: anywhere;
@@ -178,11 +177,7 @@
 .order-category:hover {
   background: var(--surface-raised);
 }
-.order-category.selected {
-  background: var(--glass-selected);
-  border-color: var(--action-bg);
-  color: var(--action-ink);
-}
+
 .order-menu-settings {
   position: relative;
   flex: none;

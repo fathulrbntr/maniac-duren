@@ -156,7 +156,7 @@ export function employeesPage(view, s, store) {
     )}</div><div class="team-heading"><input type="search" data-team-search placeholder="Cari nama, email, atau nomor telepon" aria-label="Cari karyawan"><select data-team-status aria-label="Status karyawan"><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></div><div class="team-grid">${rows
     .map(
       (x) =>
-        `<article class="employee-card employee-card-v22" data-employee-card="${e(x.id)}" tabindex="0" aria-label="${canEditStaff(s, x.role) ? "Edit karyawan" : "Karyawan"} ${e(x.name)}"><div class="employee-card-copy"><h3><span>${e(x.name)}</span></h3><p class="employee-username">${e(x.username || "Username belum diisi")}</p><p class="employee-role">${e(roles[x.role] || "Staff")}</p></div><div class="employee-card-photo">${
+        `<article class="employee-card employee-card-v22" data-employee-card="${e(x.id)}" tabindex="0" aria-label="${canEditStaff(s, x.role) ? "Edit karyawan" : "Karyawan"} ${e(x.name)}"><div class="employee-card-copy"><h3>${e(x.name)}</h3><p>${e(roles[x.role] || "Staff")} · ${e(x.username || "Username belum diisi")}</p></div><div class="employee-card-photo">${
           x.profile_photo
             ? `<img src="${e(x.profile_photo)}" alt="Foto ${e(x.name)}" loading="lazy">`
             : `<span class="employee-photo-placeholder" aria-label="Foto belum diunggah">${e(
@@ -176,34 +176,6 @@ export function employeesPage(view, s, store) {
 }
 async function photoData(file, kind) {
   return (await compressPhoto(file, kind)).photo;
-}
-let employeeCardObserver;
-function fitEmployeeNames() {
-  employeeCardObserver?.disconnect();
-  const cards = [...document.querySelectorAll("[data-employee-card]")];
-  const fit = (card) => {
-    const name = card.querySelector(".employee-card-copy h3");
-    if (!name || !card.isConnected || card.hidden) return;
-    name.style.removeProperty("font-size");
-    let size = parseFloat(document.defaultView.getComputedStyle(name).fontSize);
-    const text = name.querySelector("span");
-    const overflows = () =>
-      text &&
-      (text.getBoundingClientRect().height > name.clientHeight - 4 ||
-        text.scrollWidth > name.clientWidth - 4);
-    while (size > 8 && overflows()) {
-      size = Math.max(8, size - 1);
-      name.style.fontSize = size + "px";
-    }
-  };
-  if (typeof ResizeObserver !== "undefined") {
-    employeeCardObserver = new ResizeObserver((entries) =>
-      entries.forEach(({ target }) => fit(target)),
-    );
-    cards.forEach((card) => employeeCardObserver.observe(card));
-  }
-  cards.forEach(fit);
-  document.fonts?.ready.then(() => cards.forEach(fit));
 }
 export function bindEmployees(view, s, store, ctx) {
   const save = async (action, p) => {
@@ -570,7 +542,6 @@ export function bindEmployees(view, s, store, ctx) {
       document.querySelector("[data-prev]").disabled = page === 0;
       document.querySelector("[data-next]").disabled = page === pages - 1;
       document.querySelector("[data-team-empty]").hidden = matches.length > 0;
-      fitEmployeeNames();
     };
     for (const selector of ["[data-team-search]", "[data-team-status]"])
       document.querySelector(selector).addEventListener("input", () => {
