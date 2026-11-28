@@ -9,6 +9,7 @@
 body {
   margin: 0;
   background-color: var(--paper);
+  background-image: var(--glass-wash);
   color: var(--ink);
   font-family: var(--font-ui);
   min-height: 100vh;
@@ -33,9 +34,7 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
-  background: var(--glass-chrome);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  background: var(--glass-sheet);
 }
 .brand {
   display: flex;
@@ -163,8 +162,6 @@ h1 {
 }
 .items {
   background: var(--glass-panel);
-  -webkit-backdrop-filter: var(--glass-panel-blur);
-  backdrop-filter: var(--glass-panel-blur);
   box-shadow: var(--glass-shadow);
   border-radius: var(--radius-card);
   border: 1px solid var(--border);
@@ -390,8 +387,6 @@ footer {
   margin: auto;
   overflow: hidden;
   background: var(--glass-panel);
-  -webkit-backdrop-filter: var(--glass-panel-blur);
-  backdrop-filter: var(--glass-panel-blur);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--glass-shadow);
