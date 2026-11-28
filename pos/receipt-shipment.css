@@ -156,7 +156,7 @@
   padding: 16px;
   margin: 16px 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--glass-panel);
 }
 .weigh-scan-controls {
@@ -211,7 +211,7 @@
   margin: 16px 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--glass-panel);
 }
 .fruit-scan-selection[hidden] {
@@ -282,7 +282,7 @@
 }
 .fruit-transfer-modal input[readonly],
 .reject-modal input[readonly] {
-  background: var(--surface-soft);
+  background: var(--glass-field);
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 520px) {

@@ -40,7 +40,7 @@
 }
 .variant-editor {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   padding: 18px;
   margin: 16px 0;
   background: var(--glass-panel);
@@ -185,7 +185,7 @@
   gap: 7px;
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   margin: 16px 0;
   background: var(--glass-control);
 }

@@ -684,7 +684,6 @@ td {
   border-radius: 14px;
   background: var(--surface);
 }
-.inventory-workspace .inv-view button.selected,
 .inventory-workspace .inv-status-filters .selected {
   background: var(--surface-raised);
   color: var(--ink);

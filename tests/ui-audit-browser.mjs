@@ -22,6 +22,36 @@ async function assertGlass(locator, description) {
     `Missing Liquid Glass on ${description}`,
   );
 }
+async function assertSelectedControl(button) {
+  await button.hover();
+  assert.equal(await button.getAttribute("aria-pressed"), "true");
+  const colors = await button.evaluate(async (el) => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    await Promise.all(el.getAnimations().map((animation) => animation.finished));
+    const style = getComputedStyle(el);
+    const canvas = document.createElement("canvas").getContext("2d");
+    const normalize = (color) => {
+      canvas.fillStyle = color.trim();
+      return canvas.fillStyle;
+    };
+    return {
+      actual: [normalize(style.color), normalize(style.backgroundColor)],
+      expected: [
+        normalize(style.getPropertyValue("--action-ink")),
+        normalize(style.getPropertyValue("--action-bg")),
+      ],
+      gradient: style.backgroundImage.includes("linear-gradient"),
+    };
+  });
+  assert(colors.gradient, "Selected control lost its glass treatment on hover");
+  assert.deepEqual(
+    colors.actual,
+    colors.expected,
+    "Selected label and surface must change together",
+  );
+}
 async function assertAlignedActions(group, { shift = false } = {}) {
   const buttons = await group.locator("button:visible").evaluateAll((nodes) =>
     nodes.map((button) => {
@@ -404,6 +434,25 @@ try {
             4,
           );
         }
+        if (view === "crm" && (width === 390 || width === 1024)) {
+          const rules = page.locator("[data-crm-tab=rules]");
+          await rules.click();
+          await assertSelectedControl(rules);
+          assert(await page.locator("[data-crm-panel=rules]").isVisible());
+          await page.locator("[data-crm-tab=members]").click();
+        }
+        if (view === "home" && width === 390) {
+          const previous = await page
+            .locator("[data-dash-tab][aria-pressed=true]")
+            .getAttribute("data-dash-tab");
+          const stock = page.locator("[data-dash-tab=stock]");
+          await stock.click();
+          await assertSelectedControl(stock);
+          await assertSelectedControl(
+            page.locator(".dash-stock-categories [aria-pressed=true]"),
+          );
+          await page.locator(`[data-dash-tab="${previous}"]`).click();
+        }
         if (view === "orders" || view === "shifts")
           await assertAlignedActions(page.locator(".shift-banner-actions"), {
             shift: true,
@@ -669,6 +718,15 @@ try {
   const shortcuts = page.locator(".home-body > .home-shortcuts:first-child");
   const depositCard = page.locator(".home-work .home-deposits");
   await shortcuts.waitFor();
+  const queue = page.locator(".home-work-grid");
+  await assertGlass(queue, "Perlu ditindaklanjuti");
+  const rows = await queue
+    .locator(".home-work-card")
+    .evaluateAll((nodes) => nodes.map((row) => row.getBoundingClientRect().left));
+  assert(
+    rows.length > 1 && new Set(rows).size === 1,
+    "Work items must align in one list",
+  );
   await depositCard.getByRole("button", { name: "Riwayat setoran" }).click();
   const history = page.locator("dialog.cash-deposit-history[open]");
   await history.getByText("Belum ada setoran pada periode ini.").waitFor();
@@ -1148,6 +1206,24 @@ try {
         await dialog.locator(".modal-head .close").click();
       }
       if (view === "transfers") {
+        if (width <= 390) {
+          const record = page
+            .locator(".record-table tr[data-progress]")
+            .filter({ has: page.locator('[data-branch-note="note"]') });
+          assert(await record.locator(".progress-badge").isVisible());
+          assert.deepEqual(
+            await record.evaluate((el) => {
+              const style = getComputedStyle(el);
+              return [style.display, style.backgroundImage, style.backgroundColor];
+            }),
+            ["grid", "none", "rgba(0, 0, 0, 0)"],
+            "Transfer status must use the badge on a shared surface",
+          );
+          await assertGlass(
+            record.locator("xpath=ancestor::section[contains(@class, 'panel')][1]"),
+            "Transfer stok",
+          );
+        }
         await page.locator('[data-branch-note="note"]').click();
         await assertDialogFits(view, width);
         await dialog.locator(".modal-head .close").click();

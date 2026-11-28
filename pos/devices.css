@@ -50,7 +50,7 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--glass-field);
   color: var(--ink);
   font: inherit;
 }
@@ -100,7 +100,7 @@
   margin-top: 18px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   background: var(--glass-sheet);
 }
 .device-settings-actions p {

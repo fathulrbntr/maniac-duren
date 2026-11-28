@@ -67,7 +67,7 @@
   margin: 14px 0;
 }
 .cash-deposit-dialog input[readonly] {
-  background: var(--surface-soft);
+  background: var(--glass-field);
   color: var(--muted);
   cursor: default;
 }

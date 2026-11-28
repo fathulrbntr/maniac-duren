@@ -101,7 +101,7 @@
   font: inherit;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--surface-soft);
+  background: var(--glass-field);
   color: var(--ink);
 }
 .shift-dialog p,

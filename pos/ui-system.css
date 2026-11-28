@@ -36,7 +36,6 @@ h4 {
 .order-summary h3,
 .device-heading h3,
 .dash-section-head h2,
-.dash-metric h2,
 .kitchen-lane > h3 {
   font-size: var(--text-section);
   line-height: 1.35;
@@ -177,29 +176,13 @@ h4 {
   font-weight: var(--weight-semibold);
   letter-spacing: 0;
 }
-.dash-tabs button {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  font-size: var(--text-xs);
-  font-style: normal;
-  text-transform: none;
-}
-.dash-tabs button[aria-pressed="true"] {
-  background: var(--action-bg);
-  color: var(--action-ink);
-  border-color: var(--action-bg);
-  box-shadow: none;
-}
-.dash-tabs button[aria-pressed="true"]::after {
-  background: currentColor;
-}
 .dash-store select,
 .dash-period select {
   border-radius: var(--radius-control);
   font-size: var(--text-control);
   font-weight: var(--weight-normal);
   color-scheme: inherit;
-  background: var(--surface-soft);
+  background-color: var(--glass-field);
   color: var(--ink);
   border-color: var(--line);
 }
@@ -227,7 +210,7 @@ button,
 }
 .toolbar button:where(:not(.primary, .danger, .selected, [aria-pressed="true"])),
 .modal-actions button.close {
-  background: var(--glass-panel);
+  background: var(--glass-control);
   box-shadow: inset 0 1px 0 var(--glass-rim);
 }
 button.primary,
@@ -238,7 +221,7 @@ button.primary,
 .inventory-workspace .inv-add,
 .modal .modal-actions button.primary,
 .product-entry-modal .modal-actions [type="submit"] {
-  background: var(--action-bg) var(--glass-action);
+  background: var(--glass-selected);
   color: var(--action-ink);
   border-color: transparent;
   box-shadow: var(--glass-shadow);
@@ -249,7 +232,7 @@ button.primary:hover:not(:disabled),
 .order-save:hover:not(:disabled),
 .team-workspace button.primary:hover:not(:disabled),
 .inventory-workspace .inv-add:hover:not(:disabled) {
-  background: var(--action-bg);
+  background: var(--glass-selected);
   color: var(--action-ink);
   border-color: var(--action-bg);
   filter: brightness(0.94);
@@ -258,7 +241,7 @@ button.primary:hover:not(:disabled),
 .order-category.selected,
 .tabs-mini button.selected,
 .report-tabs button.selected {
-  background: var(--action-bg) var(--glass-action);
+  background: var(--glass-selected);
   color: var(--action-ink);
   border-color: var(--action-bg);
   font-weight: var(--weight-semibold);
@@ -351,12 +334,13 @@ textarea {
   border-radius: var(--radius-control);
 }
 .inventory-workspace .inv-status-filters button.selected {
-  border-color: var(--focus);
-  background: var(--surface-raised) var(--glass-glint);
-}
-.inventory-workspace .inv-view button.selected {
   color: var(--action-ink);
-  background: var(--action-bg) var(--glass-action);
+  border-color: var(--focus);
+  background: var(--glass-selected);
+}
+.inventory-workspace .inv-status-filters button.selected b {
+  color: inherit;
+  background: transparent;
 }
 th {
   background: var(--surface);
@@ -931,20 +915,8 @@ tbody tr:hover {
 .dashboard-workspace {
   margin-top: 0;
 }
-.dash-tabs {
-  gap: 8px;
-}
-.dash-tabs button {
-  border-radius: 10px;
-  min-height: 44px;
-  font-size: 13px;
-  padding: 10px 12px;
-}
 .dash-metric {
   padding: 20px;
-}
-.dash-metric h2 {
-  font-size: 16px;
 }
 .dash-metric-value {
   font-size: 28px;
@@ -1111,8 +1083,7 @@ tbody tr:hover {
   outline-color: var(--focus);
 }
 @media (max-width: 700px) {
-  .dash-section-head h2,
-  .dash-metric h2 {
+  .dash-section-head h2 {
     font-size: var(--text-md);
   }
   .stat strong,
@@ -1121,7 +1092,53 @@ tbody tr:hover {
     font-size: var(--text-2xl);
   }
 }
-/* Common visual language for every screen; feature-specific layouts stay intact. */
+/* A segmented control selects one view. Both colors switch together on every input modality. */
+.segmented-control {
+  align-items: stretch;
+  padding: 3px;
+  gap: 3px;
+  background: var(--glass-track) var(--glass-glint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+.segmented-control > button,
+.segmented-control > label > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 6px 12px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-card) - 4px);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.segmented-control > button[aria-pressed="true"],
+.segmented-control > label > input:checked + span {
+  background: var(--glass-selected);
+  color: var(--action-ink);
+  border-color: var(--action-bg);
+  box-shadow: var(--glass-shadow);
+}
+@media (hover: hover) and (pointer: fine) {
+  .segmented-control > button[aria-pressed="false"]:hover {
+    background: var(--glass-control);
+    color: var(--ink);
+  }
+}
+@media (forced-colors: active) {
+  .segmented-control > button[aria-pressed="true"],
+  .segmented-control input:checked + span {
+    border-color: Highlight;
+  }
+}
+
 button:not(.primary):not(.danger):not(:disabled):hover {
   border-color: color-mix(in srgb, var(--action-bg) 30%, var(--line));
 }
@@ -1155,21 +1172,15 @@ button:not(.primary):not(.danger):not(:disabled):hover {
 .product-entry-modal select {
   border-radius: var(--radius-control);
 }
-.inv-view button,
 .tabs-mini button,
 .doc-tabs button,
-.report-tabs button,
-.dash-tabs button {
+.report-tabs button {
   border-radius: var(--radius-pill);
 }
-.dash-tabs button[aria-pressed="true"],
 .doc-tabs button.selected {
-  background: var(--action-bg) var(--glass-action);
+  background: var(--glass-selected);
   color: var(--action-ink);
   border-color: var(--action-bg);
-}
-.dash-tabs button[aria-pressed="true"]::after {
-  display: none;
 }
 .auth-workspace .auth-form {
   padding: 32px;

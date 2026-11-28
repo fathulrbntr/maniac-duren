@@ -109,7 +109,7 @@
   margin: 0;
   padding: 8px 10px;
   font-size: 12px;
-  background: var(--surface-soft);
+  background: var(--glass-field);
 }
 .pos-scan-controls button {
   flex: none;
@@ -179,7 +179,7 @@
   background: var(--surface-raised);
 }
 .order-category.selected {
-  background: var(--action-bg) var(--glass-action);
+  background: var(--glass-selected);
   border-color: var(--action-bg);
   color: var(--action-ink);
 }
@@ -360,7 +360,7 @@
   min-height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   background: var(--surface-raised);
   color: var(--action-bg);
   font-size: 18px;
