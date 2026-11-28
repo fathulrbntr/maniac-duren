@@ -215,6 +215,7 @@ try {
   await page.locator("#save-order").waitFor();
   assert.equal((await queue()).length, 2);
   assert((await page.locator("#sync-status").innerText()).includes("2 transaksi"));
+  await page.locator(".order-queue summary").click();
   await page.locator("[data-op=order_receipt]").first().click();
   assert((await page.locator(".receipt-print").innerText()).includes("BELUM TERSINKRON"));
   await page.locator("dialog .close").first().click();

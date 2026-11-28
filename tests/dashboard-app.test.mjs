@@ -261,10 +261,8 @@ assert.match(
   /1Nota menunggu penerimaan.*1Transfer menunggu persetujuan.*1Pengajuan petty cash/,
 );
 await select("#dash-store", "a");
-assert.match(
-  pending(),
-  /0Nota menunggu penerimaan.*1Transfer menunggu persetujuan.*0Pengajuan petty cash/,
-);
+assert.match(pending(), /1Transfer menunggu persetujuan/);
+assert.doesNotMatch(pending(), /Nota menunggu penerimaan|Pengajuan petty cash/);
 await root.querySelector('[data-dash-tab="stock"]').fire("click");
 assert.equal(
   root.querySelector(".dash-stock-panel .dash-link").dataset.view,

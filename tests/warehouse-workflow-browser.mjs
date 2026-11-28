@@ -262,6 +262,8 @@ try {
   await decision.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await receiptActions.waitFor({ state: "detached" });
   await receiptDialog.getByRole("button", { name: "Tutup", exact: true }).click();
+  assert(!(await openReceipt.isVisible()));
+  await page.getByText(/^Riwayat penerimaan \(/).click();
   await receiptCard.locator(".progress-badge").filter({ hasText: "Selesai" }).waitFor();
   assert.equal(await openReceipt.innerText(), "Selesai");
   assert.equal(await receiptCard.getAttribute("data-progress"), "done");
