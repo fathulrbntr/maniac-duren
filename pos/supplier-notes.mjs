@@ -109,6 +109,15 @@ function noteMetric(amounts) {
     amount: amounts.includes(null) ? null : sumProducts(amounts.map((value) => [value])),
   };
 }
+export function supplierInvoiceBalance(note) {
+  return hasInvoiceValue(note) ? noteBalance(note, "invoice") : null;
+}
+export function invoiceGroup(note, balance = supplierInvoiceBalance(note)) {
+  if (!balance || !Array.isArray(note.payments) || balance.status === "unknown")
+    return "unknown";
+  if (balance.remaining > 0) return "payable";
+  return balance.total > 0 ? "settled" : "none";
+}
 export function supplierNoteSummary(plans) {
   const total = [],
     inTransit = [],
@@ -117,15 +126,16 @@ export function supplierNoteSummary(plans) {
   let unclassified = 0;
   for (const note of plans) {
     if (note.cancelled) continue;
-    const balance = hasInvoiceValue(note) ? noteBalance(note, "invoice") : null;
+    const balance = supplierInvoiceBalance(note);
     const value = balance?.total ?? null;
     total.push(value);
     if (receiptProgress(note) === "pending") inTransit.push(value);
-    if (!balance || !Array.isArray(note.payments) || balance.status === "unknown") {
+    const group = invoiceGroup(note, balance);
+    if (group === "unknown") {
       unclassified++;
-    } else if (balance.remaining > 0) {
+    } else if (group === "payable") {
       payable.push(balance.remaining);
-    } else if (balance.total > 0) {
+    } else if (group === "settled") {
       settled.push(balance.total);
     }
   }

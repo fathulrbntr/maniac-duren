@@ -26,7 +26,7 @@
   background: var(--glass-panel);
   border-inline-start: 2px solid var(--progress-ink);
 }
-tr[data-progress] > td:first-child {
+tr[data-progress]:where(:not(.workflow-list tr)) > td:first-child {
   box-shadow: inset 2px 0 var(--progress-ink);
 }
 .progress-badge {

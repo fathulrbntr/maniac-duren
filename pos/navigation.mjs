@@ -99,7 +99,7 @@ const paths = {
   master: "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5",
 };
 export const pageIcon = (k) =>
-  `<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[["legacyTransfers", "transferPrep"].includes(k) ? "transfers" : k === "officeInventory" ? "stock" : k] || paths.master}"/></svg>`;
+  `<svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="var(--icon-stroke, 1.45)" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[["legacyTransfers", "transferPrep"].includes(k) ? "transfers" : k === "officeInventory" ? "stock" : k] || paths.master}"/></svg>`;
 
 // Sidebar grouping only. Existing page IDs, permissions and transaction flow are unchanged.
 export const sections = [

@@ -9,7 +9,7 @@ dialog.brand-confirmation {
   overflow: auto;
   padding: clamp(1.25rem, 4vw, 2rem);
   border: 1px solid var(--line, #deded2);
-  border-radius: 18px;
+  border-radius: var(--radius-modal, 18px);
   color: var(--ink, #19241a);
   background: var(--glass-sheet, var(--surface, #fffdf6));
   box-shadow: var(--glass-shadow, 0 16px 56px #0003);
@@ -17,7 +17,8 @@ dialog.brand-confirmation {
   text-align: center;
 }
 .brand-confirmation::backdrop {
-  background: rgb(12 21 14 / 55%);
+  background: var(--backdrop, rgb(12 21 14 / 55%));
+  backdrop-filter: var(--glass-blur, none);
 }
 .brand-confirmation form {
   display: grid;

@@ -1,5 +1,5 @@
 :root {
-  --dock-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  --dock-height: calc(76px + env(safe-area-inset-bottom, 0px));
   --dock-clearance: calc(var(--dock-height) + 22px);
 }
 html:has(.system-dock) {
@@ -11,18 +11,25 @@ html:has(.system-dock) {
   inset: auto 0 0 var(--sidebar-width);
   display: flex;
   justify-content: center;
-  background: var(--glass-chrome);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border-top: 1px solid var(--line);
-  padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom, 0px)
-    max(6px, env(safe-area-inset-left));
+  pointer-events: none;
+  padding: 0 max(12px, env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left));
 }
 .shell[data-sidebar-collapsed="true"] .system-dock {
   left: var(--sidebar-rail-width);
 }
 .dock-inner {
-  width: min(100%, 37rem);
+  width: min(100%, 32rem);
+  pointer-events: auto;
+  padding-inline: 6px;
+  background: var(--glass-chrome) var(--glass-glint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-pill);
+  box-shadow:
+    var(--glass-shadow),
+    0 6px 22px var(--glass-shade);
   height: 63px;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -111,7 +118,7 @@ html:has(.system-dock) {
   place-items: center;
   width: 58px;
   height: 47px;
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
   background: var(--action-bg) var(--glass-action);
   color: var(--action-ink);
   box-shadow:
@@ -124,7 +131,7 @@ html:has(.system-dock) {
 }
 .system-dock .dock-settings {
   flex: 0 0 50%;
-  padding-bottom: 18px;
+  padding-bottom: 3px;
 }
 .system-dock button:focus-visible {
   outline: 2px solid var(--focus);

@@ -6,7 +6,7 @@
 }
 .reject-actions button {
   min-height: 42px;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
 }
 .reject-actions button:first-child {
   background: var(--green);

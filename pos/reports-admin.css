@@ -474,3 +474,8 @@
     line-height: 1.4;
   }
 }
+
+.report-filter-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+}

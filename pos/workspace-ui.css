@@ -157,9 +157,9 @@ h4 {
     position: relative;
   }
   .shell[data-sidebar-collapsed="true"] .sidebar .nav-item.active {
-    background: var(--action-bg);
-    color: var(--action-ink);
-    box-shadow: 0 8px 20px color-mix(in srgb, var(--action-bg) 20%, transparent);
+    background: var(--glass-lens);
+    color: var(--action-bg);
+    box-shadow: var(--glass-shadow);
   }
   .shell[data-sidebar-collapsed="true"] .sidebar-account {
     flex-direction: column;
@@ -328,7 +328,7 @@ h4 {
   height: 13px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: var(--icon-stroke);
   transition: transform 0.15s ease;
 }
 .nav-section[open] > .nav-heading svg {

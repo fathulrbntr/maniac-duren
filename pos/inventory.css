@@ -157,7 +157,7 @@
   min-height: 52px;
   padding: 16px 20px;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: var(--radius-pill);
   color: var(--inv-ink);
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
@@ -218,7 +218,7 @@
   color: var(--inv-ink);
   background: var(--inv-field);
   border: 1px solid var(--inv-line);
-  border-radius: 11px;
+  border-radius: var(--radius-pill);
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
@@ -324,7 +324,7 @@
   min-width: 0;
   margin: 0;
   border: 1px solid var(--inv-line);
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 .inv-price > span {

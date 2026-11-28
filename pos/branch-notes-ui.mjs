@@ -7,7 +7,7 @@ import {
 import { productLabel, findProduct } from "./branch-dispatch-ui.mjs";
 import { escape as e, num, id } from "./core.mjs";
 import { quantity, scalar } from "./production.mjs";
-import { field, options, recordTable } from "./supply-session-ui.mjs";
+import { field, options, recordTable, workflowList } from "./supply-session-ui.mjs";
 import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { outboundInventory, shipmentProgress } from "./warehouse-workflow.mjs";
 import { transferStatus } from "./warehouse-flow.mjs";
@@ -31,8 +31,7 @@ export function branchNoteList(s, store) {
     .sort(
       (a, b) => Number(priority.includes(b.status)) - Number(priority.includes(a.status)),
     );
-  return `<section class="panel">${recordTable(
-    ["Nota transfer", "Toko asal → tujuan", "Status", "Surat jalan", "Aksi"],
+  return `<section class="panel">${workflowList(
     notes.map((n) => {
       const progress = shipmentProgress(n.status, {
         transferStatus: n.transferStatus,
@@ -40,13 +39,17 @@ export function branchNoteList(s, store) {
       });
       return {
         progress,
-        cells: [
-          `<b>${e(n.number)}</b>`,
-          `${e(n.origin.name)} → ${e(n.destination.name)}`,
-          progressBadge(progress, statusLabel(n)),
-          e(n.deliveryNo || "—"),
-          progressButton(progress, "branch-note", n.id, `nota transfer ${n.number}`),
-        ],
+        title: n.number,
+        detail: [n.origin.name + " → " + n.destination.name, n.deliveryNo]
+          .filter(Boolean)
+          .join(" · "),
+        badge: progressBadge(progress, statusLabel(n)),
+        action: progressButton(
+          progress,
+          "branch-note",
+          n.id,
+          `nota transfer ${n.number}`,
+        ),
       };
     }),
   )}</section>`;

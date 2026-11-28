@@ -151,7 +151,7 @@ const render = () => {
 render();
 const $ = (q) => body.querySelector(q),
   count = (group) =>
-    $(`[data-invoice-table="${group}"]`).querySelectorAll("[data-outbound-row]").length;
+    $(`[data-invoice-table="${group}"]`).querySelectorAll("[data-outbound-open]").length;
 assert.equal(count("issued"), 4);
 assert.equal(count("drafts"), 2);
 assert.equal(count("cancelled"), 2);
@@ -160,6 +160,7 @@ assert.equal(body.querySelectorAll("img,script").length, 0);
 const change = async (q, value) => {
   $(q).value = value;
   await $(q).fire("change");
+  await $("[data-invoice-apply]").fire("click");
 };
 await change("[data-invoice-payment]", "unpaid");
 assert.equal(count("issued"), 3);
@@ -190,7 +191,7 @@ render();
 assert(!$("[data-invoice-summary]"));
 assert(!$("[data-invoice-payment]"));
 assert(!body.textContent.includes("Rp"));
-assert(!$('[data-outbound-row="foreign"]'));
+assert(!$('[data-outbound-open="foreign"]'));
 assert.equal(mutations, 0);
 console.log(
   "PASS invoice grouping/model/handlers: three exclusive tables, inclusive WIB date boundaries, presets/leap year, partial payments, period totals independent of payment filter, delayed payment attribution, cancellations, decimal amounts, refresh persistence, scoped filters, escaping and warehouse privacy; no writes.",

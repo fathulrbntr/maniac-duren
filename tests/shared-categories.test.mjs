@@ -200,6 +200,8 @@ try {
   const select = root.querySelector('[name="category"]');
   select.value = cat("Durpas");
   await select.fire("change");
+  assert(leafIds(root).includes(water.id));
+  await root.querySelector("#catalog-filter").fire("submit");
   assert.deepEqual(leafIds(root), [a.id]);
   assert.match(root.textContent, /1 dari 2 varian/);
   assert.equal(

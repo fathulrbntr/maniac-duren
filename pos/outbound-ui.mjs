@@ -10,6 +10,7 @@ import {
   outboundRateRows,
   outboundBalance,
   saveWorkflow,
+  invoicePeriod,
   invoicePeriods,
   invoiceDate,
   invoicePaymentStatus,
@@ -19,7 +20,7 @@ import {
 } from "./warehouse-workflow.mjs";
 import {
   field,
-  table,
+  workflowList,
   recordTable,
   name,
   options,
@@ -49,17 +50,7 @@ function outboundContents(o) {
   return parts.join(" · ");
 }
 function invoiceTable(s, rows, bo, group) {
-  return table(
-    [
-      "Dokumen",
-      group === "issued" ? "Tanggal terbit (WIB)" : "Tanggal dibuat (WIB)",
-      "Jenis / tujuan",
-      "Barang",
-      "Pengiriman",
-      ...(bo ? [group === "cancelled" ? "Nilai dokumen" : "Pembayaran"] : []),
-      ...(group === "cancelled" ? ["Alasan pembatalan"] : []),
-      "Aksi",
-    ],
+  return workflowList(
     rows.map((o) => {
       const transfer = s.transfers?.find((t) => t.id === o.id),
         balance = bo ? outboundBalance(o) : null;
@@ -75,7 +66,35 @@ function invoiceTable(s, rows, bo, group) {
         hasPacking: o.items.length,
         wholesale: o.kind === "wholesale",
       });
-      return `<tr data-progress="${progress}" data-outbound-row="${e(o.id)}"><td><b>${e(o.invoiceNo || (cancelled ? "Dokumen dibatalkan" : "Belum terbit"))}</b><small>${e(o.deliveryNo || o.id.slice(0, 8))}</small></td><td>${e(invoiceDate(group === "issued" ? o.issuedAt : o.createdAt) || "Belum tersedia")}</td><td>${o.kind === "transfer" ? "Transfer toko" : "Wholesale"}<small>${e(o.kind === "transfer" ? name(s, "locations", o.targetId) : o.buyer?.name)}</small></td><td>${outboundContents(o)}</td><td>${progressBadge(progress, status)}</td>${bo ? `<td>${o.total == null ? "Menunggu penyiapan" : money(balance.total)}${cancelled ? "<small>Tidak masuk tagihan aktif</small>" : o.invoiceNo ? `<small class="outbound-payment ${e(payment)}">${e({ paid: "Lunas", partial: "Dibayar sebagian", unpaid: "Belum dibayar", unknown: "Nilai belum tersedia" }[payment])}</small>${payment !== "unknown" ? `<small>Sudah dibayar ${money(balance.paid)}</small><small>Sisa ${money(balance.remaining)}</small>` : ""}` : "<small>Belum terbit</small>"}</td>` : ""}${cancelled ? `<td>${e(o.cancelReason || transfer?.cancelReason || "—")}</td>` : ""}<td>${progressButton(progress, "outbound-open", o.id, o.invoiceNo || "dokumen pengiriman")}</td></tr>`;
+      const destination =
+        o.kind === "transfer" ? name(s, "locations", o.targetId) : o.buyer?.name;
+      const title = o.invoiceNo || (cancelled ? "Dokumen dibatalkan" : "Belum terbit");
+      const paymentLabel = {
+        paid: "Lunas",
+        partial: "Dibayar sebagian",
+        unpaid: "Belum dibayar",
+        unknown: "Nilai belum tersedia",
+      }[payment];
+      const showPayment = bo && group === "issued";
+      return {
+        title,
+        detail: [
+          destination,
+          invoiceDate(group === "issued" ? o.issuedAt : o.createdAt),
+          o.deliveryNo || o.id.slice(0, 8),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        progress,
+        badge:
+          showPayment && o.total != null
+            ? `<b>${money(balance.total)}</b>`
+            : progressBadge(progress, status),
+        action:
+          showPayment && o.total != null
+            ? `<button type="button" class="progress-open" data-outbound-open="${e(o.id)}" aria-label="Buka ${e(title)} · ${e(paymentLabel)}">${progressBadge({ paid: "done", partial: "active", unpaid: "pending", unknown: "attention" }[payment], paymentLabel)}</button>`
+            : progressButton(progress, "outbound-open", o.id, title),
+      };
     }),
   );
 }
@@ -123,7 +142,7 @@ export function outboundPage(s, store, space) {
           `<option value="${k}" ${filters.period === k ? "selected" : ""}>${v}</option>`,
       )
       .join("")}</select>`,
-  )}${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<button type="button" data-invoice-reset>Reset filter</button></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode mengikuti tanggal terbit (WIB).${bo ? " Ringkasan mencakup seluruh invoice aktif dalam periode; filter pembayaran hanya menyaring tabel. Pembayaran di tanggal lain tetap dihitung untuk invoice yang sama." : ""}</p><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}</section>`;
+  )}${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<button type="button" data-invoice-reset>Reset filter</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode mengikuti tanggal terbit (WIB).${bo ? " Ringkasan mencakup seluruh invoice aktif dalam periode; filter pembayaran hanya menyaring tabel. Pembayaran di tanggal lain tetap dihitung untuk invoice yang sama." : ""}</p><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}</section>`;
 }
 export function bindOutboundPage(s, store, ctx) {
   const root = document.querySelector("[data-outbound-page]");
@@ -163,23 +182,25 @@ export function bindOutboundPage(s, store, ctx) {
     draw();
   };
   period.onchange = () => {
-    filters = {
-      ...filters,
-      period: period.value,
-      from: from.value || today(),
-      to: to.value || today(),
-    };
-    save();
+    const range = invoicePeriod(
+      { period: period.value, from: from.value || today(), to: to.value || today() },
+      today(),
+    );
+    from.value = range.from;
+    to.value = range.to;
   };
   from.onchange = to.onchange = () => {
-    filters = { ...filters, period: "custom", from: from.value, to: to.value };
+    period.value = "custom";
+  };
+  root.querySelector("[data-invoice-apply]").onclick = () => {
+    filters = {
+      period: period.value,
+      payment: payment?.value || "all",
+      from: from.value,
+      to: to.value,
+    };
     save();
   };
-  if (payment)
-    payment.onchange = () => {
-      filters = { ...filters, payment: payment.value };
-      save();
-    };
   root.querySelector("[data-invoice-reset]").onclick = () => {
     filters = { period: "all", payment: "all", from: "", to: "" };
     save();
@@ -473,7 +494,17 @@ export function openOutbound(s, oid, ctx) {
       canDispatch = s.branchStockVersion >= 132 && o.kind === "transfer" ? bo : !bo,
       units = o.rates.filter((r) => r.kind === "unit"),
       hasFruit = o.rates.some((r) => r.kind !== "unit");
-    body.innerHTML = `<p><b>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</b> · ${e(o.kind === "transfer" ? name(ctx.getState(), "locations", o.targetId) : o.buyer?.name)}</p><p>${e(o.carrier)} · ${e(outboundStatuses[o.status])}</p>${bo ? `<div class="notice">${e(balance.label)}${o.total != null ? ` · Total ${money(balance.total)} · Dibayar ${money(balance.paid)} · Sisa ${money(balance.remaining)}` : ""}</div>` : ""}${recordTable(
+    const transfer = ctx.getState().transfers?.find((t) => t.id === o.id);
+    const metadata = [
+      o.deliveryNo,
+      invoiceDate(o.issuedAt || o.createdAt),
+      transfer?.status === "received" ? "Diterima toko" : "",
+      o.cancelReason || transfer?.cancelReason,
+    ]
+      .filter(Boolean)
+      .map(e)
+      .join(" · ");
+    body.innerHTML = `<p><b>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</b> · ${e(o.kind === "transfer" ? name(ctx.getState(), "locations", o.targetId) : o.buyer?.name)}</p>${metadata ? `<p class="muted">${metadata}</p>` : ""}<p>${e(o.carrier)} · ${e(outboundStatuses[o.status])}</p>${bo ? `<div class="notice">${e(balance.label)}${o.total != null ? ` · Total ${money(balance.total)} · Dibayar ${money(balance.paid)} · Sisa ${money(balance.remaining)}` : ""}</div>` : ""}${recordTable(
       ["Produk", "Batch asal", ...(bo ? ["Harga khusus"] : [])],
       o.rates.map((r) => {
         const lot = (

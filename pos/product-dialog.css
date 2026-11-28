@@ -362,7 +362,7 @@
 .product-entry-modal .modal-actions button {
   min-height: 44px;
   padding: 10px 24px;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--product-input);
   color: var(--product-text);
   border: 0;

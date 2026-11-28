@@ -26,6 +26,16 @@ export function recordTable(heads, rows) {
     true,
   );
 }
+// A single detail action covers the row on both touch and keyboard.
+export function workflowList(rows) {
+  if (!rows.length) return '<p class="empty">Belum ada data.</p>';
+  return `<div class="workflow-list"><table class="record-table"><thead class="sr-only"><tr><th>Dokumen</th><th>Status dan tindakan</th></tr></thead><tbody>${rows
+    .map(
+      ({ title, detail, progress, badge, action }) =>
+        `<tr data-progress="${e(progress)}"><td><strong>${e(title)}</strong><small>${e(detail)}</small></td><td>${badge}${action}</td></tr>`,
+    )
+    .join("")}</tbody></table></div>`;
+}
 export const name = (s, key, v) => s[key]?.find((x) => x.id === v)?.name || "—";
 export const options = (xs, value) =>
   xs
