@@ -39,8 +39,16 @@ async function assertSelectedControl(button) {
     return {
       actual: [normalize(style.color), normalize(style.backgroundColor)],
       expected: [
-        normalize(style.getPropertyValue("--action-ink")),
-        normalize(style.getPropertyValue("--action-bg")),
+        normalize(
+          style.getPropertyValue(
+            el.closest(".segmented-control") ? "--action-bg" : "--action-ink",
+          ),
+        ),
+        normalize(
+          style.getPropertyValue(
+            el.closest(".segmented-control") ? "--surface" : "--action-bg",
+          ),
+        ),
       ],
       gradient: style.backgroundImage.includes("linear-gradient"),
     };
@@ -798,6 +806,7 @@ try {
   await page.locator("#report-to").fill("2026-11-28");
   await page.locator("#report-delivery-query").fill("000005");
   await page.locator("#report-delivery-status").selectOption("received");
+  await page.locator("#report-filter-apply").click();
   assert.match(
     await page.locator("#report-result tbody").innerText(),
     /SJ-CBG-202611-000005/,
@@ -820,6 +829,7 @@ try {
   );
   await page.locator("#report-filter-toggle").click();
   await page.locator("#report-delivery-query").fill("SJ tidak ada");
+  await page.locator("#report-filter-apply").click();
   assert.doesNotMatch(await page.locator("#report-result tbody").innerText(), /SJ-CBG/);
   await nav("home");
   await page.locator(".home-task-guide > summary").click();
@@ -835,7 +845,7 @@ try {
   await page.setViewportSize({ width: 320, height: 844 });
   const dock = page.locator(".system-dock");
   const configure = dock.getByRole("button", { name: "Atur dock" });
-  assert.equal(await configure.innerText(), "");
+  assert.equal(await configure.innerText(), "Atur");
   const editor = page.getByRole("dialog", { name: "Atur dock" });
   const applyDock = editor.getByRole("button", { name: "Simpan", exact: true });
   const switchSpace = async (space) => {
@@ -1098,6 +1108,14 @@ try {
                   parseFloat(getComputedStyle(toolbar.parentElement).paddingLeft) -
                   parseFloat(getComputedStyle(toolbar.parentElement).paddingRight)),
             ) < 2,
+          floatingDock: (() => {
+            const rect = document.querySelector(".dock-inner").getBoundingClientRect();
+            return (
+              rect.left >= 10 &&
+              rect.right <= innerWidth - 10 &&
+              rect.bottom <= innerHeight - 8
+            );
+          })(),
           dockAtBottom:
             Math.abs(
               document.querySelector("#pos-main > .system-dock").getBoundingClientRect()
@@ -1110,7 +1128,7 @@ try {
       });
       assert(geometry.fits, `${view} overflows at ${width}px`);
       assert(
-        geometry.dockAtBottom && geometry.dockClearance,
+        geometry.dockAtBottom && geometry.floatingDock && geometry.dockClearance,
         "Dock fits below content at " + width,
       );
       assert(geometry.actionHeights.every((h) => h >= 44));

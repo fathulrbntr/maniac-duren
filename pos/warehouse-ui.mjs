@@ -5,7 +5,7 @@ import {
   branchNoteList,
   openBranchEstimate,
 } from "./branch-notes-ui.mjs";
-import { recordTable, table } from "./supply-session-ui.mjs";
+import { recordTable, table, workflowList } from "./supply-session-ui.mjs";
 import { openBranchDispatch } from "./branch-dispatch-ui.mjs";
 import { confirmAction } from "../shared/confirmation.mjs";
 import { dashboardPage } from "./dashboard-ui.mjs";
@@ -27,7 +27,7 @@ import {
 import {
   receivingPage,
   openReceivingSession,
-  supplierNoteSummaryPanel,
+  officeNoteOverview,
   bindNoteSummary,
 } from "./receiving-session-ui.mjs";
 import { outboundPage, bindOutboundPage, openOutboundForm } from "./outbound-ui.mjs";
@@ -400,29 +400,17 @@ export function supplyHome(s, store, space) {
   }${operational ? "" : `<section class="panel"><h3>Kiriman yang belum diterima</h3>${transferTable(active.slice(0, 8), !workflowReady(s) || space === "backoffice")}</section>`}</section>`;
 }
 function transferTable(rows, finance = true, showOrigin = false, incoming = false) {
-  return recordTable(
-    [
-      "Nomor dokumen",
-      ...(showOrigin ? ["Asal"] : []),
-      "Tujuan / kiriman",
-      "Status",
-      ...(finance ? ["Tagihan"] : []),
-      "Aksi",
-    ],
+  return workflowList(
     rows.map((t) => {
       const progress = transferStage(t, incoming);
       return {
         progress,
-        cells: [
-          `<b>${e(t.deliveryNo)}</b><small>${e(t.invoiceNo || "")}</small>`,
-          ...(showOrigin ? [e(t.origin?.name || "—")] : []),
-          `${e(t.destination.name)}<small>${t.items.length} buah · ${t.lines.length} baris batch/produk</small>`,
-          `${transferBadge(t, incoming, progress)}<small>${t.invoiceNo === null ? "Mutasi antarcabang" : `${t.items.filter((i) => i.scannedAt).length}/${t.items.length} barcode diperiksa`}</small>`,
-          ...(finance
-            ? [`${money(t.total)}<small>Sisa ${money(t.total - t.paid)}</small>`]
-            : []),
-          progressButton(progress, "transfer", t.id, `surat jalan ${t.deliveryNo}`),
-        ],
+        title: t.deliveryNo,
+        detail:
+          [showOrigin && t.origin?.name, t.destination.name].filter(Boolean).join(" → ") +
+          (finance ? " · Sisa " + money(t.total - t.paid) : ""),
+        badge: transferBadge(t, incoming, progress),
+        action: progressButton(progress, "transfer", t.id, `surat jalan ${t.deliveryNo}`),
       };
     }),
   );
@@ -445,7 +433,7 @@ export function transfersPage(s, store, incoming = false, space) {
     (s.transfers || []).some((t) => t.targetId === store && t.status === "received")
       ? storeStockActions(s.access)
       : "";
-  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">${branch ? "MUTASI ANTARCABANG" : incoming ? "PENERIMAAN TOKO" : "DISTRIBUSI GUDANG"}</span><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2><p>${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${canSend ? `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>` : ""}</div></div>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<div class="supply-filters"><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">${branch ? "MUTASI ANTARCABANG" : incoming ? "PENERIMAAN TOKO" : "DISTRIBUSI GUDANG"}</span><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2><p>${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${canSend ? `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>` : ""}</div></div>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<form class="supply-filters panel" data-transfer-controls><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     transferStatus,
   )
     .map(
@@ -454,7 +442,7 @@ export function transfersPage(s, store, incoming = false, space) {
     )
     .join(
       "",
-    )}</select></div><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
+    )}</select><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></form><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
 }
 export function pricingPage(s, store) {
   if (workflowReady(s) || s.branchPricingVersion >= 123)
@@ -476,20 +464,28 @@ export function supplierNotesPage(s, store, space) {
       (p) =>
         p.storeId === (location(s, store)?.locationType === "warehouse" ? store : wh),
     );
-  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${s.access?.backoffice ? `<button type="button" data-legacy-labels>Registrasi barcode stok lama</button><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button>` : ""}</div></div>${backOffice(s, space) && !s.stockDemo ? supplierNoteSummaryPanel(plans) : ""}<section class="panel">${table(
-    [
-      "Nota / supplier",
-      "Tanggal",
-      "Pembayaran nota",
-      "Pembayaran ongkir",
-      "Penerimaan",
-      "Aksi",
-    ],
-    plans.map((p) => {
-      const progress = receiptProgress(p);
-      return `<tr data-progress="${progress}"><td><b>${e(p.invoiceNo)}</b><small>${e(name(s, "suppliers", p.supplierId))}</small></td><td>${e(p.date)}</td><td>${notePaymentCell(p, "invoice")}</td><td>${notePaymentCell(p, "shipping")}</td><td>${progressBadge(progress)}</td><td>${progressButton(progress, "note-open", p.id, `nota ${p.invoiceNo}`)}${!p.receivedId ? `<button type="button" data-note-receive="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"}>Scan penerimaan</button>` : ""}</td></tr>`;
-    }),
-  )}</section></section>`;
+  const receiveAction = (p) =>
+    !p.receivedId
+      ? `<button type="button" data-note-receive="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"}>Scan penerimaan</button>`
+      : "";
+  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${s.access?.backoffice ? `<button type="button" data-legacy-labels>Registrasi barcode stok lama</button><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button>` : ""}</div></div>${
+    backOffice(s, space) && !s.stockDemo
+      ? officeNoteOverview(s, plans, store, space, receiveAction)
+      : `<section class="panel">${table(
+          [
+            "Nota / supplier",
+            "Tanggal",
+            "Pembayaran nota",
+            "Pembayaran ongkir",
+            "Penerimaan",
+            "Aksi",
+          ],
+          plans.map((p) => {
+            const progress = receiptProgress(p);
+            return `<tr data-progress="${progress}"><td><b>${e(p.invoiceNo)}</b><small>${e(name(s, "suppliers", p.supplierId))}</small></td><td>${e(p.date)}</td><td>${notePaymentCell(p, "invoice")}</td><td>${notePaymentCell(p, "shipping")}</td><td>${progressBadge(progress)}</td><td>${progressButton(progress, "note-open", p.id, `nota ${p.invoiceNo}`)}${receiveAction(p)}</td></tr>`;
+          }),
+        )}</section>`
+  }</section>`;
 }
 function savingForm(d, callback) {
   let saving = false;
@@ -1066,7 +1062,7 @@ export function cuttingPage(s, store) {
   )}</section></section>`;
 }
 export function bindSupply(s, store, view, ctx) {
-  if (view === "supplierNotes") bindNoteSummary();
+  if (view === "supplierNotes") bindNoteSummary(ctx);
   if (view === "costPrices") return bindCostPrices(s, store, ctx);
   if (view === "pricing" && s.branchPricingVersion >= 123) return bindBranchPricing(ctx);
   ctx = {
@@ -1112,12 +1108,14 @@ export function bindSupply(s, store, view, ctx) {
     );
   const list = document.querySelector("[data-transfer-list]");
   if (list) {
+    const controls = document.querySelector("[data-transfer-controls]");
+    const statusInput = controls.querySelector("[data-transfer-filter]");
+    let status = statusInput.value;
     const draw = () => {
       const q = document
-          .querySelector("[data-transfer-search]")
-          .value.trim()
-          .toLowerCase(),
-        status = document.querySelector("[data-transfer-filter]").value;
+        .querySelector("[data-transfer-search]")
+        .value.trim()
+        .toLowerCase();
       list.innerHTML = transferTable(
         rows().filter(
           (t) =>
@@ -1135,7 +1133,16 @@ export function bindSupply(s, store, view, ctx) {
       );
     };
     document.querySelector("[data-transfer-search]").oninput = draw;
-    document.querySelector("[data-transfer-filter]").onchange = draw;
+    controls.onsubmit = (event) => {
+      event.preventDefault();
+      status = statusInput.value;
+      draw();
+    };
+    controls.querySelector("[data-transfer-reset]").onclick = () => {
+      controls.querySelector("[data-transfer-search]").value = "";
+      statusInput.value = status = "";
+      draw();
+    };
     draw();
   }
   document.querySelector(".supply-workspace")?.addEventListener("click", (ev) => {

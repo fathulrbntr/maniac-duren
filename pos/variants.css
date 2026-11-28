@@ -68,7 +68,7 @@
 .variant-bulk button,
 .variant-group-actions button {
   padding: 9px 13px;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
 }
 .variant-editor [data-variant-status] {
   font-size: var(--text-sm);

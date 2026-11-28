@@ -109,6 +109,7 @@ try {
   await page.locator("#report-from").dispatchEvent("change");
   await page.locator("#report-to").fill("2026-10-31");
   await page.locator("#report-to").dispatchEvent("change");
+  await page.locator("#report-filter-apply").click();
   for (const t of [
     "summary",
     "products",

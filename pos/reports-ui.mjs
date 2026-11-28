@@ -82,10 +82,10 @@ export function reportsPage(s, workspace) {
   const nav = groups
     .map(
       ([group, keys]) =>
-        `<div class="report-tab-group"><strong>${group}</strong><div class="toolbar">${keys
+        `<div class="report-tab-group"><strong>${group}</strong><div class="segmented-control toolbar" role="group" aria-label="${group}">${keys
           .map(
             (k) =>
-              `<button type="button" data-report-tab="${k}" aria-pressed="${k === tab}" class="${k === tab ? "primary" : ""}">${tabs[k]}</button>`,
+              `<button type="button" data-report-tab="${k}" aria-pressed="${k === tab}">${tabs[k]}</button>`,
           )
           .join("")}</div></div>`,
     )
@@ -111,7 +111,7 @@ export function reportsPage(s, workspace) {
     grouped && workspace === "backoffice" && s.access?.backoffice
       ? '<button type="button" data-view="documents">Arsip dokumen</button>'
       : "";
-  return `<div class="intro report-heading"><div><h2>Laporan</h2><p class="muted">${tab === "summary" ? "Ekspor ringkasan mencakup seluruh bagian laporan standar sesuai akses." : "Ekspor mengikuti jenis laporan dan filter yang dipilih."}</p></div><div class="toolbar report-actions"><button type="button" id="report-refresh">Perbarui</button><button type="button" id="report-excel">Excel</button><button type="button" id="report-pdf">Cetak / PDF</button></div></div><label class="field report-mobile-picker"><span>Jenis laporan</span><select id="report-picker">${picker}</select></label><nav class="report-tabs" aria-label="Jenis laporan">${nav}</nav><section class="panel" id="report-filters" data-expanded="false" ${tab === "batches" ? "hidden" : ""}><button type="button" class="report-filter-toggle" id="report-filter-toggle" aria-expanded="false" aria-controls="report-controls"><span>Filter laporan</span><small id="report-filter-caption"></small></button><div id="report-controls"><div class="report-filter-grid">${field("Periode", `<select id="report-period"><option value="day">Hari ini</option><option value="week">Minggu ini (Senin–Minggu)</option><option value="month">Bulan ini</option><option value="custom">Pilih tanggal</option></select>`)}${field("Dari", '<input id="report-from" type="date" required>')}${field("Sampai", '<input id="report-to" type="date" required>')}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}</div>${deliveryFields}</div><p id="report-error" class="error" role="alert"></p></section><div id="report-result" data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>${archive ? `<div class="report-archive">${archive}</div>` : ""}`;
+  return `<div class="intro report-heading"><div><h2>Laporan</h2><p class="muted">${tab === "summary" ? "Ekspor ringkasan mencakup seluruh bagian laporan standar sesuai akses." : "Ekspor mengikuti jenis laporan dan filter yang dipilih."}</p></div><div class="toolbar report-actions"><button type="button" id="report-refresh">Perbarui</button><button type="button" id="report-excel">Excel</button><button type="button" id="report-pdf">Cetak / PDF</button></div></div><label class="field report-mobile-picker"><span>Jenis laporan</span><select id="report-picker">${picker}</select></label><nav class="report-tabs" aria-label="Jenis laporan">${nav}</nav><section class="panel" id="report-filters" data-expanded="false" ${tab === "batches" ? "hidden" : ""}><button type="button" class="report-filter-toggle" id="report-filter-toggle" aria-expanded="false" aria-controls="report-controls"><span>Filter laporan</span><small id="report-filter-caption"></small></button><div id="report-controls"><div class="report-filter-grid">${field("Periode", `<select id="report-period"><option value="day">Hari ini</option><option value="week">Minggu ini (Senin–Minggu)</option><option value="month">Bulan ini</option><option value="custom">Pilih tanggal</option></select>`)}${field("Dari", '<input id="report-from" type="date" required>')}${field("Sampai", '<input id="report-to" type="date" required>')}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}</div>${deliveryFields}<div class="toolbar report-filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div></div><p id="report-error" class="error" role="alert"></p></section><div id="report-result" data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>${archive ? `<div class="report-archive">${archive}</div>` : ""}`;
 }
 const table = (headers, rows) =>
   `<div class="table-wrap"><table><thead><tr>${headers.map((x) => `<th>${e(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${headers.length}" class="empty">Belum ada data pada periode ini.</td></tr>`}</tbody></table></div>`;
@@ -177,14 +177,13 @@ export function bindReports(s, store, ctx) {
     $("#report-filters").dataset.expanded = String(expanded);
     toggle.setAttribute("aria-expanded", String(expanded));
   };
-  const valid = () => {
-    const f = filter(),
-      ok =
-        tab === "batches"
-          ? !$("#batch-from")?.value ||
-            !$("#batch-to")?.value ||
-            $("#batch-from").value <= $("#batch-to").value
-          : f.from && f.to && f.from <= f.to;
+  const valid = (f = filters) => {
+    const ok =
+      tab === "batches"
+        ? !$("#batch-from")?.value ||
+          !$("#batch-to")?.value ||
+          $("#batch-from").value <= $("#batch-to").value
+        : f.from && f.to && f.from <= f.to;
     const dateLabel =
       { day: "Hari ini", week: "Minggu ini", month: "Bulan ini" }[f.period] ||
       [f.from, f.to !== f.from && f.to].filter(Boolean).join(" – ");
@@ -305,7 +304,6 @@ export function bindReports(s, store, ctx) {
       result.innerHTML = "";
       return;
     }
-    filters = filter();
     if (tab === "cashflow") {
       void drawFlow(filters, requestNumber);
       return;
@@ -570,7 +568,6 @@ export function bindReports(s, store, ctx) {
   };
   const changeTab = (target) => {
     if (!allowed(s, target, ctx.workspace)) return;
-    filters = filter();
     selectReportTab(target);
     ctx.render();
   };
@@ -584,23 +581,35 @@ export function bindReports(s, store, ctx) {
       $("#report-from").value = f.from;
       $("#report-to").value = f.to;
     }
+  };
+  for (const k of ["from", "to"])
+    $("#report-" + k).onchange = () => {
+      $("#report-period").value = "custom";
+    };
+  const apply = () => {
+    const next = filter();
+    if (!next.from || !next.to || next.from > next.to) {
+      $("#report-error").textContent =
+        "Isi periode yang valid: tanggal awal tidak boleh melewati akhir.";
+      return;
+    }
+    filters = next;
     page = 0;
     draw();
   };
-  for (const k of ["from", "to", "store"])
-    $("#report-" + k).onchange = () => {
-      if (k !== "store") $("#report-period").value = "custom";
-      page = 0;
-      draw();
-    };
-  if (tab === "deliveries") {
-    const update = () => {
-      page = 0;
-      draw();
-    };
-    $("#report-delivery-query").oninput = update;
-    $("#report-delivery-status").onchange = update;
-  }
+  $("#report-filter-apply").onclick = apply;
+  $("#report-filter-reset").onclick = () => {
+    const dates = periodRange("month", today());
+    $("#report-period").value = "month";
+    $("#report-from").value = dates.from;
+    $("#report-to").value = dates.to;
+    $("#report-store").value = fixedLocation ? store : "";
+    if (tab === "deliveries") {
+      $("#report-delivery-query").value = "";
+      $("#report-delivery-status").value = "";
+    }
+    apply();
+  };
   $("#report-refresh").onclick = async () => {
     try {
       if (tab === "batches") await refreshBatch();

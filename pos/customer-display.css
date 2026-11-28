@@ -445,7 +445,7 @@ footer {
   width: 100%;
   min-height: 64px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   padding: 13px;
   color: var(--ink);
   background: var(--glass-field);

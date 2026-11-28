@@ -178,7 +178,7 @@ h4 {
 }
 .dash-store select,
 .dash-period select {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   font-size: var(--text-control);
   font-weight: var(--weight-normal);
   color-scheme: inherit;
@@ -296,6 +296,13 @@ textarea {
   font-size: var(--text-control);
   font-weight: var(--weight-normal);
 }
+input:where(
+  :not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"])
+),
+select {
+  border-radius: var(--radius-pill);
+  padding-inline-start: 1em;
+}
 textarea {
   line-height: 1.5;
 }
@@ -314,7 +321,7 @@ textarea {
 }
 .inventory-workspace .inv-search {
   background: var(--glass-control);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 .inv-search input,
 .inv-price input {
@@ -331,7 +338,7 @@ textarea {
   letter-spacing: 0;
 }
 .inventory-workspace .inv-status-filters button {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 .inventory-workspace .inv-status-filters button.selected {
   color: var(--action-ink);
@@ -358,6 +365,8 @@ td {
   border-radius: var(--radius-control);
 }
 .modal {
+  margin: auto;
+  inset: 0;
   max-height: calc(100dvh - 32px);
   overflow: auto;
   overflow-wrap: anywhere;
@@ -396,7 +405,7 @@ td {
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -488,7 +497,7 @@ td {
 }
 .auth-workspace input {
   background: var(--glass-field);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 .auth-workspace .primary {
   font-size: var(--text-body);
@@ -535,7 +544,7 @@ button svg:not(.dash-chart svg),
   flex-shrink: 0;
 }
 svg[stroke="currentColor"] {
-  stroke-width: 1.8;
+  stroke-width: var(--icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -625,7 +634,7 @@ input[type="radio"] {
   min-height: var(--control-height);
   min-width: var(--control-height);
   height: var(--control-height);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 .shell .workspace-tools {
   gap: 10px;
@@ -939,7 +948,7 @@ tbody tr:hover {
 .tabs-mini button {
   min-height: 44px;
   font-size: 13px;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
 }
 @media (max-width: 700px) {
   .shell .topbar {
@@ -1099,7 +1108,7 @@ tbody tr:hover {
   gap: 3px;
   background: var(--glass-track) var(--glass-glint);
   border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-pill);
 }
 .segmented-control > button,
 .segmented-control > label > span {
@@ -1110,7 +1119,7 @@ tbody tr:hover {
   padding: 6px 12px;
   margin: 0;
   border: 1px solid transparent;
-  border-radius: calc(var(--radius-card) - 4px);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--muted);
   font-size: var(--text-sm);
@@ -1121,9 +1130,9 @@ tbody tr:hover {
 }
 .segmented-control > button[aria-pressed="true"],
 .segmented-control > label > input:checked + span {
-  background: var(--glass-selected);
-  color: var(--action-ink);
-  border-color: var(--action-bg);
+  background: var(--glass-lens);
+  color: var(--action-bg);
+  border-color: var(--glass-rim);
   box-shadow: var(--glass-shadow);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -1170,7 +1179,7 @@ button:not(.primary):not(.danger):not(:disabled):hover {
 .inv-filters select,
 .product-entry-modal input,
 .product-entry-modal select {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 .tabs-mini button,
 .doc-tabs button,

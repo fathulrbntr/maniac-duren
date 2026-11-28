@@ -26,7 +26,7 @@ const captions = {
 };
 const temporary = new Map();
 const svg = (path) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="var(--icon-stroke, 1.45)" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
 const scanner = svg(
   "M7 3H3v4 M17 3h4v4 M3 17v4h4 M21 17v4h-4 M7 8v8 M10 8v8 M14 8v8 M17 8v8",
 );
@@ -96,7 +96,7 @@ export function systemDock(view, access, options = {}) {
   return `<nav class="system-dock" aria-label="Pintasan halaman"><div class="dock-inner">
     <div class="dock-pages" data-dock-left>${pageButtons(view, selected.slice(0, split), pages)}</div>
     <button type="button" class="dock-lookup" data-item-lookup aria-label="Pindai barang" aria-haspopup="dialog"><span class="dock-lens">${scanner}</span><span class="dock-caption">Pindai</span></button>
-    <div class="dock-right"><div class="dock-pages" data-dock-right>${pageButtons(view, selected.slice(split), pages)}</div><button type="button" class="dock-settings" data-dock-settings aria-haspopup="dialog" aria-label="Atur dock" title="Atur dock">${settingsIcon}</button></div>
+    <div class="dock-right"><div class="dock-pages" data-dock-right>${pageButtons(view, selected.slice(split), pages)}</div><button type="button" class="dock-settings" data-dock-settings aria-haspopup="dialog" aria-label="Atur dock" title="Atur dock"><span class="dock-symbol">${settingsIcon}</span><span class="dock-caption">Atur</span></button></div>
   </div></nav>`;
 }
 

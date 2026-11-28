@@ -64,7 +64,7 @@
 .pos-category-remove-tools button {
   font-size: var(--text-xs);
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
 }
 .pos-category-remove-tools button {
@@ -146,7 +146,7 @@
 .order-category-actions button {
   font-size: var(--text-xs);
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
 }
 .order-category small {
   margin-left: 4px;

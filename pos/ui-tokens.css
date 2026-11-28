@@ -41,11 +41,13 @@
   --radius-card: 20px;
   --radius-modal: var(--radius-card);
   --radius-pill: 999px;
+  --icon-stroke: 1.45;
+  --glass-lens: var(--surface) var(--glass-control);
   --control-height: 44px;
   --action-min-width: 6rem;
   --dialog-control-height: 44px;
   --sidebar-width: 252px;
-  --sidebar-rail-width: 96px;
+  --sidebar-rail-width: 76px;
   --bg: #edf4f1;
   --surface: #fbfdfc;
   --surface-soft: #ffffff;

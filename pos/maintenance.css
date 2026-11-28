@@ -45,7 +45,7 @@ input {
   color: var(--ink);
   background: var(--glass-field);
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 button,
 .button {

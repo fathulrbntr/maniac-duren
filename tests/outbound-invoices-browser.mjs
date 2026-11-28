@@ -70,19 +70,21 @@ try {
   };
   await nav();
   const count = (group) =>
-    page.locator(`[data-invoice-table="${group}"] [data-outbound-row]`).count();
+    page.locator(`[data-invoice-table="${group}"] [data-outbound-open]`).count();
   assert.equal(await count("issued"), 7);
   assert.equal(await count("drafts"), 2);
   assert.equal(await count("cancelled"), 2);
   await page.locator("[data-invoice-from]").fill("2026-11-16");
   await page.locator("[data-invoice-to]").fill("2026-11-16");
   await page.locator("[data-invoice-to]").press("Tab");
+  await page.locator("[data-invoice-apply]").click();
   assert.equal(await count("issued"), 4);
   assert.equal(
     await page.locator('[data-invoice-total="total"]').innerText(),
     money(1200000),
   );
   await page.locator("[data-invoice-payment]").selectOption("unpaid");
+  await page.locator("[data-invoice-apply]").click();
   assert.equal(await count("issued"), 3);
   assert.equal(
     await page.locator('[data-invoice-total="paid"]').innerText(),
@@ -101,7 +103,7 @@ try {
   await page.locator("[data-supply-refresh]").click();
   await page.waitForFunction(
     () =>
-      document.querySelectorAll('[data-invoice-table="issued"] [data-outbound-row]')
+      document.querySelectorAll('[data-invoice-table="issued"] [data-outbound-open]')
         .length === 2,
   );
   assert.equal(
@@ -110,6 +112,7 @@ try {
   );
   await page.locator("[data-invoice-from]").fill("2026-11-18");
   await page.locator("[data-invoice-from]").press("Tab");
+  await page.locator("[data-invoice-apply]").click();
   assert.match(await page.locator("[data-invoice-error]").innerText(), /Tanggal awal/);
   assert.equal(await count("issued"), 0);
   await page.locator("[data-invoice-reset]").click();

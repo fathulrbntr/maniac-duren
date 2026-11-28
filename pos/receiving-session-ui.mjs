@@ -1,7 +1,11 @@
 import { confirmAction } from "../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "./barcode-scanner.mjs";
-import { escape as e, id, num, money } from "./core.mjs";
-import { noteBalance, supplierNoteSummary } from "./supplier-notes.mjs";
+import { escape as e, id, num, money, today } from "./core.mjs";
+import {
+  invoiceGroup,
+  supplierInvoiceBalance,
+  supplierNoteSummary,
+} from "./supplier-notes.mjs";
 import { pageIcon } from "./navigation.mjs";
 import {
   backOffice,
@@ -12,7 +16,9 @@ import {
 } from "./warehouse-workflow.mjs";
 import {
   field,
+  options,
   recordTable,
+  workflowList,
   table,
   name,
   submitSession,
@@ -111,15 +117,79 @@ function cancelledNotes(s) {
     ),
   )}</details>`;
 }
-let selectedBalance = "payable";
-export function bindNoteSummary() {
+const paymentOptions = [
+  { id: "all", name: "Semua" },
+  { id: "payable", name: "Tagihan" },
+  { id: "settled", name: "Lunas" },
+];
+const defaultFilters = { payment: "all", period: "", branch: "" };
+let filterScope, noteFilters;
+function filtersFor(s, store, space) {
+  const scope = JSON.stringify([s.me?.userId || s.me?.id, space, store]);
+  if (scope !== filterScope) {
+    filterScope = scope;
+    noteFilters = { ...defaultFilters };
+  }
+  return noteFilters;
+}
+function noteFilterPanel(s, filters) {
+  const count = Object.keys(defaultFilters).filter(
+    (k) => filters[k] !== defaultFilters[k],
+  ).length;
+  const periods = [
+    { id: "", name: "Semua tanggal" },
+    { id: "today", name: "Hari ini" },
+    { id: "yesterday", name: "Kemarin" },
+  ];
+  const locations = s.locations || s.stores || [];
+  return `<details class="note-filter"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel" data-note-filter>
+    <div class="form-grid">${field("Pembayaran", `<select name="payment">${options(paymentOptions, filters.payment)}</select>`)}
+    ${field("Periode", `<select name="period">${options(periods, filters.period)}</select>`)}
+    ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}</div>
+    <div class="toolbar"><button type="button" data-note-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
+}
+function scopedNotes(plans, filters) {
+  let date = "";
+  if (filters.period) {
+    const day = new Date(today() + "T00:00:00Z");
+    if (filters.period === "yesterday") day.setUTCDate(day.getUTCDate() - 1);
+    date = day.toISOString().slice(0, 10);
+  }
+  return plans.filter(
+    (p) =>
+      !p.cancelled &&
+      (!filters.branch || p.storeId === filters.branch) &&
+      (!date || p.date === date),
+  );
+}
+export function bindNoteSummary(ctx) {
+  const form = document.querySelector("[data-note-filter]");
+  if (!form) return;
+  const redraw = (values, focus) => {
+    Object.assign(noteFilters, values);
+    ctx.render();
+    document.querySelector(focus)?.focus({ preventScroll: true });
+  };
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    redraw(Object.fromEntries(new FormData(form)), ".note-filter summary");
+  };
+  form.querySelector("[data-note-reset]").onclick = () =>
+    redraw(defaultFilters, ".note-filter summary");
+  const panel = form.closest(".note-filter");
+  panel.ontoggle = () => {
+    if (!panel.open)
+      for (const k of Object.keys(defaultFilters))
+        form.elements[k].value = noteFilters[k];
+  };
   document.querySelectorAll('input[name="note-summary-balance"]').forEach((input) => {
     input.onchange = () => {
-      if (input.checked) selectedBalance = input.value;
+      if (input.checked)
+        redraw({ payment: input.value }, 'input[name="note-summary-balance"]:checked');
     };
   });
 }
-export function supplierNoteSummaryPanel(plans) {
+function supplierNoteSummaryPanel(plans, selectedBalance = "all") {
   const { total, inTransit, payable, settled, unclassified } = supplierNoteSummary(plans);
   const amount = (metric) =>
     metric.amount == null ? "Nilai belum tersedia" : money(metric.amount);
@@ -128,9 +198,10 @@ export function supplierNoteSummaryPanel(plans) {
     `<label><input class="sr-only" type="radio" name="note-summary-balance" value="${key}" ${key === selectedBalance ? "checked" : ""}><span>${label}</span></label>`;
   return `<section class="note-summary" aria-label="Ringkasan nota">
     <div class="note-segments segmented-control" role="radiogroup" aria-label="Pilih nominal pembayaran barang">
-      ${option("payable", "Tagihan")}${option("settled", "Lunas")}
+      ${option("all", "Semua")}${option("payable", "Tagihan")}${option("settled", "Lunas")}
     </div>
     <div class="note-balances" aria-live="polite">
+      <div data-balance="all"><strong>${amount(total)}</strong><small>${count(total)}</small></div>
       <div data-balance="payable"><strong>${amount(payable)}</strong><small>${count(payable)} dengan sisa tagihan</small></div>
       <div data-balance="settled"><strong>${amount(settled)}</strong><small>${count(settled)} lunas</small></div>
     </div>
@@ -142,47 +213,61 @@ export function supplierNoteSummaryPanel(plans) {
     ${unclassified ? `<p class="notice">Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(unclassified)} nota lainnya.</p>` : ""}
   </section>`;
 }
-function officeNoteList(s, plans) {
+function officeNoteList(s, plans, extraAction) {
   const rows = plans.map((p) => {
-    const invoice = noteBalance(p, "invoice");
-    const freight = noteBalance(p, "shipping");
+    const invoice = supplierInvoiceBalance(p);
     const supplier = name(s, "suppliers", p.supplierId);
-    const branch = name(s, "locations", p.storeId);
+    const branch = name(s, s.locations ? "locations" : "stores", p.storeId);
+    const description = `Lokasi penerima ${branch} · ${p.date || "—"}`;
     return `<tr>
-      <td class="note-who"><button class="note-row-open" type="button" data-note-open="${e(p.id)}" aria-label="Buka nota ${e(p.invoiceNo)} dari ${e(supplier)}"><strong>${e(supplier)}</strong><small>${e(p.invoiceNo)}</small></button></td>
-      <td class="note-where">${e(branch)}<small>${e(p.date)}</small></td>
-      <td class="note-invoice"><b>${money(invoice.total)}</b><small>${progressBadge(paymentStage(invoice.status), invoice.label)}</small></td>
-      <td class="note-freight">${money(freight.total)}<small>${progressBadge(paymentStage(freight.status), freight.label)}</small></td>
-      <td class="note-arrival">${receiptBadge(p)}<small>${receivedSummary(p)}</small></td>
+      <td class="note-who"><button class="note-row-open" type="button" data-note-open="${e(p.id)}" aria-haspopup="dialog" title="${e(p.invoiceNo)} · ${e(description)}" aria-label="Buka nota ${e(p.invoiceNo)} dari ${e(supplier)}. ${e(description)}"><strong>${e(supplier)}</strong><small>${e(p.invoiceNo)}</small></button>${extraAction?.(p) || ""}</td>
+
+      <td class="note-invoice"><b>${invoice ? money(invoice.total) : "—"}</b><small>${progressBadge(paymentStage(invoice?.status || "unknown"), invoice?.label || "Nilai belum tersedia")}</small></td>
+
     </tr>`;
   });
-  return `<section class="panel note-list-panel"><h3>Daftar nota</h3>${table(["Supplier / nota", "Lokasi penerima / tanggal", "Pembayaran nota", "Pembayaran ongkir", "Penerimaan"], rows)}</section>`;
+  return `<section class="panel note-list-panel"><h3>Daftar nota</h3>${table(["Supplier / nota", "Pembayaran nota"], rows)}</section>`;
+}
+export function officeNoteOverview(s, source, store, space, extraAction) {
+  const filters = filtersFor(s, store, space);
+  const plans = scopedNotes(source, filters);
+  const visible =
+    filters.payment === "all"
+      ? plans
+      : plans.filter((p) => invoiceGroup(p) === filters.payment);
+  return (
+    noteFilterPanel(s, filters) +
+    supplierNoteSummaryPanel(plans, filters.payment) +
+    officeNoteList(s, visible, extraAction)
+  );
 }
 export function receivingPage(s, store, space) {
   if (backOffice(s, space)) {
-    const plans = s.receiptPlans || [];
     return `<section class="supply-workspace note-office">
       <header class="note-heading"><h2>${s.branchStockVersion >= 132 ? "Nota supplier" : "Nota barang masuk gudang"}</h2>
         <div class="note-actions"><button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>
           <details class="note-tools"><summary aria-label="Tindakan nota lainnya">•••</summary><div><button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button></div></details>
         </div></header>
-      ${supplierNoteSummaryPanel(plans)}${officeNoteList(s, plans)}${cancelledNotes(s)}
+      ${officeNoteOverview(s, s.receiptPlans || [], store, space)}${cancelledNotes(s)}
     </section>`;
   }
   const plans = (s.receiptPlans || []).filter((p) => p.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button></div></div><section class="panel">${recordTable(
-    ["Nota / supplier", "Tanggal", "Hasil penerimaan", "Penerimaan", "Aksi"],
+  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button></div></div><section class="panel">${workflowList(
     plans.map((p) => {
       const progress = receiptProgress(p);
       return {
         progress,
-        cells: [
-          `<b>${e(p.invoiceNo)}</b><small>${e(name(s, "suppliers", p.supplierId))}</small>`,
-          e(p.date),
-          receivedSummary(p),
-          receiptBadge(p),
-          progressButton(progress, "session-open", p.id, `penerimaan ${p.invoiceNo}`),
-        ],
+        title: p.invoiceNo,
+        detail: [name(s, "suppliers", p.supplierId), p.date, receivedSummary(p)]
+          .filter(Boolean)
+          .join(" · "),
+        badge: receiptBadge(p),
+        action: progressButton(
+          progress,
+          "session-open",
+          p.id,
+          `penerimaan ${p.invoiceNo}`,
+        ),
       };
     }),
   )}</section></section>`;
