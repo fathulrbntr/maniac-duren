@@ -1,5 +1,6 @@
 /* Compact charcoal dashboard. Shared tokens also provide the light palette. */
-.dashboard-shell {
+.dashboard-shell,
+.report-sales-chart {
   --dash-bg: var(--bg);
   --dash-card: var(--surface);
   --dash-panel: var(--surface);

@@ -30,7 +30,7 @@ import { checkOrder, needsKitchen } from "./order-stock.mjs";
 import { fruitSaleLine } from "./fruit-stock.mjs";
 import { fruitSaleDialog } from "./fruit-sale-dialog.mjs";
 import { orderMargins } from "./finance.mjs";
-import { transactions } from "./reports.mjs";
+import { cashierTransactions } from "./reports.mjs";
 import { escape as e, id, today, num, money } from "./core.mjs";
 export const opsPages = [
   "devices",
@@ -137,7 +137,7 @@ function cartLines(s) {
       .join("") || emptyCart
   );
 }
-export function opsPage(view, s, store) {
+export function opsPage(view, s, store, salesFrom) {
   if (view === "orders") s = pricesForBranch(s, store);
   if (view === "devices") return devicesPage(s);
   if (["employees", "attendance"].includes(view)) return employeesPage(view, s, store);
@@ -176,7 +176,7 @@ export function opsPage(view, s, store) {
           ? "Riwayat transaksi lunas di cabang aktif."
           : "Riwayat transaksi lunas yang Anda layani di cabang aktif.",
       ) +
-      `<section class="panel"><div class="form-grid">${field("Dari", input("reportFrom", "date", `id="sales-from" value="${today().slice(0, 8)}01"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div><div id="sales-result"></div></section>`;
+      `<section class="panel"><div class="form-grid">${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div><div id="sales-result"></div></section>`;
   if (view === "trace")
     html =
       header(
@@ -544,17 +544,9 @@ export function bindOps(view, s, store, ctx) {
     renderTrace();
   }
   if (view === "salesreport") {
-    const canReadAll = allowed(s, "reports");
-    const visibleCashier = (row) => canReadAll || (s.me?.id && row.cashierId === s.me.id);
-    const orders = (s.orders || []).filter((o) => o.store_id === store);
-    const orderIds = new Set(orders.map((o) => o.id));
-    const sales = transactions({
-      ...s,
-      orders: orders.filter(visibleCashier),
-      sales: (s.sales || []).filter(
-        (r) => r.storeId === store && !orderIds.has(r.id) && visibleCashier(r),
-      ),
-    }).sort((a, b) => b.date.localeCompare(a.date));
+    const sales = cashierTransactions(s, store).sort((a, b) =>
+      b.date.localeCompare(a.date),
+    );
     const draw = () => {
       const from = document.querySelector("#sales-from").value,
         to = document.querySelector("#sales-to").value;

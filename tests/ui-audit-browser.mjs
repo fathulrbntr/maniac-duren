@@ -461,16 +461,9 @@ try {
           await page.locator("[data-crm-tab=members]").click();
         }
         if (view === "home" && width === 390) {
-          const previous = await page
-            .locator("[data-dash-tab][aria-pressed=true]")
-            .getAttribute("data-dash-tab");
-          const stock = page.locator("[data-dash-tab=stock]");
-          await stock.click();
-          await assertSelectedControl(stock);
-          await assertSelectedControl(
-            page.locator(".dash-stock-categories [aria-pressed=true]"),
-          );
-          await page.locator(`[data-dash-tab="${previous}"]`).click();
+          assert.equal(await page.locator("[data-dash-tab]").count(), 0);
+          assert.equal(await page.locator(".home-page .dash-chart").count(), 0);
+          assert(await page.locator("[data-home-sales]").isVisible());
         }
         if (view === "orders" || view === "shifts")
           await assertAlignedActions(page.locator(".shift-banner-actions"), {
@@ -660,10 +653,12 @@ try {
     branchNotes: [
       {
         id: "note",
+        sourceId: origin.id,
+        targetId: destination.id,
         number: "NT-4",
         origin,
         destination,
-        status: "packing",
+        status: "ready",
         requested: [{ productId: item.id, name: item.name, qty: 100, unit: "pcs" }],
         lines: [],
       },
@@ -735,7 +730,7 @@ try {
   await nav("home");
   assert.match(await page.locator(".home-value").innerText(), /775\.000/);
   const shortcuts = page.locator(".home-body > .home-shortcuts:first-child");
-  const depositCard = page.locator(".home-work .home-deposits");
+  const depositCard = page.locator(".home-body");
   await shortcuts.waitFor();
   const queue = page.locator(".home-work-grid");
   await assertGlass(queue, "Perlu ditindaklanjuti");
@@ -746,6 +741,10 @@ try {
     rows.length > 1 && new Set(rows).size === 1,
     "Work items must align in one list",
   );
+  assert((await queue.locator("strong").allTextContents()).every((x) => Number(x) > 0));
+  await queue.locator('[data-branch-note="note"]').click();
+  await page.locator('dialog[open] [data-note-action="approve"]').waitFor();
+  await page.locator("dialog[open] .modal-head .close").click();
   await depositCard.getByRole("button", { name: "Riwayat setoran" }).click();
   const history = page.locator("dialog.cash-deposit-history[open]");
   await history.getByText("Belum ada setoran pada periode ini.").waitFor();
@@ -762,7 +761,7 @@ try {
   ]);
   assert.match(
     await hero.locator(".home-financials").innerText(),
-    /450\.000[\s\S]+11\.234\.867\.890[\s\S]+370\.000/,
+    /450\.000[\s\S]+11\.234\.867\.890/,
   );
   await hero.getByRole("button", { name: "Sembunyikan saldo" }).click();
   assert.equal(await hero.locator("[data-home-amount]:visible").count(), 0);
@@ -799,14 +798,30 @@ try {
       });
     }
   }
-  await page.getByRole("button", { name: "Lihat omzet" }).click();
+  assert.equal(await page.locator("[data-dash-tab]").count(), 0);
+  await page.locator("#dash-store").selectOption(origin.id);
+  const displayed = await page
+    .locator(".home-financials > div")
+    .last()
+    .locator("dd")
+    .innerText();
+  const amountCell = hero.locator(".home-financials dd").last();
+  await amountCell.scrollIntoViewIfNeeded();
+  const amountBox = await amountCell.boundingBox();
+  await page.mouse.click(
+    amountBox.x + amountBox.width / 2,
+    amountBox.y + amountBox.height / 2,
+  );
+  assert.equal(await page.locator("#report-picker").inputValue(), "summary");
   assert.equal(
-    await page.locator('[data-dash-tab="transactions"]').getAttribute("aria-pressed"),
+    await page.locator("#report-result .stat strong").first().innerText(),
+    displayed,
+  );
+  await page.locator(".dash-bar").first().click();
+  assert.equal(
+    await page.locator(".dash-bar").first().getAttribute("aria-pressed"),
     "true",
   );
-  await page.locator("#dash-store").selectOption(origin.id);
-  await page.locator('[data-open-report="products"]').click();
-  assert.equal(await page.locator("#report-picker").inputValue(), "products");
   assert.equal(await page.locator("#report-store").inputValue(), origin.id);
   assert.equal(await page.locator("#report-period").inputValue(), "day");
   await page.setViewportSize({ width: 360, height: 800 });
@@ -843,8 +858,8 @@ try {
   await page.locator("#report-filter-apply").click();
   assert.doesNotMatch(await page.locator("#report-result tbody").innerText(), /SJ-CBG/);
   await nav("home");
-  await page.locator(".home-task-guide > summary").click();
-  await page.locator('[data-open-report="batches"]').click();
+  await nav("reports");
+  await page.locator("#report-picker").selectOption("batches");
   assert.equal(await page.locator("#report-picker").inputValue(), "batches");
   await page.locator("#batch-from").fill("2026-11-29");
   await page.locator("#batch-to").fill("2026-11-28");
@@ -1002,7 +1017,10 @@ try {
   if (await page.locator('.shell[data-mobile-open="true"]').count())
     await page.locator("#pos-sidebar [data-sidebar-toggle]").click();
   await shortcuts.waitFor();
-  assert.match(await depositCard.innerText(), /Omzet hari ini/);
+  assert.match(
+    await page.locator(".home-hero .home-financials").innerText(),
+    /Omzet hari ini/,
+  );
   await depositCard.getByRole("button", { name: "Setor omzet", exact: true }).click();
   const depositDialog = page.locator("dialog.cash-deposit-dialog[open]");
   await depositDialog.waitFor();

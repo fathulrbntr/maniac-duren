@@ -547,7 +547,9 @@ assert.deepEqual(
   [0, 0, 1],
 );
 assert.deepEqual(
-  pendingWorkItems(handoff, "b", "backoffice").find(([view]) => view === "transfers"),
+  pendingWorkItems(handoff, "b", "backoffice")
+    .find(([view]) => view === "transfers")
+    .slice(0, 3),
   ["transfers", "Transfer menunggu persetujuan", 1],
 );
 const order = {

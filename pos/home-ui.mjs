@@ -7,8 +7,8 @@ import { accountProfile } from "./account-profile.mjs";
 import { companyName } from "./cash-flow.mjs";
 import { branchSupplierPayable } from "./supplier-notes.mjs";
 import { depositButtons } from "./cash-deposits-ui.mjs";
-import { dashboardTabs } from "./dashboard-data.mjs";
-import { dashboardStorePicker } from "./dashboard-ui.mjs";
+import { transactions, cashierTransactions } from "./reports.mjs";
+import { dashboardLocation, dashboardStorePicker } from "./dashboard-ui.mjs";
 import { pendingWorkItems } from "./warehouse-workflow.mjs";
 
 const preferred = {
@@ -73,22 +73,14 @@ function balanceText(amount) {
 function maskedAmount(amount, hidden) {
   return `<span data-home-amount ${hidden ? "hidden" : ""}>${e(balanceText(amount))}</span><span data-home-mask ${hidden ? "" : "hidden"}>••••</span>`;
 }
-function branchDeposits(s, cash, central, store, hidden) {
-  const buttons = depositButtons(s, central ? "" : store);
-  if (!central && !buttons) return "";
-  const rows = central
-    ? cash.branches
-        .map((branch) => {
-          const note = branch.pending < 0 ? "<small>Periksa selisih setoran</small>" : "";
-          return `<div><dt>${e(branch.name)}${note}</dt><dd>${maskedAmount(branch.pending, hidden)}</dd></div>`;
-        })
-        .join("")
-    : "";
-  return `<section class="home-panel home-deposits" aria-labelledby="home-deposits">
-    <h3 id="home-deposits">${central ? "Belum disetor per cabang" : "Setoran cabang"}</h3>
-    ${central ? (rows ? `<dl aria-label="Omzet belum disetor per cabang">${rows}</dl>` : "<p>Belum ada cabang.</p>") : `<dl><div><dt>Omzet hari ini</dt><dd>${maskedAmount(cash.branches[0]?.salesToday, hidden)}</dd></div></dl>`}
-    ${buttons}
-  </section>`;
+function taskCard([view, label, count, documents]) {
+  const body = `${pageIcon(view)}<strong>${num(count)}</strong><span>${e(label)}</span>${arrow}`;
+  if (!documents)
+    return `<button type="button" data-view="${e(view)}" data-home-task class="home-work-card" data-progress="pending">${body}</button>`;
+  const action = view === "supplierNotes" ? "note-open" : "branch-note";
+  if (documents.length === 1)
+    return `<button type="button" data-${action}="${e(documents[0].id)}" class="home-work-card" data-progress="pending">${body}</button>`;
+  return `<details class="home-work-documents"><summary class="home-work-card" data-progress="pending">${body}</summary><ul>${documents.map((doc) => `<li><button type="button" data-${action}="${e(doc.id)}">${e(doc.invoiceNo || doc.number)}<small>${e(doc.origin?.name || doc.date || "")}${doc.destination ? " → " + e(doc.destination.name) : ""}</small></button></li>`).join("")}</ul></details>`;
 }
 
 export function homePage(s, store, access, titles, locations, hidden) {
@@ -105,17 +97,22 @@ export function homePage(s, store, access, titles, locations, hidden) {
     id === "supplierNotes" && space === "store"
       ? titles[id]
       : shortLabels[id] || titles[id];
-  const showSales =
-    space !== "warehouse" &&
-    (space
-      ? dashboardTabs(s, space).some(([key]) => key === "transactions")
-      : access.reports);
-  const actions = (central ? ["reports"] : ["orders", "stock", "attendance"])
+  const salesView =
+    space === "warehouse"
+      ? ""
+      : has("reports") && access.reports
+        ? "reports"
+        : has("salesreport") && space === "store"
+          ? "salesreport"
+          : "";
+  const actions = (central ? [] : ["orders", "stock", "attendance"])
     .filter(has)
-    .slice(0, 2);
+    .slice(0, 1);
+  const scopeStore = dashboardLocation(s, store, space);
+  const scopedLocations = locations.filter((st) => !scopeStore || st.id === scopeStore);
   const place =
-    locations.find((row) => row.id === store)?.name ||
-    (central ? "Semua cabang" : "Lokasi belum tersedia");
+    locations.find((row) => row.id === scopeStore)?.name ||
+    (!scopeStore && (central || !space) ? "Semua cabang" : "Lokasi belum tersedia");
   const queues = pendingWorkItems(s, store, space).filter(([view]) => has(view));
   const orders = serviceOrders(s, store);
   if (has("kitchen"))
@@ -135,12 +132,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
   const showCompany = central && !!access.finance;
   const showCash =
     showCompany || (!central && space !== "warehouse" && canReadDeposits(s) && !!store);
-  const cash = showCash
-    ? outstandingBranchCash(
-        s,
-        showCompany ? locations : locations.filter((st) => st.id === store),
-      )
-    : null;
+  const cash = showCash ? outstandingBranchCash(s, scopedLocations) : null;
   let heading = "Lokasi aktif",
     value = place,
     detail = central
@@ -157,38 +149,68 @@ export function homePage(s, store, access, titles, locations, hidden) {
       : amount < 0
         ? "Periksa selisih pada riwayat setoran."
         : "Penjualan tunai dan nontunai setelah pengembalian dana, dikurangi setoran ke PT.";
-  } else if (queues.length) {
-    const [, task, count] = queues.find(([, , amount]) => amount > 0) || queues[0];
+  } else if (queues.some(([, , count]) => count > 0)) {
+    const [, task, count] = queues.find(([, , amount]) => amount > 0);
     heading = task;
     value = num(count);
     detail = place;
+  } else if (space === "store" && access.cut) {
+    heading = "Buah siap diperiksa";
+    value =
+      num(
+        (s.fruitUnits || []).filter(
+          (unit) => unit.storeId === store && unit.status === "available",
+        ).length,
+      ) + " butir";
+    detail = place;
+  } else if (queues.length) {
+    heading = "Tugas menunggu";
+    value = "0";
+    detail = place;
   }
-  const deposits = cash ? branchDeposits(s, cash, showCompany, store, hidden) : "";
+  const deposits = cash ? depositButtons(s, central ? "" : store) : "";
+  const owed =
+    showCompany &&
+    cash.branches.filter((row) => row.pending != null && row.pending !== 0);
+  const depositRows = owed?.length
+    ? `<section class="home-panel home-deposits"><h3>Belum disetor per cabang</h3><dl>${owed.map((row) => `<div><dt>${e(row.name)}${row.pending < 0 ? "<small>Periksa selisih setoran</small>" : ""}</dt><dd>${maskedAmount(row.pending, hidden)}</dd></div>`).join("")}</dl></section>`
+    : "";
   const queueCards = queues
-    .map(
-      ([id, text, count]) =>
-        `<button type="button" data-view="${e(id)}" class="home-work-card"${count > 0 ? ' data-progress="pending"' : ""}>${pageIcon(id)}<strong>${num(count)}</strong><span>${e(text)}</span>${arrow}</button>`,
-    )
+    .filter(([, , count]) => count > 0)
+    .map(taskCard)
     .join("");
-  const figures = showCompany
-    ? [
-        ["Belum disetor", cash.total],
-        ["Tagihan supplier", branchSupplierPayable(s, locations)],
-        ["Omzet hari ini", s.cashDepositToday === day ? cash.salesToday : null],
-      ]
-    : [];
+  const ownSales = salesView === "salesreport";
+  const visibleLocations = new Set(scopedLocations.map((st) => st.id));
+  const revenue = salesView
+    ? (ownSales ? cashierTransactions(s, store) : transactions(s))
+        .filter((t) => t.date === day && visibleLocations.has(t.storeId))
+        .reduce((sum, t) => sum + t.total, 0)
+    : s.cashDepositToday === day
+      ? cash?.salesToday
+      : null;
+  const figures = [];
+  if (showCompany)
+    figures.push(
+      ["Belum disetor", cash.total],
+      ["Tagihan supplier", branchSupplierPayable(s, scopedLocations)],
+    );
+  if (salesView || showCash)
+    figures.push([
+      ownSales && !access.reports ? "Omzet saya hari ini" : "Omzet hari ini",
+      revenue,
+      salesView,
+    ]);
   const visible = menu.slice(0, 8);
   const extra = menu.slice(visible.length);
   const toggle = extra.length
     ? '<button type="button" class="home-menu-toggle" data-home-more aria-expanded="false" aria-controls="home-extra">Semua menu</button>'
     : "";
-  return `<div class="home-page">
-    <section class="home-hero" aria-labelledby="home-headline"><div class="home-hero-meta">${accountProfile(s)}<div class="home-context"><span>${pageIcon("stores")}${e(showCompany ? "Seluruh cabang" : place)}</span><time datetime="${day}">${e(dateFormat.format(new Date(day + "T12:00:00Z")))}</time></div></div>
+  return `<div class="home-page" data-report-store="${e(scopeStore)}" data-report-from="${day}" data-report-to="${day}" data-report-period="day">
+    <section class="home-hero" aria-labelledby="home-headline"><div class="home-hero-meta">${accountProfile(s)}<div class="home-context"><span>${pageIcon("stores")}${e(place)}</span><time datetime="${day}">${e(dateFormat.format(new Date(day + "T12:00:00Z")))}</time></div></div>
       <div class="home-hero-body" ${value.length > 12 ? "data-long-value" : ""}><div class="home-summary"><h2 id="home-headline">${e(heading)}</h2><div class="home-value-row"><strong class="home-value" ${showCash && hidden ? "hidden" : ""}>${e(value)}</strong>${showCash ? `<strong class="home-mask" ${hidden ? "" : "hidden"} aria-label="Saldo disembunyikan">••••</strong><button type="button" data-home-eye aria-label="${hidden ? "Tampilkan saldo" : "Sembunyikan saldo"}" aria-pressed="${hidden}">${uiIcon(hidden ? "eyeOff" : "eye")}</button>` : ""}</div><p>${e(detail)}</p></div>
       ${
-        actions.length || showSales
-          ? `<div class="home-hero-actions">${showSales ? '<button type="button" data-home-sales>Lihat omzet</button>' : ""}${actions
-              .slice(0, showSales ? 1 : 2)
+        actions.length
+          ? `<div class="home-hero-actions">${actions
               .map(
                 (id) =>
                   `<button type="button" data-view="${e(id)}">${pageIcon(id)}${e(label(id))}</button>`,
@@ -196,7 +218,8 @@ export function homePage(s, store, access, titles, locations, hidden) {
               .join("")}</div>`
           : ""
       }</div>
-      ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan keuangan seluruh cabang">${figures.map(([label, amount]) => `<div><dt>${e(label)}</dt><dd>${maskedAmount(amount, hidden)}</dd></div>`).join("")}</dl>` : ""}
+      ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan hari ini">${figures.map(([label, amount, target]) => `<div><dt>${target ? `<span class="home-figure-label" id="home-sales-label">${e(label)}${arrow}</span><button type="button" class="home-figure-link" data-home-sales data-view="${target}" data-open-report="summary" aria-labelledby="home-sales-label"></button>` : e(label)}</dt><dd>${maskedAmount(amount, hidden && showCash)}</dd></div>`).join("")}</dl>` : ""}
+
     </section>
     <div class="home-body"><section class="home-panel home-shortcuts" aria-labelledby="home-shortcuts"><div class="home-shortcuts-head"><h2 id="home-shortcuts">Akses cepat</h2>${toggle}</div><div class="home-grid">${visible.map((id) => tile(id, label(id))).join("")}</div>${
       extra.length
@@ -205,15 +228,16 @@ export function homePage(s, store, access, titles, locations, hidden) {
             .join("")}</div>`
         : ""
     }</section>
-    ${locations.length ? `<div class="home-scope">${dashboardStorePicker(s, store, space, locations)}</div>` : ""}
+    <div class="home-scope">${locations.length ? dashboardStorePicker(s, store, space, locations) : ""}<button type="button" id="dash-refresh" data-supply-refresh aria-label="Perbarui Beranda">${uiIcon("reset")}</button></div>
     ${
-      queueCards || deposits
+      queueCards || depositRows
         ? `<section class="home-work" aria-labelledby="home-work"><h2 id="home-work">Perlu ditindaklanjuti</h2>
       ${queueCards ? `<div class="home-work-grid">${queueCards}</div>` : ""}
-      ${deposits}
+      ${depositRows}
     </section>`
         : ""
     }
+    ${deposits}
     </div></div>`;
 }
 

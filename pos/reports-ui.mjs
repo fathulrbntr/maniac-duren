@@ -1,3 +1,5 @@
+import { salesChart, bindSalesChart } from "./dashboard-ui.mjs";
+import { salesTimeline } from "./dashboard-data.mjs";
 import { recordTable, sessionDialog } from "./supply-session-ui.mjs";
 import { expenseFields } from "./store-expenses-ui.mjs";
 import { escape as e, today, money, num, id } from "./core.mjs";
@@ -334,6 +336,7 @@ export function bindReports(s, store, ctx) {
       intro = "";
     if (tab === "summary") {
       intro = `<div class="stats">${stat("Penjualan bersih", money(a.total))}${stat("Transaksi penjualan aktif", num(a.tx.length))}${stat("Rata-rata transaksi", money(a.tx.length ? a.total / a.tx.length : 0))}${!s.access || s.access.finance ? stat("Pembelian + operasional", x.unknown ? "Belum lengkap" : money(x.total)) : ""}</div><p class="muted">Setelah diskon; transaksi batal/refund dikeluarkan dari periode penjualan asal. Invoice dokumen tidak menambah omzet; wholesale dicatat sekali saat barang dikirim, termasuk yang belum lunas.</p>`;
+      intro += `<div class="dash-workspace report-sales-chart">${salesChart({ tx: a.tx, timeline: salesTimeline(a.tx, filters) })}</div>`;
       headers = ["Tanggal", "Transaksi", "Penjualan bersih"];
       rows = a.days
         .slice()
@@ -485,6 +488,7 @@ export function bindReports(s, store, ctx) {
       page++;
       draw();
     };
+    if (tab === "summary") bindSalesChart(result);
     result.querySelectorAll("[data-sales-day]").forEach((button) => {
       button.onclick = () => {
         const day = button.dataset.salesDay;

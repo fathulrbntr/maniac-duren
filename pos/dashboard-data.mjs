@@ -44,7 +44,7 @@ export function dashboardTabs(s, workspace) {
     ],
   ].filter((x) => x[2]);
 }
-function timeline(tx, range) {
+export function salesTimeline(tx, range) {
   const hourly = range.from === range.to,
     days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / dayMs) + 1,
     step = Math.max(1, Math.ceil(days / 12));
@@ -138,7 +138,7 @@ export function dashboardSales(s, f) {
       .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name))
       .slice(0, 5),
     supplierRows: [...suppliers.values()].sort((a, b) => b.revenue - a.revenue),
-    timeline: timeline(report.tx, f),
+    timeline: salesTimeline(report.tx, f),
   };
 }
 export const stockCategoryButtons = [

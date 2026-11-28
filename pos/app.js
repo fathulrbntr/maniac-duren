@@ -14,6 +14,7 @@ import { branchPreparationPage } from "./branch-notes-ui.mjs";
 import { supplyActions, location } from "./warehouse-flow.mjs";
 import {
   supplyHome,
+  warehouseNotice,
   transfersPage,
   pricingPage,
   supplierNotesPage,
@@ -37,12 +38,7 @@ import {
   bindShiftsPage,
 } from "./cashier-shifts-ui.mjs";
 import { activeShift, cashierName, readShiftsDemo } from "./cashier-shifts.mjs";
-import {
-  dashboardPage,
-  bindDashboard,
-  resetDashboard,
-  followDashboardStore,
-} from "./dashboard-ui.mjs";
+import { bindDashboard, resetDashboard, followDashboardStore } from "./dashboard-ui.mjs";
 import { createSessionManager } from "./session.mjs";
 import { installButton, bindInstall } from "./pwa.mjs";
 import { pettyPanel, bindPetty } from "./petty-cash-ui.mjs";
@@ -107,6 +103,8 @@ import { catalogPanel, productDialog } from "./catalog-ui.mjs";
 import { storeExpensesPage, bindStoreExpenses } from "./store-expenses-ui.mjs";
 
 let workspace = "";
+let homeTarget = null;
+let homeOfficeBranch = "";
 let hideHomeTotal = false;
 let officePage = "",
   officeBranch = "";
@@ -469,7 +467,8 @@ function resetWorkspace(forget = false) {
   if (forget) sessions?.clear(activeSessionId || undefined);
   resetDashboard();
   workspace = "";
-  officePage = officeBranch = "";
+  officePage = officeBranch = homeOfficeBranch = "";
+  homeTarget = null;
   loginAttempt++;
   authBusy = false;
   activeSessionId = "";
@@ -857,20 +856,33 @@ function bindPageNavigation(root) {
           b.dataset.view === "officeInventory"
         )
           officePage = "officeInventory";
-        if (b.dataset.view === "reports") {
-          const dashboard = b.closest(".dash-workspace")?.dataset;
-          if (b.dataset.openReport || (workspace === "backoffice" && view === "home"))
-            selectReportTab(
-              b.dataset.openReport || "summary",
-              dashboard
-                ? {
-                    store: dashboard.reportStore,
-                    from: dashboard.reportFrom,
-                    to: dashboard.reportTo,
-                    period: dashboard.reportPeriod,
-                  }
-                : { store: workspace === "backoffice" ? officeBranch : store },
-            );
+        const homeSales = b.dataset.homeSales !== undefined;
+        homeTarget =
+          view === "home" && (homeSales || b.dataset.homeTask !== undefined)
+            ? {
+                view: b.dataset.view,
+                store: workspace === "backoffice" ? officeBranch : store,
+                workspace,
+              }
+            : null;
+        if (
+          b.dataset.view === "reports" &&
+          (b.dataset.openReport || (workspace === "backoffice" && view === "home"))
+        ) {
+          const source = homeSales
+            ? b.closest(".home-page")?.dataset
+            : b.closest(".dash-workspace")?.dataset;
+          selectReportTab(
+            b.dataset.openReport || "summary",
+            source
+              ? {
+                  store: source.reportStore,
+                  from: source.reportFrom,
+                  to: source.reportTo,
+                  period: source.reportPeriod,
+                }
+              : { store: workspace === "backoffice" ? officeBranch : store },
+          );
         }
         view = homePageId(b.dataset.view);
         sidebar.navigate();
@@ -952,7 +964,7 @@ function render() {
   const central = workspaceAccess().workspace === "backoffice";
   if (!central || officePage !== view) {
     officePage = central ? view : "";
-    officeBranch = "";
+    officeBranch = central && view === "home" ? homeOfficeBranch : "";
   }
   if (officeBranch && !state.stores.some((l) => l.id === officeBranch)) officeBranch = "";
   const pageStore = central ? officeBranch || null : store;
@@ -960,21 +972,39 @@ function render() {
   sidebar.capture();
   const access = workspaceAccess();
   const titles = workspaceTitles(access);
+  if (
+    homeTarget &&
+    (homeTarget.view !== view ||
+      homeTarget.workspace !== workspace ||
+      (!central && homeTarget.store !== store))
+  )
+    homeTarget = null;
   const pages = {
     home: () =>
       homePage(state, pageStore, access, titles, workspaceLocations(), hideHomeTotal) +
-      (access.workspace
-        ? supplyHome(state, pageStore, access.workspace)
-        : access.reports
-          ? dashboardPage(state, pageStore, undefined, true)
+      (workspace === "warehouse" && !(state.pettyCashVersion >= 130)
+        ? supplyHome(state, pageStore, workspace)
+        : access.workspace
+          ? warehouseNotice(state)
           : ""),
     ...Object.fromEntries(
-      opsPages.map((key) => [key, () => opsPage(key, state, pageStore)]),
+      opsPages.map((key) => [
+        key,
+        () =>
+          opsPage(
+            key,
+            key === "kitchen" && homeTarget
+              ? { ...state, orders: state.orders.filter((o) => o.status !== "ready") }
+              : state,
+            pageStore,
+            key === "salesreport" && homeTarget ? today() : undefined,
+          ),
+      ]),
     ),
     crm: () => crmPage(state),
     payments: () => paymentsPage(state, pageStore),
     shifts: () => shiftsPage(state, pageStore),
-    retailFunds: () => pettyPanel(state, pageStore, true),
+    retailFunds: () => pettyPanel(state, pageStore, true, homeTarget),
     storeExpenses: () => storeExpensesPage(state, pageStore),
     transferPrep: () => branchPreparationPage(state, pageStore),
     transfers: () => transfersPage(state, pageStore, false, workspace),
@@ -984,7 +1014,13 @@ function render() {
     costPrices: () => costPricesPage(state, pageStore, workspace),
     pricing: () => pricingPage(state, pageStore),
     supplierNotes: () => supplierNotesPage(state, pageStore, workspace),
-    service: () => servicePage(state, pageStore),
+    service: () =>
+      servicePage(
+        homeTarget
+          ? { ...state, orders: state.orders.filter((o) => o.status === "ready") }
+          : state,
+        pageStore,
+      ),
     cutting: () => cuttingPage(state, pageStore),
     recipes: () => recipesPage(state, pageStore),
     production: () => productionPage(state, pageStore),
@@ -1006,7 +1042,9 @@ function render() {
   app.innerHTML = shell(
     chooseBranch
       ? officeBranchPanel(state, view, officeBranch) + (officeBranch ? pages[view]() : "")
-      : pages[view](),
+      : (homeTarget && ["retailFunds", "service", "kitchen"].includes(view)
+          ? `<div class="header-row"><span>${view === "retailFunds" ? "Pengajuan menunggu" : view === "service" ? "Pesanan siap diantar" : "Pesanan dapur aktif"}${central && homeTarget.store ? " · " + e(state.stores.find((st) => st.id === homeTarget.store)?.name || "") : ""}</span><button type="button" data-view="${e(view)}">Tampilkan semua</button></div>`
+          : "") + pages[view](),
     access,
     dockOptions,
   );
@@ -1018,6 +1056,7 @@ function render() {
     )
       return false;
     officeBranch = next;
+    if (view === "home") homeOfficeBranch = next;
     followDashboardStore();
     render();
     return true;
