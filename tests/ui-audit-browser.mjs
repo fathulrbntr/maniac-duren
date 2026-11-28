@@ -360,10 +360,35 @@ try {
         }));
         if (view === "home" && width === 390) {
           const home = page.locator(".home-page");
-          const more = home.getByRole("button", { name: "Semua menu" });
-          await more.click();
-          assert(await home.locator("#home-extra").isVisible());
-          await home.getByRole("button", { name: "Ringkas" }).click();
+          const card = home.locator(".home-shortcuts");
+          const more = card.getByRole("button", { name: "Semua menu" });
+          const tiles = card.locator(".home-tile:visible");
+          assert.equal(await tiles.count(), 8);
+          await more.focus();
+          await more.press("Enter");
+          assert(await card.locator("#home-extra").isVisible());
+          const collapse = card.getByRole("button", { name: "Ringkas" });
+          assert.equal(await collapse.getAttribute("aria-expanded"), "true");
+          const shortcuts = await tiles.evaluateAll((nodes) =>
+            nodes.map((button) => ({
+              view: button.dataset.view,
+              stroke: getComputedStyle(button.querySelector("svg")).stroke,
+              height: button.getBoundingClientRect().height,
+            })),
+          );
+          assert(shortcuts.length > 8);
+          assert.equal(
+            new Set(shortcuts.map((item) => item.view)).size,
+            shortcuts.length,
+          );
+          const green = await collapse.evaluate((el) => getComputedStyle(el).color);
+          assert(shortcuts.every((item) => item.stroke === green && item.height >= 44));
+          await card.screenshot({
+            path: path.join(output, `akses-cepat-${theme}-390.png`),
+          });
+          await collapse.click();
+          assert.equal(await more.getAttribute("aria-expanded"), "false");
+          assert.equal(await tiles.count(), 8);
           const eye = home.getByRole("button", { name: "Sembunyikan saldo" });
           await eye.click();
           assert(await home.locator(".home-mask").isVisible());
