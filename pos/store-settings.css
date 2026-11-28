@@ -155,10 +155,6 @@
   width: 22px;
   height: 22px;
 }
-.location-section.warehouse .location-section-icon {
-  background: var(--info-bg);
-  color: var(--info);
-}
 .location-count {
   display: inline-flex;
   align-items: center;

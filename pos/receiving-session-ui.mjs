@@ -1,4 +1,3 @@
-import { uiIcon } from "./ui-icons.mjs";
 import { confirmAction } from "../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "./barcode-scanner.mjs";
 import { escape as e, id, num, money, today } from "./core.mjs";
@@ -24,6 +23,7 @@ import {
   name,
   submitSession,
   bindRecovery,
+  pageActions,
 } from "./supply-session-ui.mjs";
 import { paymentStage, progressBadge, progressButton } from "./progress-ui.mjs";
 
@@ -143,7 +143,7 @@ function noteFilterPanel(s, filters) {
     { id: "yesterday", name: "Kemarin" },
   ];
   const locations = s.locations || s.stores || [];
-  return `<details class="note-filter"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel" data-note-filter>
+  return `<details class="page-filter note-filter"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel" data-note-filter>
     <div class="form-grid">${field("Pembayaran", `<select name="payment">${options(paymentOptions, filters.payment)}</select>`)}
     ${field("Periode", `<select name="period">${options(periods, filters.period)}</select>`)}
     ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}</div>
@@ -246,9 +246,7 @@ export function receivingPage(s, store, space) {
   if (backOffice(s, space)) {
     return `<section class="supply-workspace note-office">
       <header class="note-heading"><h2>${s.branchStockVersion >= 132 ? "Nota supplier" : "Nota barang masuk gudang"}</h2>
-        <div class="note-actions"><button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>
-          <details class="note-tools"><summary aria-label="Tindakan nota lainnya">${uiIcon("more")}</summary><div><button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button></div></details>
-        </div></header>
+        ${pageActions('<button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>', '<button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button>', "Tindakan nota lainnya")}</header>
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}${cancelledNotes(s)}
     </section>`;
   }

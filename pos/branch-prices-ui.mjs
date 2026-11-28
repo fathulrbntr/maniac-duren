@@ -24,7 +24,7 @@ function rows(s, branch, query) {
     .sort((a, b) => a.name.localeCompare(b.name, "id"));
   if (!products.length) return '<p class="muted">Produk jual tidak ditemukan.</p>';
   return table(
-    ["Produk", "Cabang", "Harga jual", "Sumber harga", "Aksi"],
+    ["Produk / cabang", "Harga jual", "Aksi"],
     products.flatMap((p) =>
       shops.map((shop) => {
         const effective = productWithRate(p, rates.get(shop.id + ":" + p.id));
@@ -35,7 +35,7 @@ function rows(s, branch, query) {
               displayPrice(effective.pricePiece, "butir") +
               "</small>"
             : displayPrice(effective.salePrice, p.stockUnit);
-        return `<tr><td><b>${e(p.name)}</b><small>${e(p.sku)}</small></td><td>${e(shop.name)}</td><td>${price}</td><td>${effective === p ? "Master Barang" : "Khusus cabang"}</td><td><button type="button" data-edit-retail="${e(p.id)}" data-price-branch="${e(shop.id)}">Atur harga</button></td></tr>`;
+        return `<tr><td><b>${e(p.name)}</b><small>${e(p.sku)} · ${e(shop.name)}</small></td><td>${price}<small>${effective === p ? "Master Barang" : "Khusus cabang"}</small></td><td><button type="button" data-edit-retail="${e(p.id)}" data-price-branch="${e(shop.id)}">Atur harga</button></td></tr>`;
       }),
     ),
   );
@@ -49,7 +49,7 @@ export function branchPricingPage(state, activeStore) {
   if (!shops.length)
     return '<section class="panel"><p>Belum ada cabang toko. Tambahkan cabang melalui pengaturan lokasi.</p></section>';
   const selected = shops.find((s) => s.id === activeStore)?.id || "";
-  return `<section class="supply-workspace" data-branch-pricing><section class="panel"><div class="form-grid">${field("Cabang toko", `<select data-retail-store><option value="">Semua cabang</option>${shops.map((st) => `<option value="${e(st.id)}" ${st.id === selected ? "selected" : ""}>${e(st.name)}</option>`).join("")}</select>`)}${field("Cari produk", '<input type="search" data-retail-search placeholder="Nama produk atau SKU">')}</div><button type="button" data-retail-refresh>Perbarui harga</button><div data-retail-rows>${rows(state, selected, "")}</div></section></section>`;
+  return `<section class="supply-workspace" data-branch-pricing><header class="note-heading"><h2>Harga jual per cabang</h2><button type="button" data-retail-refresh>Perbarui harga</button></header><details class="page-filter"><summary>Filter barang</summary><div class="panel form-grid">${field("Cabang toko", `<select data-retail-store><option value="">Semua cabang</option>${shops.map((st) => `<option value="${e(st.id)}" ${st.id === selected ? "selected" : ""}>${e(st.name)}</option>`).join("")}</select>`)}${field("Cari produk", '<input type="search" data-retail-search placeholder="Nama produk atau SKU">')}</div></details><section class="panel price-list"><h3>Daftar harga</h3><div data-retail-rows>${rows(state, selected, "")}</div></section></section>`;
 }
 export function bindBranchPricing(ctx) {
   const root = document.querySelector("[data-branch-pricing]");

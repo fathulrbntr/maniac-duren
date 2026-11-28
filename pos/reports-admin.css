@@ -252,8 +252,6 @@
   min-width: 0;
 }
 #report-result > .stats {
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: 12px;
   margin: 0 0 16px;
 }
 #report-result .stat {
@@ -417,6 +415,19 @@
   margin-top: 16px;
 }
 @media (max-width: 760px) {
+  #report-filters[data-expanded="false"] {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    background: var(--glass-control);
+    box-shadow: none;
+  }
+  #report-filters[data-expanded="false"] .report-filter-toggle {
+    padding: 7px 16px;
+    color: var(--action-bg);
+    border-radius: inherit;
+  }
   #report-filters .report-filter-toggle {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -461,10 +472,6 @@
   }
   #report-controls {
     margin-top: 12px;
-  }
-  #report-result[data-report-kind="deliveries"] > .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
   }
   #report-result[data-report-kind="deliveries"] .stat {
     padding: 10px;

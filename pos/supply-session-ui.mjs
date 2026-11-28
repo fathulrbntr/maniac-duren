@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { escape as e, id } from "./core.mjs";
 import {
   loadWorkflowPending,
@@ -5,6 +6,9 @@ import {
   saveWorkflow,
 } from "./warehouse-workflow.mjs";
 export const field = (label, html) => `<label class="field">${e(label)}${html}</label>`;
+export function pageActions(primary, more, label) {
+  return `<div class="note-actions">${primary}<details class="note-tools"><summary aria-label="${e(label)}">${uiIcon("more")}</summary><div>${more}</div></details></div>`;
+}
 export const table = (heads, rows, records = false) =>
   `<div class="table-wrap"><table${records ? ' class="record-table"' : ""}><thead><tr>${heads.map((x) => `<th scope="col">${e(x)}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td class="empty" colspan="${heads.length}">Belum ada data.</td></tr>`}</tbody></table></div>`;
 export const recordCells = (heads, cells) =>

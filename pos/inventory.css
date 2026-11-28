@@ -146,7 +146,7 @@
 .inv-status-filters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 3px;
   margin: 0 0 14px;
 }
 .inventory-workspace .inv-status-filters button {
@@ -155,19 +155,13 @@
   justify-content: space-between;
   gap: 10px;
   min-height: 52px;
-  padding: 16px 20px;
+  padding: 6px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  color: var(--inv-ink);
-  background: var(--glass-panel);
-  box-shadow: var(--glass-shadow);
+  color: var(--muted);
+  background: transparent;
   font-size: var(--text-body);
   font-weight: var(--weight-medium);
-}
-.inventory-workspace .inv-status-filters button.selected {
-  background: var(--inv-panel);
-  color: var(--inv-ink);
-  border-color: var(--inv-muted);
 }
 .inv-status-filters b,
 .inv-status-filters .selected b {
@@ -774,9 +768,7 @@
   .inv-search input {
     padding: 10px 0;
   }
-  .inv-status-filters {
-    gap: 8px;
-  }
+
   .inventory-workspace .inv-status-filters button {
     min-height: var(--control-height);
     min-width: 0;
@@ -938,4 +930,71 @@
 [data-inv-barcode-form] label {
   flex: 1 1 14rem;
   min-width: 0;
+}
+
+.inv-results:not(.is-grid):has(> article) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-inline: var(--panel-inset);
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-shadow);
+}
+.inv-results:not(.is-grid) > article + article {
+  border-top: 1px solid var(--line);
+}
+.inv-results:not(.is-grid) > article > :is(.inv-card, .inv-variant-group) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.inv-results:not(.is-grid) > article > .inv-card,
+.inv-results:not(.is-grid) > article > details > summary {
+  padding-inline: 0;
+  align-items: center;
+}
+.inv-results:not(.is-grid) .inv-card-top {
+  align-items: center;
+  grid-template-columns: 48px minmax(0, 1fr);
+  min-height: 0;
+}
+.inv-results:not(.is-grid)
+  :is(.inv-copy, .inv-summary-copy, .inv-summary-metric, .inv-metric) {
+  min-height: 0;
+}
+.inv-results:not(.is-grid) .inv-sku {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inv-results:not(.is-grid) :is(.inv-photo, .inv-summary-photo) {
+  width: 48px;
+  height: 48px;
+}
+@container inventory-card (min-width: 40rem) {
+  .inv-results:not(.is-grid) > article > .inv-card,
+  .inv-results:not(.is-grid) > article > details > summary {
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) minmax(6rem, 8rem);
+  }
+  .inv-results:not(.is-grid) .inv-card-top {
+    grid-area: 1 / 1;
+  }
+  .inv-results:not(.is-grid) [data-card-buy],
+  .inv-results:not(.is-grid) .inv-card > .inv-secondary {
+    grid-area: 1 / 2;
+  }
+  .inv-results:not(.is-grid) [data-card-sale],
+  .inv-results:not(.is-grid) .inv-card > .inv-metric:not(.inv-secondary) {
+    grid-area: 1 / 3;
+  }
+  .inventory-workspace .inv-results:not(.is-grid) :is(.inv-add-first-variant, .inv-more) {
+    grid-area: 1 / 4;
+    width: auto;
+    justify-self: end;
+  }
+  .inv-results:not(.is-grid) .inv-stock-details {
+    grid-row: 2;
+  }
 }

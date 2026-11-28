@@ -23,10 +23,10 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--radius-card);
-  padding: clamp(20px, 4vw, 40px) clamp(18px, 4vw, 42px) 58px;
+  padding: var(--panel-inset);
   color: var(--ink);
   border: 1px solid var(--line);
-  background: var(--glass-hero);
+  background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
 }
 .home-hero-meta,
@@ -175,10 +175,9 @@
 }
 .home-body {
   display: grid;
-  gap: 16px;
-  margin-top: -24px;
+  gap: var(--section-space);
+  margin-top: var(--section-space);
   position: relative;
-  padding: 0 18px;
 }
 .home-panel,
 .home-work-grid {
@@ -197,7 +196,7 @@
 }
 .home-panel.home-shortcuts {
   padding: 0;
-  background: var(--glass-chrome) var(--glass-glint);
+  background: var(--glass-panel);
 }
 .home-shortcuts-head {
   display: flex;

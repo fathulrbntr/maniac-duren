@@ -377,14 +377,14 @@ try {
             {
               home: ".home-hero",
               orders: ".order-product",
-              products: ".inv-variant-group",
+              products: ".inv-results:not(.is-grid)",
               reports: "#report-filters",
               kitchen: ".kitchen-lane",
               payments: ".payment-group",
               devices: ".device-card",
               stores: ".location-section",
             }[view] ||
-            ".panel, .stat, .shift-banner, .team-panel, .inv-card, .team-stats > div";
+            ".panel, .stats, .supply-stats, .summary-grid, .shift-banner, .team-panel, .inv-card, .team-stats";
           await assertGlass(
             page.locator(".workspace-content").locator(surface),
             `${view} ${theme} ${width}px`,
@@ -1274,6 +1274,10 @@ try {
         await page.locator('[data-branch-note="note"]').click();
         await assertDialogFits(view, width);
         await dialog.locator(".modal-head .close").click();
+        const transferFilter = page.getByText("Filter kiriman", { exact: true });
+        assert.equal(await page.locator("[data-transfer-search]").isVisible(), false);
+        await transferFilter.focus();
+        await transferFilter.press("Enter");
         await page.locator("[data-transfer-search]").fill("tidak cocok");
         assert.equal(await page.locator("[data-transfer]").count(), 0);
         await page.locator("[data-transfer-search]").fill("SJ-CBG");

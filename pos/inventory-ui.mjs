@@ -251,7 +251,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
   return `<section class="inventory-workspace" data-inventory-mode="${mode}">
   <div class="inv-toolbar"><div class="inv-heading"><h2>${mode === "stock" ? stockHeading : "Master Barang"}</h2><p>${mode === "stock" ? stockDescription : "Kelola produk, varian, harga, dan kategori dalam satu tempat."}</p></div><div class="inv-primary-actions">${mode === "stock" ? stockActions : `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`}</div></div>
   <label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label>
-  <div class="inv-status-filters" role="group" aria-label="Ketersediaan barang">${[
+  <div class="inv-status-filters segmented-control" role="group" aria-label="Ketersediaan barang">${[
     ["", "Semua"],
     ["ready", "Tersedia"],
     ["empty", "Habis"],

@@ -39,6 +39,9 @@
   --weight-bold: 700;
   --radius-control: 12px;
   --radius-card: 20px;
+  --panel-inset: clamp(15px, 2.2vw, 26px);
+  --section-space: clamp(12px, 2vw, 22px);
+  --page-heading-size: clamp(22px, 3vw, 32px);
   --radius-modal: var(--radius-card);
   --radius-pill: 999px;
   --icon-stroke: 1.45;
@@ -200,6 +203,7 @@
     --glass-panel: var(--surface);
     --glass-hero: var(--surface-raised);
     --glass-control: var(--surface-soft);
+    --glass-lens: var(--surface);
     --glass-track: var(--surface-soft);
     --glass-field: var(--surface-soft);
     --glass-sheet: var(--surface);
