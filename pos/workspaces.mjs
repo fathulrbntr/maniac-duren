@@ -54,22 +54,30 @@ export function workspaceGroups(a) {
             {
               id: "central",
               label: "Back office",
+              pages: ["home"],
+              standalone: true,
+            },
+            {
+              id: "office_stock",
+              label: "Barang & stok",
               pages: [
-                "home",
                 "supplierNotes",
                 "transfers",
                 ...(a.branchStock && a.legacyOutbound ? ["legacyTransfers"] : []),
+                "officeInventory",
                 ...(a.branchStock ? ["costPrices"] : []),
                 "pricing",
-                "reports",
-                ...(a.pettyCash ? ["retailFunds"] : ["documents"]),
               ],
             },
             {
+              id: "office_finance",
+              label: "Keuangan & laporan",
+              pages: [...(a.pettyCash ? ["retailFunds"] : ["documents"]), "reports"],
+            },
+            {
               id: "masters",
-              label: "Data & administrasi",
+              label: "Data & pengaturan",
               pages: [
-                "officeInventory",
                 "products",
                 "recipes",
                 "suppliers",

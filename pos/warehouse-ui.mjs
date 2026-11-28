@@ -288,7 +288,7 @@ function storeReceiptStats(s, store, pending) {
   );
 }
 
-export function supplyHome(s, store, space) {
+export function supplyHome(s, store, space, expanded = false) {
   const dashboard = space === "warehouse" ? "" : dashboardPage(s, store, space, true);
   const ts = (s.transfers || []).filter(
       (t) =>
@@ -382,13 +382,10 @@ export function supplyHome(s, store, space) {
           location(s, store)?.name || "Dana pengeluaran toko",
         )
       : "";
-    const heading = dashboard
-      ? "<h2>Operasional saat ini</h2>"
-      : `<div class="header-row"><h2>${central ? "Operasional pusat" : space === "warehouse" ? "Operasional gudang" : e(location(s, store)?.name || "Operasional toko")}</h2><button data-supply-refresh>Perbarui</button></div>`;
     const metrics =
       balance +
       (dashboard && (central || s.access?.sell || s.access?.reports) ? "" : stats);
-    return `${dashboard}<section class="supply-workspace dash-operations">${blocker(s)}${heading}${metrics ? `<div class="supply-stats">${metrics}</div>` : ""}${taskGuide}${central ? locationStockTable(s, store) : ""}${!operational ? `<section class="panel"><h3>Kiriman yang belum diterima</h3>${transferTable(active.slice(0, 8), central && !(s.branchStockVersion >= 132), central)}</section>` : ""}</section>`;
+    return `${blocker(s)}<details class="home-insights panel" data-insights-space="${e(space)}" ${expanded ? "open" : ""}><summary>Rincian operasional</summary>${dashboard}<section class="supply-workspace dash-operations">${metrics ? `<div class="supply-stats">${metrics}</div>` : ""}${central ? locationStockTable(s, store) : ""}${!operational && active.length ? `<section class="panel"><h3>Kiriman yang belum diterima</h3>${transferTable(active.slice(0, 8), central && !(s.branchStockVersion >= 132), central)}</section>` : ""}${taskGuide}${!dashboard ? '<button type="button" data-supply-refresh>Perbarui</button>' : ""}</section></details>`;
   }
   const desc =
     space === "backoffice"
@@ -434,7 +431,7 @@ export function transfersPage(s, store, incoming = false, space) {
     (s.transfers || []).some((t) => t.targetId === store && t.status === "received")
       ? storeStockActions(s.access)
       : "";
-  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">${branch ? "MUTASI ANTARCABANG" : incoming ? "PENERIMAAN TOKO" : "DISTRIBUSI GUDANG"}</span><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2><p>${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${canSend ? `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>` : ""}</div></div>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<form class="supply-filters panel" data-transfer-controls><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  return `<section class="supply-workspace">${blocker(s)}<div class="supply-hero"><div><span class="supply-eyebrow">${branch ? "MUTASI ANTARCABANG" : incoming ? "PENERIMAAN TOKO" : "DISTRIBUSI GUDANG"}</span><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2><p>${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${canSend ? `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>` : ""}</div></div>${staged ? branchNoteList(s) + '<details class="workflow-history panel"><summary>Surat jalan terkirim</summary>' : ""}<form class="supply-filters panel" data-transfer-controls><input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"><select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     transferStatus,
   )
     .map(
@@ -443,7 +440,7 @@ export function transfersPage(s, store, incoming = false, space) {
     )
     .join(
       "",
-    )}</select><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></form><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
+    )}</select><button type="button" data-transfer-reset>Reset filter</button></form><section class="panel" data-transfer-list></section>${staged ? "</details>" : ""}${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
 }
 export function pricingPage(s, store) {
   if (workflowReady(s) || s.branchPricingVersion >= 123)
@@ -1111,8 +1108,8 @@ export function bindSupply(s, store, view, ctx) {
   if (list) {
     const controls = document.querySelector("[data-transfer-controls]");
     const statusInput = controls.querySelector("[data-transfer-filter]");
-    let status = statusInput.value;
     const draw = () => {
+      const status = statusInput.value;
       const q = document
         .querySelector("[data-transfer-search]")
         .value.trim()
@@ -1134,14 +1131,14 @@ export function bindSupply(s, store, view, ctx) {
       );
     };
     document.querySelector("[data-transfer-search]").oninput = draw;
+    statusInput.onchange = draw;
     controls.onsubmit = (event) => {
       event.preventDefault();
-      status = statusInput.value;
       draw();
     };
     controls.querySelector("[data-transfer-reset]").onclick = () => {
       controls.querySelector("[data-transfer-search]").value = "";
-      statusInput.value = status = "";
+      statusInput.value = "";
       draw();
     };
     draw();

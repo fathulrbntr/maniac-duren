@@ -27,3 +27,21 @@ export function paymentStage(status) {
     cancelled: "cancelled",
   }[status];
 }
+
+export function workQueue(rows, historyTitle, emptyText, renderRows) {
+  const current = [];
+  const history = [];
+  for (const row of rows) {
+    if (row.progress === "done" || row.progress === "cancelled") history.push(row);
+    else current.push(row);
+  }
+  const queue = current.length
+    ? renderRows(current)
+    : `<p class="empty">${e(emptyText)}</p>`;
+  return (
+    queue +
+    (history.length
+      ? `<details class="workflow-history"><summary>${e(historyTitle)} (${history.length})</summary>${renderRows(history)}</details>`
+      : "")
+  );
+}
