@@ -8,7 +8,7 @@ import { productLabel, findProduct } from "./branch-dispatch-ui.mjs";
 import { escape as e, num, id } from "./core.mjs";
 import { quantity, scalar } from "./production.mjs";
 import { field, options, recordTable, workflowList } from "./supply-session-ui.mjs";
-import { workQueue, progressBadge, progressButton } from "./progress-ui.mjs";
+import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { outboundInventory, shipmentProgress } from "./warehouse-workflow.mjs";
 import { transferStatus } from "./warehouse-flow.mjs";
 
@@ -21,8 +21,8 @@ const statuses = {
 const statusLabel = (n) =>
   transferStatus[n.transferStatus] || statuses[n.status] || "Terkirim";
 const unitOf = (r) => (r.unit === "kg_butir" ? "kg" : r.unit);
-const btn = (key, label, primary = false) =>
-  `<button type="button" data-note-action="${key}" ${primary ? 'class="primary"' : ""}>${label}</button>`;
+const btn = (key, label) =>
+  `<button type="button" data-note-action="${key}">${label}</button>`;
 
 export function branchNoteList(s, store) {
   const priority = store ? ["approved", "packing"] : ["ready"];
@@ -31,7 +31,7 @@ export function branchNoteList(s, store) {
     .sort(
       (a, b) => Number(priority.includes(b.status)) - Number(priority.includes(a.status)),
     );
-  return `<section class="panel">${workQueue(
+  return `<section class="panel">${workflowList(
     notes.map((n) => {
       const progress = shipmentProgress(n.status, {
         transferStatus: n.transferStatus,
@@ -52,9 +52,6 @@ export function branchNoteList(s, store) {
         ),
       };
     }),
-    "Riwayat nota transfer",
-    "Tidak ada nota transfer aktif.",
-    workflowList,
   )}</section>`;
 }
 export function branchPreparationPage(s, store) {
@@ -351,13 +348,13 @@ function openReview(n, ctx, office) {
   const actions = [];
   if (office && n.status === "ready")
     actions.push(
-      btn("approve", "Setujui dan terbitkan surat jalan", true),
       btn("return", "Kembalikan ke toko"),
+      btn("approve", "Setujui dan terbitkan surat jalan"),
     );
-  if (!office && n.status === "approved")
-    actions.push(btn("ship", "Konfirmasi barang dikirim", true));
   if (n.deliveryNo && n.status !== "cancelled" && n.transferStatus !== "cancelled")
     actions.push(btn("print", "Cetak surat jalan"));
+  if (!office && n.status === "approved")
+    actions.push(btn("ship", "Konfirmasi barang dikirim"));
   if (office && ["packing", "ready", "approved"].includes(n.status))
     actions.push(btn("cancel", "Batalkan nota"));
   const d = noteDialog(

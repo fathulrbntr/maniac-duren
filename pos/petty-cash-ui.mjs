@@ -2,7 +2,7 @@ import { companyName } from "./cash-flow.mjs";
 import { escape as e, id, money } from "./core.mjs";
 import { recordTable } from "./supply-session-ui.mjs";
 
-import { workQueue, progressBadge } from "./progress-ui.mjs";
+import { progressBadge } from "./progress-ui.mjs";
 
 const status = { pending: "Menunggu", paid: "Dicairkan", rejected: "Ditolak" };
 const date = (value) =>
@@ -22,33 +22,26 @@ export function pettyPanel(s, store, office = false) {
          )
          .join("")}</tbody></table></div></section>`
     : `<section class="panel"><div class="header-row"><div><h2>Saldo petty cash</h2><strong>${money(s.pettyBalances?.[store] || 0)}</strong></div>${pending ? '<span class="pill">Menunggu Back Office</span>' : '<button data-petty-action="petty_request">Ajukan pengisian dana</button>'}</div></section>`;
-  const columns = [
-    "Tanggal",
-    ...(office ? ["Toko"] : []),
-    "Keperluan",
-    "Jumlah",
-    "Status",
-  ];
-  const requests = workQueue(
-    rows.map((r) => {
-      const progress = { pending: "pending", paid: "done", rejected: "cancelled" }[
-        r.status
-      ];
-      return {
-        progress,
-        cells: [
-          e(date(r.requested_at)),
-          ...(office ? [e(branch(r.store_id))] : []),
-          e(r.reason),
-          money(r.amount),
-          `${progressBadge(progress, status[r.status])}${r.reference ? `<small>${e(r.reference)}</small>` : ""}${office && r.status === "pending" ? `<div class="toolbar"><button data-petty-action="petty_pay" data-request="${e(r.id)}" class="primary">Catat pencairan</button><button data-petty-action="petty_reject" data-request="${e(r.id)}">Tolak</button></div>` : ""}`,
-        ],
-      };
-    }),
-    "Riwayat pengajuan",
-    "Tidak ada pengajuan yang menunggu.",
-    (items) => recordTable(columns, items),
-  );
+  const requests = rows.length
+    ? recordTable(
+        ["Tanggal", ...(office ? ["Toko"] : []), "Keperluan", "Jumlah", "Status"],
+        rows.map((r) => {
+          const progress = { pending: "pending", paid: "done", rejected: "cancelled" }[
+            r.status
+          ];
+          return {
+            progress,
+            cells: [
+              e(date(r.requested_at)),
+              ...(office ? [e(branch(r.store_id))] : []),
+              e(r.reason),
+              money(r.amount),
+              `${progressBadge(progress, status[r.status])}${r.reference ? `<small>${e(r.reference)}</small>` : ""}${office && r.status === "pending" ? `<div class="toolbar"><button data-petty-action="petty_pay" data-request="${e(r.id)}" title="Buka formulir pencairan">Buka</button><button data-petty-action="petty_reject" data-request="${e(r.id)}">Tolak</button></div>` : ""}`,
+            ],
+          };
+        }),
+      )
+    : '<p class="empty">Belum ada pengajuan.</p>';
   return `${header}<section class="panel"><h3>Pengajuan petty cash</h3>${requests}</section>`;
 }
 

@@ -76,14 +76,3 @@ tr[data-progress]:where(:not(.workflow-list tr)) > td:first-child {
     margin-inline-start: auto;
   }
 }
-
-.workflow-history > summary {
-  min-height: 44px;
-  padding-block: 12px;
-  cursor: pointer;
-  font-weight: 600;
-}
-.workflow-history[open] > summary {
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}

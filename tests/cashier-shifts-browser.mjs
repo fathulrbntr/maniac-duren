@@ -124,7 +124,6 @@ try {
     /Kasir: Siti <Kasir>/,
   );
   await page.locator("dialog[open] [type=submit]").click();
-  await page.locator(".order-queue summary").click();
   assert.match(await page.locator(".order-queue").innerText(), /Kasir: Siti <Kasir>/);
   await page.evaluate(() => {
     view = "shifts";

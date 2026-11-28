@@ -401,7 +401,7 @@ try {
           const card = home.locator(".home-shortcuts");
           const more = card.getByRole("button", { name: "Semua menu" });
           const tiles = card.locator(".home-tile:visible");
-          assert.equal(await tiles.count(), 4);
+          assert.equal(await tiles.count(), 8);
           await more.focus();
           await more.press("Enter");
           assert(await card.locator("#home-extra").isVisible());
@@ -437,7 +437,7 @@ try {
           });
           await collapse.click();
           assert.equal(await more.getAttribute("aria-expanded"), "false");
-          assert.equal(await tiles.count(), 4);
+          assert.equal(await tiles.count(), 8);
           const eye = home.getByRole("button", { name: "Sembunyikan saldo" });
           await eye.click();
           assert(await home.locator(".home-mask").isVisible());
@@ -743,15 +743,9 @@ try {
     .locator(".home-work-card")
     .evaluateAll((nodes) => nodes.map((row) => row.getBoundingClientRect().left));
   assert(
-    rows.length > 0 && new Set(rows).size === 1,
+    rows.length > 1 && new Set(rows).size === 1,
     "Work items must align in one list",
   );
-  assert(
-    (await queue.locator(".home-work-card strong").allTextContents()).every(
-      (count) => Number(count) > 0,
-    ),
-  );
-  assert.equal(await page.locator(".home-insights").getAttribute("open"), null);
   await depositCard.getByRole("button", { name: "Riwayat setoran" }).click();
   const history = page.locator("dialog.cash-deposit-history[open]");
   await history.getByText("Belum ada setoran pada periode ini.").waitFor();
@@ -849,7 +843,6 @@ try {
   await page.locator("#report-filter-apply").click();
   assert.doesNotMatch(await page.locator("#report-result tbody").innerText(), /SJ-CBG/);
   await nav("home");
-  await page.locator(".home-insights > summary").click();
   await page.locator(".home-task-guide > summary").click();
   await page.locator('[data-open-report="batches"]').click();
   assert.equal(await page.locator("#report-picker").inputValue(), "batches");
@@ -1263,11 +1256,6 @@ try {
         await page.locator('[data-branch-note="note"]').click();
         await assertDialogFits(view, width);
         await dialog.locator(".modal-head .close").click();
-        await page.getByText("Surat jalan terkirim", { exact: true }).click();
-        const statusFilter = page.locator("[data-transfer-filter]");
-        await statusFilter.selectOption("in_transit");
-        assert.equal(await page.locator("[data-transfer]").count(), 0);
-        await statusFilter.selectOption("received");
         await page.locator("[data-transfer-search]").fill("tidak cocok");
         assert.equal(await page.locator("[data-transfer]").count(), 0);
         await page.locator("[data-transfer-search]").fill("SJ-CBG");

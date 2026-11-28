@@ -237,31 +237,13 @@
 }
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
   margin-inline: 10px;
   padding-block: 8px;
 }
 .home-extra {
   border-top: 1px solid var(--line);
-}
-.home-extra h3 {
-  margin: 12px 14px 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.home-insights {
-  max-width: 1084px;
-  margin: 16px auto 0;
-}
-.home-insights > summary {
-  padding-block: 12px;
-  cursor: pointer;
-  font-weight: 600;
-}
-.home-insights[open] > summary {
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--line);
 }
 .home-shortcuts button.home-tile {
   display: flex;
@@ -461,8 +443,7 @@
   padding: 10px 0;
   font-weight: 600;
 }
-.home-page ~ .dash-workspace [data-dash-tab],
-.home-insights [data-dash-tab] {
+.home-page ~ .dash-workspace [data-dash-tab] {
   scroll-margin-top: 6rem;
 }
 @media (max-width: 740px) {
