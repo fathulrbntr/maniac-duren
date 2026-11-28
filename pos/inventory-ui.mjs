@@ -244,8 +244,12 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
           : '<button type="button" id="movement" class="inv-transfer">Transfer</button><button type="button" class="inv-add" id="add-receipt">' +
             icon("plus") +
             "Barang masuk</button>";
+  const stockHeading = stockActions ? "Stok & penerimaan" : "Stok cabang";
+  const stockDescription = stockActions
+    ? "Catat barang datang, periksa hasil timbang, lalu selesaikan penerimaan."
+    : "Lihat ketersediaan dan riwayat stok di cabang ini.";
   return `<section class="inventory-workspace" data-inventory-mode="${mode}">
-  <div class="inv-toolbar"><div class="inv-heading"><h2>${mode === "stock" ? "Stok & penerimaan" : "Master Barang"}</h2><p>${mode === "stock" ? "Catat barang datang, periksa hasil timbang, lalu selesaikan penerimaan." : "Kelola produk, varian, harga, dan kategori dalam satu tempat."}</p></div><div class="inv-primary-actions">${mode === "stock" ? stockActions : `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`}</div></div>
+  <div class="inv-toolbar"><div class="inv-heading"><h2>${mode === "stock" ? stockHeading : "Master Barang"}</h2><p>${mode === "stock" ? stockDescription : "Kelola produk, varian, harga, dan kategori dalam satu tempat."}</p></div><div class="inv-primary-actions">${mode === "stock" ? stockActions : `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`}</div></div>
   <label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label>
   <div class="inv-status-filters" role="group" aria-label="Ketersediaan barang">${[
     ["", "Semua"],

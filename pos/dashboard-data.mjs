@@ -32,7 +32,8 @@ export function dashboardTabs(s, workspace) {
     [
       "stock",
       "Stok",
-      can("stock", "trace", "produce") || (workspace === "store" && can("receive")),
+      can("stock", "trace", "produce") ||
+        (workspace === "store" && can("viewStock", "receive")),
     ],
     ["suppliers", "Supplier", can("reports")],
     ["reject", "Reject", can("waste", "trace", "finance")],

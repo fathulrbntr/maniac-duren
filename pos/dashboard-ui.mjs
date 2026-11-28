@@ -157,7 +157,7 @@ function paymentPanel(a) {
 }
 function stockLink(s, workspace, label) {
   if (workspace === "backoffice") return link(label, "officeInventory");
-  if (allowed(s, "stock", "produce", "receive")) return link(label, "stock");
+  if (allowed(s, "viewStock", "stock", "produce", "receive")) return link(label, "stock");
   return link("Laporan stok", "reports", "stock");
 }
 function stockOverview(s, f, workspace) {

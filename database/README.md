@@ -200,3 +200,5 @@ Patch **137** (`supplier-note-proof-137.sql`) dipasang setelah 136. POS memberik
 Patch **138** (`branch-turnover-deposits-138.sql`) dipasang setelah 137. Beranda, validasi setoran dan laporan arus kas memakai penjualan lunas cabang dari seluruh metode pembayaran. Pengembalian dana mengurangi omzet pada tanggal pengembalian. Sisa kewajiban menghitung seluruh riwayat penjualan dikurangi setoran aktif. Petty cash dan biaya operasional memiliki pencatatan tersendiri. Migrasi ini tidak membuat setoran atau memindahkan uang.
 
 Patch **139** (`company-name-139.sql`) memperbarui nama perusahaan pada pesan validasi saldo dan biaya operasional menjadi PT. Altara Rasa Nusantara. Pasang setelah 138.
+
+Patch **140** (`store-receiving-access-140.sql`) dipasang setelah 139. Kasir dapat melihat stok cabangnya dan memindai barang untuk penjualan. Petugas dengan izin Stok dapat memindai dan mengonfirmasi kiriman di cabang penugasannya.
