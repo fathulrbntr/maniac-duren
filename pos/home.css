@@ -23,11 +23,9 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--radius-card);
-  padding: clamp(20px, 4vw, 40px) clamp(18px, 4vw, 42px);
+  padding: clamp(20px, 4vw, 40px) clamp(18px, 4vw, 42px) 58px;
   color: var(--ink);
   border: 1px solid var(--line);
-  -webkit-backdrop-filter: var(--glass-panel-blur);
-  backdrop-filter: var(--glass-panel-blur);
   background: var(--glass-hero);
   box-shadow: var(--glass-shadow);
 }
@@ -184,13 +182,12 @@
 .home-body {
   display: grid;
   gap: 16px;
-  margin-top: 16px;
+  margin-top: -24px;
   position: relative;
+  padding: 0 18px;
 }
 .home-panel,
 .home-work-grid {
-  -webkit-backdrop-filter: var(--glass-panel-blur);
-  backdrop-filter: var(--glass-panel-blur);
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
   border: 1px solid var(--line);
@@ -206,7 +203,7 @@
 }
 .home-panel.home-shortcuts {
   padding: 0;
-  background: var(--glass-panel);
+  background: var(--glass-chrome) var(--glass-glint);
 }
 .home-shortcuts-head {
   display: flex;

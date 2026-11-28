@@ -548,9 +548,6 @@
   display: grid;
 }
 .note-filter summary {
-  color: var(--ink);
-  -webkit-backdrop-filter: var(--glass-panel-blur);
-  backdrop-filter: var(--glass-panel-blur);
   list-style: none;
   cursor: pointer;
   display: inline-flex;

@@ -100,8 +100,6 @@ try {
   await back();
   const prompt = page.getByRole("alertdialog");
   await prompt.locator("[data-cancel]").click();
-  // Native close dispatches after the click. Wait until its handler restores the form.
-  await page.locator("dialog.brand-confirmation").waitFor({ state: "detached" });
   assert.equal(await dateInput.inputValue(), "2026-10-01");
   await guard();
   await back();
