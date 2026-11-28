@@ -73,7 +73,7 @@ assert.equal(legacy[0].event_id, undefined);
 assert.deepEqual(inventoryHistory(state, "milk", "b"), []);
 assert.ok(
   workspaceGroups({ workspace: "backoffice", backoffice: true })
-    .find((g) => g.id === "office_stock")
+    .find((g) => g.id === "masters")
     .pages.includes("officeInventory"),
 );
 assert.ok(

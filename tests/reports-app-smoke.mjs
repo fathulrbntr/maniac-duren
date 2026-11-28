@@ -100,7 +100,6 @@ try {
   await back();
   const prompt = page.getByRole("alertdialog");
   await prompt.locator("[data-cancel]").click();
-  await page.locator("dialog.brand-confirmation").waitFor({ state: "detached" });
   assert.equal(await dateInput.inputValue(), "2026-10-01");
   await guard();
   await back();

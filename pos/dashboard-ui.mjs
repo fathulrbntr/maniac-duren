@@ -348,8 +348,6 @@ export function bindDashboard(s, activeStore, ctx) {
   $("[data-home-sales]")?.addEventListener("click", () => {
     if (!canChange()) return;
     tab = "transactions";
-    const insights = document.querySelector(".home-insights");
-    if (insights) insights.open = true;
     ctx.render();
     const selected = document.querySelector('[data-dash-tab="transactions"]');
     selected?.focus({ preventScroll: true });

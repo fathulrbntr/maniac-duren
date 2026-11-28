@@ -25,12 +25,7 @@ import {
   submitSession,
   bindRecovery,
 } from "./supply-session-ui.mjs";
-import {
-  workQueue,
-  paymentStage,
-  progressBadge,
-  progressButton,
-} from "./progress-ui.mjs";
+import { paymentStage, progressBadge, progressButton } from "./progress-ui.mjs";
 
 function receiptBadge(p) {
   const detail = { paused: "Dijeda", reopened: "Dibuka kembali" }[p.receiving?.status];
@@ -258,7 +253,7 @@ export function receivingPage(s, store, space) {
     </section>`;
   }
   const plans = (s.receiptPlans || []).filter((p) => p.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button></div></div><section class="panel">${workQueue(
+  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button></div></div><section class="panel">${workflowList(
     plans.map((p) => {
       const progress = receiptProgress(p);
       return {
@@ -276,9 +271,6 @@ export function receivingPage(s, store, space) {
         ),
       };
     }),
-    "Riwayat penerimaan",
-    "Tidak ada nota yang menunggu penerimaan.",
-    workflowList,
   )}</section></section>`;
 }
 export function receiptOfficeControls(s, p, d, ctx) {

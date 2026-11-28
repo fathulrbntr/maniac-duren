@@ -1,7 +1,6 @@
 import { uiIcon } from "./ui-icons.mjs";
 import { escape as e, money, num, today } from "./core.mjs";
 import { pageIcon, visibleSections } from "./navigation.mjs";
-import { activeShift } from "./cashier-shifts.mjs";
 import { serviceOrders } from "./order-stock.mjs";
 import { outstandingBranchCash, canReadDeposits } from "./cash-deposits.mjs";
 import { accountProfile } from "./account-profile.mjs";
@@ -13,16 +12,33 @@ import { dashboardStorePicker } from "./dashboard-ui.mjs";
 import { pendingWorkItems } from "./warehouse-workflow.mjs";
 
 const preferred = {
-  backoffice: ["supplierNotes", "transfers", "officeInventory", "retailFunds"],
-  warehouse: ["supplierNotes", "transfers", "stock", "waste"],
-  store: ["orders", "supplierNotes", "receiving", "stock"],
-};
-const storeTasks = {
-  cashier: ["orders", "shifts", "storeExpenses", "salesreport"],
-  warehouse: ["supplierNotes", "transferPrep", "receiving", "stock"],
-  kitchen: ["kitchen", "production", "waste", "attendance"],
-  waitress: ["service", "attendance"],
-  cutter: ["cutting", "waste", "stock", "attendance"],
+  backoffice: [
+    "supplierNotes",
+    "transfers",
+    "officeInventory",
+    "products",
+    "pricing",
+    "retailFunds",
+    "employees",
+  ],
+  warehouse: [
+    "supplierNotes",
+    "transfers",
+    "stock",
+    "waste",
+    "reports",
+    "attendance",
+    "devices",
+  ],
+  store: [
+    "orders",
+    "receiving",
+    "stock",
+    "waste",
+    "kitchen",
+    "salesreport",
+    "attendance",
+  ],
 };
 const shortLabels = {
   orders: "Kasir",
@@ -78,17 +94,15 @@ function branchDeposits(s, cash, central, store, hidden) {
 export function homePage(s, store, access, titles, locations, hidden) {
   const space = access.workspace;
   const central = space === "backoffice";
-  const groups = visibleSections(access);
-  const pages = groups.flatMap((group) => group.pages).filter((id) => id !== "home");
+  const pages = visibleSections(access)
+    .flatMap((group) => group.pages)
+    .filter((id) => id !== "home");
   const has = (id) => pages.includes(id);
-  const roleTasks =
-    space === "store" &&
-    (storeTasks[s.me?.role] || (access.stock && !access.sell && storeTasks.warehouse));
-  const menu = [
-    ...new Set([...(roleTasks || preferred[space] || preferred.store), ...pages]),
-  ].filter(has);
+  const menu = [...new Set([...(preferred[space] || preferred.store), ...pages])].filter(
+    has,
+  );
   const label = (id) =>
-    ["supplierNotes", "receiving"].includes(id) && space === "store"
+    id === "supplierNotes" && space === "store"
       ? titles[id]
       : shortLabels[id] || titles[id];
   const showSales =
@@ -96,20 +110,9 @@ export function homePage(s, store, access, titles, locations, hidden) {
     (space
       ? dashboardTabs(s, space).some(([key]) => key === "transactions")
       : access.reports);
-  const cashier =
-    space === "store" &&
-    s.me?.role === "cashier" &&
-    has("orders") &&
-    store &&
-    s.cashierShiftVersion >= 83;
-  const shift = cashier && activeShift(s);
-  const cashierAction = cashier
-    ? shift
-      ? shift.storeId === store
-        ? '<button type="button" class="primary" data-view="orders">Buka POS</button>'
-        : '<button type="button" data-view="shifts">Lihat shift aktif</button>'
-      : '<button type="button" class="primary" data-shift-open>Buka kasir</button>'
-    : "";
+  const actions = (central ? ["reports"] : ["orders", "stock", "attendance"])
+    .filter(has)
+    .slice(0, 2);
   const place =
     locations.find((row) => row.id === store)?.name ||
     (central ? "Semua cabang" : "Lokasi belum tersedia");
@@ -154,15 +157,14 @@ export function homePage(s, store, access, titles, locations, hidden) {
       : amount < 0
         ? "Periksa selisih pada riwayat setoran."
         : "Penjualan tunai dan nontunai setelah pengembalian dana, dikurangi setoran ke PT.";
-  } else if (queues.some(([, , count]) => count > 0)) {
-    const [, task, count] = queues.find(([, , amount]) => amount > 0);
+  } else if (queues.length) {
+    const [, task, count] = queues.find(([, , amount]) => amount > 0) || queues[0];
     heading = task;
     value = num(count);
     detail = place;
   }
   const deposits = cash ? branchDeposits(s, cash, showCompany, store, hidden) : "";
   const queueCards = queues
-    .filter(([, , count]) => count > 0)
     .map(
       ([id, text, count]) =>
         `<button type="button" data-view="${e(id)}" class="home-work-card"${count > 0 ? ' data-progress="pending"' : ""}>${pageIcon(id)}<strong>${num(count)}</strong><span>${e(text)}</span>${arrow}</button>`,
@@ -175,16 +177,8 @@ export function homePage(s, store, access, titles, locations, hidden) {
         ["Omzet hari ini", s.cashDepositToday === day ? cash.salesToday : null],
       ]
     : [];
-  const visible = menu.slice(0, 4);
+  const visible = menu.slice(0, 8);
   const extra = menu.slice(visible.length);
-  const extraGroups = groups
-    .map((group) => {
-      const items = group.pages.filter((id) => extra.includes(id));
-      return items.length
-        ? `<section><h3>${e(group.label)}</h3><div class="home-grid">${items.map((id) => tile(id, label(id))).join("")}</div></section>`
-        : "";
-    })
-    .join("");
   const toggle = extra.length
     ? '<button type="button" class="home-menu-toggle" data-home-more aria-expanded="false" aria-controls="home-extra">Semua menu</button>'
     : "";
@@ -192,18 +186,26 @@ export function homePage(s, store, access, titles, locations, hidden) {
     <section class="home-hero" aria-labelledby="home-headline"><div class="home-hero-meta">${accountProfile(s)}<div class="home-context"><span>${pageIcon("stores")}${e(showCompany ? "Seluruh cabang" : place)}</span><time datetime="${day}">${e(dateFormat.format(new Date(day + "T12:00:00Z")))}</time></div></div>
       <div class="home-hero-body" ${value.length > 12 ? "data-long-value" : ""}><div class="home-summary"><h2 id="home-headline">${e(heading)}</h2><div class="home-value-row"><strong class="home-value" ${showCash && hidden ? "hidden" : ""}>${e(value)}</strong>${showCash ? `<strong class="home-mask" ${hidden ? "" : "hidden"} aria-label="Saldo disembunyikan">••••</strong><button type="button" data-home-eye aria-label="${hidden ? "Tampilkan saldo" : "Sembunyikan saldo"}" aria-pressed="${hidden}">${uiIcon(hidden ? "eyeOff" : "eye")}</button>` : ""}</div><p>${e(detail)}</p></div>
       ${
-        cashierAction || showSales
-          ? `<div class="home-hero-actions">${cashierAction}${showSales ? '<button type="button" data-home-sales>Lihat omzet</button>' : ""}</div>`
+        actions.length || showSales
+          ? `<div class="home-hero-actions">${showSales ? '<button type="button" data-home-sales>Lihat omzet</button>' : ""}${actions
+              .slice(0, showSales ? 1 : 2)
+              .map(
+                (id) =>
+                  `<button type="button" data-view="${e(id)}">${pageIcon(id)}${e(label(id))}</button>`,
+              )
+              .join("")}</div>`
           : ""
       }</div>
       ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan keuangan seluruh cabang">${figures.map(([label, amount]) => `<div><dt>${e(label)}</dt><dd>${maskedAmount(amount, hidden)}</dd></div>`).join("")}</dl>` : ""}
     </section>
     <div class="home-body"><section class="home-panel home-shortcuts" aria-labelledby="home-shortcuts"><div class="home-shortcuts-head"><h2 id="home-shortcuts">Akses cepat</h2>${toggle}</div><div class="home-grid">${visible.map((id) => tile(id, label(id))).join("")}</div>${
       extra.length
-        ? `<div class="home-extra" id="home-extra" hidden>${extraGroups}</div>`
+        ? `<div class="home-grid home-extra" id="home-extra" hidden>${extra
+            .map((id) => tile(id, label(id)))
+            .join("")}</div>`
         : ""
     }</section>
-    ${locations.length && (locations.length > 1 || !space || central) ? `<div class="home-scope">${dashboardStorePicker(s, store, space, locations)}</div>` : ""}
+    ${locations.length ? `<div class="home-scope">${dashboardStorePicker(s, store, space, locations)}</div>` : ""}
     ${
       queueCards || deposits
         ? `<section class="home-work" aria-labelledby="home-work"><h2 id="home-work">Perlu ditindaklanjuti</h2>

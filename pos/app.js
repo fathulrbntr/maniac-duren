@@ -960,14 +960,11 @@ function render() {
   sidebar.capture();
   const access = workspaceAccess();
   const titles = workspaceTitles(access);
-  const priorInsights = document.querySelector(".home-insights");
-  const insightsOpen =
-    priorInsights?.open && priorInsights.dataset.insightsSpace === access.workspace;
   const pages = {
     home: () =>
       homePage(state, pageStore, access, titles, workspaceLocations(), hideHomeTotal) +
       (access.workspace
-        ? supplyHome(state, pageStore, access.workspace, insightsOpen)
+        ? supplyHome(state, pageStore, access.workspace)
         : access.reports
           ? dashboardPage(state, pageStore, undefined, true)
           : ""),
