@@ -65,7 +65,7 @@ const dateFormat = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 const tile = (id, label) =>
-  `<button type="button" class="home-tile" data-view="${e(id)}"><span class="home-tile-icon">${pageIcon(id)}</span><span>${e(label)}</span></button>`;
+  `<button type="button" class="home-tile" data-view="${e(id)}">${pageIcon(id)}<span>${e(label)}</span></button>`;
 
 function balanceText(amount) {
   return amount == null || amount === "" || !Number.isFinite(Number(amount))
@@ -179,10 +179,10 @@ export function homePage(s, store, access, titles, locations, hidden) {
         ["Omzet hari ini", s.cashDepositToday === day ? cash.salesToday : null],
       ]
     : [];
-  const overflow = menu.length > 8;
-  const visible = overflow ? menu.slice(0, 7) : menu;
-  const toggle = overflow
-    ? `<button type="button" class="home-tile home-all" data-home-more aria-expanded="false" aria-controls="home-extra"><span class="home-tile-icon">${pageIcon("dashboard")}</span><span>Semua menu</span></button>`
+  const visible = menu.slice(0, 8);
+  const extra = menu.slice(visible.length);
+  const toggle = extra.length
+    ? '<button type="button" class="home-menu-toggle" data-home-more aria-expanded="false" aria-controls="home-extra">Semua menu</button>'
     : "";
   return `<div class="home-page">
     <section class="home-hero" aria-labelledby="home-headline"><div class="home-hero-meta">${accountProfile(s)}<div class="home-context"><span>${pageIcon("stores")}${e(showCompany ? "Seluruh cabang" : place)}</span><time datetime="${day}">${e(dateFormat.format(new Date(day + "T12:00:00Z")))}</time></div></div>
@@ -200,10 +200,9 @@ export function homePage(s, store, access, titles, locations, hidden) {
       }</div>
       ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan keuangan seluruh cabang">${figures.map(([label, amount]) => `<div><dt>${e(label)}</dt><dd>${maskedAmount(amount, hidden)}</dd></div>`).join("")}</dl>` : ""}
     </section>
-    <div class="home-body"><section class="home-panel home-shortcuts" aria-labelledby="home-shortcuts"><h2 id="home-shortcuts">Akses cepat</h2><div class="home-grid">${visible.map((id) => tile(id, label(id))).join("")}${toggle}</div>${
-      overflow
-        ? `<div class="home-grid home-extra" id="home-extra" hidden>${menu
-            .slice(7)
+    <div class="home-body"><section class="home-panel home-shortcuts" aria-labelledby="home-shortcuts"><div class="home-shortcuts-head"><h2 id="home-shortcuts">Akses cepat</h2>${toggle}</div><div class="home-grid">${visible.map((id) => tile(id, label(id))).join("")}</div>${
+      extra.length
+        ? `<div class="home-grid home-extra" id="home-extra" hidden>${extra
             .map((id) => tile(id, label(id)))
             .join("")}</div>`
         : ""
@@ -229,7 +228,7 @@ export function bindHome({ setHidden }) {
       const extra = root.querySelector("#home-extra");
       extra.hidden = !extra.hidden;
       more.setAttribute("aria-expanded", String(!extra.hidden));
-      more.lastElementChild.textContent = extra.hidden ? "Semua menu" : "Ringkas";
+      more.textContent = extra.hidden ? "Semua menu" : "Ringkas";
     };
   const eye = root.querySelector("[data-home-eye]");
   if (eye)
