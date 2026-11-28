@@ -458,8 +458,7 @@ h4 {
   grid-row: 1;
   min-width: 0;
   padding: 0;
-  background-color: var(--bg);
-  background-image: var(--glass-wash);
+  background: transparent;
 }
 .shell .topbar {
   position: sticky;
@@ -731,8 +730,7 @@ td {
   min-height: 100vh;
   min-height: 100dvh;
   padding: 80px 24px 40px;
-  background-color: var(--bg);
-  background-image: var(--glass-wash);
+  background: transparent;
 }
 .auth-workspace .auth-form {
   display: block;
