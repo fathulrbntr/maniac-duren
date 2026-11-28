@@ -127,7 +127,7 @@ export function supplierNoteSummaryPanel(plans) {
   const option = (key, label) =>
     `<label><input class="sr-only" type="radio" name="note-summary-balance" value="${key}" ${key === selectedBalance ? "checked" : ""}><span>${label}</span></label>`;
   return `<section class="note-summary" aria-label="Ringkasan nota">
-    <div class="note-segments" role="radiogroup" aria-label="Pilih nominal pembayaran barang">
+    <div class="note-segments segmented-control" role="radiogroup" aria-label="Pilih nominal pembayaran barang">
       ${option("payable", "Tagihan")}${option("settled", "Lunas")}
     </div>
     <div class="note-balances" aria-live="polite">

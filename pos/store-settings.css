@@ -110,7 +110,7 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
 }

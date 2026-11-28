@@ -126,7 +126,7 @@ function workspaceAccess() {
 }
 function workspaceSwitch() {
   return state.warehouseVersion && !state.stockDemo
-    ? `<div class="workspace-switch" role="group" aria-label="Area kerja">${spacesFor(
+    ? `<div class="workspace-switch segmented-control" role="group" aria-label="Area kerja">${spacesFor(
         state,
       )
         .map(

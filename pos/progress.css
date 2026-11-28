@@ -21,19 +21,13 @@
   --progress-fill: var(--danger-bg);
 }
 
-:is(article, .note-payment-card, .shift-banner)[data-progress],
-.home-work-card[data-progress],
-tr[data-progress] > td {
-  background-color: color-mix(in srgb, var(--progress-fill) 72%, var(--surface));
+/* The badge carries the full status color. Keep the record surface consistent. */
+:is(article, .shift-banner)[data-progress] {
+  background: var(--glass-panel);
+  border-inline-start: 2px solid var(--progress-ink);
 }
-:is(article, .note-payment-card, .shift-banner)[data-progress],
-.home-work-card[data-progress],
 tr[data-progress] > td:first-child {
-  box-shadow: inset 3px 0 var(--progress-ink);
-}
-/* Keep the workflow tint visible beneath the highlight on status cards. */
-:is(article, .note-payment-card, .shift-banner, .home-work-card)[data-progress] {
-  background-image: var(--glass-glint);
+  box-shadow: inset 2px 0 var(--progress-ink);
 }
 .progress-badge {
   display: inline-flex;
@@ -41,7 +35,7 @@ tr[data-progress] > td:first-child {
   gap: 0.4em;
   max-width: 100%;
   padding: 0.25em 0.65em;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   color: var(--progress-ink);
   background-color: var(--progress-fill);
   font-size: var(--text-xs);
@@ -59,26 +53,26 @@ tr[data-progress] > td:first-child {
 [data-progress] .progress-open {
   min-height: var(--control-height);
   min-width: min(100%, 6rem);
-  border-color: var(--progress-ink);
-  background-color: var(--surface);
-  color: var(--progress-ink);
-}
-[data-progress] .progress-open:hover {
-  background-color: var(--progress-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-control);
+  color: var(--action-bg);
 }
 @container record-panel (max-width: 48rem) {
   .record-table tr[data-progress] {
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-inline-start: 3px solid var(--progress-ink);
-    border-radius: var(--radius-control);
-    background-color: color-mix(in srgb, var(--progress-fill) 72%, var(--surface));
+    padding-block: 14px;
   }
-  .record-table tr[data-progress] + tr[data-progress] {
-    margin-top: 10px;
+  .record-table tr[data-progress] + tr {
+    border-top: 1px solid var(--line);
   }
   .record-table tr[data-progress] > td {
     background: transparent;
     box-shadow: none;
+  }
+  .record-table td > .progress-open:only-of-type {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    margin-inline-start: auto;
   }
 }

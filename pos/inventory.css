@@ -104,7 +104,7 @@
   padding: 12px 16px;
   border: 1px solid var(--inv-line);
   border-radius: 12px;
-  background: var(--inv-panel);
+  background: var(--glass-control);
   color: var(--inv-ink);
   font-size: var(--text-body);
 }
@@ -253,15 +253,10 @@
 }
 .inv-view {
   display: flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--inv-field);
 }
 .inv-filter-toggle {
   display: none;
 }
-.inventory-workspace .inv-view button,
 .inventory-workspace .inv-reset {
   display: grid;
   place-items: center;
@@ -275,10 +270,9 @@
   background: transparent;
   color: var(--inv-muted);
 }
-.inventory-workspace .inv-view button.selected {
-  background: var(--inv-active);
-  color: var(--inv-ink);
-  border-color: transparent;
+.inv-view > button {
+  width: 46px;
+  padding: 8px;
 }
 .inventory-workspace .inv-reset {
   color: var(--inv-ink);
@@ -403,7 +397,7 @@
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
   border: 1px solid var(--inv-line);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   overflow: hidden;
 }
 .inv-variant-group > summary,
@@ -655,7 +649,7 @@
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
   border: 1px solid var(--inv-line);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
 }
 .inv-empty small {
   display: block;
