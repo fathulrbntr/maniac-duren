@@ -317,9 +317,10 @@ assert(!delivery.includes("Harga transfer"));
 const cashier = workspaceGroups({
   workspace: "store",
   sell: true,
-  receive: true,
+  viewStock: true,
 }).flatMap((g) => g.pages);
-assert(cashier.includes("orders") && cashier.includes("receiving"));
+assert(cashier.includes("orders") && cashier.includes("stock"));
+assert(!cashier.includes("receiving"));
 assert(
   !cashier.includes("pricing") &&
     !cashier.includes("products") &&

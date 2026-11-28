@@ -141,7 +141,7 @@ export function workspaceGroups(a) {
     transferPrep: a.stock,
     service: a.serve,
     cutting: a.cut,
-    stock: a.stock || a.produce || a.receive,
+    stock: a.viewStock || a.stock || a.produce || a.receive,
     shifts: a.sell,
     orders: a.sell,
     salesreport: a.sell || a.reports,

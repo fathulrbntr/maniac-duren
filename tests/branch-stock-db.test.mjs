@@ -43,6 +43,7 @@ try {
     admin = id(),
     sender = id(),
     receiver = id(),
+    stockClerk = id(),
     supplier = id(),
     plan = id();
   await q(
@@ -55,6 +56,7 @@ try {
     [admin, "admin", target],
     [sender, "manager", origin],
     [receiver, "cashier", target],
+    [stockClerk, "staff", target],
   ]) {
     await q("insert into auth.users values($1,$2)", [user, user + "@test.local"]);
     await q("insert into md_pos_staff values($1)", [user]);
@@ -500,8 +502,28 @@ try {
   };
   const scan = (...barcodes) =>
     mut("transfer_scan", { ...receiptBase, id: id(), barcodes });
+  const stockAccess = fs.readFileSync("database/store-receiving-access-140.sql", "utf8");
+  await db.exec(stockAccess);
+  await db.exec(stockAccess);
   await assert.rejects(scan(labels[70]), /akses/i);
   await as(receiver);
+  // Historical extra grants must not make a cashier a receiving operator.
+  await q(
+    "update md_pos_employees set permissions=array['stock','receive'] where user_id=$1",
+    [receiver],
+  );
+  const cashierAccess = (await read()).access;
+  assert(cashierAccess.sell && cashierAccess.viewStock);
+  assert(!cashierAccess.receive && !cashierAccess.stock);
+  await assert.rejects(scan(labels[70]), /akses/i);
+  await assert.rejects(mut("transfer_receive", finish), /akses/i);
+  await as(stockClerk);
+  await assert.rejects(scan(labels[70]), /akses/i);
+  await q("update md_pos_employees set permissions=array['stock'] where user_id=$1", [
+    stockClerk,
+  ]);
+  assert((await read()).access.receive);
+  assert(!(await one("select public.pos_allowed('receive',$1) ok", [origin])).ok);
   await assert.rejects(
     mut("transfer_receive", { ...finish, fruitCounts: { [lot.id]: 5 } }),
     /scan penerimaan/i,
@@ -559,7 +581,7 @@ try {
   await as(sender);
   await unitAction("ship", 2);
   const unitNote = (await read()).branchNotes.find((n) => n.id === onlyUnits.id);
-  await as(receiver);
+  await as(stockClerk);
   await mut("transfer_receive", {
     id: id(),
     transferId: unitNote.transferId,
