@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { escape as e, money, num, today } from "./core.mjs";
 import { pageIcon, visibleSections } from "./navigation.mjs";
 import { serviceOrders } from "./order-stock.mjs";
@@ -54,10 +55,7 @@ const shortLabels = {
   waste: "Reject",
   kitchen: "Dapur",
 };
-const eyeIcon =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="home-eye-slash" d="M3 3l18 18"/></svg>';
-const arrow =
-  '<svg class="home-arrow" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 5 5 5-5 5"/></svg>';
+const arrow = uiIcon("next", "home-arrow");
 const dateFormat = new Intl.DateTimeFormat("id-ID", {
   weekday: "long",
   day: "numeric",
@@ -186,7 +184,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
     : "";
   return `<div class="home-page">
     <section class="home-hero" aria-labelledby="home-headline"><div class="home-hero-meta">${accountProfile(s)}<div class="home-context"><span>${pageIcon("stores")}${e(showCompany ? "Seluruh cabang" : place)}</span><time datetime="${day}">${e(dateFormat.format(new Date(day + "T12:00:00Z")))}</time></div></div>
-      <div class="home-hero-body" ${value.length > 12 ? "data-long-value" : ""}><div class="home-summary"><h2 id="home-headline">${e(heading)}</h2><div class="home-value-row"><strong class="home-value" ${showCash && hidden ? "hidden" : ""}>${e(value)}</strong>${showCash ? `<strong class="home-mask" ${hidden ? "" : "hidden"} aria-label="Saldo disembunyikan">••••</strong><button type="button" data-home-eye aria-label="${hidden ? "Tampilkan saldo" : "Sembunyikan saldo"}" aria-pressed="${hidden}">${eyeIcon}</button>` : ""}</div><p>${e(detail)}</p></div>
+      <div class="home-hero-body" ${value.length > 12 ? "data-long-value" : ""}><div class="home-summary"><h2 id="home-headline">${e(heading)}</h2><div class="home-value-row"><strong class="home-value" ${showCash && hidden ? "hidden" : ""}>${e(value)}</strong>${showCash ? `<strong class="home-mask" ${hidden ? "" : "hidden"} aria-label="Saldo disembunyikan">••••</strong><button type="button" data-home-eye aria-label="${hidden ? "Tampilkan saldo" : "Sembunyikan saldo"}" aria-pressed="${hidden}">${uiIcon(hidden ? "eyeOff" : "eye")}</button>` : ""}</div><p>${e(detail)}</p></div>
       ${
         actions.length || showSales
           ? `<div class="home-hero-actions">${showSales ? '<button type="button" data-home-sales>Lihat omzet</button>' : ""}${actions
@@ -235,6 +233,7 @@ export function bindHome({ setHidden }) {
     eye.onclick = () => {
       const hide = eye.getAttribute("aria-pressed") !== "true";
       eye.setAttribute("aria-pressed", String(hide));
+      eye.innerHTML = uiIcon(hide ? "eyeOff" : "eye");
       root.querySelector(".home-value").hidden = hide;
       root.querySelector(".home-mask").hidden = !hide;
       eye.setAttribute("aria-label", hide ? "Tampilkan saldo" : "Sembunyikan saldo");

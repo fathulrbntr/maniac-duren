@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { prepareBarcodeInput } from "./barcode-scanner.mjs";
 import { escape as e } from "./core.mjs";
 import {
@@ -62,7 +63,7 @@ export function bindVariantEditor(
     axesBox.innerHTML = axes
       .map(
         (a, i) =>
-          `<div class="variant-axis ${source ? "is-adopting" : ""}" data-axis-row>${field("Nama pilihan", `<input data-axis-name list="variant-axis-names" maxlength="30" value="${e(a.name)}" placeholder="Ukuran, rasa, kondisi…" ${existing.length ? "readonly" : ""}>`)}${source ? field("Varian barang saat ini", `<input data-axis-current value="${e(a.current || "")}" maxlength="40" placeholder="Contoh: Original" required>`) : ""}${field(source ? "Varian baru (pisahkan koma)" : "Nilai pilihan", `<input data-axis-values value="${e(Array.isArray(a.values) ? a.values.join(", ") : a.values)}" placeholder="Contoh: 500 gr, 1 kg">`)}${existing.length ? "" : `<button type="button" data-remove-axis="${i}" aria-label="Hapus pilihan ${i + 1}">×</button>`}</div>`,
+          `<div class="variant-axis ${source ? "is-adopting" : ""}" data-axis-row>${field("Nama pilihan", `<input data-axis-name list="variant-axis-names" maxlength="30" value="${e(a.name)}" placeholder="Ukuran, rasa, kondisi…" ${existing.length ? "readonly" : ""}>`)}${source ? field("Varian barang saat ini", `<input data-axis-current value="${e(a.current || "")}" maxlength="40" placeholder="Contoh: Original" required>`) : ""}${field(source ? "Varian baru (pisahkan koma)" : "Nilai pilihan", `<input data-axis-values value="${e(Array.isArray(a.values) ? a.values.join(", ") : a.values)}" placeholder="Contoh: 500 gr, 1 kg">`)}${existing.length ? "" : `<button type="button" data-remove-axis="${i}" aria-label="Hapus pilihan ${i + 1}">${uiIcon("close")}</button>`}</div>`,
       )
       .join("");
     root.querySelector("[data-add-axis]").hidden = !!existing.length || axes.length >= 3;

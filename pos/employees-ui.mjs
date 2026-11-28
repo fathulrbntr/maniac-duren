@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { compressPhoto } from "./photo-compression.mjs";
 import { escape as e, id, today } from "./core.mjs";
 const canEditStaff = (s, role) =>
@@ -167,7 +168,7 @@ export function employeesPage(view, s, store) {
                   .join("")
                   .toUpperCase(),
               )}</span>`
-        }</div><div class="employee-card-footer"><span class="employee-status ${x.active ? "is-active" : "is-inactive"}">${x.active ? "Aktif" : "Nonaktif"}</span><details class="employee-more"><summary aria-label="Aksi ${e(x.name)}" title="Detail dan akun">•••</summary><div><button data-detail="${e(x.id)}">Detail & rekap</button>${!canEditStaff(s, x.role) ? "" : !x.user_id ? `<button data-account="${e(x.id)}">Buat akun</button>` : `<button data-password="${e(x.id)}">Ubah password</button>`}</div></details></div></article>`,
+        }</div><div class="employee-card-footer"><span class="employee-status ${x.active ? "is-active" : "is-inactive"}">${x.active ? "Aktif" : "Nonaktif"}</span><details class="employee-more"><summary aria-label="Aksi ${e(x.name)}" title="Detail dan akun">${uiIcon("more")}</summary><div><button data-detail="${e(x.id)}">Detail & rekap</button>${!canEditStaff(s, x.role) ? "" : !x.user_id ? `<button data-account="${e(x.id)}">Buat akun</button>` : `<button data-password="${e(x.id)}">Ubah password</button>`}</div></details></div></article>`,
     )
     .join(
       "",

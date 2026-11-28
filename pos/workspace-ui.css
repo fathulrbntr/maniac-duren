@@ -326,9 +326,6 @@ h4 {
 .nav-heading svg {
   width: 13px;
   height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: var(--icon-stroke);
   transition: transform 0.15s ease;
 }
 .nav-section[open] > .nav-heading svg {

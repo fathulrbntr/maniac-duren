@@ -1,3 +1,4 @@
+import { uiIcon } from "./ui-icons.mjs";
 import { escape as e, today, money, num } from "./core.mjs";
 import { productPhoto } from "./product-photos.mjs";
 import {
@@ -63,14 +64,10 @@ const initials = (name) =>
     .map((w) => w[0])
     .join("")
     .toUpperCase();
-const svg = (path) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-const arrow = svg('<path d="M5 12h14m-5-5 5 5-5 5"/>');
-const refreshIcon = svg(
-  '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 2M4 16l2 2a7 7 0 0 0 12-1"/>',
-);
+const arrow = uiIcon("arrow");
+const refreshIcon = uiIcon("reset");
 const empty = (title, detail) =>
-  `<div class="dash-empty"><span class="dash-empty-mark" aria-hidden="true">${svg('<path d="M5 20V4m0 16h15M9 16v-4m5 4V8m5 8v-6"/>')}</span><strong>${e(title)}</strong><p>${e(detail)}</p></div>`;
+  `<div class="dash-empty"><span class="dash-empty-mark" aria-hidden="true">${uiIcon("report")}</span><strong>${e(title)}</strong><p>${e(detail)}</p></div>`;
 const units = (map) => [...map].map(([unit, qty]) => num(qty) + " " + unit).join(" · ");
 const dateLabel = (day) =>
   new Intl.DateTimeFormat("id-ID", {
@@ -84,16 +81,15 @@ const link = (label, view, report = "") =>
 const heading = (title, subtitle, action = "") =>
   `<div class="dash-section-head"><div><h2>${e(title)}</h2>${subtitle ? `<p>${e(subtitle)}</p>` : ""}</div>${action}</div>`;
 const metricIcons = {
-  Omzet: '<path d="M4 17V9m5 8V4m5 13v-6m5 6V7"/>',
-  Transaksi: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6m-6 4h6"/>',
-  "Rata-rata transaksi": '<path d="M4 17 9 12l4 3 7-10m-5 0h5v5"/>',
-  "Profit / rugi bersih": '<path d="M12 3v18m5-14H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6"/>',
-  "Kerugian stok / waste": '<path d="m12 3 10 17H2Z"/><path d="M12 9v4m0 3v1"/>',
-  "Estimasi nilai aset":
-    '<path d="m12 3 9 5v9l-9 5-9-5V8Z"/><path d="m3 8 9 5 9-5m-9 5v9"/>',
+  Omzet: "report",
+  Transaksi: "receipt",
+  "Rata-rata transaksi": "trend",
+  "Profit / rugi bersih": "money",
+  "Kerugian stok / waste": "warning",
+  "Estimasi nilai aset": "box",
 };
 function metric(label, value, items = [], note = "") {
-  return `<article class="dash-metric" ${value.length > 9 ? "data-wide-value" : ""}><div class="dash-metric-heading"><span class="dash-metric-icon">${svg(metricIcons[label] || '<path d="M4 19V5h16v14ZM8 15v-4m4 4V8m4 7v-5"/>')}</span><h2>${e(label)}</h2></div><strong class="dash-metric-value" ${value.length > 9 ? `style="--dash-value-size:${150 / value.length}cqi"` : ""} title="${e(value)}">${e(value)}</strong>${items.length ? `<dl class="dash-breakdown">${items.map(([name, value]) => `<div><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>` : ""}${note ? `<p class="dash-metric-note">${e(note)}</p>` : ""}</article>`;
+  return `<article class="dash-metric" ${value.length > 9 ? "data-wide-value" : ""}><div class="dash-metric-heading"><span class="dash-metric-icon">${uiIcon(metricIcons[label] || "report")}</span><h2>${e(label)}</h2></div><strong class="dash-metric-value" ${value.length > 9 ? `style="--dash-value-size:${150 / value.length}cqi"` : ""} title="${e(value)}">${e(value)}</strong>${items.length ? `<dl class="dash-breakdown">${items.map(([name, value]) => `<div><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>` : ""}${note ? `<p class="dash-metric-note">${e(note)}</p>` : ""}</article>`;
 }
 function chart(a) {
   const { bins, unknown, hourly, step } = a.timeline,
