@@ -114,6 +114,24 @@ h4 {
   border-radius: var(--radius-card);
   box-shadow: var(--glass-shadow);
 }
+/* Frost the parent surface once. Repeating items share that backdrop. */
+:where(
+  .auth-form,
+  .panel,
+  .team-panel,
+  .dash-panel,
+  .dash-metrics,
+  .device-card,
+  .order-summary,
+  .kitchen-lane,
+  .inv-filters,
+  .note-summary,
+  .supply-hero,
+  .modal
+) {
+  -webkit-backdrop-filter: var(--glass-panel-blur);
+  backdrop-filter: var(--glass-panel-blur);
+}
 .stat:first-child,
 .stat:first-child strong {
   background: transparent;
@@ -563,7 +581,9 @@ input[type="radio"] {
 .shell .sidebar {
   border-right: 1px solid var(--line);
   border-radius: 0;
-  background: var(--glass-sheet);
+  background: var(--glass-chrome);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 .sidebar .brand img {
   width: 64px;

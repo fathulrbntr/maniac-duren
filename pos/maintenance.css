@@ -9,7 +9,6 @@ body {
   padding: clamp(12px, 3vw, 32px);
   color: var(--ink);
   background-color: var(--bg);
-  background-image: var(--glass-wash);
   font: 16px/1.6 var(--font-ui);
 }
 main {
@@ -18,6 +17,8 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--glass-panel);
+  -webkit-backdrop-filter: var(--glass-panel-blur);
+  backdrop-filter: var(--glass-panel-blur);
   box-shadow: var(--glass-shadow);
 }
 .recovery {

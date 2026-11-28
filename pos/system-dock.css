@@ -122,7 +122,8 @@ html:has(.system-dock) {
   background: var(--action-bg) var(--glass-action);
   color: var(--action-ink);
   box-shadow:
-    0 0 0 4px var(--surface),
+    inset 0 1px 0 var(--glass-rim),
+    0 0 0 3px var(--glass-chrome),
     0 4px 10px color-mix(in srgb, var(--ink) 20%, transparent);
 }
 .dock-lens svg {

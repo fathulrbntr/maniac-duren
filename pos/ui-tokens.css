@@ -42,7 +42,7 @@
   --radius-modal: var(--radius-card);
   --radius-pill: 999px;
   --icon-stroke: 1.45;
-  --glass-lens: var(--surface) var(--glass-control);
+  --glass-lens: var(--glass-field) var(--glass-control);
   --control-height: 44px;
   --action-min-width: 6rem;
   --dialog-control-height: 44px;
@@ -53,8 +53,8 @@
   --surface-soft: #ffffff;
   --surface-raised: #dceee5;
   --ink: #162722;
-  --muted: #51645d;
-  --line: #cfddd6;
+  --muted: #263e32;
+  --line: rgb(27 63 43 / 22%);
   --panel: var(--surface);
   --sidebar: var(--surface);
   --sidebar-ink: var(--ink);
@@ -76,60 +76,50 @@
   --backdrop: #0009;
   --shadow: 0 8px 32px #0000000d;
   --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%236d7075' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --glass-mint: #a9d8c5;
-  --glass-blue: #bfd6e4;
-  --glass-rim: #ffffffd9;
-  --glass-shade: #214b3c16;
-  --glass-wash:
-    radial-gradient(
-      ellipse 59rem 33rem at 2% 0,
-      color-mix(in srgb, var(--glass-mint) 63%, transparent),
-      transparent 75%
-    ),
-    radial-gradient(
-      ellipse 54rem 46rem at 100% 14rem,
-      color-mix(in srgb, var(--glass-blue) 62%, transparent),
-      transparent 78%
-    ),
-    linear-gradient(
-      155deg,
-      transparent 36%,
-      color-mix(in srgb, var(--glass-mint) 23%, transparent)
-    );
+  --scene-tint: linear-gradient(
+    111deg,
+    rgb(183 226 206 / 71%),
+    rgb(221 241 227 / 57%) 52%,
+    rgb(222 238 218 / 67%)
+  );
+  --glass-wash: var(--scene-tint), url("assets/cafe-glass.webp");
+  --glass-light: 251 255 246;
+  --glass-tint: 214 236 217;
+  --glass-rim: rgb(255 255 246 / 64%);
+  --glass-shade: rgb(17 49 32 / 14%);
   --glass-panel: linear-gradient(
-    138deg,
-    color-mix(in srgb, var(--surface-soft) 94%, transparent),
-    color-mix(in srgb, var(--surface) 82%, transparent) 46%,
-    color-mix(in srgb, var(--surface) 83%, var(--glass-blue)) 100%
+    137deg,
+    rgb(var(--glass-light) / 48%),
+    rgb(var(--glass-light) / 27%) 52%,
+    rgb(var(--glass-tint) / 24%)
   );
   --glass-hero: linear-gradient(
-    116deg,
-    color-mix(in srgb, var(--surface) 65%, var(--glass-mint)),
-    color-mix(in srgb, var(--surface) 86%, transparent) 55%,
-    color-mix(in srgb, var(--surface) 47%, var(--glass-blue))
+    120deg,
+    rgb(var(--glass-light) / 52%),
+    rgb(var(--glass-light) / 20%) 52%,
+    rgb(var(--glass-tint) / 27%)
   );
   --glass-control: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--surface-soft) 92%, transparent),
-    color-mix(in srgb, var(--surface) 80%, var(--glass-mint))
-  );
-  --glass-field: color-mix(in srgb, var(--surface-soft) 91%, var(--glass-mint));
-  --glass-track: color-mix(in srgb, var(--line) 50%, var(--glass-chrome));
-  --glass-selected: var(--action-bg) var(--glass-action);
-  --glass-sheet: var(--glass-panel) var(--surface);
-  --glass-chrome: color-mix(in srgb, var(--surface) 83%, transparent);
-  --glass-shadow: inset 0 1px 0 var(--glass-rim), 0 5px 20px var(--glass-shade);
-  --glass-glint: linear-gradient(
-    150deg,
-    color-mix(in srgb, var(--glass-rim) 38%, transparent),
-    transparent 60%
-  );
-  --glass-action: linear-gradient(
     155deg,
-    color-mix(in srgb, var(--action-bg) 92%, white),
-    var(--action-bg) 75%
+    rgb(var(--glass-light) / 48%),
+    rgb(var(--glass-tint) / 22%)
   );
-  --glass-blur: blur(16px) saturate(120%);
+  --glass-field: rgb(245 253 241 / 46%);
+  --glass-track: rgb(48 87 63 / 13%);
+  --glass-chrome: rgb(226 244 233 / 51%);
+  --glass-sheet: var(--glass-panel) rgb(231 242 228 / 82%);
+  --glass-selected: var(--action-bg) var(--glass-action);
+  --glass-shadow:
+    inset 0 1px 0 var(--glass-rim), inset 0 -1px 0 rgb(255 255 255 / 8%),
+    0 8px 24px -10px var(--glass-shade);
+  --glass-glint: linear-gradient(
+    140deg,
+    color-mix(in srgb, var(--glass-rim) 52%, transparent),
+    transparent 62%
+  );
+  --glass-action: linear-gradient(150deg, rgb(231 255 232 / 14%), transparent 65%);
+  --glass-blur: blur(18px) saturate(122%);
+  --glass-panel-blur: blur(10px) saturate(116%);
   /* Existing modules use these aliases for buttons, surfaces and copy. */
   --green: var(--action-bg);
   --lime: var(--action-bg);
@@ -148,17 +138,44 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --glass-mint: #305c4d;
-  --glass-blue: #394b62;
-  --glass-rim: #d7f3e42a;
-  --glass-shade: #0003;
+  --scene-tint: linear-gradient(
+    112deg,
+    rgb(5 24 17 / 72%),
+    rgb(8 30 21 / 58%) 55%,
+    rgb(7 25 17 / 68%)
+  );
+  --glass-light: 175 203 179;
+  --glass-tint: 42 66 53;
+  --glass-rim: rgb(230 250 230 / 26%);
+  --glass-shade: rgb(0 13 8 / 48%);
+  --glass-panel: linear-gradient(
+    137deg,
+    rgb(var(--glass-light) / 18%),
+    rgb(51 77 62 / 23%) 52%,
+    rgb(19 40 29 / 32%)
+  );
+  --glass-hero: linear-gradient(
+    120deg,
+    rgb(var(--glass-light) / 19%),
+    rgb(33 57 43 / 22%) 52%,
+    rgb(var(--glass-tint) / 28%)
+  );
+  --glass-control: linear-gradient(
+    155deg,
+    rgb(var(--glass-light) / 21%),
+    rgb(37 60 46 / 29%)
+  );
+  --glass-field: rgb(21 41 31 / 52%);
+  --glass-track: rgb(11 29 20 / 38%);
+  --glass-chrome: rgb(19 40 29 / 62%);
+  --glass-sheet: var(--glass-panel) rgb(19 34 27 / 87%);
   --bg: #14211f;
   --surface: #202e2b;
   --surface-soft: #293a35;
   --surface-raised: #2c493e;
   --ink: #f1f8f5;
-  --muted: #bbcfc6;
-  --line: #41564e;
+  --muted: #e3f0e7;
+  --line: rgb(207 234 210 / 24%);
   --hover: #354638;
   --action-bg: #a6e7c9;
   --action-ink: #103526;
@@ -181,7 +198,25 @@
   --chart-5: #bbb0da;
   --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23b3b3ba' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+/* Keep one viewport-sized scene behind the scrolling page and its fixed navigation. */
+body {
+  isolation: isolate;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--glass-wash);
+  background-position: 57% center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
 @media (max-width: 600px) {
+  body::before {
+    background-position: 82% center;
+  }
   :root {
     --text-page: 22px;
     --text-dialog: 20px;
@@ -190,10 +225,25 @@
     --radius-modal: var(--radius-card);
   }
 }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body::before {
+    content: none;
+  }
+  :root,
+  :root[data-theme="dark"] {
+    --glass-panel: var(--surface);
+    --glass-hero: var(--surface-raised);
+    --glass-chrome: var(--surface);
+    --glass-sheet: var(--surface);
+  }
+}
 @media (prefers-reduced-transparency: reduce),
   (prefers-contrast: more),
   (forced-colors: active),
   print {
+  body::before {
+    content: none;
+  }
   :root,
   :root[data-theme="dark"] {
     --glass-wash: none;
@@ -206,6 +256,8 @@
     --glass-glint: none;
     --glass-chrome: var(--surface);
     --glass-blur: none;
+    --glass-panel-blur: none;
+    --glass-lens: var(--surface-raised);
     --glass-shadow: none;
     --glass-action: none;
   }

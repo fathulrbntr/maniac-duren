@@ -22,6 +22,39 @@ async function assertGlass(locator, description) {
     `Missing Liquid Glass on ${description}`,
   );
 }
+// Sample a blank spot inside the painted card. An opaque layer behind a transparent
+// gradient would pass a computed-style check but would hide the scene.
+async function assertSceneVisibleThroughCard(page, card) {
+  const box = await card.boundingBox();
+  const clip = {
+    x: Math.floor(box.x + box.width / 2),
+    y: Math.floor(box.y + 12),
+    width: 1,
+    height: 1,
+  };
+  const pixels = [];
+  for (const background of ["#fff", "#000"]) {
+    const layer = await page.addStyleTag({
+      content: `body::before { background: ${background}; }`,
+    });
+    try {
+      const png = await page.screenshot({ clip });
+      pixels.push(
+        await page.evaluate(async (data) => {
+          const img = new Image();
+          img.src = "data:image/png;base64," + data;
+          await img.decode();
+          const ctx = document.createElement("canvas").getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          return ctx.getImageData(0, 0, 1, 1).data[1];
+        }, png.toString("base64")),
+      );
+    } finally {
+      await layer.evaluate((el) => el.remove());
+    }
+  }
+  assert(pixels[0] - pixels[1] > 60, "The panel must transmit the background behind it");
+}
 async function assertSelectedControl(button) {
   await button.hover();
   assert.equal(await button.getAttribute("aria-pressed"), "true");
@@ -46,7 +79,7 @@ async function assertSelectedControl(button) {
         ),
         normalize(
           style.getPropertyValue(
-            el.closest(".segmented-control") ? "--surface" : "--action-bg",
+            el.closest(".segmented-control") ? "--glass-field" : "--action-bg",
           ),
         ),
       ],
@@ -252,7 +285,17 @@ try {
   await page.locator("#login-form").waitFor();
   const loginCard = page.locator(".auth-form");
   await assertGlass(loginCard, "login");
+  assert.match(
+    await page.evaluate(
+      () => getComputedStyle(document.body, "::before").backgroundImage,
+    ),
+    /cafe-glass\.webp/,
+  );
   await page.emulateMedia({ contrast: "more" });
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.body, "::before").content),
+    "none",
+  );
   assert.equal(
     await loginCard.evaluate((el) => getComputedStyle(el).backgroundImage),
     "none",
@@ -372,6 +415,8 @@ try {
       await page.setViewportSize({ width, height: 1000 });
       for (const view of views) {
         await nav(view);
+        if (view === "home" && width === 390)
+          await assertSceneVisibleThroughCard(page, page.locator(".home-hero"));
         if (width === 390 || width === 1600) {
           const surface =
             {
