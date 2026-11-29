@@ -241,9 +241,25 @@ function toast(text, duration = 5000) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.style.display = "none"), duration);
 }
+// Preserve the existing detail action and native keyboard access.
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element) || event.defaultPrevented ||
+      target.closest("button, a, input, select, textarea, label, summary, [contenteditable], [role=button]")) return;
+  const row = target.closest(".workflow-list tr[data-progress], .record-table tr[data-progress]");
+  const actions = row?.querySelectorAll("button.progress-open");
+  if (actions?.length === 1 && !actions[0].disabled &&
+      !window.getSelection()?.toString()) actions[0].click();
+});
+const backTrail = [];
+function rememberBackPage() {
+  backTrail.push({ view, workspace, store, officePage, officeBranch, homeTarget,
+    scrollX: window.scrollX, scrollY: window.scrollY });
+  if (backTrail.length > 80) backTrail.shift();
+}
 const backNavigation = createBackNavigation({
   atHome: () =>
-    (!activeSessionId || view === "home") &&
+    (!activeSessionId || (view === "home" && !backTrail.length)) &&
     !busy &&
     !authBusy &&
     !startupBusy &&
@@ -259,17 +275,30 @@ const backNavigation = createBackNavigation({
       confirmation.querySelector("[data-cancel]")?.click();
       return;
     }
+    const dialogs = [...document.querySelectorAll("dialog[open]")];
+    const top = dialogs.at(-1);
+    if (top) {
+      const cancel = new Event("cancel", { cancelable: true });
+      if (top.dispatchEvent(cancel) && top.open) top.close();
+      return;
+    }
+    if (document.querySelector('.shell[data-mobile-open="true"]')) {
+      sidebar.navigate();
+      return;
+    }
     if (
       (hasUnsavedForm() || document.querySelector('dialog[open][data-dirty="true"]')) &&
       !(await confirmLeave())
     )
       return;
     if (busy || sessionId !== activeSessionId) return;
-    document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
-    view = "home";
+    const previous = backTrail.pop();
+    if (previous) {
+      ({ view, workspace, store, officePage, officeBranch, homeTarget } = previous);
+    } else view = "home";
     sidebar.navigate();
     render();
-    window.scrollTo?.({ top: 0, left: 0, behavior: "instant" });
+    window.scrollTo?.({ top: previous?.scrollY || 0, left: previous?.scrollX || 0, behavior: "instant" });
   },
   warnExit: (duration) => {
     toast(
@@ -463,6 +492,7 @@ async function request(path, body, auth = true, allowDemoRead = false) {
 function resetWorkspace(forget = false) {
   document.querySelector("dialog.lookup-dialog[open]")?.close();
   backNavigation.stop();
+  backTrail.length = 0;
   resetCustomerDisplay();
   if (forget) sessions?.clear(activeSessionId || undefined);
   resetDashboard();
@@ -852,6 +882,7 @@ function bindPageNavigation(root) {
     (b) =>
       (b.onclick = async () => {
         if (busy || (hasUnsavedForm() && !(await confirmLeave()))) return;
+        if (homePageId(b.dataset.view) !== view) rememberBackPage();
         if (
           view === "home" &&
           workspace === "backoffice" &&
@@ -1121,6 +1152,7 @@ function render() {
         )
           return;
         clearOrderDraft();
+        backTrail.length = 0;
         workspace = b.dataset.workspace;
         resetDashboard();
         view = "home";
