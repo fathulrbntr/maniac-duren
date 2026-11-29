@@ -1,3 +1,4 @@
+import { historyPage, bindHistory } from "./history-ui.mjs";
 import { uiIcon } from "./ui-icons.mjs";
 import { accountProfile } from "./account-profile.mjs";
 import { officeInventoryPage, bindOfficeInventory } from "./office-inventory-ui.mjs";
@@ -283,7 +284,7 @@ const backNavigation = createBackNavigation({
       return;
     }
     if (document.querySelector('.shell[data-mobile-open="true"]')) {
-      sidebar.navigate();
+      sidebar.close();
       return;
     }
     if (
@@ -1062,6 +1063,7 @@ function render() {
     waste: () => wastePage(state, pageStore),
     losses: () => wastePage(state, pageStore),
     reports: () => reportsPage(state, workspace),
+    history: () => historyPage(state, pageStore, workspace),
     documents: () => documentsPage(state, pageStore),
     products: () => catalogPanel(state.products, catalogFilter, state, pageStore),
     stores: () => directoryPage("stores"),
@@ -1313,6 +1315,7 @@ function render() {
   }
   if (view === "officeInventory") bindOfficeInventory(state, adminContext, pageStore);
   if (view === "reports") bindReports(state, pageStore, adminContext);
+  if (view === "history") bindHistory(state, pageStore, workspace, adminContext);
   if (view === "documents") bindDocuments(state, pageStore, adminContext);
   bindWaste(view, state, store, {
     getState: () => state,
