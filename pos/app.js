@@ -1479,7 +1479,7 @@ function render() {
 }
 function modal(title, body, submitLabel = "Simpan") {
   const d = document.createElement("dialog");
-  d.className = "modal";
+  d.className = submitLabel === "Tutup" ? "modal detail-dialog" : "modal";
   d.innerHTML = `<div class="modal-head"><h2>${mode === "stock-demo" ? "DEMO · " : ""}${title}</h2><button type="button" class="close" aria-label="Tutup">${uiIcon("close")}</button></div><form>${body}<p class="error" id="form-error"></p><div class="modal-actions"><button type="button" class="close">Batal</button><button class="primary" type="submit">${submitLabel}</button></div></form>`;
   document.body.append(d);
   const requestClose = async () => {
