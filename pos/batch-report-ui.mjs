@@ -83,13 +83,13 @@ function projectionHTML(s, r) {
   )}`;
 }
 export function batchReportPage(s, store = "", fixedLocation = false) {
-  return `<section class="reject-workspace"><div class="intro"><div><h2>Laporan batch supplier</h2><p class="muted">Dari penerimaan buah sampai stok turunannya habis. Rentang tanggal mengikuti tanggal penerimaan.</p></div></div><div class="toolbar"><select id="batch-outlet" aria-label="Outlet" ${fixedLocation ? "disabled" : ""}><option value="">Semua outlet yang dapat diakses</option>${s.stores.map((st) => `<option value="${e(st.id)}" ${st.id === store ? "selected" : ""}>${e(st.name)}</option>`).join("")}</select><select id="batch-supplier" aria-label="Supplier"><option value="">Semua supplier</option>${s.suppliers.map((p) => `<option value="${e(p.id)}">${e(p.name)}</option>`).join("")}</select><select id="batch-status" aria-label="Status batch"><option value="">Semua status</option>${Object.entries(
+  return `<section class="reject-workspace flat-batch"><details class="flat-batch-filter"><summary>Filter laporan</summary><div class="flat-batch-controls"><select id="batch-outlet" aria-label="Outlet" ${fixedLocation ? "disabled" : ""}><option value="">Semua outlet</option>${s.stores.map((st) => `<option value="${e(st.id)}" ${st.id === store ? "selected" : ""}>${e(st.name)}</option>`).join("")}</select><select id="batch-supplier" aria-label="Supplier"><option value="">Semua supplier</option>${s.suppliers.map((p) => `<option value="${e(p.id)}">${e(p.name)}</option>`).join("")}</select><select id="batch-status" aria-label="Status batch"><option value="">Semua status</option>${Object.entries(
     states,
   )
     .map(([k, v]) => `<option value="${k}">${v}</option>`)
     .join(
       "",
-    )}</select><label>Dari <input id="batch-from" type="date"></label><label>Sampai <input id="batch-to" type="date"></label><input id="batch-search" type="search" placeholder="Cari buah atau catatan nota…" aria-label="Cari batch"></div><p id="batch-range-error" role="alert" class="error"></p><p class="batch-sync muted" data-batch-sync role="status"></p><div id="batch-profit-summary"></div><div id="batch-results"></div><div class="reject-pagination"><button type="button" id="batch-prev">Sebelumnya</button><span id="batch-count"></span><button type="button" id="batch-next">Berikutnya</button></div></section>`;
+    )}</select><label>Dari <input id="batch-from" type="date"></label><label>Sampai <input id="batch-to" type="date"></label><input id="batch-search" type="search" placeholder="Cari buah atau catatan nota…" aria-label="Cari batch"></div></details><p id="batch-range-error" role="alert" class="error"></p><p class="batch-sync muted" data-batch-sync role="status"></p><div id="batch-profit-summary"></div><div id="batch-results"></div><div class="reject-pagination"><button type="button" id="batch-prev">Sebelumnya</button><span id="batch-count"></span><button type="button" id="batch-next">Berikutnya</button></div></section>`;
 }
 export function bindBatchReport(s, store, ctx) {
   let reports = batchReports(s),
@@ -143,6 +143,22 @@ export function bindBatchReport(s, store, ctx) {
             `<tr><td><b>${e(name(s, "products", r.root.productId))}</b><small>${e(r.root.date)} · ${e(r.root.id.slice(0, 8))}</small></td><td>${e(name(s, "suppliers", r.root.supplierId))}<small>${e(r.root.note || "—")}</small></td><td>${num(r.readyKg)} kg siap<small>${num(r.transitKg || 0)} kg dalam perjalanan · ${num(r.rejectKg)} kg reject · ${r.stock.filter((x) => x.lot.qty !== undefined).length} lot olahan tersisa</small></td>${finance ? `<td>${resultValue(batchProfit(s, r).realized)}</td>` : ""}<td><span class="batch-state">${states[r.status]}</span></td><td><button type="button" data-batch-detail="${e(r.root.id)}">Telusuri</button></td></tr>`,
         ),
     );
+    // Label each existing cell for the responsive record layout, preserving action handlers.
+    const batchTable = host.querySelector("table");
+    if (batchTable) {
+      batchTable.classList.add("record-table");
+      const labels = [...batchTable.querySelectorAll("thead th")].map(th => th.textContent);
+      for (const tr of batchTable.querySelectorAll("tbody tr")) {
+        [...tr.cells].forEach((td, index) => {
+          if (td.colSpan > 1) return;
+          const label = document.createElement("span");
+          label.className = "record-label";
+          label.setAttribute("aria-hidden", "true");
+          label.textContent = labels[index] || "";
+          td.prepend(label);
+        });
+      }
+    }
     const total = finance ? batchProfitTotals(s, rows) : null;
     document.querySelector("#batch-profit-summary").innerHTML = finance
       ? `<section class="batch-profit" aria-label="Ringkasan laba rugi"><h3>Hasil ${rows.length} batch sesuai filter</h3><div class="batch-profit-grid summary">${profitCard("total-realized", "Laba / rugi berjalan", total.realized, "Akumulasi batch yang ditampilkan.", true)}${profitCard("total-loss", "Kerugian waste", total.loss, "Waste yang sudah tercatat.")}${profitCard("total-capital", "Modal stok tersisa", total.capital, "Buah dan produk turunannya.")}${profitCard("total-projected", "Estimasi hasil akhir", total.projected, "Jika seluruh stok terjual pada harga master.", true)}</div><p class="muted">Tanggal menyaring penerimaan; nilai mengikuti seluruh umur batch dan outlet terkait yang dapat diakses. Belum termasuk operasional.${total.incomplete ? " " + total.incomplete + " batch belum lengkap." : ""}${total.projectionIncomplete ? " Estimasi " + total.projectionIncomplete + " batch belum lengkap." : ""}</p></section>`
