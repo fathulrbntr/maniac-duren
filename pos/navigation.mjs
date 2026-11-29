@@ -6,6 +6,7 @@ export const homePageId = (id) =>
   ["dashboard", "backoffice", "storehome", "warehouse"].includes(id) ? "home" : id;
 export const pageTitles = {
   home: "Beranda",
+  history: "Riwayat",
   backoffice: "Dashboard Back Office",
   warehouse: "Dashboard Gudang",
   storehome: "Dashboard Toko",
@@ -50,6 +51,7 @@ export const pageTitles = {
 };
 const pageIcons = {
   home: "home",
+  history: "history",
   dashboard: "grid",
   backoffice: "grid",
   warehouse: "warehouse",
@@ -99,7 +101,7 @@ export const pageIcon = (page) =>
 
 // Sidebar grouping only. Existing page IDs, permissions and transaction flow are unchanged.
 export const sections = [
-  { id: "utama", label: "Ringkasan", pages: ["home"] },
+  { id: "utama", label: "Ringkasan", pages: ["home", "history"] },
   {
     id: "inventory",
     label: "01 · Gudang & Penerimaan",
@@ -126,10 +128,11 @@ export const sections = [
   { id: "bantuan", label: "Karyawan & Panduan", pages: ["attendance", "guide"] },
 ];
 export function visibleSections(access) {
-  if (access?.workspace) return workspaceGroups(access);
+  if (access?.workspace) return [...workspaceGroups(access), {id:"history",label:"Riwayat",pages:["history"],standalone:true}];
   const allowed = access
     ? {
         home: true,
+        history: true,
         crm: access.crmAdmin,
         payments: access.cashierOwner,
         devices: access.cashierOwner || access.sell || access.master,
