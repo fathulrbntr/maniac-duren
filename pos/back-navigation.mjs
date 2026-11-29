@@ -14,6 +14,7 @@ export function createBackNavigation({ atHome, returnHome, warnExit }, host = wi
   let forwardAvailable = false;
   let restoring = false;
   let navigating = false;
+  let dispatchingCancel = false;
 
   function cancelWarning() {
     clearTimeout(timer);
@@ -90,11 +91,12 @@ export function createBackNavigation({ atHome, returnHome, warnExit }, host = wi
     host.document.addEventListener(
       "cancel",
       (event) => {
-        if (!enabled || !event.target.matches("dialog[open]:not(.brand-confirmation)"))
+        if (dispatchingCancel || !enabled || !event.isTrusted || !event.target.matches("dialog[open]:not(.brand-confirmation)"))
           return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        void goHome();
+        dispatchingCancel = true;
+        void goHome().finally(() => { dispatchingCancel = false; });
       },
       true,
     );
