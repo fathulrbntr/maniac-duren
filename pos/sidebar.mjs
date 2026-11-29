@@ -130,6 +130,7 @@ export function createSidebarController(root = document, viewport = window) {
   });
   return {
     attributes,
+    close,
     closedGroups,
     capture() {
       const nav = root.querySelector("#pos-navigation");
