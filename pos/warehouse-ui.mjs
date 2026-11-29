@@ -753,6 +753,16 @@ function openTransfer(s, t, ctx, receiving) {
     canReceive ? "Konfirmasi penerimaan lengkap" : "Tutup",
   );
   d.classList.add("supply-modal");
+  if (!canReceive) {
+    d.classList.add("detail-dialog", "transfer-detail-dialog");
+    const footer = d.querySelector(".modal-actions");
+    const printDelivery = d.querySelector("[data-print-delivery]");
+    const printInvoice = d.querySelector("[data-print-invoice]");
+    const printToolbar = printDelivery.closest(".toolbar");
+    if (printInvoice) footer.prepend(printInvoice);
+    footer.prepend(printDelivery);
+    printToolbar.remove();
+  }
   const print = (type) => {
     const win = window.open("", "_blank");
     if (!win) {
