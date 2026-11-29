@@ -115,10 +115,12 @@ export function reportsPage(s, workspace) {
       : "";
   return `<div class="flat-report"><div class="flat-report-heading"><label class="field report-mobile-picker"><span class="sr-only">Jenis laporan</span><select id="report-picker" aria-label="Jenis laporan">${picker}</select></label><button type="button" id="report-refresh" aria-label="Perbarui laporan" title="Perbarui laporan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div><nav class="report-tabs" aria-label="Jenis laporan" hidden>${nav}</nav><section class="panel" id="report-filters" data-expanded="false" ${tab === "batches" ? "hidden" : ""}><button type="button" class="report-filter-toggle" id="report-filter-toggle" aria-expanded="false" aria-controls="report-controls"><span>Filter laporan</span><small id="report-filter-caption"></small></button><div id="report-controls"><div class="report-filter-grid">${field("Periode", `<select id="report-period"><option value="day">Hari ini</option><option value="week">Minggu ini (Senin–Minggu)</option><option value="month">Bulan ini</option><option value="custom">Pilih tanggal</option></select>`)}${field("Dari", '<input id="report-from" type="date" required>')}${field("Sampai", '<input id="report-to" type="date" required>')}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}</div>${deliveryFields}<div class="toolbar report-filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div></div><p id="report-error" class="error" role="alert"></p></section><div id="report-result" data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>${archive ? `<div class="report-archive">${archive}</div>` : ""}<div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak / PDF</button></div></div>`;
 }
-const table = (headers, rows) =>
-  `<div class="table-wrap"><table><thead><tr>${headers.map((x) => `<th>${e(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${headers.length}" class="empty">Belum ada data pada periode ini.</td></tr>`}</tbody></table></div>`;
+const table = (headers, rows) => rows.length
+  ? recordTable(headers, rows)
+  : '<div class="flat-empty" role="status"><strong>Belum ada data</strong><small>Belum ada data pada periode ini.</small></div>';
 const stat = (name, value) =>
-  `<div class="stat"><small>${e(name)}</small><strong>${value}</strong></div>`;
+  `<div class="flat-metric"><small>${e(name)}</small><strong>${value}</strong></div>`;
+const reportInfo = (html) => `<details class="flat-report-info"><summary>Informasi perhitungan</summary><p>${html}</p></details>`;
 export function bindReports(s, store, ctx) {
   const $ = (q) => document.querySelector(q),
     result = $("#report-result");
@@ -335,7 +337,7 @@ export function bindReports(s, store, ctx) {
       headers = [],
       intro = "";
     if (tab === "summary") {
-      intro = `<div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div><div class="dash-workspace report-sales-chart">${salesChart({ tx: a.tx, timeline: salesTimeline(a.tx, filters) })}</div><section class="flat-report-breakdown"><h3>Rincian laporan</h3><div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM9 9h6M9 13h6"/></svg><div><b>Transaksi penjualan</b><small>Transaksi aktif</small></div><strong>${num(a.tx.length)}</strong></div><div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15v-4M12 15V7M16 15v-6"/></svg><div><b>Rata-rata transaksi</b><small>Per transaksi</small></div><strong>${money(a.tx.length ? a.total / a.tx.length : 0)}</strong></div>${!s.access || s.access.finance ? `<div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6v4h6"/></svg><div><b>Pembelian &amp; operasional</b><small>Total pengeluaran</small></div><strong>${x.unknown ? "Belum lengkap" : money(x.total)}</strong></div>` : ""}</section><details class="flat-report-info"><summary>Informasi perhitungan</summary><p class="muted">Setelah diskon; transaksi batal/refund dikeluarkan dari periode penjualan asal. Invoice dokumen tidak menambah omzet; wholesale dicatat sekali saat barang dikirim, termasuk yang belum lunas.</p></details>`;
+      intro = `<div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div><div class="dash-workspace report-sales-chart">${salesChart({ tx: a.tx, timeline: salesTimeline(a.tx, filters) })}</div><section class="flat-report-breakdown"><h3>Rincian laporan</h3><div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM9 9h6M9 13h6"/></svg><div><b>Transaksi penjualan</b><small>Transaksi aktif</small></div><strong>${num(a.tx.length)}</strong></div><div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15v-4M12 15V7M16 15v-6"/></svg><div><b>Rata-rata transaksi</b><small>Per transaksi</small></div><strong>${money(a.tx.length ? a.total / a.tx.length : 0)}</strong></div>${!s.access || s.access.finance ? `<div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6v4h6"/></svg><div><b>Pembelian &amp; operasional</b><small>Total pengeluaran</small></div><strong>${x.unknown ? "Belum lengkap" : money(x.total)}</strong></div>` : ""}</section><details class="flat-report-info"><summary>Informasi perhitungan</summary>${reportInfo("Setelah diskon; transaksi batal/refund dikeluarkan dari periode penjualan asal. Invoice dokumen tidak menambah omzet; wholesale dicatat sekali saat barang dikirim, termasuk yang belum lunas.")}</details>`;
       headers = ["Tanggal", "Transaksi", "Penjualan bersih"];
       rows = a.days
         .slice()
@@ -349,7 +351,7 @@ export function bindReports(s, store, ctx) {
     if (tab === "payments") {
       headers = ["Metode pembayaran", "Transaksi", "Penjualan bersih"];
       rows = a.payments.map((r) => [e(r.name), num(r.count), money(r.total)]);
-      intro = `<div class="stats">${stat("Penjualan bersih", money(a.total))}</div><p class="muted">Setelah diskon; transaksi batal/refund dikeluarkan dari periode penjualan asal. Nominal ini bukan saldo pencairan penyedia pembayaran.</p>`;
+      intro = `<div class="flat-metrics">${stat("Penjualan bersih", money(a.total))}</div>${reportInfo("Setelah diskon; transaksi batal/refund dikeluarkan dari periode penjualan asal. Nominal ini bukan saldo pencairan penyedia pembayaran.")}`;
     }
     if (tab === "products") {
       headers = ["Produk", "Satuan", "Jumlah", "Kg aktual", "Butir", "Penjualan bersih"];
@@ -365,7 +367,7 @@ export function bindReports(s, store, ctx) {
     if (tab === "stores") {
       headers = ["Toko", "Transaksi", "Penjualan bersih"];
       rows = a.stores.map((r) => [e(r.name), num(r.count), money(r.total)]);
-      intro = `<div class="stats">${stat("Total toko terpilih", money(a.total))}</div>`;
+      intro = `<div class="flat-metrics">${stat("Total toko terpilih", money(a.total))}</div>`;
     }
     if (tab === "suppliers") {
       headers = ["Supplier", "Metode", "Penjualan bersih"];
@@ -406,13 +408,13 @@ export function bindReports(s, store, ctx) {
           r.rejectCurrent,
         ].map(num),
       ]);
-      intro = `<p class="muted">* Stok awal/akhir dihitung mundur dari stok sekarang dan jurnal. ** Reject ditandai dihitung sekali, dikurangi pembatalan pada periode ini. Pemakaian reject untuk olahan tidak dihitung ulang. Reject dapat berasal dari stok awal; nilai negatif menunjukkan pembatalan dari periode sebelumnya. Terjual/bahan mengikuti tanggal barang dipakai.</p>${st.rejectUnclassified ? `<p class="notice">${st.rejectUnclassified} baris reject belum terpetakan. Angka reject belum lengkap; periksa jejak stok.</p>` : ""}${st.incomplete ? '<p class="notice">Ada stok dengan riwayat sebelum jurnal. Cocokkan saldo awal dengan stock opname; riwayat lama tidak dianggap lengkap.</p>' : ""}`;
+      intro = `${reportInfo("* Stok awal/akhir dihitung mundur dari stok sekarang dan jurnal. ** Reject ditandai dihitung sekali, dikurangi pembatalan pada periode ini. Pemakaian reject untuk olahan tidak dihitung ulang. Reject dapat berasal dari stok awal; nilai negatif menunjukkan pembatalan dari periode sebelumnya. Terjual/bahan mengikuti tanggal barang dipakai.")}${st.rejectUnclassified ? `<p class="notice">${st.rejectUnclassified} baris reject belum terpetakan. Angka reject belum lengkap; periksa jejak stok.</p>` : ""}${st.incomplete ? '<p class="notice">Ada stok dengan riwayat sebelum jurnal. Cocokkan saldo awal dengan stock opname; riwayat lama tidak dianggap lengkap.</p>' : ""}`;
     }
     if (tab === "deliveries") {
       const { sheet, counts } = deliveryReport(s, filters);
       headers = sheet.headers;
       rows = sheet.rows.map((row) => row.map((cell) => e(cell || "—")));
-      intro = `<div class="stats">${stat("Dalam perjalanan", num(counts.in_transit))}${stat("Diterima lengkap", num(counts.received))}${stat("Dibatalkan", num(counts.cancelled))}</div><p class="muted">Periode mengikuti tanggal barang dikirim (WIB). Cabang terpilih mencakup kiriman masuk dan keluar.</p>`;
+      intro = `<div class="flat-metrics">${stat("Dalam perjalanan", num(counts.in_transit))}${stat("Diterima lengkap", num(counts.received))}${stat("Dibatalkan", num(counts.cancelled))}</div>${reportInfo("Periode mengikuti tanggal barang dikirim (WIB). Cabang terpilih mencakup kiriman masuk dan keluar.")}`;
     }
     if (tab === "margin") {
       const m = marginReport(s, filters);
@@ -432,7 +434,7 @@ export function bindReports(s, store, ctx) {
         r.cost == null ? "Belum diketahui" : money(r.revenue - r.cost),
         r.recovered ? "Ya" : "Tidak",
       ]);
-      intro = `<div class="stats">${stat("HPP tercatat", money(m.cogs))}${stat("Waste tercatat", money(m.loss))}${stat("Operasional", m.operating == null ? "Belum lengkap" : money(m.operating))}${stat("Hasil setelah biaya", m.unknown ? "Belum lengkap" : money(m.result))}</div><p class="muted">Penjualan − HPP − waste − operasional. Pembelian tidak dikurangkan lagi karena modal dicatat sebagai HPP ketika terjual. Hanya biaya yang tercatat; belum merupakan laba bersih akuntansi.</p>${m.unknown ? '<p class="notice">Periksa rincian HPP, biaya operasional dan tanggal pencatatan waste. Pesanan yang masih di dapur bisa menunggu pencatatan pemakaian bahan.</p>' : ""}`;
+      intro = `<div class="flat-metrics">${stat("Hasil setelah biaya", m.unknown ? "Belum lengkap" : money(m.result))}${stat("HPP tercatat", money(m.cogs))}${stat("Waste tercatat", money(m.loss))}${stat("Operasional", m.operating == null ? "Belum lengkap" : money(m.operating))}</div>${reportInfo("Penjualan − HPP − waste − operasional. Pembelian tidak dikurangkan lagi karena modal dicatat sebagai HPP ketika terjual. Hanya biaya yang tercatat; belum merupakan laba bersih akuntansi.")}${m.unknown ? '<p class="notice">Periksa rincian HPP, biaya operasional dan tanggal pencatatan waste. Pesanan yang masih di dapur bisa menunggu pencatatan pemakaian bahan.</p>' : ""}`;
     }
     if (tab === "expenses") {
       headers = [
@@ -458,14 +460,14 @@ export function bindReports(s, store, ctx) {
             : `${s.cashFlowVersion >= 127 && !s.stockDemo && !r.funding ? `<button type="button" data-expense-funding="${e(r.id)}">Tentukan sumber dana</button>` : ""}<button data-expense-void="${e(r.id)}" class="small danger">Batalkan</button>`
           : "Dari penerimaan",
       ]);
-      intro = `<div class="header-row"><p>Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.</p>${retailLink || `<button id="add-expense" ${s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice" ? "hidden" : ""} class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button>`}</div><div class="stats">${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
+      intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || `<button id="add-expense" ${s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice" ? "hidden" : ""} class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button>`}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
     }
     const max = Math.max(0, Math.ceil(rows.length / 50) - 1);
     page = Math.min(page, max);
-    const renderTable = tab === "deliveries" ? recordTable : table;
-    result.innerHTML = `${intro}<section class="panel"><h3 class="report-table-title">${tabs[tab]}</h3>${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${
+    const renderTable = table;
+    result.innerHTML = `${intro}<section class="flat-report-records"><h3 class="report-table-title">${tabs[tab]}</h3>${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${
       tab === "stock"
-        ? `<details class="panel"><summary>Jejak pergerakan stok (${st.details.length}) · seluruh rincian tersedia di Excel/PDF</summary>${table(
+        ? `<details class="flat-report-records"><summary>Jejak pergerakan stok (${st.details.length}) · seluruh rincian tersedia di Excel/PDF</summary>${table(
             ["Tanggal", "Kegiatan", "Produk", "Lot", "Perubahan"],
             st.details
               .slice(0, 100)
