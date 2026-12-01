@@ -304,12 +304,21 @@ Header, pilihan status, dan tombol daftar/kisi memakai komponen presentasi bersa
 di `pos/inventory-ui.mjs`; gaya daftar yang sama berlaku pada barang master maupun
 stok operasional melalui `pos/inventory.css`.
 
+Header kartu memakai kolom foto dan identitas di kiri serta angka stok di kanan,
+melalui `inventoryStockSummary`. Buah menampilkan kg dan butir pada baris terpisah;
+angka tidak disingkat atau dipotong. Jumlah pada pilihan status selalu berada di
+kanan label. Daftar, kisi, dan varian terbuka memakai pola kolom yang sama agar
+nama panjang tidak memindahkan angka stok. Rincian stok memakai label di kiri dan
+nilai rata kanan; indikator status berada bersama label stok.
+
 Inventory Back Office mempertahankan pilihan semua/satu lokasi, ringkasan per
 satuan, jejak stok, dan penelusuran barcode. Pilihan **Di lokasi** dan **Dalam
 perjalanan** mengikuti saldo fisik di lokasi yang dipilih. Pencarian dan filter
 daftar tidak mengubah ringkasan saldo lokasi. Master Barang dan Inventory toko
 tetap memakai status ketersediaan masing-masing. Dialog tambah/edit barang dan
 varian, perhitungan stok, serta hak akses dikelola modul fitur yang sudah ada.
+Ringkasan Back Office tertutup saat halaman pertama dibuka; pilihan buka/tutup
+pengguna dipertahankan saat daftar difilter atau stok diperbarui.
 
 ### Pembatalan nota supplier
 

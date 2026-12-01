@@ -1140,8 +1140,7 @@ tbody tr:hover {
   text-align: center;
   overflow-wrap: anywhere;
 }
-.segmented-control.order-categories > button,
-.segmented-control.inv-status-filters > button {
+.segmented-control.order-categories > button {
   display: inline-flex;
 }
 .segmented-control > button[aria-pressed="true"],

@@ -90,19 +90,46 @@ function filtered(rows, f, state) {
             : a.p.name.localeCompare(b.p.name, "id"),
     );
 }
-function statusDot(ready) {
-  return `<span class="inv-ready-dot ${ready ? "" : "is-empty"}" role="img" aria-label="${ready ? "Tersedia" : "Habis / belum siap"}" title="${ready ? "Tersedia" : "Habis / belum siap"}"></span>`;
+export function inventoryStockSummary(
+  quantities,
+  { label = "Stok fisik", status = "ready", statusLabel = "Tersedia", note = "" } = {},
+) {
+  const tone = status === "transit" ? "is-transit" : status === "empty" ? "is-empty" : "";
+  return `<span class="inv-stock-summary" data-card-stock><span class="inv-stock-caption"><span>${e(label)}</span><span class="inv-ready-dot ${tone}" role="img" aria-label="${e(statusLabel)}" title="${e(statusLabel)}"></span></span>${
+    note
+      ? `<span class="inv-stock-note">${e(note)}</span>`
+      : `<span class="inv-stockline">${quantities
+          .map(
+            ({ value, unit }) =>
+              `<span class="inv-stock-quantity"><strong>${num(value)}</strong><span> ${e(unit)}</span></span>`,
+          )
+          .join('<span class="sr-only"> · </span>')}</span>`
+  }</span>`;
 }
-function stockLabel(group) {
-  if (group[0].menu) return "Dibuat sesuai pesanan";
-  const dual = isLegacyStock(group[0].p);
-  return `${num(group.reduce((sum, row) => sum + row.qty, 0))} ${dual ? "kg" : e(group[0].p.stockUnit)}${dual ? ` · ${num(group.reduce((sum, row) => sum + row.pieces, 0))} butir` : ""}`;
+function stockSummary(group) {
+  const dual = isLegacyStock(group[0].p),
+    ready = group.some((row) => row.ready),
+    quantities = [
+      {
+        value: group.reduce((sum, row) => sum + row.qty, 0),
+        unit: dual ? "kg" : group[0].p.stockUnit,
+      },
+      ...(dual
+        ? [{ value: group.reduce((sum, row) => sum + row.pieces, 0), unit: "butir" }]
+        : []),
+    ];
+  return inventoryStockSummary(quantities, {
+    label: group[0].menu ? "Menu" : "Stok fisik",
+    status: ready ? "ready" : "empty",
+    statusLabel: ready ? "Tersedia" : "Habis / belum siap",
+    note: group[0].menu ? "Dibuat sesuai pesanan" : "",
+  });
 }
 function leafCards(rows, mode, state) {
   return (
     rows
       .map((row) => {
-        const { p, usable, availablePieces, ready, expired, own } = row;
+        const { p, usable, availablePieces, expired, own } = row;
         const dual = isLegacyStock(p),
           unit = dual ? "kg" : p.stockUnit;
         const variant = p.variantOptions?.length
@@ -112,12 +139,12 @@ function leafCards(rows, mode, state) {
           buy = priceRange([p], (p) => p.buyPrice, true);
         return `<div class="inv-card-container"><article class="inv-card"><div class="inv-card-top">
   <div class="inv-photo">${productPhoto(p) ? `<img src="${e(productPhoto(p))}" alt="" loading="lazy" decoding="async">` : `<span>${icon("box")}</span>`}</div>
-  <div class="inv-copy"><h3 title="${e(p.name)}">${e(p.name)}</h3><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small>${e(itemTypes[p.itemType] || p.itemType)}${variant ? ` · ${e(variant)}` : ""}</small><span class="inv-meta" title="${e(posCategoryName(state, p))}" data-product-categories>${e(posCategoryName(state, p))}</span><p class="inv-stockline">${stockLabel([row])}</p>${expired ? '<span class="inv-expired">Ada kedaluwarsa</span>' : ""}</div>
-  </div>${statusDot(ready)}
+  <div class="inv-copy"><h3 title="${e(p.name)}">${e(p.name)}</h3><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small>${e(itemTypes[p.itemType] || p.itemType)}${variant ? ` · ${e(variant)}` : ""}</small><span class="inv-meta" title="${e(posCategoryName(state, p))}" data-product-categories>${e(posCategoryName(state, p))}</span>${expired ? '<span class="inv-expired">Ada kedaluwarsa</span>' : ""}</div>
+  ${stockSummary([row])}</div>
   <button class="inv-more" type="button" ${mode === "products" ? `data-edit-product="${e(p.id)}"` : `data-stock-detail="${e(p.id)}"`} aria-label="${mode === "products" ? "Edit" : "Detail stok"} ${e(p.name)}">${mode === "products" ? "Edit barang" : "Detail stok"} ${icon("arrow")}</button>
   <div class="inv-metric" data-card-sale><span>HARGA JUAL</span><div class="inv-price-value"><strong>${e(sale.label)}</strong>${!isMaterial(p) && !sale.missing ? `<em>/${e(unit)}</em>` : ""}</div><small>${isMaterial(p) ? "Bahan internal" : dual ? `${e(priceRange([p], (p) => p.pricePiece).label)} /butir` : sale.missing ? "Belum diisi" : ""}</small></div>
   ${state.supplierStockVersion >= 122 && !state.stockDemo ? batchCostMetric([row]) : `<div class="inv-metric inv-secondary" data-card-buy><span>HARGA BELI</span><div class="inv-price-value"><strong>${e(buy.label)}</strong>${!buy.missing ? `<em>/${e(unit)}</em>` : ""}</div><small>${dual ? `${e(priceRange([p], (p) => p.buyPricePiece, true).label)} /butir` : buy.missing ? "Belum diisi" : "Harga referensi"}</small></div>`}
-  ${mode === "stock" ? `<div class="inv-stock-details"><span>Tersedia dipakai <b>${num(usable)} ${e(unit)}${dual ? ` · ${num(availablePieces)} butir` : ""}</b></span><span>${own.filter((l) => Number(dual ? l.kg : l.qty) > 0).length} penerimaan</span></div>` : ""}
+  ${mode === "stock" ? `<div class="inv-stock-details"><span class="inv-stock-detail-row"><span>Tersedia dipakai</span><b>${num(usable)} ${e(unit)}${dual ? ` · ${num(availablePieces)} butir` : ""}</b></span><span class="inv-stock-detail-row"><span>Penerimaan</span><b>${own.filter((l) => Number(dual ? l.kg : l.qty) > 0).length}</b></span></div>` : ""}
  </article></div>`;
       })
       .join("") ||
@@ -219,7 +246,7 @@ function cards(rows, mode, state) {
                 p: { ...row.p, variant: "", variantOptions: [] },
               }))
             : group;
-        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}"><span class="inv-card-top"><span class="inv-summary-photo">${photo}</span><span class="inv-summary-copy"><b title="${e(title)}">${e(title)}</b><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small class="inv-kind" title="${e(itemTypes[p.itemType])}${subtitle ? ` · ${e(subtitle)}` : ""}">${e(itemTypes[p.itemType])}${subtitle ? ` · <span data-variant-count>${e(subtitle)}</span>` : ""}</small><small class="inv-summary-categories" title="${e(categoryNames)}" data-product-categories>${e(categoryNames)}</small><span class="inv-stockline">${stockLabel(group)}</span>${group.some((row) => row.expired) ? '<small class="inv-expired">Ada kedaluwarsa</small>' : ""}</span></span>${statusDot(group.some((row) => row.ready))}${summaryPrices(group, state)}${action}</summary><div class="variant-group-actions"><small>${grouped ? "Pilih Edit pada varian" : "Pilih Edit pada barang"} untuk mengubah harga, SKU, barcode, atau foto.</small></div><div class="variant-group-items">${leafCards(detailRows, mode, state)}</div></details></article>`;
+        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}"><span class="inv-card-top"><span class="inv-summary-photo">${photo}</span><span class="inv-summary-copy"><b title="${e(title)}">${e(title)}</b><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small class="inv-kind" title="${e(itemTypes[p.itemType])}${subtitle ? ` · ${e(subtitle)}` : ""}">${e(itemTypes[p.itemType])}${subtitle ? ` · <span data-variant-count>${e(subtitle)}</span>` : ""}</small><small class="inv-summary-categories" title="${e(categoryNames)}" data-product-categories>${e(categoryNames)}</small>${group.some((row) => row.expired) ? '<small class="inv-expired">Ada kedaluwarsa</small>' : ""}</span>${stockSummary(group)}</span>${summaryPrices(group, state)}${action}</summary><div class="variant-group-actions"><small>${grouped ? "Pilih Edit pada varian" : "Pilih Edit pada barang"} untuk mengubah harga, SKU, barcode, atau foto.</small></div><div class="variant-group-items">${leafCards(detailRows, mode, state)}</div></details></article>`;
       })
       .join("") || leafCards([], mode, state)
   );

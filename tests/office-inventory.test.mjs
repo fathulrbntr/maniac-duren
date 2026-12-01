@@ -226,6 +226,8 @@ try {
       selector === "[data-office-inventory]" ? root : get(selector),
   };
   bindOfficeInventory(ui, ctx);
+  const overview = get(".inv-office-overview");
+  assert(!overview.hasAttribute("open"), "Stock overview is initially compact");
   assert.equal(ids().length, 6);
   assert.equal(ids().filter((id) => id === "fruit").length, 2);
   assert(!ids().includes("recipe"));
@@ -237,6 +239,7 @@ try {
   const originalTotals = get("[data-inv-totals]").textContent;
   const before = structuredClone(current);
   await change("[data-inv-search]", "000123", "input");
+  assert(!overview.hasAttribute("open"), "Searching preserves the collapsed overview");
   assert.deepEqual(ids(), ["fruit", "fruit"]);
   assert.equal(get("[data-inv-totals]").textContent, originalTotals);
   await change("[data-inv-search]", "nothing-matches", "input");
@@ -307,6 +310,7 @@ try {
   const toggle = get(".inv-filter-toggle");
   toggle.getAttribute = (name) => toggle.attrs[name];
   await toggle.fire("click");
+  overview.setAttribute("open", "");
   refreshAction = async () => {
     current = structuredClone(current);
     current.unitLots.find((lot) => lot.id === "m1").qty = 120.5;
@@ -319,6 +323,8 @@ try {
   assert.equal(get('[data-inv-status="onhand"]').attrs["aria-pressed"], "true");
   assert.equal(get('[data-inv-view="grid"]').attrs["aria-pressed"], "true");
   assert.equal(toggle.attrs["aria-expanded"], "true");
+  assert.equal(get(".inv-office-overview"), overview);
+  assert(overview.hasAttribute("open"), "Refresh preserves the expanded overview");
   assert.match(get('[data-inv-id="milk"] [data-inv-onhand]').textContent, /120,5 ml/);
   const previousText = root.textContent;
   refreshAction = async () => {
