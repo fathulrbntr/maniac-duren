@@ -1050,6 +1050,7 @@
   color: var(--ink);
   font-size: var(--text-control);
   font-weight: var(--weight-normal);
+  line-height: 1.45;
 }
 [data-master-catalog] .field > select {
   padding-inline-end: 30px;
