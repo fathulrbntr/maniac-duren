@@ -14,9 +14,13 @@ const original = {
   localStorage: globalThis.localStorage,
   fetch: globalThis.fetch,
   FormData: globalThis.FormData,
+  Element: globalThis.Element,
+  HTMLInputElement: globalThis.HTMLInputElement,
+  MutationObserver: globalThis.MutationObserver,
   setInterval: globalThis.setInterval,
 };
-globalThis.HTMLInputElement = class {
+globalThis.Element = class {};
+globalThis.HTMLInputElement = class extends globalThis.Element {
   get value() {
     return this.raw || "";
   }
@@ -79,9 +83,9 @@ try {
   assert.equal(typeof form.onsubmit, "function");
   for (const cb of listeners.click || [])
     cb({
-      target: {
+      target: Object.assign(new globalThis.Element(), {
         closest: (selector) => (selector === "[data-theme-toggle]" ? themeButton : null),
-      },
+      }),
     });
   assert.equal(document.documentElement.dataset.theme, "dark");
   windowListeners.storage({ key: "maniac-pos-theme", newValue: "light" });

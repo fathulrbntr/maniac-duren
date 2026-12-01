@@ -538,7 +538,7 @@
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: linear-gradient(145deg, var(--glass-control), var(--glass-sheet));
+  background: var(--glass-panel);
   box-shadow: none;
 }
 .flat-report #report-filters .report-filter-toggle {
@@ -596,6 +596,7 @@
   overflow-x: auto;
 }
 .flat-report .report-sales-chart {
+  display: block;
   margin: 0 0 24px;
 }
 .flat-report .report-sales-chart .dash-panel {
@@ -603,6 +604,26 @@
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+.flat-report .report-sales-chart .dash-bar {
+  width: min(44px, calc(100% / var(--bar-count)));
+}
+@media (max-width: 700px) {
+  .flat-report .dash-bars:has(> .dash-bar:nth-child(8)) .dash-bar-label {
+    visibility: hidden;
+  }
+  .flat-report
+    .dash-bars:has(> .dash-bar:nth-child(8))
+    > .dash-bar:is(:nth-child(3n + 1), :last-child)
+    .dash-bar-label {
+    visibility: visible;
+  }
+  .flat-report
+    .dash-bars:has(> .dash-bar:nth-child(8))
+    > .dash-bar:nth-last-child(2)
+    .dash-bar-label {
+    visibility: hidden;
+  }
 }
 .flat-report-breakdown {
   display: grid;

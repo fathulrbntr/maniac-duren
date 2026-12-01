@@ -30,6 +30,20 @@ export class Node {
   get parentNode() {
     return this.parent || null;
   }
+  get className() {
+    return this.attrs.class || "";
+  }
+  set className(value) {
+    this.attrs.class = String(value);
+  }
+  get cells() {
+    return this.tagName === "TR"
+      ? this.children.filter((child) => ["TD", "TH"].includes(child.tagName))
+      : undefined;
+  }
+  get colSpan() {
+    return Math.max(1, Number.parseInt(this.attrs.colspan, 10) || 1);
+  }
   get nextSibling() {
     return this.parent?.children[this.parent.children.indexOf(this) + 1] || null;
   }
@@ -176,6 +190,10 @@ export class Node {
   }
   append(...nodes) {
     for (const node of nodes) this.insertBefore(node, null);
+  }
+  prepend(...nodes) {
+    const first = this.children[0] || null;
+    for (const node of nodes) this.insertBefore(node, first);
   }
   remove() {
     if (this.parent) {

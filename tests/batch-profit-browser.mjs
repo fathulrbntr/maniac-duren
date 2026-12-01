@@ -212,7 +212,7 @@ try {
     lines: [{ lotId: "original", productId: "fruit", kg: 1, pieces: 1, total: 100000 }],
   });
   assert.equal(
-    await page.getByRole("button", { name: "Perbarui", exact: true }).count(),
+    await page.getByRole("button", { name: "Perbarui laporan", exact: true }).count(),
     1,
   );
   await page.locator("#report-refresh").click();
