@@ -8,6 +8,15 @@ import {
 } from "./office-inventory.mjs";
 import { inTransitLots } from "./warehouse-flow.mjs";
 import { openFruitHistory } from "./fruit-history-ui.mjs";
+import { uiIcon as icon } from "./ui-icons.mjs";
+import { itemTypes, productDefaults } from "./catalog.mjs";
+import { productPhoto } from "./product-photos.mjs";
+import { inPosCategory, posCategories, posCategoryName } from "./pos-categories.mjs";
+import {
+  inventoryStatusFilters,
+  inventoryToolbar,
+  inventoryViewControls,
+} from "./inventory-ui.mjs";
 
 const allowed = (s, workspace) =>
   s.access?.backoffice && workspace === "backoffice" && !s.stockDemo;
@@ -16,6 +25,43 @@ const qty = (value, unit, pieces) =>
   unit === "kg_butir"
     ? num(value) + " kg · " + num(pieces) + " butir"
     : num(value) + " " + e(unit);
+const atLocation = (b) => b.onHand > 0 || b.pieces > 0;
+const inTransit = (b) => b.transit > 0 || b.transitPieces > 0;
+function statusItems(rows, place = "") {
+  const balances = rows.map((row) => balanceAt(row, place));
+  return [
+    { key: "", label: "Semua", count: rows.length },
+    { key: "onhand", label: "Di lokasi", count: balances.filter(atLocation).length },
+    {
+      key: "transit",
+      label: "Dalam perjalanan",
+      count: balances.filter(inTransit).length,
+    },
+  ];
+}
+function stockCards(s, rows, place) {
+  return rows
+    .map((row) => {
+      const p = productDefaults(row.product),
+        b = balanceAt(row, place),
+        photo = productPhoto(p),
+        status = atLocation(b)
+          ? "Ada stok fisik di lokasi"
+          : inTransit(b)
+            ? "Stok dalam perjalanan"
+            : "Tidak ada stok fisik";
+      return `<div class="inv-card-container" data-inv-id="${e(p.id)}" data-inv-unit="${e(row.unit)}"><article class="inv-card inv-office-card">
+      <div class="inv-card-top"><div class="inv-photo">${photo ? `<img src="${e(photo)}" alt="" loading="lazy" decoding="async">` : `<span>${icon("box")}</span>`}</div>
+      <div class="inv-copy"><h3 title="${e(p.name)}">${e(p.name)}</h3><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small>${e(itemTypes[p.itemType] || p.itemType)}${p.variant ? ` · ${e(p.variant)}` : ""}</small><span class="inv-meta" data-product-categories>${e(posCategoryName(s, p))}</span></div></div>
+      <span class="inv-ready-dot ${atLocation(b) ? "" : inTransit(b) ? "is-transit" : "is-empty"}" role="img" aria-label="${status}" title="${status}"></span>
+      <button type="button" class="inv-more" data-inv-trace="${e(p.id)}" aria-label="Lihat jejak ${e(p.name)}">Lihat jejak ${icon("arrow")}</button>
+      <div class="inv-metric inv-secondary" data-inv-onhand><span>DI LOKASI</span><div class="inv-price-value"><strong>${qty(b.onHand, row.unit, b.pieces)}</strong></div></div>
+      <div class="inv-metric" data-inv-transit><span>DALAM PERJALANAN</span><div class="inv-price-value"><strong>${qty(b.transit, row.unit, b.transitPieces)}</strong></div></div>
+      <div class="inv-stock-details" data-inv-total><span>Total stok <b>${qty(b.onHand + b.transit, row.unit, b.pieces + b.transitPieces)}</b></span></div>
+    </article></div>`;
+    })
+    .join("");
+}
 function balances(b, unit) {
   return `<td>${qty(b.onHand, unit, b.pieces)}</td><td>${qty(b.transit, unit, b.transitPieces)}</td><td><b>${qty(b.onHand + b.transit, unit, b.pieces + b.transitPieces)}</b></td>`;
 }
@@ -106,15 +152,31 @@ function showTrace(s, rows, storeId, ctx) {
 
 export function officeInventoryPage(s, workspace) {
   if (!allowed(s, workspace)) return "";
-  return `<section class="supply-workspace" data-office-inventory>
-    <section class="panel"><div class="toolbar"><h2>Ringkasan stok</h2><button type="button" data-inv-refresh>Perbarui stok</button></div>
-    ${field("Lokasi stok", "<select data-inv-place></select>")}
-    <p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p>
-    <div data-inv-totals></div></section>
-    <section class="panel"><h2>Stok per SKU</h2><div class="form-grid">
-    ${field("Cari barang", '<input type="search" placeholder="Nama barang atau SKU" data-inv-search>')}
-    <form data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form></div>
-    <div data-inv-rows></div></section></section>`;
+  return `<section class="inventory-workspace" data-office-inventory data-inventory-mode="office">
+    ${inventoryToolbar("Inventory", "Lihat stok fisik, kiriman dalam perjalanan, dan jejak barang di seluruh lokasi.", `<button type="button" class="inv-add" data-inv-refresh>${icon("reset")}Perbarui stok</button>`)}
+    <label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label>
+    ${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}
+    <div class="inv-layout"><div class="inv-filters"><button type="button" class="inv-filter-toggle" aria-controls="office-inventory-filter office-inventory-barcode" aria-expanded="false">Filter dan tampilan</button>
+      <form id="office-inventory-filter">
+        <label class="inv-filter-section"><span class="inv-label">LOKASI STOK</span><select name="place" data-inv-place></select></label>
+        <label class="inv-filter-section"><span class="inv-label">JENIS ITEM</span><select name="itemType" data-inv-type><option value="">Semua jenis item</option>${options(
+          Object.entries(itemTypes)
+            .filter(([id]) => id !== "recipe")
+            .map(([id, name]) => ({ id, name })),
+          "",
+        )}</select></label>
+        <label class="inv-filter-section"><span class="inv-label">KATEGORI</span><select name="category" data-inv-category></select></label>
+        <label class="inv-filter-section"><span class="inv-label">URUTKAN</span><select name="sort" data-inv-sort><option value="az">Nama: A–Z</option><option value="za">Nama: Z–A</option></select></label>
+        ${inventoryViewControls()}
+        <button type="submit" class="primary">Terapkan</button>
+      </form>
+      <form id="office-inventory-barcode" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
+    </div><div class="inv-content">
+      <details class="inv-office-overview" open><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
+      <div class="inv-context"><span data-inv-scope>Semua lokasi</span><span data-inv-count aria-live="polite"></span></div>
+      <div class="inv-results" data-inv-rows></div>
+      <p class="inv-footnote">Stok fisik mencakup semua kondisi barang. Ringkasan mengikuti lokasi yang dipilih dan tetap menampilkan semua satuan meskipun daftar difilter.</p>
+    </div></div></section>`;
 }
 
 export function bindOfficeInventory(s, ctx, initialPlace = "") {
@@ -124,23 +186,45 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     search = root.querySelector("[data-inv-search]"),
     summary = root.querySelector("[data-inv-totals]"),
     list = root.querySelector("[data-inv-rows]"),
-    refresh = root.querySelector("[data-inv-refresh]");
+    refresh = root.querySelector("[data-inv-refresh]"),
+    form = root.querySelector("#office-inventory-filter"),
+    type = root.querySelector("[data-inv-type]"),
+    category = root.querySelector("[data-inv-category]"),
+    sort = root.querySelector("[data-inv-sort]"),
+    toggle = root.querySelector(".inv-filter-toggle"),
+    filters = { status: "", itemType: "", category: "", sort: "az" };
   let rows;
   function drawList() {
     const q = search.value.trim().toLowerCase();
-    const matches = rows.filter(
-      ({ product: p }) =>
-        !q || [p.name, p.sku, p.variant].join(" ").toLowerCase().includes(q),
-    );
+    const matches = rows
+      .filter((row) => {
+        const p = productDefaults(row.product),
+          b = balanceAt(row, place.value);
+        return (
+          (!q ||
+            [p.name, p.sku, p.variant, p.barcode].join(" ").toLowerCase().includes(q)) &&
+          (!filters.itemType || p.itemType === filters.itemType) &&
+          (!filters.category || inPosCategory(s, p, filters.category)) &&
+          (!filters.status ||
+            (filters.status === "onhand" ? atLocation(b) : inTransit(b)))
+        );
+      })
+      .sort((a, b) => {
+        const order = a.product.name.localeCompare(b.product.name, "id");
+        return (filters.sort === "za" ? -order : order) || a.unit.localeCompare(b.unit);
+      });
     list.innerHTML = matches.length
-      ? table(
-          ["Barang / SKU", ...columns, "Jejak stok"],
-          matches.map(
-            (row) =>
-              `<tr data-inv-id="${e(row.product.id)}"><td><b>${e(row.product.name)}</b><small>${e(row.product.sku || "—")}</small></td>${balances(balanceAt(row, place.value), row.unit)}<td><button type="button" data-inv-trace="${e(row.product.id)}">Lihat jejak</button></td></tr>`,
-          ),
-        )
-      : '<p class="muted">Barang tidak ditemukan.</p>';
+      ? stockCards(s, matches, place.value)
+      : '<div class="inv-empty"><span>Barang tidak ditemukan.</span><small>Coba kata kunci lain atau reset filter.</small></div>';
+    root.querySelector("[data-inv-count]").textContent =
+      `${matches.length} dari ${rows.length} item`;
+    for (const item of statusItems(rows, place.value)) {
+      const button = root.querySelector(`[data-inv-status="${item.key}"]`),
+        selected = filters.status === item.key;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.querySelector("b").textContent = item.count;
+    }
   }
   function draw() {
     const totals = [...inventoryTotals(rows, place.value)].filter(
@@ -155,6 +239,9 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
           ),
         )
       : '<p class="muted">Belum ada stok di lokasi atau dalam perjalanan.</p>';
+    root.querySelector("[data-inv-scope]").textContent =
+      (s.locations || s.stores || []).find((location) => location.id === place.value)
+        ?.name || "Semua lokasi";
     drawList();
   }
   function load(state, selected = place.value) {
@@ -164,14 +251,55 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     }
     s = state;
     rows = inventorySnapshot(s);
+    const selectedCategory = category.value,
+      categories = posCategories(s);
     place.innerHTML =
       '<option value="">Semua lokasi</option>' +
       options(s.locations || s.stores || [], selected);
+    category.innerHTML =
+      '<option value="">Semua</option>' + options(categories, selectedCategory);
+    if (!categories.some((item) => item.id === filters.category)) filters.category = "";
     draw();
   }
   load(s, initialPlace);
   place.onchange = draw;
   search.oninput = drawList;
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    Object.assign(filters, {
+      itemType: type.value,
+      category: category.value,
+      sort: sort.value,
+    });
+    drawList();
+  };
+  toggle.onclick = () => {
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  root.addEventListener("click", (ev) => {
+    const status = ev.target.closest("[data-inv-status]");
+    if (status) {
+      filters.status = status.dataset.invStatus;
+      drawList();
+    }
+    const layout = ev.target.closest("[data-inv-view]");
+    if (layout) {
+      list.classList.toggle("is-grid", layout.dataset.invView === "grid");
+      root.querySelector(".inv-content").scrollLeft = 0;
+      root.querySelectorAll("[data-inv-view]").forEach((button) => {
+        const selected = button === layout;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
+    if (ev.target.closest("[data-inv-reset]")) {
+      Object.assign(filters, { status: "", itemType: "", category: "", sort: "az" });
+      place.value = search.value = type.value = category.value = "";
+      sort.value = "az";
+      draw();
+    }
+  });
   list.onclick = (ev) => {
     const id = ev.target.closest("[data-inv-trace]")?.dataset.invTrace;
     if (id && allowed(ctx.getState(), ctx.workspace))
@@ -183,10 +311,13 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       );
   };
   refresh.onclick = async () => {
+    if (refresh.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
     refresh.disabled = true;
+    const account = s.me?.id;
     try {
       await ctx.refresh();
-      if (root.isConnected) load(ctx.getState());
+      const current = ctx.getState();
+      if (root.isConnected && current.me?.id === account) load(current);
     } catch (err) {
       ctx.toast(err.message);
     } finally {
