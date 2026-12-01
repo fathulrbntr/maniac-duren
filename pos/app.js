@@ -245,17 +245,33 @@ function toast(text, duration = 5000) {
 // Preserve the existing detail action and native keyboard access.
 document.addEventListener("click", (event) => {
   const target = event.target;
-  if (!(target instanceof Element) || event.defaultPrevented ||
-      target.closest("button, a, input, select, textarea, label, summary, [contenteditable], [role=button]")) return;
-  const row = target.closest(".workflow-list tr[data-progress], .record-table tr[data-progress]");
+  if (
+    !(target instanceof Element) ||
+    event.defaultPrevented ||
+    target.closest(
+      "button, a, input, select, textarea, label, summary, [contenteditable], [role=button]",
+    )
+  )
+    return;
+  const row = target.closest(
+    ".workflow-list tr[data-progress], .record-table tr[data-progress]",
+  );
   const actions = row?.querySelectorAll("button.progress-open");
-  if (actions?.length === 1 && !actions[0].disabled &&
-      !window.getSelection()?.toString()) actions[0].click();
+  if (actions?.length === 1 && !actions[0].disabled && !window.getSelection()?.toString())
+    actions[0].click();
 });
 const backTrail = [];
 function rememberBackPage() {
-  backTrail.push({ view, workspace, store, officePage, officeBranch, homeTarget,
-    scrollX: window.scrollX, scrollY: window.scrollY });
+  backTrail.push({
+    view,
+    workspace,
+    store,
+    officePage,
+    officeBranch,
+    homeTarget,
+    scrollX: window.scrollX,
+    scrollY: window.scrollY,
+  });
   if (backTrail.length > 80) backTrail.shift();
 }
 const backNavigation = createBackNavigation({
@@ -299,7 +315,11 @@ const backNavigation = createBackNavigation({
     } else view = "home";
     sidebar.navigate();
     render();
-    window.scrollTo?.({ top: previous?.scrollY || 0, left: previous?.scrollX || 0, behavior: "instant" });
+    window.scrollTo?.({
+      top: previous?.scrollY || 0,
+      left: previous?.scrollX || 0,
+      behavior: "instant",
+    });
   },
   warnExit: (duration) => {
     toast(

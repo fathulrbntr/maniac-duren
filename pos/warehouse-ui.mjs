@@ -768,17 +768,24 @@ function openTransfer(s, t, ctx, receiving) {
       const tableWrap = d.querySelector(".table-wrap");
       const items = document.createElement("section");
       items.className = "clean-detail-items";
-      items.innerHTML = `<h3>Barang / batch</h3>${t.lines.map(l => `<div class="clean-shipment-item"><div><strong>${e(l.productName)}</strong><small>${e(l.supplierName || "—")} · ${e(l.sourceLotId.slice(0, 8))}</small></div><div><strong>${l.kind === "fruit" ? num(l.kg) + " kg" : num(l.qty) + " " + e(l.unit)}</strong>${l.kind === "fruit" ? `<small>${num(l.pieces)} butir</small>` : ""}</div></div>`).join("")}</section>`;
+      items.innerHTML = `<h3>Barang / batch</h3>${t.lines.map((l) => `<div class="clean-shipment-item"><div><strong>${e(l.productName)}</strong><small>${e(l.supplierName || "—")} · ${e(l.sourceLotId.slice(0, 8))}</small></div><div><strong>${l.kind === "fruit" ? num(l.kg) + " kg" : num(l.qty) + " " + e(l.unit)}</strong>${l.kind === "fruit" ? `<small>${num(l.pieces)} butir</small>` : ""}</div></div>`).join("")}</section>`;
       tableWrap.replaceWith(items);
     }
     const summary = d.querySelector("[data-receive-list] summary");
-    if (summary) summary.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M4 5v14M8 5v14M12 5v14M15 5v14M20 5v14"/></svg>');
+    if (summary)
+      summary.insertAdjacentHTML(
+        "afterbegin",
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M4 5v14M8 5v14M12 5v14M15 5v14M20 5v14"/></svg>',
+      );
     const footer = d.querySelector(".modal-actions");
     const printDelivery = d.querySelector("[data-print-delivery]");
     const printInvoice = d.querySelector("[data-print-invoice]");
     const printToolbar = printDelivery.closest(".toolbar");
     if (printInvoice) footer.prepend(printInvoice);
-    printDelivery.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>');
+    printDelivery.insertAdjacentHTML(
+      "afterbegin",
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>',
+    );
     footer.prepend(printDelivery);
     printToolbar.remove();
   }

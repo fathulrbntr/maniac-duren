@@ -91,12 +91,19 @@ export function createBackNavigation({ atHome, returnHome, warnExit }, host = wi
     host.document.addEventListener(
       "cancel",
       (event) => {
-        if (dispatchingCancel || !enabled || !event.isTrusted || !event.target.matches("dialog[open]:not(.brand-confirmation)"))
+        if (
+          dispatchingCancel ||
+          !enabled ||
+          !event.isTrusted ||
+          !event.target.matches("dialog[open]:not(.brand-confirmation)")
+        )
           return;
         event.preventDefault();
         event.stopImmediatePropagation();
         dispatchingCancel = true;
-        void goHome().finally(() => { dispatchingCancel = false; });
+        void goHome().finally(() => {
+          dispatchingCancel = false;
+        });
       },
       true,
     );

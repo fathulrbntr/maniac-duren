@@ -361,7 +361,12 @@ function openReview(n, ctx, office) {
     ctx,
     n.number,
     `<div class="clean-detail-heading"><strong>${e(n.origin.name)} → ${e(n.destination.name)}</strong><small>Pengirim · ${e(n.carrier)}</small>${progressBadge(shipmentProgress(n.status, { transferStatus: n.transferStatus, hasPacking: n.items?.length || n.lines?.length }), statusLabel(n))}${n.deliveryNo ? `<small>${e(n.deliveryNo)}</small>` : ""}${n.note ? `<small>${e(n.note)}</small>` : ""}</div>
-    <section class="clean-detail-items"><h3>Rincian barang</h3>${viewRows(n).map(([name, requested, actual, delta]) => `<div class="clean-note-item"><strong>${name}</strong><div class="clean-note-metrics"><div><small>Diminta</small><b>${requested}</b></div><div><small>Aktual</small><b>${actual}</b></div><div><small>Selisih</small><b class="${delta === "—" ? "" : /^0(?:[,.]0+)?\\s/.test(delta) ? "clean-match" : "clean-difference"}">${delta}</b></div></div></div>`).join("")}</section>
+    <section class="clean-detail-items"><h3>Rincian barang</h3>${viewRows(n)
+      .map(
+        ([name, requested, actual, delta]) =>
+          `<div class="clean-note-item"><strong>${name}</strong><div class="clean-note-metrics"><div><small>Diminta</small><b>${requested}</b></div><div><small>Aktual</small><b>${actual}</b></div><div><small>Selisih</small><b class="${delta === "—" ? "" : /^0(?:[,.]0+)?\\s/.test(delta) ? "clean-match" : "clean-difference"}">${delta}</b></div></div></div>`,
+      )
+      .join("")}</section>
     <div class="toolbar">${actions.join("")}</div>`,
     "Tutup",
   );
@@ -371,7 +376,10 @@ function openReview(n, ctx, office) {
   const print = form.querySelector('[data-note-action="print"]');
   if (print) {
     const toolbar = print.closest(".toolbar");
-    print.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>');
+    print.insertAdjacentHTML(
+      "afterbegin",
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>',
+    );
     form.querySelector(".modal-actions").prepend(print);
     if (!toolbar.children.length) toolbar.remove();
   }

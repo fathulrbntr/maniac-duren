@@ -60,7 +60,10 @@ try {
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
   await page.locator("#report-picker").selectOption("stock");
-  if (await page.locator("#report-filter-toggle").getAttribute("aria-expanded") === "false")
+  if (
+    (await page.locator("#report-filter-toggle").getAttribute("aria-expanded")) ===
+    "false"
+  )
     await page.locator("#report-filter-toggle").click();
   await page.locator("#report-from").fill("2026-10-01");
   await page.locator("#report-to").fill("2026-10-31");

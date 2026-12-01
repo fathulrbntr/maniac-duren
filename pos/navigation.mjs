@@ -128,7 +128,11 @@ export const sections = [
   { id: "bantuan", label: "Karyawan & Panduan", pages: ["attendance", "guide"] },
 ];
 export function visibleSections(access) {
-  if (access?.workspace) return [...workspaceGroups(access), {id:"history",label:"Riwayat",pages:["history"],standalone:true}];
+  if (access?.workspace)
+    return [
+      ...workspaceGroups(access),
+      { id: "history", label: "Riwayat", pages: ["history"], standalone: true },
+    ];
   const allowed = access
     ? {
         home: true,

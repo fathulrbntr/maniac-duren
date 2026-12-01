@@ -147,7 +147,9 @@ export function bindBatchReport(s, store, ctx) {
     const batchTable = host.querySelector("table");
     if (batchTable) {
       batchTable.classList.add("record-table");
-      const labels = [...batchTable.querySelectorAll("thead th")].map(th => th.textContent);
+      const labels = [...batchTable.querySelectorAll("thead th")].map(
+        (th) => th.textContent,
+      );
       for (const tr of batchTable.querySelectorAll("tbody tr")) {
         [...tr.cells].forEach((td, index) => {
           if (td.colSpan > 1) return;

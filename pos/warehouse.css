@@ -1075,7 +1075,9 @@
 }
 
 /* Informational dialogs: one glass surface, whitespace instead of nested chrome. */
-dialog.detail-dialog .modal-actions > button.close { display: none; }
+dialog.detail-dialog .modal-actions > button.close {
+  display: none;
+}
 dialog.detail-dialog .modal-actions {
   border-top: 0;
   gap: 12px;
@@ -1105,7 +1107,9 @@ dialog.detail-dialog .supply-stat {
   background: transparent;
   box-shadow: none;
 }
-dialog.detail-dialog .supply-detail-head { margin-bottom: 16px; }
+dialog.detail-dialog .supply-detail-head {
+  margin-bottom: 16px;
+}
 dialog.detail-dialog .table-wrap:has(> .record-table) {
   border: 0;
   background: transparent;
@@ -1116,9 +1120,17 @@ dialog.detail-dialog .record-table :is(tr, th, td) {
   background: transparent;
   box-shadow: none;
 }
-dialog.detail-dialog .record-table tr + tr { border-top: 0; }
-dialog.detail-dialog .record-table td small { display: block; color: var(--muted); margin-top: 4px; }
-dialog.transfer-detail-dialog form > .toolbar:empty { display: none; }
+dialog.detail-dialog .record-table tr + tr {
+  border-top: 0;
+}
+dialog.detail-dialog .record-table td small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+dialog.transfer-detail-dialog form > .toolbar:empty {
+  display: none;
+}
 @container record-panel (max-width: 48rem) {
   dialog.detail-dialog .record-table tr:has(> td:nth-child(2):last-child) {
     grid-template-columns: minmax(0, 1fr) minmax(0, auto);
@@ -1129,7 +1141,10 @@ dialog.transfer-detail-dialog form > .toolbar:empty { display: none; }
   dialog.detail-dialog .record-table tr:has(> td:nth-child(2):last-child) > td {
     grid-column: auto;
   }
-  dialog.detail-dialog .record-table tr:has(> td:nth-child(2):last-child) > td:last-child {
+  dialog.detail-dialog
+    .record-table
+    tr:has(> td:nth-child(2):last-child)
+    > td:last-child {
     text-align: end;
   }
   dialog.detail-dialog .record-table tr:has(> td:nth-child(2):last-child) .record-label {
@@ -1138,30 +1153,128 @@ dialog.transfer-detail-dialog form > .toolbar:empty { display: none; }
 }
 
 /* Approved compact detail composition; no changes to receiving/input dialogs. */
-dialog.clean-detail-dialog .modal-head { padding-bottom: 12px; border: 0; }
-dialog.clean-detail-dialog .modal-head h2 { font-weight: 700; overflow-wrap: anywhere; }
-dialog.clean-detail-dialog .modal-head .close { border: 0; background: transparent; box-shadow: none; }
-dialog.clean-detail-dialog form { display: flex; flex-direction: column; gap: 20px; }
-dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats, .clean-detail-heading) { margin: 0; }
-dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats):empty { display: none; }
-.clean-detail-heading { display: grid; gap: 6px; justify-items: start; }
-.clean-detail-heading strong { font-size: var(--text-md); }
-.clean-detail-heading small, .clean-detail-items small { color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
-.clean-detail-items { display: grid; gap: 16px; }
-.clean-detail-items h3 { font: 400 var(--text-sm) var(--font-ui); color: var(--muted); margin: 0; }
-.clean-shipment-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 12px; }
-.clean-shipment-item > div { display: grid; gap: 4px; overflow-wrap: anywhere; }
-.clean-shipment-item > div:last-child { text-align: right; }
-.clean-note-item { display: grid; gap: 8px; }
-.clean-note-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.clean-note-metrics > div { display: grid; align-content: start; gap: 4px; overflow-wrap: anywhere; }
-.clean-note-metrics b { font-weight: 600; }
-.clean-note-metrics b small { display: block; margin-top: 4px; }
-.clean-match { color: var(--success); }
-.clean-difference { color: var(--warning); }
-dialog.clean-detail-dialog .modal-actions { background: transparent; box-shadow: none; border: 0; margin-top: 0; display: flex; gap: 10px; }
-dialog.clean-detail-dialog .modal-actions > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1 1 0; min-width: 0; padding-inline: 8px; font-size: var(--text-sm); }
-dialog.clean-detail-dialog .modal-actions > button.close { display: none; }
-dialog.clean-detail-dialog :is(.modal-actions, summary) svg { width: 18px; height: 18px; flex: none; }
-dialog.clean-detail-dialog [data-receive-list] summary { display: flex; align-items: center; gap: 8px; color: var(--action-bg); cursor: pointer; list-style: none; }
-dialog.clean-detail-dialog [data-receive-list] summary::-webkit-details-marker { display: none; }
+dialog.clean-detail-dialog .modal-head {
+  padding-bottom: 12px;
+  border: 0;
+}
+dialog.clean-detail-dialog .modal-head h2 {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+dialog.clean-detail-dialog .modal-head .close {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+dialog.clean-detail-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats, .clean-detail-heading) {
+  margin: 0;
+}
+dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats):empty {
+  display: none;
+}
+.clean-detail-heading {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.clean-detail-heading strong {
+  font-size: var(--text-md);
+}
+.clean-detail-heading small,
+.clean-detail-items small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.clean-detail-items {
+  display: grid;
+  gap: 16px;
+}
+.clean-detail-items h3 {
+  font: 400 var(--text-sm) var(--font-ui);
+  color: var(--muted);
+  margin: 0;
+}
+.clean-shipment-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 12px;
+}
+.clean-shipment-item > div {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.clean-shipment-item > div:last-child {
+  text-align: right;
+}
+.clean-note-item {
+  display: grid;
+  gap: 8px;
+}
+.clean-note-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.clean-note-metrics > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.clean-note-metrics b {
+  font-weight: 600;
+}
+.clean-note-metrics b small {
+  display: block;
+  margin-top: 4px;
+}
+.clean-match {
+  color: var(--success);
+}
+.clean-difference {
+  color: var(--warning);
+}
+dialog.clean-detail-dialog .modal-actions {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  margin-top: 0;
+  display: flex;
+  gap: 10px;
+}
+dialog.clean-detail-dialog .modal-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 8px;
+  font-size: var(--text-sm);
+}
+dialog.clean-detail-dialog .modal-actions > button.close {
+  display: none;
+}
+dialog.clean-detail-dialog :is(.modal-actions, summary) svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+dialog.clean-detail-dialog [data-receive-list] summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--action-bg);
+  cursor: pointer;
+  list-style: none;
+}
+dialog.clean-detail-dialog [data-receive-list] summary::-webkit-details-marker {
+  display: none;
+}

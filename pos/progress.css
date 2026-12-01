@@ -82,10 +82,14 @@ tr[data-progress]:where(:not(.workflow-list tr)) > td:first-child {
   cursor: pointer;
 }
 @media (hover: hover) {
-  :is(.workflow-list, .record-table) tr[data-progress]:has(.progress-open:not(:disabled)):hover > td {
+  :is(.workflow-list, .record-table)
+    tr[data-progress]:has(.progress-open:not(:disabled)):hover
+    > td {
     background: var(--hover);
   }
 }
-:is(.workflow-list, .record-table) tr[data-progress]:has(.progress-open:focus-visible) > td {
+:is(.workflow-list, .record-table)
+  tr[data-progress]:has(.progress-open:focus-visible)
+  > td {
   background: var(--hover);
 }

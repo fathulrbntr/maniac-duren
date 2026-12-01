@@ -115,12 +115,14 @@ export function reportsPage(s, workspace) {
       : "";
   return `<div class="flat-report"><div class="flat-report-heading"><label class="field report-mobile-picker"><span class="sr-only">Jenis laporan</span><select id="report-picker" aria-label="Jenis laporan">${picker}</select></label><button type="button" id="report-refresh" aria-label="Perbarui laporan" title="Perbarui laporan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div><nav class="report-tabs" aria-label="Jenis laporan" hidden>${nav}</nav><section class="panel" id="report-filters" data-expanded="false" ${tab === "batches" ? "hidden" : ""}><button type="button" class="report-filter-toggle" id="report-filter-toggle" aria-expanded="false" aria-controls="report-controls"><span>Filter laporan</span><small id="report-filter-caption"></small></button><div id="report-controls"><div class="report-filter-grid">${field("Periode", `<select id="report-period"><option value="day">Hari ini</option><option value="week">Minggu ini (Senin–Minggu)</option><option value="month">Bulan ini</option><option value="custom">Pilih tanggal</option></select>`)}${field("Dari", '<input id="report-from" type="date" required>')}${field("Sampai", '<input id="report-to" type="date" required>')}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}</div>${deliveryFields}<div class="toolbar report-filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div></div><p id="report-error" class="error" role="alert"></p></section><div id="report-result" data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>${archive ? `<div class="report-archive">${archive}</div>` : ""}<div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak / PDF</button></div></div>`;
 }
-const table = (headers, rows) => rows.length
-  ? recordTable(headers, rows)
-  : '<div class="flat-empty" role="status"><strong>Belum ada data</strong><small>Belum ada data pada periode ini.</small></div>';
+const table = (headers, rows) =>
+  rows.length
+    ? recordTable(headers, rows)
+    : '<div class="flat-empty" role="status"><strong>Belum ada data</strong><small>Belum ada data pada periode ini.</small></div>';
 const stat = (name, value) =>
   `<div class="flat-metric"><small>${e(name)}</small><strong>${value}</strong></div>`;
-const reportInfo = (html) => `<details class="flat-report-info"><summary>Informasi perhitungan</summary><p>${html}</p></details>`;
+const reportInfo = (html) =>
+  `<details class="flat-report-info"><summary>Informasi perhitungan</summary><p>${html}</p></details>`;
 export function bindReports(s, store, ctx) {
   const $ = (q) => document.querySelector(q),
     result = $("#report-result");

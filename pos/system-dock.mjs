@@ -88,8 +88,8 @@ function revealActivePage(track) {
 
 export function systemDock(view, access, options = {}) {
   const { pages } = dockModel(access, options);
-  const left = ["home", "reports"].filter(id => pages.has(id));
-  return `<nav class="system-dock" aria-label="Pintasan halaman"><div class="dock-inner"><div class="dock-pages" data-dock-left>${pageButtons(view,left,pages)}</div><button type="button" class="dock-lookup" data-item-lookup aria-label="Pindai barang" aria-haspopup="dialog"><span class="dock-lens">${scanner}</span><span class="dock-caption">Pindai</span></button><div class="dock-right"><div class="dock-pages" data-dock-right>${pageButtons(view,["history"],pages)}</div><button type="button" class="dock-settings" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Buka sidebar"><span class="dock-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="dock-caption">Menu</span></button></div></div></nav>`;
+  const left = ["home", "reports"].filter((id) => pages.has(id));
+  return `<nav class="system-dock" aria-label="Pintasan halaman"><div class="dock-inner"><div class="dock-pages" data-dock-left>${pageButtons(view, left, pages)}</div><button type="button" class="dock-lookup" data-item-lookup aria-label="Pindai barang" aria-haspopup="dialog"><span class="dock-lens">${scanner}</span><span class="dock-caption">Pindai</span></button><div class="dock-right"><div class="dock-pages" data-dock-right>${pageButtons(view, ["history"], pages)}</div><button type="button" class="dock-settings" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Buka sidebar"><span class="dock-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="dock-caption">Menu</span></button></div></div></nav>`;
 }
 
 export function bindDockSettings(
