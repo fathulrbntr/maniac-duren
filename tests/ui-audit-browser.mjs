@@ -60,6 +60,59 @@ async function assertSelectedControl(button) {
     "Selected label and surface must change together",
   );
 }
+async function assertReportChart(page, description) {
+  const chart = await page.locator(".report-sales-chart").evaluate((wrapper) => {
+    const bounds = (node) => {
+      const { left, right, width, height } = node.getBoundingClientRect();
+      return { left, right, width, height };
+    };
+    return {
+      wrapper: bounds(wrapper),
+      panel: bounds(wrapper.querySelector(".dash-traffic")),
+      points: [...wrapper.querySelectorAll(".dash-bar")].map((button) => {
+        const label = button.querySelector(".dash-bar-label");
+        const style = getComputedStyle(label);
+        return {
+          ...bounds(button),
+          index: Number(button.dataset.dashBar),
+          total: Number(button.dataset.total),
+          keyboardAccessible: !button.disabled && button.tabIndex === 0,
+          accessibleName: button.getAttribute("aria-label"),
+          label: {
+            ...bounds(label),
+            visible: style.visibility === "visible" && style.display !== "none",
+          },
+        };
+      }),
+    };
+  });
+  assert(
+    Math.abs(chart.panel.width - chart.wrapper.width) < 1 &&
+      Math.abs(chart.panel.left - chart.wrapper.left) < 1,
+    `Sales chart must fill the report width on ${description}`,
+  );
+  assert(chart.points.length > 0, `Missing sales points on ${description}`);
+  for (const [index, point] of chart.points.entries()) {
+    assert.equal(point.index, index, `Missing sales point on ${description}`);
+    assert(Number.isFinite(point.total));
+    assert(point.keyboardAccessible && point.accessibleName?.includes("transaksi"));
+    assert(point.width > 0 && point.height > 0);
+    if (index > 0)
+      assert(
+        chart.points[index - 1].right <= point.left + 0.5,
+        `Sales point hit areas overlap on ${description}`,
+      );
+  }
+  assert(chart.points[0].label.visible && chart.points.at(-1).label.visible);
+  const labels = chart.points
+    .map((point) => point.label)
+    .filter((label) => label.visible);
+  for (let index = 1; index < labels.length; index++)
+    assert(
+      labels[index - 1].right <= labels[index].left + 0.5,
+      `Sales date labels overlap on ${description}`,
+    );
+}
 async function assertAlignedActions(group, { shift = false } = {}) {
   const buttons = await group.locator("button:visible").evaluateAll((nodes) =>
     nodes.map((button) => {
@@ -469,6 +522,7 @@ try {
           await assertAlignedActions(page.locator(".shift-banner-actions"), {
             shift: true,
           });
+        if (view === "reports") await assertReportChart(page, `${theme} ${width}px`);
         if (width <= 390) {
           if (view === "reports")
             await assertAlignedActions(page.locator(".flat-report-export"));
