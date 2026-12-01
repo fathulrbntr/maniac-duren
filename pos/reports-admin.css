@@ -495,7 +495,7 @@
 .flat-report .report-tabs[hidden] { display:none; }
 .flat-report #report-refresh { width:44px; min-width:44px; height:44px; padding:0; border-radius:var(--radius-pill); display:grid; place-items:center; }
 .flat-report svg:not(.dash-line-chart) { width:20px; height:20px; flex:none; }
-.flat-report #report-filters { width:100%; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
+.flat-report #report-filters { width:100%; margin:0; padding:8px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(145deg,var(--glass-control),var(--glass-sheet)); box-shadow:none; }
 .flat-report #report-filters .report-filter-toggle { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:10px 14px; border-radius:var(--radius-pill); background:var(--glass-control); border:1px solid var(--line); min-height:44px; }
 .flat-report .report-filter-toggle small { color:var(--muted); text-align:right; font-weight:400; }
 .flat-report #report-filters[data-expanded="false"] #report-controls { display:none; }
