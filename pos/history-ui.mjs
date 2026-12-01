@@ -59,7 +59,33 @@ export function historyPage(s,store,workspace) {
   const key = [s.me?.id,workspace,store].join(":");
   if(key!==scopeKey){scopeKey=key;filters={type:"Semua",from:"",to:"",store:"",query:""};}
   const locations=(s.stores||[]).filter(x=>workspace==="backoffice"&&s.access?.backoffice||x.id===store);
-  return `<section class="activity-history"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export">Unduh laporan</button></header><div class="segmented-control history-tabs">${["Semua","Transaksi",...(s.access?.finance||s.access?.sell?["Keuangan"]:[]),"Stok","Kasir","Karyawan"].map(t=>`<button type="button" data-history-type="${t}" aria-pressed="${filters.type===t}">${t}</button>`).join("")}</div><details class="history-filter"><summary>Filter riwayat</summary><div class="history-fields"><label>Dari<input id="history-from" type="date" value="${e(filters.from)}"></label><label>Sampai<input id="history-to" type="date" value="${e(filters.to)}"></label><label>Cabang<select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map(x=>`<option value="${e(x.id)}" ${filters.store===x.id?"selected":""}>${e(x.name)}</option>`).join("")}</select></label></div></details><input id="history-query" type="search" placeholder="Cari produk, nota, barcode…" value="${e(filters.query)}"><div id="history-list"></div><button type="button" id="history-more">Tampilkan lainnya</button><p class="muted">Riwayat berdasarkan transaksi, jurnal stok, pengeluaran, pengajuan petty cash, shift dan absensi yang tersedia. Data historis yang belum tercatat tidak ditampilkan.</p></section>`;
+  return `<style>
+.activity-history{display:grid;gap:14px;min-width:0}
+.activity-history>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}
+.activity-history>header h2{font-size:clamp(18px,4vw,23px);margin:0;letter-spacing:-.025em}
+.activity-history #history-export{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 13px;border-radius:999px;white-space:nowrap}
+.activity-history .history-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px;max-width:100%;padding:4px;scrollbar-width:none;border-radius:999px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.activity-history .history-tabs::-webkit-scrollbar{display:none}
+.activity-history .history-tabs button{flex:0 0 auto;min-width:0;min-height:36px;padding:7px 14px;border:0;border-radius:999px;background:transparent;white-space:nowrap;font-size:13px;box-shadow:none}
+.activity-history .history-tabs button[aria-pressed=true]{background:color-mix(in srgb,currentColor 12%,transparent);font-weight:700}
+.activity-history .history-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;position:relative}
+.activity-history #history-query{width:100%;min-width:0;min-height:42px;margin:0;padding:9px 14px;border-radius:999px;font-size:14px}
+.activity-history .history-filter{margin:0;position:static}
+.activity-history .history-filter summary{min-height:42px;display:flex;align-items:center;justify-content:center;padding:8px 15px;border-radius:999px;cursor:pointer;list-style:none;font-size:14px}
+.activity-history .history-filter summary::-webkit-details-marker{display:none}
+.activity-history .history-filter[open]{display:contents}
+.activity-history .history-filter[open] .history-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border-radius:16px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.activity-history .history-fields label:last-child{grid-column:1/-1}
+.activity-history .history-fields input,.activity-history .history-fields select{width:100%;min-width:0}
+.activity-history .history-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:190px;text-align:center;padding:24px;opacity:.75}
+.activity-history .history-empty small{font-size:12px}
+.activity-history .history-day h3{font-size:13px;opacity:.7;margin:12px 0 8px}
+.activity-history .history-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 8px;border-radius:12px}
+.activity-history .history-copy{flex:1;min-width:0}
+.activity-history .history-copy small{display:block;overflow-wrap:anywhere}
+.activity-history .history-row strong{flex-shrink:0;font-size:13px}
+.activity-history #history-more[hidden]{display:none}
+</style><section class="activity-history"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export" aria-label="Unduh laporan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Unduh</span></button></header><div class="history-tabs" role="group" aria-label="Jenis riwayat">${["Semua","Transaksi",...(s.access?.finance||s.access?.sell?["Keuangan"]:[]),"Stok","Kasir","Karyawan"].map(t=>`<button type="button" data-history-type="${t}" aria-pressed="${filters.type===t}">${t}</button>`).join("")}</div><div class="history-tools"><input id="history-query" type="search" aria-label="Cari riwayat" placeholder="Cari riwayat…" value="${e(filters.query)}"><details class="history-filter"><summary>Filter</summary><div class="history-fields"><label>Dari<input id="history-from" type="date" value="${e(filters.from)}"></label><label>Sampai<input id="history-to" type="date" value="${e(filters.to)}"></label><label>Cabang<select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map(x=>`<option value="${e(x.id)}" ${filters.store===x.id?"selected":""}>${e(x.name)}</option>`).join("")}</select></label></div></details></div><div id="history-list"></div><button type="button" id="history-more">Tampilkan lainnya</button></section>`;
 }
 export function bindHistory(s,store,workspace,ctx){
   const root=document.querySelector(".activity-history");
@@ -72,7 +98,7 @@ export function bindHistory(s,store,workspace,ctx){
     visible=rows.filter(r=>(filters.type==="Semua"||r.type===filters.type)&&(!filters.from||r.date>=filters.from)&&(!filters.to||r.date<=filters.to)&&(!filters.store||r.storeId===filters.store)&&(!q||[r.title,r.sub,r.ref,label(s,"stores",r.storeId),...r.details.flat()].join(" ").toLowerCase().includes(q)));
     const groups=new Map();
     visible.slice(0,limit).forEach((r,i)=>{if(!groups.has(r.date))groups.set(r.date,[]);groups.get(r.date).push([r,i]);});
-    get("list").innerHTML=[...groups].map(([date,items])=>`<section class="history-day"><h3>${date===today()?"Hari ini · ":""}${e(date)}</h3>${items.map(([r,i])=>`<button type="button" class="history-row" data-history-index="${i}"><span class="history-icon">${uiIcon(r.type==="Stok"?"box":"receipt")}</span><span class="history-copy"><b>${e(r.title)}</b><small>${e(label(s,"stores",r.storeId))} · ${e(r.sub)}</small></span><strong data-tone="${r.tone}">${e(r.value)}</strong></button>`).join("")}</section>`).join("")||'<p class="empty">Belum ada riwayat sesuai filter.</p>';
+    get("list").innerHTML=[...groups].map(([date,items])=>`<section class="history-day"><h3>${date===today()?"Hari ini · ":""}${e(date)}</h3>${items.map(([r,i])=>`<button type="button" class="history-row" data-history-index="${i}"><span class="history-icon">${uiIcon(r.type==="Stok"?"box":"receipt")}</span><span class="history-copy"><b>${e(r.title)}</b><small>${e(label(s,"stores",r.storeId))} · ${e(r.sub)}</small></span><strong data-tone="${r.tone}">${e(r.value)}</strong></button>`).join("")}</section>`).join("")||'<div class="history-empty"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2"/></svg><b>Belum ada aktivitas</b><small>Riwayat yang tersedia akan muncul di sini.</small></div>';
     get("more").hidden=visible.length<=limit;
   }
   root.querySelectorAll("[data-history-type]").forEach(b=>b.onclick=()=>{filters.type=b.dataset.historyType;root.querySelectorAll("[data-history-type]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));limit=50;draw();});
