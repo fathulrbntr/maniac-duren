@@ -30,6 +30,7 @@ assert.deepEqual(
     ["Tukang Potong", ["cutting"]],
     ["Manajemen Toko", ["reports"]],
     ["Akun & perangkat", ["attendance", "devices", "guide"]],
+    ["Riwayat", ["history"]],
   ],
 );
 const all = groups.flatMap((g) => g.pages);
@@ -47,7 +48,7 @@ for (const [flags, expected] of [
 ])
   assert.deepEqual(
     visibleSections({ workspace: "store", ...flags }).flatMap((g) => g.pages),
-    ["home", ...expected],
+    ["home", ...expected, "history"],
   );
 for (const workspace of ["backoffice", "warehouse"])
   assert(

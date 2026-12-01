@@ -76,7 +76,7 @@ try {
   assert.equal(await row.locator("td").nth(4).innerText(), "30,24");
   assert.equal(await row.locator("td").nth(5).innerText(), "400");
   assert.equal(await row.locator("td").nth(10).innerText(), "69,76");
-  await page.locator("#report-result details summary").click();
+  await page.locator("#report-result details.flat-report-records > summary").click();
   assert.equal(
     await page.getByText("Ditandai reject (stok asal)", { exact: true }).count(),
     1,

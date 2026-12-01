@@ -7,11 +7,11 @@ const pages = sections.flatMap((x) => x.pages);
 assert.equal(new Set(pages).size, pages.length, "Each menu must appear only once");
 assert.deepEqual(
   visibleSections({}).flatMap((x) => x.pages),
-  ["home", "guide"],
+  ["home", "history", "guide"],
 );
 assert.deepEqual(
   visibleSections({ sell: true, attendance: true }).flatMap((x) => x.pages),
-  ["home", "shifts", "orders", "kitchen", "devices", "attendance", "guide"],
+  ["home", "history", "shifts", "orders", "kitchen", "devices", "attendance", "guide"],
 );
 assert(
   !visibleSections({ master: true })
@@ -71,6 +71,10 @@ function fixture({ mobile = false, saved = "{}", blocked = false } = {}) {
     dataset: {},
     attrs: {},
     inert: false,
+    isConnected: true,
+    closest(selector) {
+      return selector === "#pos-sidebar" && [inside, last].includes(this) ? panel : null;
+    },
     focus() {
       root.activeElement = this;
     },
@@ -88,6 +92,7 @@ function fixture({ mobile = false, saved = "{}", blocked = false } = {}) {
     panel = node(),
     main = node(),
     outside = node(),
+    dock = node(),
     inside = node(),
     last = node(),
     nav = { scrollTop: 0 };
@@ -113,7 +118,7 @@ function fixture({ mobile = false, saved = "{}", blocked = false } = {}) {
   root.querySelector = (k) => lookup[k] || null;
   root.querySelectorAll = (k) =>
     k === "[data-sidebar-toggle]"
-      ? [outside, inside]
+      ? [outside, inside, dock]
       : k === "[data-nav-group]"
         ? [group]
         : [];
@@ -133,9 +138,9 @@ function fixture({ mobile = false, saved = "{}", blocked = false } = {}) {
   };
   const ctrl = createSidebarController(root, viewport);
   ctrl.mount();
-  const click = (k) =>
+  const click = (k, toggle = inside) =>
     listeners.click({
-      target: { closest: (selector) => (selector === k ? inside : null) },
+      target: { closest: (selector) => (selector === k ? toggle : null) },
     });
   const key = (k, shift = false) => {
     let prevented = false;
@@ -155,6 +160,7 @@ function fixture({ mobile = false, saved = "{}", blocked = false } = {}) {
     panel,
     main,
     outside,
+    dock,
     inside,
     last,
     nav,
@@ -362,6 +368,32 @@ for (const collapsed of [true, false]) {
   assert.equal(f.panel.inert, false, "desktop rail remains accessible after resize");
   assert.equal(f.main.inert, false);
 }
+// The fixed dock Menu shares the controller and receives focus when it closes.
+for (const mobile of [false, true]) {
+  f = fixture({ mobile });
+  f.click("[data-sidebar-toggle]", f.dock);
+  assert.equal(f.panel.inert, false);
+  for (const toggle of [f.outside, f.inside, f.dock]) {
+    assert.equal(toggle.attrs["aria-expanded"], "true");
+    assert.equal(toggle.attrs["aria-label"], "Tutup sidebar");
+  }
+  if (mobile) assert(f.key("Escape"));
+  else f.click("[data-sidebar-toggle]", f.inside);
+  assert.equal(f.root.activeElement, f.dock);
+  for (const toggle of [f.outside, f.inside, f.dock]) {
+    assert.equal(toggle.attrs["aria-expanded"], "false");
+    assert.equal(toggle.attrs["aria-label"], "Buka sidebar");
+  }
+}
+f = fixture({ mobile: true });
+f.click("[data-sidebar-toggle]", f.dock);
+f.dock.isConnected = false;
+assert(f.key("Escape"));
+assert.equal(
+  f.root.activeElement,
+  f.outside,
+  "detached dock falls back to the header toggle",
+);
 console.log(
   "PASS: menu permissions, unique groups, desktop toggle/persistence, scroll retention, blocked storage, mobile overlay, Escape, focus trap, navigation, resize and delayed desktop media synchronization.",
 );

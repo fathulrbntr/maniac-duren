@@ -471,7 +471,7 @@ try {
           });
         if (width <= 390) {
           if (view === "reports")
-            await assertAlignedActions(page.locator(".report-heading .report-actions"));
+            await assertAlignedActions(page.locator(".flat-report-export"));
           if (view === "documents")
             for (const group of await page.locator(".doc-toolbar").all())
               await assertAlignedActions(group);
@@ -814,7 +814,7 @@ try {
   );
   assert.equal(await page.locator("#report-picker").inputValue(), "summary");
   assert.equal(
-    await page.locator("#report-result .stat strong").first().innerText(),
+    await page.locator("#report-result .flat-report-hero strong").innerText(),
     displayed,
   );
   await page.locator(".dash-bar").first().click();
@@ -861,19 +861,38 @@ try {
   await nav("reports");
   await page.locator("#report-picker").selectOption("batches");
   assert.equal(await page.locator("#report-picker").inputValue(), "batches");
+  await page.locator(".flat-batch-filter > summary").click();
   await page.locator("#batch-from").fill("2026-11-29");
   await page.locator("#batch-to").fill("2026-11-28");
   assert(await page.locator("#report-pdf").isDisabled());
   await page.locator("#report-picker").selectOption("expenses");
   await page.locator('#report-result [data-view="retailFunds"]').click();
   await page.locator('.shell[data-page="retailFunds"]').waitFor();
-  step.phase = "bottom dock preferences";
+  step.phase = "fixed bottom dock and scanner";
   await page.setViewportSize({ width: 320, height: 844 });
   const dock = page.locator(".system-dock");
-  const configure = dock.getByRole("button", { name: "Atur dock" });
-  assert.equal(await configure.innerText(), "Atur");
-  const editor = page.getByRole("dialog", { name: "Atur dock" });
-  const applyDock = editor.getByRole("button", { name: "Simpan", exact: true });
+  const menu = dock.locator("[data-sidebar-toggle]");
+  const assertFixedDock = async () => {
+    assert.deepEqual(
+      await dock
+        .locator("[data-view]")
+        .evaluateAll((buttons) => buttons.map((button) => button.dataset.view)),
+      ["home", "reports", "history"],
+    );
+    assert.equal(await dock.locator("[data-dock-settings]").count(), 0);
+    assert.equal(await dock.locator("button").count(), 5);
+    assert.equal(await menu.innerText(), "Menu");
+  };
+  await assertFixedDock();
+  assert.equal(await menu.getAttribute("aria-label"), "Buka sidebar");
+  await menu.focus();
+  await menu.press("Enter");
+  await page.locator('.shell[data-mobile-open="true"]').waitFor();
+  assert.equal(await menu.getAttribute("aria-expanded"), "true");
+  await page.keyboard.press("Escape");
+  await page.locator("#pos-sidebar").waitFor({ state: "hidden" });
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  assert(await page.locator('.shell[data-page="retailFunds"]').isVisible());
   const switchSpace = async (space) => {
     await openSidebar(page);
     await page.locator(`[data-workspace="${space}"]`).click();
@@ -980,35 +999,18 @@ try {
   await lookup.getByRole("button", { name: "Tutup", exact: true }).click();
   await page.evaluate(() => window.resolveLookupCamera());
   await page.waitForFunction(() => window.lookupTestTrack.readyState === "ended");
-  await configure.click();
-  await editor.locator('input[value="supplierNotes"]').check();
-  await applyDock.click();
-  await dock.locator('[data-view="supplierNotes"]').click();
-  await page.locator('.shell[data-page="supplierNotes"]').waitFor();
-  await configure.click();
-  for (const input of await editor.locator('input[name="shortcut"]').all())
-    await input.check();
-  await applyDock.click();
+  // Fixed shortcuts remain available without changing the scanner or sidebar.
+  for (const view of ["home", "reports", "history"]) {
+    const shortcut = dock.locator(`[data-view="${view}"]`);
+    await shortcut.click();
+    await page.locator(`.shell[data-page="${view}"]`).waitFor();
+    assert.equal(await shortcut.getAttribute("aria-current"), "page");
+    await assertFixedDock();
+  }
+  await menu.click();
+  await nav("supplierNotes");
   assert(
-    await dock
-      .locator("[data-dock-right]")
-      .evaluate((el) => el.scrollWidth > el.clientWidth),
-  );
-  const lastShortcut = dock.locator(".dock-pages [data-view]").last();
-  const lastView = await lastShortcut.getAttribute("data-view");
-  await lastShortcut.click();
-  await page.locator(`.shell[data-page="${lastView}"]`).waitFor();
-  assert(
-    await lastShortcut.evaluate((button) => {
-      const icon = button.getBoundingClientRect();
-      const track = button.parentElement.getBoundingClientRect();
-      return icon.left >= track.left - 1 && icon.right <= track.right + 1;
-    }),
-  );
-  assert(
-    await configure.evaluate(
-      (button) => button.getBoundingClientRect().right <= innerWidth,
-    ),
+    await menu.evaluate((button) => button.getBoundingClientRect().right <= innerWidth),
   );
   await switchSpace("store");
   await nav("home");
@@ -1033,21 +1035,20 @@ try {
   await depositDialog.getByRole("button", { name: "Batal", exact: true }).click();
   await nav("cutting");
   await page.locator('[data-cut-form] [name="tableNo"]').fill("Meja 8");
-  await configure.click();
-  assert.equal(await editor.locator('input[value="retailFunds"]').count(), 0);
-  for (const input of await editor.locator('input[name="shortcut"]').all())
-    await input.uncheck();
-  await editor.locator('input[value="cutting"]').check();
-  await applyDock.click();
+  await menu.click();
+  await page.locator('.shell[data-mobile-open="true"]').waitFor();
+  assert.equal(
+    await page.locator('#pos-navigation [data-view="retailFunds"]').count(),
+    0,
+  );
+  await page.keyboard.press("Escape");
+  await page.locator("#pos-sidebar").waitFor({ state: "hidden" });
   assert.equal(
     await page.locator('[data-cut-form] [name="tableNo"]').inputValue(),
     "Meja 8",
   );
-  assert.equal(await dock.locator("[data-view]").count(), 1);
-  assert.equal(
-    await dock.locator('[aria-current="page"]').getAttribute("data-view"),
-    "cutting",
-  );
+  await assertFixedDock();
+  assert.equal(await dock.locator('[aria-current="page"]').count(), 0);
   await page.evaluate(() =>
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
   );
@@ -1059,21 +1060,14 @@ try {
     ),
   );
   await page.reload();
-  await dock.locator('[data-view="cutting"]').waitFor();
-  await configure.click();
-  await editor.locator('input[value="cutting"]').uncheck();
-  await editor.getByRole("button", { name: "Batal", exact: true }).click();
-  await editor.waitFor({ state: "hidden" });
-  assert.equal(await dock.locator("[data-view]").count(), 1);
-  await configure.click();
-  await editor.locator('input[value="cutting"]').uncheck();
-  await applyDock.click();
-  assert.equal(await dock.locator("[data-view]").count(), 0);
-  await configure.click();
-  await editor.locator('input[value="orders"]').check();
-  await applyDock.click();
+  await page.locator('.shell[data-page="home"] .home-page').waitFor();
+  await assertFixedDock();
+  assert.equal(
+    await dock.locator('[aria-current="page"]').getAttribute("data-view"),
+    "home",
+  );
   await switchSpace("backoffice");
-  await dock.locator('[data-view="supplierNotes"]').waitFor();
+  await assertFixedDock();
   const dialog = page.locator("dialog[open]");
   const assertDialogFits = async (view, width) => {
     await assertGlass(dialog, `${view} dialog at ${width}px`);

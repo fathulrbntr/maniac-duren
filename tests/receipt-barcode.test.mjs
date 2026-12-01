@@ -46,14 +46,22 @@ assert.throws(
   () => receiptBarcode("2100010030321", products, "fruit"),
   /digit pemeriksa/,
 );
-assert(systemDock("stock", { stock: true }).includes("data-dock-scan"));
+// The fixed dock opens read-only lookup, not the former stock receipt shortcut.
 for (const access of [
+  { stock: true },
   { master: true },
   { sell: true },
   { produce: true },
   { reports: true },
-])
-  assert(!systemDock("stock", access).includes("data-dock-scan"));
+]) {
+  const dock = new Node();
+  dock.innerHTML = systemDock("stock", access);
+  assert.equal(dock.querySelectorAll("[data-item-lookup]").length, 1);
+  const lookup = dock.querySelector("[data-item-lookup]");
+  assert.equal(lookup.attrs["aria-label"], "Pindai barang");
+  assert.equal(lookup.attrs["aria-haspopup"], "dialog");
+  assert.equal(dock.querySelectorAll("[data-dock-scan]").length, 0);
+}
 
 // Exercise the real receipt and weighing handlers with a small DOM adapter.
 const original = Object.fromEntries(

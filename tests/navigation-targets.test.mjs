@@ -17,25 +17,38 @@ function shell() {
   return root;
 }
 
-test("sidebar and dock share destinations but each scoped target is unique", () => {
+test("sidebar and fixed dock share destinations but each scoped target is unique", () => {
   const root = shell();
-  for (const view of ["orders", "reports", "stock", "kitchen"]) {
-    assert.equal(root.querySelectorAll(`nav [data-view="${view}"]`).length, 2);
+  const shortcuts = ["home", "reports", "history"];
+  for (const view of sections.flatMap((section) => section.pages)) {
+    const inDock = shortcuts.includes(view) ? 1 : 0;
+    assert.equal(root.querySelectorAll(`nav [data-view="${view}"]`).length, 1 + inDock);
     assert.equal(
       root.querySelectorAll(`#pos-navigation [data-view="${view}"]`).length,
       1,
     );
-    assert.equal(root.querySelectorAll(`.system-dock [data-view="${view}"]`).length, 1);
+    assert.equal(
+      root.querySelectorAll(`.system-dock [data-view="${view}"]`).length,
+      inDock,
+    );
   }
+  assert.deepEqual(
+    root
+      .querySelectorAll(".system-dock [data-view]")
+      .map((button) => button.dataset.view),
+    shortcuts,
+  );
 });
 
-test("dock preferences isolate accounts and discard duplicate or inaccessible pages", (t) => {
+test("fixed dock preserves order and role access despite legacy account preferences", (t) => {
   const entries = new Map([
     [
       "maniac-pos-dock-v1:cut1:store",
       '["cutting","cutting","retailFunds","scan","unknown"]',
     ],
     ["maniac-pos-dock-v1:cut2:store", "[]"],
+    ["maniac-pos-dock-v1:cut1:backoffice", '["retailFunds","products"]'],
+    ["maniac-pos-dock-v1:cut1:demo", '["orders","stock"]'],
   ]);
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
@@ -47,22 +60,59 @@ test("dock preferences isolate accounts and discard duplicate or inaccessible pa
     else delete globalThis.localStorage;
   });
   const root = new Node("body");
-  function shortcuts(userId, cut) {
-    root.innerHTML = systemDock(
-      "orders",
-      { workspace: "store", sell: true, cut },
-      { userId },
-    );
-    assert.equal(root.querySelectorAll("[data-dock-settings]").length, 1);
-    assert.equal(root.querySelectorAll("[data-item-lookup]").length, 1);
-    return root
-      .querySelectorAll(".dock-pages button")
-      .map((button) => button.dataset.view);
+  for (const [access, expected] of [
+    [{}, ["home", "history"]],
+    [{ sell: true }, ["home", "history"]],
+    [{ finance: true }, ["home", "reports", "history"]],
+    [{ workspace: "store", sell: true, cut: true }, ["home", "history"]],
+    [{ workspace: "store", sell: true, reports: true }, ["home", "reports", "history"]],
+    [
+      { workspace: "warehouse", stock: true, trace: true },
+      ["home", "reports", "history"],
+    ],
+    [
+      { workspace: "backoffice", backoffice: true, reports: true },
+      ["home", "reports", "history"],
+    ],
+  ]) {
+    for (const userId of ["cut1", "cut2", "other"]) {
+      for (const demo of [false, true]) {
+        root.innerHTML = systemDock("history", access, { userId, demo });
+        const buttons = root.querySelectorAll(".dock-pages button");
+        assert.deepEqual(
+          buttons.map((button) => button.dataset.view),
+          expected,
+        );
+        assert.deepEqual(
+          root
+            .querySelectorAll("[data-dock-left] button")
+            .map((button) => button.dataset.view),
+          expected.filter((id) => id !== "history"),
+        );
+        assert.deepEqual(
+          root
+            .querySelectorAll("[data-dock-right] button")
+            .map((button) => button.dataset.view),
+          ["history"],
+        );
+        assert.equal(root.querySelectorAll("[data-dock-settings]").length, 0);
+        assert.equal(root.querySelectorAll("[data-dock-scan]").length, 0);
+        const scanner = root.querySelectorAll("[data-item-lookup]");
+        assert.equal(scanner.length, 1);
+        assert.equal(scanner[0].attrs["aria-label"], "Pindai barang");
+        assert.equal(scanner[0].attrs["aria-haspopup"], "dialog");
+        const menu = root.querySelectorAll("[data-sidebar-toggle]");
+        assert.equal(menu.length, 1);
+        assert.equal(menu[0].attrs["aria-label"], "Buka sidebar");
+        assert.equal(menu[0].attrs["aria-controls"], "pos-sidebar");
+        assert.equal(root.querySelectorAll('[aria-current="page"]').length, 1);
+        assert.equal(root.querySelector('[aria-current="page"]').dataset.view, "history");
+        assert(
+          buttons.every((button) => button.attrs["aria-label"] && button.attrs.title),
+        );
+      }
+    }
   }
-  assert.deepEqual(shortcuts("cut1", true), ["cutting"]);
-  assert.deepEqual(shortcuts("cut1", false), []);
-  assert.deepEqual(shortcuts("cut2", true), []);
-  assert(shortcuts("other", true).includes("orders"));
 });
 
 test("browser navigation locators do not collide when the sidebar and dock coexist", () => {
