@@ -856,7 +856,11 @@ try {
   await page.locator("#report-filter-toggle").click();
   await page.locator("#report-delivery-query").fill("SJ tidak ada");
   await page.locator("#report-filter-apply").click();
-  assert.doesNotMatch(await page.locator("#report-result tbody").innerText(), /SJ-CBG/);
+  const emptyDeliveries = page.locator('#report-result .flat-empty[role="status"]');
+  await emptyDeliveries.waitFor({ state: "visible" });
+  assert.match(await emptyDeliveries.innerText(), /Belum ada data/);
+  assert.equal(await page.locator("#report-result tbody tr").count(), 0);
+  assert.doesNotMatch(await page.locator("#report-result").innerText(), /SJ-CBG/);
   await nav("home");
   await nav("reports");
   await page.locator("#report-picker").selectOption("batches");
