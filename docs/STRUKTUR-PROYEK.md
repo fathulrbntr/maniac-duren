@@ -297,15 +297,19 @@ Cabang tujuan tetap mengonfirmasi penerimaan berdasarkan surat jalan.
 **Data & administrasi → Inventory** menampilkan saldo fisik dan kiriman aktif untuk semua lokasi atau satu lokasi. Kiriman masuk ke kolom dalam perjalanan di lokasi tujuan sampai cabang mengonfirmasi penerimaan. Total mencakup stok di lokasi dan dalam perjalanan satu kali, dengan satuan terpisah.
 `pos/office-inventory.mjs` menggunakan saldo batch, surat jalan dan jurnal stok. **Lihat jejak** menampilkan posisi dan mutasi per SKU, termasuk batch dan nomor dokumen yang tersedia. Scan atau ketik barcode untuk membuka riwayat satu buah.
 
-**Master Barang** memakai susunan panel, kontrol, dan jarak yang sama dengan Inventory.
-Panel **Pengaturan barang** memuat pencarian nama/SKU/barcode, ketersediaan, jenis,
-kategori, dan urutan. Pencarian serta ketersediaan langsung memperbarui daftar;
-filter lainnya diterapkan melalui **Terapkan**. Di ponsel, **Filter barang** membuka
-pilihan tambahan. Panel **Daftar barang** menyediakan tampilan daftar atau kisi,
-reset filter, serta detail barang dan varian yang dapat dibuka dengan keyboard.
-Tindakan tambah/edit tetap memakai dialog produk dan varian yang sama. Tata letak
-dimiliki `pos/inventory-ui.mjs` dan `pos/inventory.css`; stok lokasi/transit tetap
-dihitung oleh Inventory, sedangkan Master Barang mengelola data produk bersama.
+**Master Barang** menjadi acuan tampilan untuk Inventory Back Office, toko, dan
+gudang: pencarian lebar, pilihan status, filter di samping pada desktop, serta
+tampilan daftar/kisi. Di ponsel, **Filter dan tampilan** membuka pilihan tambahan.
+Header, pilihan status, dan tombol daftar/kisi memakai komponen presentasi bersama
+di `pos/inventory-ui.mjs`; gaya daftar yang sama berlaku pada barang master maupun
+stok operasional melalui `pos/inventory.css`.
+
+Inventory Back Office mempertahankan pilihan semua/satu lokasi, ringkasan per
+satuan, jejak stok, dan penelusuran barcode. Pilihan **Di lokasi** dan **Dalam
+perjalanan** mengikuti saldo fisik di lokasi yang dipilih. Pencarian dan filter
+daftar tidak mengubah ringkasan saldo lokasi. Master Barang dan Inventory toko
+tetap memakai status ketersediaan masing-masing. Dialog tambah/edit barang dan
+varian, perhitungan stok, serta hak akses dikelola modul fitur yang sudah ada.
 
 ### Pembatalan nota supplier
 

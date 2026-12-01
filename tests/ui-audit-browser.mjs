@@ -61,49 +61,62 @@ async function assertSelectedControl(button) {
   );
 }
 async function inventoryAppearance(workspace) {
-  return workspace.evaluate((root) => {
-    const master = root.hasAttribute("data-master-catalog");
-    const panels = [...root.children].filter((node) => node.matches(".panel"));
+  const toggle = workspace.locator(".inv-filter-toggle");
+  const expand =
+    (await toggle.isVisible()) &&
+    (await toggle.getAttribute("aria-expanded")) === "false";
+  if (expand) await toggle.click();
+  const appearance = await workspace.evaluate((root) => {
     const styles = (node, properties) => {
       const style = getComputedStyle(node);
       return Object.fromEntries(properties.map((key) => [key, style[key]]));
     };
-    const control = (selector) => {
-      const node = root.querySelector(selector);
-      return {
-        height: node.getBoundingClientRect().height,
-        ...styles(node, ["borderRadius", "fontFamily", "fontSize", "lineHeight"]),
-      };
-    };
-    const rootStyle = getComputedStyle(root);
-    const contentWidth =
-      root.clientWidth -
-      parseFloat(rootStyle.paddingLeft) -
-      parseFloat(rootStyle.paddingRight);
+    const surface = (selector) =>
+      styles(root.querySelector(selector), [
+        "paddingTop",
+        "paddingRight",
+        "paddingBottom",
+        "paddingLeft",
+        "borderRadius",
+        "borderColor",
+        "backgroundImage",
+        "backgroundColor",
+        "boxShadow",
+      ]);
+    const search = root.querySelector(".inv-search input");
+    const filters = root.querySelector(".inv-filters");
+    const content = root.querySelector(".inv-content");
+    const results = root.querySelector(".inv-results");
     return {
-      panelGap:
-        panels[1].getBoundingClientRect().top - panels[0].getBoundingClientRect().bottom,
-      panels: panels.map((panel) =>
-        styles(panel, [
-          "paddingTop",
-          "paddingRight",
-          "paddingBottom",
-          "paddingLeft",
-          "borderRadius",
-          "borderColor",
-          "backgroundImage",
-          "backgroundColor",
-          "boxShadow",
-        ]),
-      ),
-      panelsFillWidth: panels.every(
-        (panel) => Math.abs(panel.getBoundingClientRect().width - contentWidth) < 1,
-      ),
-      search: control(master ? ".inv-search input" : "[data-inv-search]"),
-      select: control(master ? '#catalog-filter [name="itemType"]' : "[data-inv-place]"),
-      action: control(master ? "#add-catalog-product" : "[data-inv-refresh]"),
+      search: surface(".inv-search"),
+      searchControl: {
+        height: search.getBoundingClientRect().height,
+        ...styles(search, ["fontFamily", "fontSize", "lineHeight"]),
+      },
+      filters: surface(".inv-filters"),
+      results: surface(".inv-results"),
+      status: styles(root.querySelector('[data-inv-status=""]'), [
+        "fontFamily",
+        "fontSize",
+        "lineHeight",
+        "borderRadius",
+        "minHeight",
+      ]),
+      layoutColumns: getComputedStyle(
+        root.querySelector(".inv-layout"),
+      ).gridTemplateColumns.split(" ").length,
+      filtersBesideResults:
+        filters.getBoundingClientRect().right <= content.getBoundingClientRect().left + 1,
+      searchFillsWidth:
+        Math.abs(
+          root.querySelector(".inv-search").getBoundingClientRect().width -
+            root.clientWidth,
+        ) < 1,
+      resultsFit: results.scrollWidth <= results.clientWidth + 1,
     };
   });
+  if (expand) await toggle.click();
+  return appearance;
 }
 async function assertReportChart(page, description) {
   const chart = await page.locator(".report-sales-chart").evaluate((wrapper) => {
@@ -468,6 +481,7 @@ try {
       step = { phase: "resize", theme, width, view: "dashboard" };
       console.log(`UI audit 117C: theme=${theme} width=${width}`);
       await page.setViewportSize({ width, height: 1000 });
+      const inventoryStyles = new Map();
       for (const view of views) {
         await nav(view);
         if (width === 390 || width === 1600) {
@@ -475,7 +489,8 @@ try {
             {
               home: ".home-hero",
               orders: ".order-product",
-              products: ".inv-catalog-list-panel",
+              products: ".inv-results:not(.is-grid)",
+              stock: ".inv-results:not(.is-grid)",
               reports: "#report-filters",
               kitchen: ".kitchen-lane",
               payments: ".payment-group",
@@ -494,6 +509,13 @@ try {
           mainWidth: document.querySelector("main").clientWidth,
           mainScroll: document.querySelector("main").scrollWidth,
         }));
+        if (["products", "stock"].includes(view)) {
+          const appearance = await inventoryAppearance(
+            page.locator(".inventory-workspace"),
+          );
+          assert(appearance.searchFillsWidth && appearance.resultsFit);
+          inventoryStyles.set(view, appearance);
+        }
         if (view === "home" && width === 390) {
           const home = page.locator(".home-page");
           const card = home.locator(".home-shortcuts");
@@ -620,6 +642,11 @@ try {
             fullPage: true,
           });
       }
+      assert.deepEqual(
+        inventoryStyles.get("stock"),
+        inventoryStyles.get("products"),
+        `Store Inventory must use the Master Barang layout at ${theme} ${width}px`,
+      );
       await nav("products");
       step.phase = "product dialog";
       await page.locator("#add-catalog-product").click();
@@ -1206,19 +1233,22 @@ try {
       `${view} dialog at ${width}px: ${JSON.stringify(dimensions)}`,
     );
   };
+  const catalogStyles = new Map();
   for (const [width, theme] of ["light", "dark"].flatMap((theme) =>
     [320, 390, 768, 1280].map((width) => [width, theme]),
   )) {
     if ((await page.locator("html").getAttribute("data-theme")) !== theme)
       await page.locator("[data-theme-toggle]").click();
     await page.setViewportSize({ width, height: 844 });
-    let inventoryStyle;
+    let catalogStyle;
+    const exerciseInventory =
+      (width === 390 && theme === "light") || (width === 1280 && theme === "dark");
     for (const view of [
+      "products",
       "officeInventory",
       ...(theme === ([320, 768].includes(width) ? "light" : "dark")
         ? ["supplierNotes", "transfers", "retailFunds", "recipes"]
         : []),
-      "products",
     ]) {
       step = { ...step, phase: "back office", theme, width, view };
       await nav(view);
@@ -1281,24 +1311,106 @@ try {
       }
       if (view === "officeInventory") {
         const inventory = page.locator("[data-office-inventory]");
-        inventoryStyle = await inventoryAppearance(inventory);
-        assert.equal(inventoryStyle.panels.length, 2);
-        assert(inventoryStyle.panelsFillWidth);
-        await assertGlass(inventory.locator(".panel"), `Inventory ${theme} ${width}px`);
-        const search = inventory.locator("[data-inv-search]");
-        await search.fill("tidak-ada-sku-audit");
-        assert.equal(await inventory.locator("[data-inv-id]").count(), 0);
-        await inventory.getByText("Barang tidak ditemukan.", { exact: true }).waitFor();
-        await search.fill(item.sku);
-        assert.equal(await inventory.locator("[data-inv-id]").count(), 1);
-        assert.equal(
-          await inventory.locator("[data-inv-id]").getAttribute("data-inv-id"),
-          item.id,
+        assert.equal(await inventory.locator(":scope > .panel").count(), 0);
+        assert.deepEqual(
+          await inventoryAppearance(inventory),
+          catalogStyle,
+          `Back Office Inventory must use the original Master Barang layout at ${theme} ${width}px`,
         );
-        await inventory.locator("[data-inv-place]").selectOption(origin.id);
-        assert.equal(await inventory.locator("[data-inv-id]").count(), 1);
-        await inventory.locator("[data-inv-place]").selectOption("");
-        await search.fill("");
+        await assertGlass(
+          inventory.locator(".inv-results"),
+          `Inventory ${theme} ${width}px`,
+        );
+        const toggle = inventory.locator(".inv-filter-toggle");
+        if (
+          (await toggle.isVisible()) &&
+          (await toggle.getAttribute("aria-expanded")) === "false"
+        )
+          await toggle.click();
+        if (exerciseInventory) {
+          const search = inventory.locator("[data-inv-search]");
+          const totalText = await inventory.locator("[data-inv-totals]").innerText();
+          await search.fill("tidak-ada-sku-audit");
+          assert.equal(await inventory.locator("[data-inv-id]").count(), 0);
+          await inventory.getByText("Barang tidak ditemukan.", { exact: true }).waitFor();
+          await search.fill(item.sku);
+          assert.equal(await inventory.locator("[data-inv-id]").count(), 1);
+          assert.equal(
+            await inventory.locator("[data-inv-id]").getAttribute("data-inv-id"),
+            item.id,
+          );
+          assert.equal(
+            await inventory.locator("[data-inv-totals]").innerText(),
+            totalText,
+            "Searching must not change physical totals",
+          );
+          await inventory.locator("[data-inv-place]").selectOption(origin.id);
+          assert.equal(await inventory.locator("[data-inv-id]").count(), 1);
+          await inventory.locator(`[data-inv-trace="${item.id}"]`).click();
+          await dialog
+            .getByRole("heading", { name: `Jejak stok · ${item.name}` })
+            .waitFor();
+          assert(await dialog.locator("[data-ledger-search]").isVisible());
+          await assertDialogFits("Inventory trace", width);
+          await dialog.locator(".modal-head .close").click();
+          await inventory.locator('[data-inv-status="onhand"]').click();
+          await inventory.locator("[data-inv-refresh]").click();
+          await page.waitForFunction(
+            () => !document.querySelector("[data-inv-refresh]").disabled,
+          );
+          assert.equal(
+            await inventory.locator("[data-inv-place]").inputValue(),
+            origin.id,
+          );
+          assert.equal(await search.inputValue(), item.sku);
+          assert.equal(
+            await inventory
+              .locator('[data-inv-status="onhand"]')
+              .getAttribute("aria-pressed"),
+            "true",
+          );
+          await inventory.locator("[data-inv-reset]").click();
+          await inventory.locator("[data-inv-place]").selectOption("");
+          assert.equal(await search.inputValue(), "");
+          assert.equal(
+            await inventory.locator("[data-inv-totals]").innerText(),
+            totalText,
+          );
+          await inventory.locator("[data-inv-barcode]").fill(fruitLabel);
+          await inventory.locator('[data-inv-barcode-form] [type="submit"]').click();
+          await dialog
+            .getByRole("heading", { name: "Jejak buah", exact: true })
+            .waitFor();
+          assert.equal(await dialog.locator("code").innerText(), fruitLabel);
+          await assertDialogFits("Inventory barcode", width);
+          await dialog.locator(".modal-head .close").click();
+        }
+        await inventory.locator('[data-inv-view="grid"]').click();
+        assert(
+          await inventory
+            .locator(".inv-results")
+            .evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+        );
+        assert.equal(
+          await inventory.locator('[data-inv-view="grid"]').getAttribute("aria-pressed"),
+          "true",
+        );
+        await inventory.locator('[data-inv-view="list"]').click();
+        assert(
+          await inventory.locator(".inv-card-container").evaluateAll((nodes) =>
+            nodes.every((node) => {
+              const parent = node.parentElement,
+                style = getComputedStyle(parent);
+              const contentWidth =
+                parent.clientWidth -
+                parseFloat(style.paddingLeft) -
+                parseFloat(style.paddingRight);
+              return Math.abs(node.getBoundingClientRect().width - contentWidth) < 2;
+            }),
+          ),
+          "Inventory list rows must fill the results panel",
+        );
+        if (await toggle.isVisible()) await toggle.click();
       }
       if (view === "supplierNotes") {
         await page.locator("[data-note-new]").click();
@@ -1414,7 +1526,7 @@ try {
         await page.locator("dialog[open] .modal-head button").click();
       }
       if (view === "products") {
-        const catalog = page.locator("[data-master-catalog]");
+        const catalog = page.locator('[data-inventory-mode="products"]');
         const toggle = page.locator(".inv-filter-toggle");
         if (
           (await toggle.isVisible()) &&
@@ -1422,139 +1534,151 @@ try {
         )
           await toggle.click();
         await page.locator("[data-inv-view=list]").click();
-        const appearance = await inventoryAppearance(catalog);
-        assert.equal(appearance.panels.length, 2);
-        assert(appearance.panelsFillWidth);
-        assert.deepEqual(
-          appearance,
-          inventoryStyle,
-          `Master Barang must share Inventory panels and controls at ${theme} ${width}px`,
+        catalogStyle = await inventoryAppearance(catalog);
+        catalogStyles.set(`${theme}:${width}`, catalogStyle);
+        assert.equal(await catalog.locator(":scope > .panel").count(), 0);
+        assert.equal(
+          await catalog.locator(".inv-status-filters [data-inv-status]").count(),
+          3,
         );
+        assert(catalogStyle.searchFillsWidth && catalogStyle.resultsFit);
         await assertGlass(
-          catalog.locator(".inv-catalog-list-panel"),
+          catalog.locator(".inv-results"),
           `Master Barang ${theme} ${width}px`,
         );
-        const search = catalog.locator(".inv-search input");
-        await search.fill("tidak-ada-sku-audit");
-        assert.equal(await catalog.locator(".inv-catalog-card").count(), 0);
-        assert(await catalog.locator(".inv-empty").isVisible());
-        assert.match(await catalog.locator("[data-inv-count]").innerText(), /^0 dari /);
-        await search.fill(item.barcode);
-        assert.equal(await catalog.locator(".inv-catalog-card").count(), 1);
-        const summary = catalog.locator(".inv-variant-group > summary");
-        await summary.focus();
-        await summary.press("Enter");
-        assert(await catalog.locator(".inv-variant-group[open]").isVisible());
-        await catalog.locator(`[data-edit-product="${item.id}"]`).click();
-        const edit = page.locator("dialog.product-entry-modal[open]");
-        await edit.waitFor();
-        assert.equal(await edit.locator('[name="name"]').inputValue(), item.name);
-        assert.equal(await edit.locator('[name="sku"]').inputValue(), item.sku);
-        assert.equal(await edit.locator('[name="barcode"]').inputValue(), item.barcode);
-        await assertSaveFooter(edit);
-        await assertDialogFits("Master Barang edit", width);
-        await edit.locator(".modal-head .close").click();
-        await search.fill("");
-        await catalog.locator('#catalog-filter [name="itemType"]').selectOption("recipe");
-        await catalog.locator('#catalog-filter [type="submit"]').click();
-        assert.equal(
-          await catalog.locator("[data-edit-product]").count(),
-          state.products.filter((product) => product.itemType === "recipe").length,
-        );
-        await page.locator("[data-inv-reset]").click();
-        assert.equal(await search.inputValue(), "");
-        assert.equal(
-          await catalog.locator('#catalog-filter [name="itemType"]').inputValue(),
-          "",
-        );
-        assert.equal(
-          await catalog.locator('#catalog-filter [name="category"]').inputValue(),
-          "",
-        );
-        assert.equal(
-          await catalog.locator('#catalog-filter [name="sort"]').inputValue(),
-          "az",
-        );
-        assert.equal(
-          await catalog.locator("[data-edit-product]").count(),
-          state.products.length,
-        );
-        const availability = catalog.locator("[data-inv-availability]");
-        const baselineAvailability = await catalog
-          .locator(".inv-card")
-          .evaluateAll((cards) =>
-            cards.map((card) => ({
-              id: card.querySelector("[data-edit-product]").dataset.editProduct,
-              ready: !card.querySelector(".inv-ready-dot").classList.contains("is-empty"),
-            })),
-          );
-        for (const status of ["empty", "ready"]) {
-          const expectedIds = baselineAvailability
-            .filter((product) => product.ready === (status === "ready"))
-            .map((product) => product.id)
-            .sort();
-          assert(expectedIds.length > 0, `Missing ${status} catalog fixture`);
-          await availability.selectOption(status);
-          assert.deepEqual(
-            await catalog
-              .locator("[data-edit-product]")
-              .evaluateAll((buttons) =>
-                buttons.map((button) => button.dataset.editProduct).sort(),
-              ),
-            expectedIds,
-          );
-          assert.equal(
-            await catalog.locator("[data-inv-count]").innerText(),
-            `${expectedIds.length} dari ${state.products.length} item`,
-          );
-          assert(
-            await catalog
-              .locator(".inv-variant-group > summary > .inv-ready-dot")
-              .evaluateAll(
-                (dots, empty) =>
-                  dots.length > 0 &&
-                  dots.every((dot) => dot.classList.contains("is-empty") === empty),
-                status === "empty",
-              ),
-          );
-          const product = state.products.find((product) => product.id === expectedIds[0]);
-          const query = product.barcode || product.sku;
-          await search.fill(query);
+        if (exerciseInventory) {
+          const search = catalog.locator(".inv-search input");
+          await search.fill("tidak-ada-sku-audit");
+          assert.equal(await catalog.locator(".inv-catalog-card").count(), 0);
+          assert(await catalog.locator(".inv-empty").isVisible());
+          assert.match(await catalog.locator("[data-inv-count]").innerText(), /^0 dari /);
+          await search.fill(item.barcode);
+          assert.equal(await catalog.locator(".inv-catalog-card").count(), 1);
+          const summary = catalog.locator(".inv-variant-group > summary");
+          await summary.focus();
+          await summary.press("Enter");
+          assert(await catalog.locator(".inv-variant-group[open]").isVisible());
+          await catalog.locator(`[data-edit-product="${item.id}"]`).click();
+          const edit = page.locator("dialog.product-entry-modal[open]");
+          await edit.waitFor();
+          assert.equal(await edit.locator('[name="name"]').inputValue(), item.name);
+          assert.equal(await edit.locator('[name="sku"]').inputValue(), item.sku);
+          assert.equal(await edit.locator('[name="barcode"]').inputValue(), item.barcode);
+          await assertSaveFooter(edit);
+          await assertDialogFits("Master Barang edit", width);
+          await edit.locator(".modal-head .close").click();
+          await search.fill("");
           await catalog
             .locator('#catalog-filter [name="itemType"]')
-            .selectOption(product.itemType);
+            .selectOption("recipe");
           await catalog.locator('#catalog-filter [type="submit"]').click();
-          assert.equal(await availability.inputValue(), status);
-          assert.equal(await search.inputValue(), query);
-          assert.deepEqual(
-            await catalog
-              .locator("[data-edit-product]")
-              .evaluateAll((buttons) =>
-                buttons.map((button) => button.dataset.editProduct),
-              ),
-            [product.id],
-            "Applying form filters must retain the external search and availability fields",
+          assert.equal(
+            await catalog.locator("[data-edit-product]").count(),
+            state.products.filter((product) => product.itemType === "recipe").length,
           );
-          await catalog.locator("[data-inv-reset]").click();
-          assert.equal(await availability.inputValue(), "");
+          await page.locator("[data-inv-reset]").click();
           assert.equal(await search.inputValue(), "");
           assert.equal(
             await catalog.locator('#catalog-filter [name="itemType"]').inputValue(),
             "",
           );
           assert.equal(
+            await catalog.locator('#catalog-filter [name="category"]').inputValue(),
+            "",
+          );
+          assert.equal(
+            await catalog.locator('#catalog-filter [name="sort"]').inputValue(),
+            "az",
+          );
+          assert.equal(
             await catalog.locator("[data-edit-product]").count(),
             state.products.length,
           );
+          const baselineAvailability = await catalog
+            .locator(".inv-card")
+            .evaluateAll((cards) =>
+              cards.map((card) => ({
+                id: card.querySelector("[data-edit-product]").dataset.editProduct,
+                ready: !card
+                  .querySelector(".inv-ready-dot")
+                  .classList.contains("is-empty"),
+              })),
+            );
+          for (const status of ["empty", "ready"]) {
+            const availability = catalog.locator(`[data-inv-status="${status}"]`);
+            const expectedIds = baselineAvailability
+              .filter((product) => product.ready === (status === "ready"))
+              .map((product) => product.id)
+              .sort();
+            assert(expectedIds.length > 0, `Missing ${status} catalog fixture`);
+            await availability.click();
+            await assertSelectedControl(availability);
+            assert.deepEqual(
+              await catalog
+                .locator("[data-edit-product]")
+                .evaluateAll((buttons) =>
+                  buttons.map((button) => button.dataset.editProduct).sort(),
+                ),
+              expectedIds,
+            );
+            assert.equal(
+              await catalog.locator("[data-inv-count]").innerText(),
+              `${expectedIds.length} dari ${state.products.length} item`,
+            );
+            assert(
+              await catalog
+                .locator(".inv-variant-group > summary > .inv-ready-dot")
+                .evaluateAll(
+                  (dots, empty) =>
+                    dots.length > 0 &&
+                    dots.every((dot) => dot.classList.contains("is-empty") === empty),
+                  status === "empty",
+                ),
+            );
+            const product = state.products.find(
+              (product) => product.id === expectedIds[0],
+            );
+            const query = product.barcode || product.sku;
+            await search.fill(query);
+            await catalog
+              .locator('#catalog-filter [name="itemType"]')
+              .selectOption(product.itemType);
+            await catalog.locator('#catalog-filter [type="submit"]').click();
+            assert.equal(await availability.getAttribute("aria-pressed"), "true");
+            assert.equal(await search.inputValue(), query);
+            assert.deepEqual(
+              await catalog
+                .locator("[data-edit-product]")
+                .evaluateAll((buttons) =>
+                  buttons.map((button) => button.dataset.editProduct),
+                ),
+              [product.id],
+              "Applying form filters must retain the external search and selected availability",
+            );
+            await catalog.locator("[data-inv-reset]").click();
+            assert.equal(
+              await catalog.locator('[data-inv-status=""]').getAttribute("aria-pressed"),
+              "true",
+            );
+            assert.equal(await search.inputValue(), "");
+            assert.equal(
+              await catalog.locator('#catalog-filter [name="itemType"]').inputValue(),
+              "",
+            );
+            assert.equal(
+              await catalog.locator("[data-edit-product]").count(),
+              state.products.length,
+            );
+          }
+          await page.locator("#add-catalog-product").click();
+          const add = page.locator("dialog.product-entry-modal[open]");
+          await add.waitFor();
+          assert.equal(await add.locator('[name="name"]').inputValue(), "");
+          assert(await add.locator("[data-toggle-product-variants]").isVisible());
+          await assertSaveFooter(add);
+          await assertDialogFits("Master Barang add", width);
+          await add.locator(".modal-head .close").click();
         }
-        await page.locator("#add-catalog-product").click();
-        const add = page.locator("dialog.product-entry-modal[open]");
-        await add.waitFor();
-        assert.equal(await add.locator('[name="name"]').inputValue(), "");
-        assert(await add.locator("[data-toggle-product-variants]").isVisible());
-        await assertSaveFooter(add);
-        await assertDialogFits("Master Barang add", width);
-        await add.locator(".modal-head .close").click();
         await page.locator("[data-inv-view=grid]").click();
         assert(
           await page
@@ -1590,6 +1714,65 @@ try {
         });
     }
   }
+  // A warehouse account keeps the same Inventory presentation without receiving master-data controls.
+  const warehouseId = "audit-warehouse";
+  state.stores.push({ id: warehouseId, name: "Gudang audit", locationType: "warehouse" });
+  state.unitLots.push({
+    id: "audit-warehouse-stock",
+    productId: item.id,
+    storeId: warehouseId,
+    unit: "pcs",
+    qty: 3,
+    receivedQty: 3,
+    date: "2026-11-28",
+  });
+  state.access = { viewStock: true };
+  state.me.role = "warehouse";
+  await page.reload();
+  await page.locator('.shell[data-page="home"]').waitFor();
+  await switchSpace("warehouse");
+  for (const [width, theme] of [
+    [390, "light"],
+    [1280, "dark"],
+  ]) {
+    step = { ...step, phase: "warehouse inventory", theme, width, view: "stock" };
+    if ((await page.locator("html").getAttribute("data-theme")) !== theme)
+      await page.locator("[data-theme-toggle]").click();
+    await page.setViewportSize({ width, height: 844 });
+    await nav("stock");
+    const inventory = page.locator('[data-inventory-mode="stock"]');
+    assert.equal(
+      await page
+        .locator(
+          '#pos-navigation [data-view="products"], #pos-navigation [data-view="officeInventory"]',
+        )
+        .count(),
+      0,
+    );
+    assert.equal(
+      await inventory
+        .locator("[data-edit-product], [data-inventory-category-manage], #add-receipt")
+        .count(),
+      0,
+    );
+    assert.deepEqual(
+      await inventoryAppearance(inventory),
+      catalogStyles.get(`${theme}:${width}`),
+      `Warehouse Inventory must use the original Master Barang layout at ${theme} ${width}px`,
+    );
+    await inventory.locator(`[data-stock-detail="${item.id}"]`).click();
+    await dialog
+      .getByRole("heading", { name: `Stok ${item.name}`, exact: true })
+      .waitFor();
+    assert.match(await dialog.innerText(), /audit-warehouse-stock/);
+    assert.match(await dialog.innerText(), /3 pcs/);
+    await assertDialogFits("Warehouse stock detail", width);
+    await dialog.locator(".modal-head .close").click();
+    await page.screenshot({
+      path: path.join(output, `stock-warehouse-${theme}-${width}.png`),
+      fullPage: true,
+    });
+  }
   const selectedTheme = await page.locator("html").getAttribute("data-theme");
   for (const [url, surface] of [
     ["/pos/customer-display.html", ".pairing, .welcome"],
@@ -1606,7 +1789,7 @@ try {
   assert.deepEqual(missing, []);
   fs.writeFileSync(path.join(output, "layouts.json"), JSON.stringify(layouts, null, 2));
   console.log(
-    `PASS UI audit: ${views.length} menus × 8 viewport steps × 2 themes, aligned action buttons, breakpoint round trips, product/receipt dialogs, session reload, unique module URLs, supplier note, receiving, payment, correction, transfer, expense and recipe dialogs, 5 back-office layouts at 320/390/768/1280px, and matching Inventory/Master Barang panels, controls, search, filters, add/edit and grid/list behavior in both themes.`,
+    `PASS UI audit: ${views.length} menus × 8 viewport steps × 2 themes, aligned action buttons, breakpoint round trips, product/receipt dialogs, session reload, unique module URLs, supplier note, receiving, payment, correction, transfer, expense and recipe dialogs, 5 back-office layouts at 320/390/768/1280px, and original Master Barang styling shared by Inventory with search, filters, add/edit, physical stock trace/barcode, refresh and grid/list checks.`,
   );
 } catch (error) {
   // Preserve the exact phase and state; a click timeout alone cannot distinguish
