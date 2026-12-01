@@ -118,6 +118,58 @@ async function inventoryAppearance(workspace) {
   if (expand) await toggle.click();
   return appearance;
 }
+async function assertInventoryFilterLayout(workspace, width) {
+  const filters = workspace.locator(".inv-filters"),
+    toggle = filters.locator(".inv-filter-toggle"),
+    forms = filters.locator(":scope > form");
+  const formIds = await forms.evaluateAll((nodes) => nodes.map((form) => form.id).sort());
+  assert.deepEqual(
+    (await toggle.getAttribute("aria-controls")).split(/\s+/).sort(),
+    formIds,
+    "The filter toggle must name every form it controls",
+  );
+  if (width <= 700) {
+    assert(await toggle.isVisible());
+    if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
+    assert.equal(await filters.locator(":scope > form:visible").count(), 0);
+    const compact = await filters.evaluate((element) => {
+      const style = getComputedStyle(element),
+        button = element.querySelector(".inv-filter-toggle");
+      const inset = [
+        "paddingTop",
+        "paddingBottom",
+        "borderTopWidth",
+        "borderBottomWidth",
+      ].reduce((sum, key) => sum + parseFloat(style[key]), 0);
+      return (
+        element.getBoundingClientRect().height <=
+        button.getBoundingClientRect().height + inset + 1
+      );
+    });
+    assert(compact, "Collapsed Inventory filters must remain one compact toggle row");
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  } else {
+    assert(!(await toggle.isVisible()));
+    const radius = await filters.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        actual: style.borderTopLeftRadius,
+        expected: style.getPropertyValue("--radius-card").trim(),
+      };
+    });
+    assert.equal(
+      radius.actual,
+      radius.expected,
+      "Visible desktop filters must keep their card radius above 700px",
+    );
+  }
+  assert.equal(
+    await filters.locator(":scope > form:visible").count(),
+    formIds.length,
+    "Expanded filters must expose every filter and barcode form",
+  );
+}
 async function assertReportChart(page, description) {
   const chart = await page.locator(".report-sales-chart").evaluate((wrapper) => {
     const bounds = (node) => {
@@ -1235,7 +1287,7 @@ try {
   };
   const catalogStyles = new Map();
   for (const [width, theme] of ["light", "dark"].flatMap((theme) =>
-    [320, 390, 768, 1280].map((width) => [width, theme]),
+    [320, 390, 720, 768, 1280].map((width) => [width, theme]),
   )) {
     if ((await page.locator("html").getAttribute("data-theme")) !== theme)
       await page.locator("[data-theme-toggle]").click();
@@ -1246,7 +1298,8 @@ try {
     for (const view of [
       "products",
       "officeInventory",
-      ...(theme === ([320, 768].includes(width) ? "light" : "dark")
+      ...([320, 390, 768, 1280].includes(width) &&
+      theme === ([320, 768].includes(width) ? "light" : "dark")
         ? ["supplierNotes", "transfers", "retailFunds", "recipes"]
         : []),
     ]) {
@@ -1321,6 +1374,7 @@ try {
           inventory.locator(".inv-results"),
           `Inventory ${theme} ${width}px`,
         );
+        await assertInventoryFilterLayout(inventory, width);
         const toggle = inventory.locator(".inv-filter-toggle");
         if (
           (await toggle.isVisible()) &&
@@ -1527,6 +1581,7 @@ try {
       }
       if (view === "products") {
         const catalog = page.locator('[data-inventory-mode="products"]');
+        await assertInventoryFilterLayout(catalog, width);
         const toggle = page.locator(".inv-filter-toggle");
         if (
           (await toggle.isVisible()) &&
@@ -1707,11 +1762,13 @@ try {
           assert(await page.locator(".inv-search input").isVisible());
         }
       }
-      if (["officeInventory", "products"].includes(view) && [390, 1280].includes(width))
+      if (["officeInventory", "products"].includes(view) && [390, 1280].includes(width)) {
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
         await page.screenshot({
           path: path.join(output, `${view}-backoffice-${theme}-${width}.png`),
           fullPage: true,
         });
+      }
     }
   }
   // A warehouse account keeps the same Inventory presentation without receiving master-data controls.
@@ -1768,6 +1825,7 @@ try {
     assert.match(await dialog.innerText(), /3 pcs/);
     await assertDialogFits("Warehouse stock detail", width);
     await dialog.locator(".modal-head .close").click();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({
       path: path.join(output, `stock-warehouse-${theme}-${width}.png`),
       fullPage: true,

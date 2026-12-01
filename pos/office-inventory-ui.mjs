@@ -156,7 +156,7 @@ export function officeInventoryPage(s, workspace) {
     ${inventoryToolbar("Inventory", "Lihat stok fisik, kiriman dalam perjalanan, dan jejak barang di seluruh lokasi.", `<button type="button" class="inv-add" data-inv-refresh>${icon("reset")}Perbarui stok</button>`)}
     <label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label>
     ${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}
-    <div class="inv-layout"><div class="inv-filters"><button type="button" class="inv-filter-toggle" aria-controls="office-inventory-filter" aria-expanded="false">Filter dan tampilan</button>
+    <div class="inv-layout"><div class="inv-filters"><button type="button" class="inv-filter-toggle" aria-controls="office-inventory-filter office-inventory-barcode" aria-expanded="false">Filter dan tampilan</button>
       <form id="office-inventory-filter">
         <label class="inv-filter-section"><span class="inv-label">LOKASI STOK</span><select name="place" data-inv-place></select></label>
         <label class="inv-filter-section"><span class="inv-label">JENIS ITEM</span><select name="itemType" data-inv-type><option value="">Semua jenis item</option>${options(
@@ -170,7 +170,7 @@ export function officeInventoryPage(s, workspace) {
         ${inventoryViewControls()}
         <button type="submit" class="primary">Terapkan</button>
       </form>
-      <form data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
+      <form id="office-inventory-barcode" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
     </div><div class="inv-content">
       <details class="inv-office-overview" open><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
       <div class="inv-context"><span data-inv-scope>Semua lokasi</span><span data-inv-count aria-live="polite"></span></div>

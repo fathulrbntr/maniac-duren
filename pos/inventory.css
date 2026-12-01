@@ -801,7 +801,7 @@
   .inv-filter-toggle[aria-expanded="true"]::after {
     transform: rotate(180deg);
   }
-  .inv-filter-toggle[aria-expanded="false"] + form {
+  .inv-filter-toggle[aria-expanded="false"] ~ form {
     display: none;
   }
   .inv-filters form {

@@ -1191,7 +1191,7 @@ button:not(.primary):not(.danger):not(:disabled):hover {
 .employee-photo-wrap {
   border-radius: var(--radius-control);
 }
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   .inventory-workspace .inv-filters:has(.inv-filter-toggle[aria-expanded="false"]) {
     width: fit-content;
     max-width: 100%;
