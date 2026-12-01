@@ -1,6 +1,5 @@
 import { uiIcon } from "./ui-icons.mjs";
 import { serviceOrders } from "./order-stock.mjs";
-import { bindCostPrices } from "./cost-prices-ui.mjs";
 import {
   bindBranchNotes,
   branchNoteList,
@@ -176,17 +175,11 @@ function supplyTasks(s, space) {
             ? "Pilih lokasi asal dan cabang tujuan untuk menerbitkan surat jalan."
             : "Kelola dokumen pengiriman ke toko dan penjualan grosir.",
       ),
-      s.branchStockVersion >= 132 &&
-        action(
-          "costPrices",
-          "Harga Modal",
-          "Lihat modal per SKU dan batch di seluruh cabang.",
-        ),
       workflowReady(s)
         ? action(
             "pricing",
-            "Harga jual cabang",
-            "Pilih toko dan atur harga jual pelanggan.",
+            "Harga",
+            "Lihat harga jual cabang dan modal batch setiap barang.",
           )
         : action("pricing", "Harga transfer", "Atur harga distribusi ke toko."),
       action("products", "Master barang", "Kelola produk, varian dan harga dasar."),
@@ -453,9 +446,9 @@ export function transfersPage(s, store, incoming = false, space) {
       "",
     )}</select><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></form></details><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
 }
-export function pricingPage(s, store) {
-  if (workflowReady(s) || s.branchPricingVersion >= 123)
-    return branchPricingPage(s, store);
+export function pricingPage(s, store, workspace = "backoffice") {
+  if (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
+    return branchPricingPage(s, store, workspace);
   return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">BACK OFFICE</span><h2>Harga transfer ke toko</h2><p>Harga ini terpisah dari modal batch dan harga jual pelanggan. Invoice yang sudah terbit tetap memakai harga saat dikirim.</p></div><button type="button" data-view="products">Master harga jual</button></div><section class="panel">${table(
     ["Produk", "Harga transfer", "Satuan", "Aksi"],
     s.products
@@ -1108,8 +1101,11 @@ export function cuttingPage(s, store) {
 }
 export function bindSupply(s, store, view, ctx) {
   if (view === "supplierNotes") bindNoteSummary(ctx);
-  if (view === "costPrices") return bindCostPrices(s, store, ctx);
-  if (view === "pricing" && s.branchPricingVersion >= 123) return bindBranchPricing(ctx);
+  if (
+    view === "pricing" &&
+    (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
+  )
+    return bindBranchPricing(ctx);
   ctx = {
     ...ctx,
     printOutbound: (o, type) => {

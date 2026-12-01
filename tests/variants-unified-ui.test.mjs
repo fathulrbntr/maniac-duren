@@ -53,12 +53,17 @@ const plain = cards.querySelector(".no-variants summary"),
   grouped = cards.querySelector(".has-variants summary");
 assert.equal(
   plain.querySelector(".inv-kind").textContent,
-  "Product Olahan",
-  "No empty-variant label or trailing separator",
+  "Coral",
+  "The real category is shown without an empty-variant label or trailing separator",
 );
 assert(!plain.querySelector("[data-variant-count]"));
 assert.equal(grouped.querySelector("[data-variant-count]").textContent, "2 variant");
-assert.equal(grouped.querySelector("[data-add-variant]").dataset.addVariant, groupId);
+assert(!grouped.querySelector("button"), "The closed summary is one native action");
+assert.equal(
+  grouped.closest(".inv-catalog-card").querySelector("[data-add-variant]").dataset
+    .addVariant,
+  groupId,
+);
 assert.equal(
   cards.querySelectorAll("[data-add-variant]").length,
   1,
@@ -100,7 +105,7 @@ await root.listeners.click.at(-1)({
   },
 });
 assert.equal(clicked, groupId);
-assert(prevented, "Adding from the summary must not toggle its details");
+assert(prevented, "Adding a variant uses the explicit action without toggling details");
 globalThis.document = previousDocument;
 const m = makeModal(),
   posted = [];

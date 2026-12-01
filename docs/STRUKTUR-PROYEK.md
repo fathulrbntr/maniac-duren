@@ -14,7 +14,8 @@ Mulai dari tabel berikut ketika mencari kode. Modul fitur tetap menggunakan loka
 | Startup, sesi, navigasi, pengiriman transaksi | `pos/app.js`, `pos/data/mutations.mjs`, `pos/session.mjs`, `pos/retry.mjs`                                                 |
 | Kelompok menu dan sidebar                     | `pos/navigation.mjs`, `pos/sidebar.mjs`                                                                                    |
 | Token warna dan aturan UI bersama             | `pos/ui-tokens.css`, `pos/ui-system.css`, `pos/workspace-ui.css`                                                           |
-| Produk, kartu katalog, varian                 | `pos/catalog.mjs`, `pos/product-dialog.mjs`, `pos/product-variants.mjs`                                                    |
+| Produk, kartu SKU, varian                     | `pos/sku-card-ui.mjs`, `pos/inventory-ui.mjs`, `pos/catalog.mjs`, `pos/product-dialog.mjs`, `pos/product-variants.mjs`     |
+| Harga jual cabang dan modal batch             | `pos/branch-prices-ui.mjs`, `pos/branch-prices.mjs`, `pos/cost-prices-ui.mjs`, `pos/cost-prices.mjs`                       |
 | Kasir, keranjang, pembayaran transaksi        | `pos/operations-ui.mjs`, `pos/cashier*.mjs`, `pos/cashier.css`                                                             |
 | Buka/tutup kasir, riwayat shift               | `pos/cashier-shifts*.mjs`, `pos/cashier-shifts.css`                                                                        |
 | Pengaturan metode pembayaran                  | `pos/payment-methods*.mjs`, `pos/payment-methods.css`                                                                      |
@@ -284,10 +285,16 @@ Lihat [alur dan pemasangan patch 132](PATCH-132-ALUR-CABANG.md).
 
 ### Harga modal dan transfer Back Office 133
 
-Menu **Harga Modal** menampilkan semua SKU Master Barang, termasuk bahan, produk resep, dan SKU yang belum memiliki batch.
-Cari nama atau SKU di seluruh cabang, atau filter satu cabang. Gunakan **Lihat batch** untuk melihat lokasi dan nota asal.
+Menu **Harga** menggabungkan harga jual cabang dan harga modal dalam satu kartu per SKU,
+termasuk bahan, produk resep, dan SKU yang belum memiliki batch. Menu lama Harga Jual
+dan Harga Modal tidak lagi menjadi dua pilihan sidebar; tujuan `costPrices` lama
+dinormalisasi menjadi `pricing` sebelum pemeriksaan akses.
+Cari nama, SKU, atau barcode dan gunakan **Filter** untuk memilih lokasi serta jenis
+barang. Ketuk kartu untuk melihat harga per cabang, **Atur harga**, atau **Lihat batch**.
+Pada semua lokasi, harga jual merangkum rentang cabang; modal tetap mengikuti batch
+yang bersisa, atau batch terakhir bila stok habis. Satu SKU tidak diulang untuk setiap cabang.
 `pos/cost-prices.mjs` mengelompokkan batch per SKU dan lokasi. Halaman menampilkan rentang modal jika nilai batch yang masih bersisa berbeda.
-Saat stok habis, halaman menandai modal batch terakhir. SKU tanpa batch menampilkan **Belum tersedia**. Harga modal dihitung dari batch dan hanya ditampilkan di halaman ini.
+Saat stok habis, halaman menandai modal batch terakhir. SKU tanpa batch menampilkan **Belum tersedia**, sedangkan modal sah bernilai nol tetap Rp0. Bahan internal tidak memperoleh editor harga jual POS. Harga modal dihitung dari batch dan tidak dapat diisi manual melalui halaman harga.
 Koreksi memakai tindakan owner pada nota supplier. Admin dan owner memilih lokasi asal di **Back Office → Transfer Stok**.
 `database/office-stock-transfers-133.sql` membatasi pengiriman antarlokasi, termasuk pengiriman dokumen transfer lama.
 Cabang tujuan tetap mengonfirmasi penerimaan berdasarkan surat jalan.
@@ -297,28 +304,40 @@ Cabang tujuan tetap mengonfirmasi penerimaan berdasarkan surat jalan.
 **Data & administrasi → Inventory** menampilkan saldo fisik dan kiriman aktif untuk semua lokasi atau satu lokasi. Kiriman masuk ke kolom dalam perjalanan di lokasi tujuan sampai cabang mengonfirmasi penerimaan. Total mencakup stok di lokasi dan dalam perjalanan satu kali, dengan satuan terpisah.
 `pos/office-inventory.mjs` menggunakan saldo batch, surat jalan dan jurnal stok. **Lihat jejak** menampilkan posisi dan mutasi per SKU, termasuk batch dan nomor dokumen yang tersedia. Scan atau ketik barcode untuk membuka riwayat satu buah.
 
-**Master Barang** menjadi acuan tampilan untuk Inventory Back Office, toko, dan
-gudang: pencarian lebar, pilihan status, filter di samping pada desktop, serta
-tampilan daftar/kisi. Di ponsel, **Filter dan tampilan** membuka pilihan tambahan.
-Header, pilihan status, dan tombol daftar/kisi memakai komponen presentasi bersama
-di `pos/inventory-ui.mjs`; gaya daftar yang sama berlaku pada barang master maupun
-stok operasional melalui `pos/inventory.css`.
+### Template kartu SKU
 
-Header kartu memakai kolom foto dan identitas di kiri serta angka stok di kanan,
-melalui `inventoryStockSummary`. Buah menampilkan kg dan butir pada baris terpisah;
-angka tidak disingkat atau dipotong. Jumlah pada pilihan status selalu berada di
-kanan label. Daftar, kisi, dan varian terbuka memakai pola kolom yang sama agar
-nama panjang tidak memindahkan angka stok. Rincian stok memakai label di kiri dan
-nilai rata kanan; indikator status berada bersama label stok.
+`pos/sku-card-ui.mjs` menjadi komponen presentasi bawaan untuk daftar SKU pada
+Inventory Back Office, Inventory toko/gudang, Master Barang, dan Harga. Gunakan
+`skuCardHeader` untuk foto besar, nama/SKU/kategori, dan ringkasan di kanan;
+`skuCardRows` untuk rincian selebar kartu dengan label kiri dan nilai rata kanan.
+Perhitungan, sumber data, serta kewenangan tetap dimiliki modul fitur. Halaman
+baru yang menyajikan daftar SKU memakai komponen dan `pos/inventory.css` ini.
 
-Inventory Back Office mempertahankan pilihan semua/satu lokasi, ringkasan per
-satuan, jejak stok, dan penelusuran barcode. Pilihan **Di lokasi** dan **Dalam
-perjalanan** mengikuti saldo fisik di lokasi yang dipilih. Pencarian dan filter
-daftar tidak mengubah ringkasan saldo lokasi. Master Barang dan Inventory toko
-tetap memakai status ketersediaan masing-masing. Dialog tambah/edit barang dan
-varian, perhitungan stok, serta hak akses dikelola modul fitur yang sudah ada.
-Ringkasan Back Office tertutup saat halaman pertama dibuka; pilihan buka/tutup
-pengguna dipertahankan saat daftar difilter atau stok diperbarui.
+Inventory dan Master Barang menyusun **Semua / Tersedia / Dikirim** di atas baris
+pencarian dan tombol **Filter**. Jumlah tampil sebagai badge di sudut kanan atas
+masing-masing tab. Filter tertutup secara bawaan pada ponsel maupun desktop dan
+terbuka di bawah pencarian. Pilihan daftar/kisi, kategori, urutan, serta kondisi
+siap pakai berada di panel ini. Kartu ditampilkan terpisah dengan foto yang lebih
+besar; teks cakupan generik **Semua lokasi** tidak diulang di setiap kartu.
+
+Stok memakai `inventoryStockSummary`; kg dan butir tampil terpisah tanpa memotong
+angka. **Tersedia** adalah stok fisik yang sudah berada di lokasi, termasuk barang
+yang belum siap dijual. **Dikirim** adalah kiriman menuju lokasi yang belum diterima.
+Total mencakup keduanya sekali. Filter **Siap dipakai / Habis atau belum siap** tetap
+memakai kondisi, kedaluwarsa, bahan resep, dan reservasi pesanan yang sudah ada.
+Produk resep tidak diklaim memiliki stok fisik.
+
+Seluruh kartu Inventory dapat diketuk atau diaktifkan dengan Enter/Spasi untuk
+membuka dialog jejak/rincian stok. Tidak ada tombol jejak lebar di setiap kartu.
+Kartu Master Barang tetap membuka varian dan editor yang sudah ada; penambahan
+varian berada di dalam detail. Rincian harga Master memakai dua baris Jual/Modal.
+Halaman Harga memakai anatomi kartu yang sama dengan rincian jual/modal dan
+cakupan lokasi, tanpa menambahkan filter stok yang tidak terkait.
+
+Inventory Back Office tetap menyediakan pilihan lokasi, ringkasan per satuan,
+refresh, dan penelusuran barcode di panel Filter. Pencarian tidak mengubah
+ringkasan saldo lokasi; pilihan buka/tutup ringkasan dipertahankan saat refresh.
+Modal, barcode, retry transaksi, dan akses gudang tidak berubah oleh template.
 
 ### Pembatalan nota supplier
 
@@ -330,7 +349,7 @@ Klik kartu buah lalu scan atau ketik nomor barcode pada label. Scan label langsu
 
 ### Back Office pusat
 
-Back Office menampilkan seluruh cabang yang tersedia untuk akun pusat. Pilihan **Lokasi aktif** ada di ruang kerja operasional. Kembali ke **Toko** memulihkan cabang operasional yang dipilih. Filter lokasi di Harga Jual, Harga Modal, Inventory dan Laporan hanya berlaku pada halaman tersebut.
+Back Office menampilkan seluruh cabang yang tersedia untuk akun pusat. Pilihan **Lokasi aktif** ada di ruang kerja operasional. Kembali ke **Toko** memulihkan cabang operasional yang dipilih. Filter lokasi di Harga, Inventory dan Laporan hanya berlaku pada halaman tersebut.
 
 Di **Transfer Stok**, daftar surat jalan menampilkan asal dan tujuan. Saat membuat pengiriman, pilih lokasi asal dan toko tujuan pada formulir. Barcode buah, saldo dan alokasi FIFO diperiksa terhadap lokasi asal. Saat membuka nota supplier, pilih cabang penerima. Metode pembayaran dan jam kerja juga menetapkan cabang pada halaman masing-masing.
 

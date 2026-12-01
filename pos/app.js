@@ -2,7 +2,6 @@ import { historyPage, bindHistory } from "./history-ui.mjs";
 import { uiIcon } from "./ui-icons.mjs";
 import { accountProfile } from "./account-profile.mjs";
 import { officeInventoryPage, bindOfficeInventory } from "./office-inventory-ui.mjs";
-import { costPricesPage } from "./cost-prices-ui.mjs";
 import { outboundPage } from "./outbound-ui.mjs";
 import { confirmAction, requestReason } from "../shared/confirmation.mjs";
 import { pricesForBranch } from "./branch-prices.mjs";
@@ -75,7 +74,7 @@ import { receiptHeader, fillReceiptLogo } from "./store-profile.mjs";
 import {
   navigation,
   pageTitles as title,
-  homePageId,
+  canonicalPageId,
   pageIcon as icon,
   visibleSections,
   hasUnsavedForm,
@@ -804,7 +803,7 @@ function shell(body, access, dockOptions) {
     activeIcon = activeLocation?.locationType === "warehouse" ? "warehouse" : "stores";
   const scopeLabel = central ? "Pusat · Semua cabang" : locationLabel(activeLocation);
   const selectableLocations = workspaceLocations();
-  return `<div class="shell ${["products", "stock", "officeInventory"].includes(view) ? "inventory-shell" : ""} ${view === "home" ? "dashboard-shell" : ""}" ${sidebar.attributes()} data-page="${e(view)}">
+  return `<div class="shell ${["products", "stock", "officeInventory", "pricing"].includes(view) ? "inventory-shell" : ""} ${view === "home" ? "dashboard-shell" : ""}" ${sidebar.attributes()} data-page="${e(view)}">
     <aside class="sidebar" id="pos-sidebar" aria-label="Sidebar Maniac Duren">
       <div class="sidebar-header">
         <div class="sidebar-brand-row"><div class="brand"><img src="/assets/logo.png" alt=""><div><strong>Maniac Duren</strong><span>${central ? "Back Office pusat" : "Operasional outlet"}</span></div></div><button type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Tutup sidebar">${sidebarIcon}</button></div>
@@ -903,7 +902,7 @@ function bindPageNavigation(root) {
     (b) =>
       (b.onclick = async () => {
         if (busy || (hasUnsavedForm() && !(await confirmLeave()))) return;
-        if (homePageId(b.dataset.view) !== view) rememberBackPage();
+        if (canonicalPageId(b.dataset.view) !== view) rememberBackPage();
         if (
           view === "home" &&
           workspace === "backoffice" &&
@@ -938,7 +937,7 @@ function bindPageNavigation(root) {
               : { store: workspace === "backoffice" ? officeBranch : store },
           );
         }
-        view = homePageId(b.dataset.view);
+        view = canonicalPageId(b.dataset.view);
         sidebar.navigate();
         render();
         window.scrollTo?.({ top: 0, left: 0, behavior: "instant" });
@@ -980,6 +979,7 @@ function bindPageNavigation(root) {
 }
 
 function render() {
+  view = canonicalPageId(view);
   if (state.warehouseVersion && !state.stockDemo) {
     if (!spacesFor(state).includes(workspace)) {
       workspace = defaultSpace(state);
@@ -1065,8 +1065,7 @@ function render() {
     receiving: () => transfersPage(state, pageStore, true),
     legacyTransfers: () => outboundPage(state, pageStore, workspace),
     officeInventory: () => officeInventoryPage(state, workspace),
-    costPrices: () => costPricesPage(state, pageStore, workspace),
-    pricing: () => pricingPage(state, pageStore),
+    pricing: () => pricingPage(state, pageStore, workspace),
     supplierNotes: () => supplierNotesPage(state, pageStore, workspace),
     service: () =>
       servicePage(

@@ -1,6 +1,7 @@
-/* Master Barang / Stok — card reference 078, desktop layout 079. */
+/* Shared SKU cards: Inventory, Master Barang, and Harga. */
 /* The inventory palette is the shared POS palette in both themes. */
-.inventory-shell {
+.inventory-shell,
+.inventory-workspace {
   --inv-bg: var(--bg);
   --inv-panel: var(--surface);
   --inv-field: var(--glass-field);
@@ -37,7 +38,7 @@
   color: var(--inv-muted);
 }
 .inventory-workspace {
-  margin: 30px auto 0;
+  margin: 0 auto;
   width: 100%;
   max-width: 1380px;
   min-width: 0;
@@ -56,7 +57,8 @@
 }
 .inventory-workspace button:focus-visible,
 .inventory-workspace summary:focus-visible,
-.inventory-workspace select:focus-visible {
+.inventory-workspace select:focus-visible,
+.inventory-workspace [role="button"]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
@@ -108,12 +110,19 @@
   color: var(--inv-ink);
   font-size: var(--text-body);
 }
+.inv-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 16px;
+}
 .inv-search {
   display: flex;
   align-items: center;
   gap: 13px;
   width: 100%;
-  margin: 0 0 14px;
+  margin: 0;
   min-height: 44px;
   padding: 0 18px;
   background: var(--inv-panel);
@@ -143,41 +152,67 @@
   color: var(--inv-muted);
   opacity: 1;
 }
-.inv-status-filters {
+.inventory-workspace .inv-status-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.2fr);
-  gap: 3px;
-  margin: 0 0 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
 }
 .inventory-workspace .inv-status-filters button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 6px 12px;
-  border: 1px solid transparent;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--inv-line);
   border-radius: var(--radius-pill);
   color: var(--muted);
-  background: transparent;
+  background: var(--glass-control);
   font-size: var(--text-body);
   font-weight: var(--weight-medium);
 }
 .inv-status-filters button > span {
-  justify-self: start;
   min-width: 0;
-  text-align: left;
+  text-align: center;
   line-height: 1.3;
 }
-.inv-status-filters b,
-.inv-status-filters .selected b {
-  justify-self: end;
+.inventory-workspace .inv-status-filters button.selected {
+  color: var(--action-bg);
+  border-color: var(--action-bg);
+  background: var(--glass-selected);
+  box-shadow: var(--glass-shadow);
+}
+.inventory-workspace .inv-status-filters b {
+  position: absolute;
+  top: -10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--inv-line);
+  border-radius: var(--radius-pill);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  background: transparent;
-  color: var(--inv-muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  background: var(--surface-raised);
+  color: var(--inv-ink);
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+}
+.inventory-workspace .inv-status-filters .selected b {
+  border-color: var(--action-bg);
+  background: var(--action-bg);
+  color: var(--action-ink);
 }
 .inv-layout {
   display: grid;
@@ -187,9 +222,15 @@
 .inv-filters {
   min-width: 0;
   background: var(--inv-panel);
-  border: 1px solid transparent;
+  border: 1px solid var(--inv-line);
   border-radius: 16px;
   padding: 20px;
+}
+.sku-workspace .inv-filters {
+  display: none;
+}
+.sku-workspace[data-filters-open="true"] .inv-filters {
+  display: block;
 }
 .inv-filters form {
   display: grid;
@@ -197,6 +238,28 @@
   align-items: end;
   gap: 16px 20px;
   margin: 0;
+}
+.inv-filter-actions,
+.inv-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.inv-page-actions {
+  margin-top: 16px;
+}
+.inv-filter-actions > button,
+.inv-filters [data-inv-refresh] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.inv-filters > .inv-office-overview {
+  margin: 16px 0 0;
+  background: var(--glass-control);
+  box-shadow: none;
 }
 .inv-filter-section {
   display: block;
@@ -257,8 +320,28 @@
 .inv-view {
   display: flex;
 }
-.inv-filter-toggle {
-  display: none;
+.inventory-workspace .inv-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--inv-line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-control);
+  color: var(--inv-ink);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.inv-filter-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+.inv-filter-toggle[aria-expanded="true"] {
+  border-color: var(--action-bg);
 }
 .inventory-workspace .inv-reset {
   display: grid;
@@ -360,6 +443,7 @@
 }
 .inv-context {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin: 0 2px 12px;
@@ -370,14 +454,26 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.inv-context > span:empty {
+  display: none;
+}
 .inv-context > span:last-child {
   flex-shrink: 0;
+}
+.inventory-workspace .inv-context .inv-add {
+  min-height: 40px;
+  padding: 8px 12px;
+  gap: 6px;
+  font-size: 12px;
 }
 .inv-results {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
+}
+.inv-results.is-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
 }
 .inv-results:not(:has(.inv-variant-group[open])) {
   align-items: stretch;
@@ -407,13 +503,17 @@
 .inv-card {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px 12px;
   padding: 16px;
   list-style: none;
 }
 .inv-variant-group > summary {
   cursor: pointer;
+}
+.inv-card[role="button"] {
+  cursor: pointer;
+  text-align: left;
 }
 .inv-variant-group > summary::-webkit-details-marker {
   display: none;
@@ -429,8 +529,8 @@
   grid-column: 1/-1;
   grid-row: 1;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 0.8fr);
-  gap: 12px;
+  grid-template-columns: 88px minmax(0, 1fr) minmax(5.5rem, 0.85fr);
+  gap: 10px;
   align-items: start;
 }
 .inv-card-top > * {
@@ -440,8 +540,8 @@
 .inv-summary-photo {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 88px;
+  height: 88px;
   aspect-ratio: 1;
   border-radius: 10px;
   background: var(--inv-photo);
@@ -456,8 +556,8 @@
 }
 .inv-photo svg,
 .inv-summary-photo svg {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   color: var(--inv-muted);
 }
 .inv-copy,
@@ -469,6 +569,7 @@
   padding: 0;
 }
 .inv-copy h3,
+.sku-card-name,
 .inv-summary-copy > b {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -497,6 +598,12 @@
   display: grid;
   align-content: start;
   gap: 6px;
+  min-width: 0;
+  text-align: right;
+}
+.sku-card-value {
+  display: grid;
+  align-content: start;
   min-width: 0;
   text-align: right;
 }
@@ -650,7 +757,7 @@
 }
 .inv-stock-details {
   grid-column: 1/-1;
-  grid-row: 4;
+  grid-row: 2;
   display: grid;
   gap: 8px;
   border-top: 1px solid var(--inv-line);
@@ -733,26 +840,13 @@
   .inventory-workspace {
     max-width: none;
   }
-  .inv-layout {
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-  }
-  .inv-filters {
-    position: sticky;
-    top: 96px;
-    padding: 16px;
-    max-height: calc(100dvh - 112px);
-    overflow: auto;
-    scrollbar-width: thin;
-  }
   .inv-filters form {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
   }
-  .inv-advanced-fields,
-  .inv-price-filters {
-    grid-template-columns: minmax(0, 1fr);
+  .inv-advanced-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
   }
   .inventory-workspace .inv-view button {
     display: flex;
@@ -782,43 +876,20 @@
     padding: 10px 0;
   }
   .inventory-workspace .inv-status-filters button {
-    min-height: 52px;
-    min-width: 0;
-    gap: 4px;
-    padding: 8px;
+    padding: 8px 6px;
     font-size: 12px;
   }
   .inv-filters {
-    padding: 0 12px;
+    padding: 14px;
   }
   .inventory-workspace .inv-filter-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: var(--control-height);
-    padding: 8px 4px;
-    border: 0;
-    background: transparent;
-    font-size: var(--text-body);
-    font-weight: var(--weight-semibold);
-  }
-  .inv-filter-toggle::after {
-    content: "";
-    width: 16px;
-    height: 16px;
-    background: var(--ui-chevron) center / contain no-repeat;
-  }
-  .inv-filter-toggle[aria-expanded="true"]::after {
-    transform: rotate(180deg);
-  }
-  .inv-filter-toggle[aria-expanded="false"] ~ form {
-    display: none;
+    padding: 8px 12px;
+    font-size: 12px;
   }
   .inv-filters form {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-    padding: 8px 0 12px;
+    padding: 0;
   }
   .inv-card,
   .inv-variant-group > summary {
@@ -832,29 +903,20 @@
     min-height: var(--control-height);
     align-content: center;
   }
-  .inv-card-top {
-    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 0.8fr);
-    gap: 10px;
-  }
-  .inv-photo,
-  .inv-summary-photo {
-    width: 40px;
-    height: 40px;
-  }
   .inv-context {
     flex-wrap: wrap;
   }
 }
 /* The same identity/quantity columns survive narrow cards and open variants. */
-@container inventory-card (max-width: 340px) {
+@container inventory-card (max-width: 320px) {
   .inv-card-top {
-    grid-template-columns: 36px minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-columns: 72px minmax(0, 1fr) minmax(5.5rem, 0.85fr);
     gap: 8px;
   }
   .inv-photo,
   .inv-summary-photo {
-    width: 36px;
-    height: 36px;
+    width: 72px;
+    height: 72px;
   }
   .inv-stock-quantity {
     font-size: 12px;
@@ -863,34 +925,6 @@
     font-size: var(--text-body);
   }
 }
-
-.inv-results:not(.is-grid):has(> :is(.inv-catalog-card, .inv-card-container)) {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  padding-inline: var(--panel-inset);
-  background: var(--glass-panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--glass-shadow);
-}
-.inv-results:not(.is-grid)
-  > :is(.inv-catalog-card, .inv-card-container)
-  + :is(.inv-catalog-card, .inv-card-container) {
-  border-top: 1px solid var(--line);
-}
-.inv-results:not(.is-grid)
-  > :is(.inv-catalog-card, .inv-card-container)
-  > :is(.inv-card, .inv-variant-group) {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.inv-results:not(.is-grid) > .inv-card-container > .inv-card,
-.inv-results:not(.is-grid) > .inv-catalog-card > details > summary {
-  padding-inline: 0;
-  align-items: center;
-}
 .inv-sku {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -898,13 +932,50 @@
 }
 @container inventory-card (min-width: 40rem) {
   .inv-card-top {
-    grid-template-columns: 48px minmax(0, 1fr) 12rem;
+    grid-template-columns: 96px minmax(0, 1fr) 14rem;
+  }
+  .inv-photo,
+  .inv-summary-photo {
+    width: 96px;
+    height: 96px;
   }
   .inventory-workspace .inv-results :is(.inv-add-first-variant, .inv-more) {
     width: auto;
     min-width: var(--action-min-width);
     justify-self: end;
   }
+}
+
+.sku-card-details small {
+  display: block;
+  margin-top: 2px;
+  color: var(--inv-muted);
+  font-size: 11px;
+  font-weight: var(--weight-normal);
+  line-height: 1.4;
+}
+.sku-card-details :is(.inv-price-value, .sku-price-values) {
+  justify-content: flex-end;
+}
+.sku-price-scope,
+.sku-price-values {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.sku-price-scope small {
+  color: var(--inv-muted);
+  font-size: 11px;
+}
+.sku-price-scope strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sku-price-value {
+  display: block;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .inv-office-overview {

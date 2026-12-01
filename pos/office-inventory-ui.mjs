@@ -10,18 +10,17 @@ import { inTransitLots } from "./warehouse-flow.mjs";
 import { openFruitHistory } from "./fruit-history-ui.mjs";
 import { uiIcon as icon } from "./ui-icons.mjs";
 import { itemTypes, productDefaults } from "./catalog.mjs";
-import { productPhoto } from "./product-photos.mjs";
 import { inPosCategory, posCategories, posCategoryName } from "./pos-categories.mjs";
+import { skuCardHeader, skuCardRows, bindSkuCardActivation } from "./sku-card-ui.mjs";
 import {
   inventoryStatusFilters,
   inventoryStockSummary,
-  inventoryToolbar,
   inventoryViewControls,
 } from "./inventory-ui.mjs";
 
 const allowed = (s, workspace) =>
   s.access?.backoffice && workspace === "backoffice" && !s.stockDemo;
-const columns = ["Di lokasi", "Dalam perjalanan", "Total stok"];
+const columns = ["Tersedia", "Dikirim", "Stok"];
 const qty = (value, unit, pieces) =>
   unit === "kg_butir"
     ? num(value) + " kg · " + num(pieces) + " butir"
@@ -32,10 +31,10 @@ function statusItems(rows, place = "") {
   const balances = rows.map((row) => balanceAt(row, place));
   return [
     { key: "", label: "Semua", count: rows.length },
-    { key: "onhand", label: "Di lokasi", count: balances.filter(atLocation).length },
+    { key: "onhand", label: "Tersedia", count: balances.filter(atLocation).length },
     {
       key: "transit",
-      label: "Dalam perjalanan",
+      label: "Dikirim",
       count: balances.filter(inTransit).length,
     },
   ];
@@ -45,7 +44,16 @@ function stockCards(s, rows, place) {
     .map((row) => {
       const p = productDefaults(row.product),
         b = balanceAt(row, place),
-        photo = productPhoto(p),
+        category = posCategoryName(s, p),
+        meta = [
+          category && category !== "Semua"
+            ? category
+            : itemTypes[p.itemType] || p.itemType,
+          p.variant,
+        ]
+          .filter(Boolean)
+          .map(e)
+          .join(" · "),
         status = atLocation(b)
           ? "Ada stok fisik di lokasi"
           : inTransit(b)
@@ -58,19 +66,28 @@ function stockCards(s, rows, place) {
                 { value: b.pieces + b.transitPieces, unit: "butir" },
               ]
             : [{ value: b.onHand + b.transit, unit: row.unit }];
-      return `<div class="inv-card-container" data-inv-id="${e(p.id)}" data-inv-unit="${e(row.unit)}"><article class="inv-card inv-office-card">
-      <div class="inv-card-top"><div class="inv-photo">${photo ? `<img src="${e(photo)}" alt="" loading="lazy" decoding="async">` : `<span>${icon("box")}</span>`}</div>
-      <div class="inv-copy"><h3 title="${e(p.name)}">${e(p.name)}</h3><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small>${e(itemTypes[p.itemType] || p.itemType)}${p.variant ? ` · ${e(p.variant)}` : ""}</small><span class="inv-meta" data-product-categories>${e(posCategoryName(s, p))}</span></div>
-      <span data-inv-total>${inventoryStockSummary(quantities, {
-        label: "Total stok",
-        status: atLocation(b) ? "ready" : inTransit(b) ? "transit" : "empty",
-        statusLabel: status,
-      })}</span></div>
-      <div class="inv-stock-details inv-stock-breakdown">
-        <div class="inv-stock-detail-row" data-inv-onhand><span>Di lokasi</span><b>${qty(b.onHand, row.unit, b.pieces)}</b></div>
-        <div class="inv-stock-detail-row" data-inv-transit><span>Dalam perjalanan</span><b>${qty(b.transit, row.unit, b.transitPieces)}</b></div>
-      </div>
-      <button type="button" class="inv-more" data-inv-trace="${e(p.id)}" aria-label="Lihat jejak ${e(p.name)}">Lihat jejak ${icon("arrow")}</button>
+      return `<div class="inv-card-container" data-inv-id="${e(p.id)}" data-inv-unit="${e(row.unit)}"><article class="inv-card inv-office-card sku-card-action" role="button" tabindex="0" data-inv-trace="${e(p.id)}" aria-label="Lihat jejak ${e(p.name)}">
+      ${skuCardHeader({
+        product: p,
+        meta: `<span data-product-categories>${meta}</span>`,
+        summary: `<span data-inv-total>${inventoryStockSummary(quantities, {
+          label: "Stok",
+          status: atLocation(b) ? "ready" : inTransit(b) ? "transit" : "empty",
+          statusLabel: status,
+        })}</span>`,
+      })}
+      ${skuCardRows([
+        {
+          label: "Tersedia",
+          value: qty(b.onHand, row.unit, b.pieces),
+          attributes: { "data-inv-onhand": "" },
+        },
+        {
+          label: "Dikirim",
+          value: qty(b.transit, row.unit, b.transitPieces),
+          attributes: { "data-inv-transit": "" },
+        },
+      ])}
     </article></div>`;
     })
     .join("");
@@ -165,11 +182,11 @@ function showTrace(s, rows, storeId, ctx) {
 
 export function officeInventoryPage(s, workspace) {
   if (!allowed(s, workspace)) return "";
-  return `<section class="inventory-workspace" data-office-inventory data-inventory-mode="office">
-    ${inventoryToolbar("Inventory", "Lihat stok fisik, kiriman dalam perjalanan, dan jejak barang di seluruh lokasi.", `<button type="button" class="inv-add" data-inv-refresh>${icon("reset")}Perbarui stok</button>`)}
-    <label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label>
+  return `<section class="inventory-workspace sku-workspace" data-office-inventory data-inventory-mode="office" data-filters-open="false">
+    <h2 class="sr-only">Inventory</h2>
     ${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}
-    <div class="inv-layout"><div class="inv-filters"><button type="button" class="inv-filter-toggle" aria-controls="office-inventory-filter office-inventory-barcode" aria-expanded="false">Filter dan tampilan</button>
+    <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label><button type="button" class="inv-filter-toggle" aria-controls="office-inventory-options" aria-expanded="false">${icon("settings")}Filter</button></div>
+    <div class="inv-layout"><div class="inv-filters" id="office-inventory-options">
       <form id="office-inventory-filter">
         <label class="inv-filter-section"><span class="inv-label">LOKASI STOK</span><select name="place" data-inv-place></select></label>
         <label class="inv-filter-section"><span class="inv-label">JENIS ITEM</span><select name="itemType" data-inv-type><option value="">Semua jenis item</option>${options(
@@ -181,14 +198,15 @@ export function officeInventoryPage(s, workspace) {
         <label class="inv-filter-section"><span class="inv-label">KATEGORI</span><select name="category" data-inv-category></select></label>
         <label class="inv-filter-section"><span class="inv-label">URUTKAN</span><select name="sort" data-inv-sort><option value="az">Nama: A–Z</option><option value="za">Nama: Z–A</option></select></label>
         ${inventoryViewControls()}
+        <button type="button" data-inv-refresh>${icon("reset")}Perbarui stok</button>
         <button type="submit" class="primary">Terapkan</button>
       </form>
       <form id="office-inventory-barcode" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
-    </div><div class="inv-content">
       <details class="inv-office-overview"><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
-      <div class="inv-context"><span data-inv-scope>Semua lokasi</span><span data-inv-count aria-live="polite"></span></div>
+      <p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi, termasuk barang yang belum siap dipakai. Ringkasan mengikuti lokasi yang dipilih dan tetap menampilkan semua satuan meskipun daftar difilter.</p>
+    </div><div class="inv-content">
+      <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span></div>
       <div class="inv-results" data-inv-rows></div>
-      <p class="inv-footnote">Stok fisik mencakup semua kondisi barang. Ringkasan mengikuti lokasi yang dipilih dan tetap menampilkan semua satuan meskipun daftar difilter.</p>
     </div></div></section>`;
 }
 
@@ -254,7 +272,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       : '<p class="muted">Belum ada stok di lokasi atau dalam perjalanan.</p>';
     root.querySelector("[data-inv-scope]").textContent =
       (s.locations || s.stores || []).find((location) => location.id === place.value)
-        ?.name || "Semua lokasi";
+        ?.name || "";
     drawList();
   }
   function load(state, selected = place.value) {
@@ -289,6 +307,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
   toggle.onclick = () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(open));
+    root.setAttribute("data-filters-open", String(open));
   };
   root.addEventListener("click", (ev) => {
     const status = ev.target.closest("[data-inv-status]");
@@ -323,6 +342,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
         ctx,
       );
   };
+  bindSkuCardActivation(list, "[data-inv-trace]");
   refresh.onclick = async () => {
     if (refresh.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
     refresh.disabled = true;

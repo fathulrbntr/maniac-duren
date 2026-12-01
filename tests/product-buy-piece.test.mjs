@@ -76,11 +76,13 @@ state.lots.push({
 });
 root.innerHTML = inventoryPanel(state, "outlet", {}, "stock");
 assert.equal(root.querySelector(".inv-ready-dot").attrs["aria-label"], "Tersedia");
-assert(
-  root
-    .querySelector("[data-card-buy] small")
-    .textContent.includes(`${money(75000)} /butir`),
+assert.equal(
+  root.querySelector("[data-card-buy]"),
+  null,
+  "Inventory lists focus on physical stock rather than cost controls",
 );
+assert.match(root.querySelector("[data-inv-onhand]").textContent, /6 kg · 2 butir/);
+assert.match(root.querySelector("[data-inv-transit]").textContent, /0 kg · 0 butir/);
 const groupId = id();
 state.products[0].variantGroupId = groupId;
 state.products.push({

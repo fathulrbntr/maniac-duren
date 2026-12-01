@@ -24,7 +24,10 @@ export function inventorySnapshot(s) {
     if (p.itemType !== "recipe") rowFor(p.id, productDefaults(p).stockUnit);
   for (const lot of [...(s.lots || []), ...(s.unitLots || []), ...inTransitLots(s)]) {
     const fruit = lot.kg != null;
-    const row = rowFor(lot.productId, fruit ? "kg_butir" : lot.unit);
+    const unit = fruit
+      ? "kg_butir"
+      : lot.unit || products.get(lot.productId)?.stockUnit || "pcs";
+    const row = rowFor(lot.productId, unit);
     const place = lot.transit ? lot.targetStoreId : lot.storeId;
     if (!row.places.has(place)) row.places.set(place, empty());
     const delta = empty();
