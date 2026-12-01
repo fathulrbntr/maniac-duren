@@ -2175,10 +2175,10 @@ try {
           await dialog
             .getByRole("heading", { name: `Harga jual · ${fruit.name}`, exact: true })
             .waitFor();
-          assert.equal(await dialog.locator('[name="priceKg"]').inputValue(), "150000");
+          assert.equal(await dialog.locator('[name="priceKg"]').inputValue(), "150.000");
           assert.equal(
             await dialog.locator('[name="pricePiece"]').inputValue(),
-            "300000",
+            "300.000",
           );
           await assertSaveFooter(dialog);
           await assertDialogFits("Branch sale-price editor", width);
