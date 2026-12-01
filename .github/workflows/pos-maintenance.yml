@@ -1,0 +1,27 @@
+name: POS maintenance
+on:
+  push:
+    branches: [ci/pos-quality-gate]
+permissions:
+  contents: write
+jobs:
+  maintenance:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm audit fix --package-lock-only --ignore-scripts
+      - run: npm ci
+      - run: npm run format
+      - name: Commit maintenance changes
+        run: |
+          git add -u
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Apply compatible security updates and formatting"
+          git push origin HEAD:ci/pos-quality-gate
