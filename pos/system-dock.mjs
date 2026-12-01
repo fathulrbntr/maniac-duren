@@ -27,7 +27,6 @@ const captions = {
 };
 const temporary = new Map();
 const scanner = uiIcon("scan");
-const settingsIcon = uiIcon("more");
 
 function readSelection(key) {
   if (!key) return null;
