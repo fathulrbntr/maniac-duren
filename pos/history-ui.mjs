@@ -33,6 +33,24 @@ export function historyRows(s, store, workspace) {
     if(x.kind!=="expense") continue;
     add({type:"Keuangan",title:x.category || "Pengeluaran",date:x.date,time:x.created_at || "",storeId:x.storeId,ref:x.id,sub:x.description || x.reference || "",amount:x.amount==null?null:-Math.abs(Number(x.amount)),value:x.amount==null?"—":money(-Math.abs(Number(x.amount))),tone:"danger",details:[]});
   }
+  const day = time => time ? new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(time)) : "";
+  const dated = (r,time,date) => { if(time && Number.isFinite(Date.parse(time))) add({...r,time,date:date||day(time)}); };
+  if(a.sell || a.reports || a.finance) for(const sh of s.cashierShifts || []) {
+    if(!(a.reports || a.finance || sh.cashierId===s.me?.id)) continue;
+    const base={type:"Kasir",storeId:sh.storeId,ref:sh.id,sub:sh.cashierName||"Kasir",tone:"",details:[]};
+    dated({...base,title:"Buka kasir",value:money(sh.openingCash)},sh.openedAt);
+    dated({...base,title:"Tutup kasir",sub:sh.closedName||base.sub,value:money(sh.closingCash)},sh.closedAt);
+  }
+  if(a.finance || a.sell) for(const r of s.pettyRequests || []) {
+    const base={type:"Keuangan",storeId:r.store_id,ref:r.id,sub:r.reason||"",value:money(r.amount),tone:"",details:[["Status",r.status]]};
+    dated({...base,title:"Pengajuan petty cash"},r.requested_at);
+  }
+  for(const r of s.attendance || []) {
+    if(!(central || r.employee_id===s.me?.id)) continue;
+    const base={type:"Karyawan",storeId:r.store_id,ref:r.id||r.employee_id,sub:(s.employees||[]).find(x=>x.id===r.employee_id)?.name|| (r.employee_id===s.me?.id?s.me.name:r.employee_id),value:"",tone:"",details:[]};
+    dated({...base,title:"Check-in"},r.clock_in,r.work_date);
+    dated({...base,title:"Check-out terakhir"},r.clock_out,r.work_date);
+  }
   return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.time).localeCompare(String(a.time)));
 }
 let filters = {type:"Semua",from:"",to:"",store:"",query:""};
@@ -41,7 +59,7 @@ export function historyPage(s,store,workspace) {
   const key = [s.me?.id,workspace,store].join(":");
   if(key!==scopeKey){scopeKey=key;filters={type:"Semua",from:"",to:"",store:"",query:""};}
   const locations=(s.stores||[]).filter(x=>workspace==="backoffice"&&s.access?.backoffice||x.id===store);
-  return `<section class="activity-history"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export">Unduh laporan</button></header><div class="segmented-control history-tabs">${["Semua","Transaksi",...(s.access?.finance?["Keuangan"]:[]),"Stok"].map(t=>`<button type="button" data-history-type="${t}" aria-pressed="${filters.type===t}">${t}</button>`).join("")}</div><details class="history-filter"><summary>Filter riwayat</summary><div class="history-fields"><label>Dari<input id="history-from" type="date" value="${e(filters.from)}"></label><label>Sampai<input id="history-to" type="date" value="${e(filters.to)}"></label><label>Cabang<select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map(x=>`<option value="${e(x.id)}" ${filters.store===x.id?"selected":""}>${e(x.name)}</option>`).join("")}</select></label></div></details><input id="history-query" type="search" placeholder="Cari produk, nota, barcode…" value="${e(filters.query)}"><div id="history-list"></div><button type="button" id="history-more">Tampilkan lainnya</button><p class="muted">Riwayat berdasarkan transaksi dan jurnal stok yang tersedia. Data historis yang belum tercatat tidak ditampilkan.</p></section>`;
+  return `<section class="activity-history"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export">Unduh laporan</button></header><div class="segmented-control history-tabs">${["Semua","Transaksi",...(s.access?.finance||s.access?.sell?["Keuangan"]:[]),"Stok","Kasir","Karyawan"].map(t=>`<button type="button" data-history-type="${t}" aria-pressed="${filters.type===t}">${t}</button>`).join("")}</div><details class="history-filter"><summary>Filter riwayat</summary><div class="history-fields"><label>Dari<input id="history-from" type="date" value="${e(filters.from)}"></label><label>Sampai<input id="history-to" type="date" value="${e(filters.to)}"></label><label>Cabang<select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map(x=>`<option value="${e(x.id)}" ${filters.store===x.id?"selected":""}>${e(x.name)}</option>`).join("")}</select></label></div></details><input id="history-query" type="search" placeholder="Cari produk, nota, barcode…" value="${e(filters.query)}"><div id="history-list"></div><button type="button" id="history-more">Tampilkan lainnya</button><p class="muted">Riwayat berdasarkan transaksi, jurnal stok, pengeluaran, pengajuan petty cash, shift dan absensi yang tersedia. Data historis yang belum tercatat tidak ditampilkan.</p></section>`;
 }
 export function bindHistory(s,store,workspace,ctx){
   const root=document.querySelector(".activity-history");
@@ -64,7 +82,7 @@ export function bindHistory(s,store,workspace,ctx){
   get("export").onclick=()=>{
     const now=new Date();
     const months=Array.from({length:3},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-i,1);return [d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),d.toLocaleDateString("id-ID",{month:"long",year:"numeric"})];});
-    const d=ctx.modal("Unduh laporan",`<div class="history-fields"><label>Jenis laporan<select id="statement-type">${["Semua","Transaksi",...(s.access?.finance?["Keuangan"]:[]),"Stok"].map(t=>`<option ${t===filters.type?"selected":""}>${t}</option>`).join("")}</select></label><label>Cabang<select id="statement-store">${get("store").innerHTML}</select></label><fieldset style="border:0;padding:0"><legend>Pilih periode</legend>${[...months,["custom","Periode lainnya"]].map(([v,l],i)=>`<label style="display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #8883">${e(l)}<input type="radio" name="statement-month" value="${v}" ${i===0?"checked":""}></label>`).join("")}</fieldset><div id="statement-custom" hidden><label>Dari<input type="date" id="statement-from"></label><label>Sampai<input type="date" id="statement-to"></label></div><p class="muted">PDF melalui dialog cetak perangkat. Maksimal 3 tahun.</p><p id="statement-error" role="alert"></p></div>`,"Unduh laporan PDF");
+    const d=ctx.modal("Unduh laporan",`<div class="history-fields"><label>Jenis laporan<select id="statement-type">${["Semua","Transaksi",...(s.access?.finance||s.access?.sell?["Keuangan"]:[]),"Stok","Kasir","Karyawan"].map(t=>`<option ${t===filters.type?"selected":""}>${t}</option>`).join("")}</select></label><label>Cabang<select id="statement-store">${get("store").innerHTML}</select></label><fieldset style="border:0;padding:0"><legend>Pilih periode</legend>${[...months,["custom","Periode lainnya"]].map(([v,l],i)=>`<label style="display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #8883">${e(l)}<input type="radio" name="statement-month" value="${v}" ${i===0?"checked":""}></label>`).join("")}</fieldset><div id="statement-custom" hidden><label>Dari<input type="date" id="statement-from"></label><label>Sampai<input type="date" id="statement-to"></label></div><p class="muted">PDF melalui dialog cetak perangkat. Maksimal 3 tahun.</p><p id="statement-error" role="alert"></p></div>`,"Unduh laporan PDF");
     const el=id=>d.querySelector("#statement-"+id);
     el("store").value=filters.store;
     d.querySelectorAll('[name="statement-month"]').forEach(x=>x.onchange=()=>{el("custom").hidden=x.value!=="custom";});
