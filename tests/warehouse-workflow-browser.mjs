@@ -342,7 +342,18 @@ try {
   );
   await outlet.selectOption(store);
   await priceRow.filter({ hasText: "Khusus cabang" }).waitFor();
+  assert.notEqual(
+    await pricing.locator("#pricing-filter").getAttribute("data-dirty"),
+    "true",
+    "Changing price filters must not create unsaved product edits",
+  );
   await nav("supplierNotes");
+  assert.equal(
+    await page.locator("dialog.brand-confirmation[open]").count(),
+    0,
+    "Leaving price filters must not ask to discard unsaved changes",
+  );
+  await page.locator('.shell[data-page="supplierNotes"]').waitFor();
   await summary.waitFor();
   const debt = summary.locator('[data-balance="payable"]');
   const settled = summary.locator('[data-balance="settled"]');

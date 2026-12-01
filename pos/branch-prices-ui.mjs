@@ -116,7 +116,7 @@ export function branchPricingPage(state, activeStore, workspace = "backoffice") 
   return `<section class="inventory-workspace sku-workspace sku-pricing-workspace" data-branch-pricing data-filters-open="false">
     <h2 class="sr-only">Daftar harga</h2>
     <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" data-retail-search placeholder="Cari nama, SKU atau barcode…" aria-label="Cari harga barang"></label><button type="button" class="inv-filter-toggle" data-price-filter aria-controls="pricing-filter" aria-expanded="false">${icon("settings")}<span>Filter</span></button></div>
-    <div class="inv-filters"><form id="pricing-filter" class="inv-filter-panel" hidden>
+    <div class="inv-filters"><form id="pricing-filter" class="inv-filter-panel" role="search" aria-label="Filter harga" hidden>
       ${field("Lokasi", `<select data-retail-store><option value="">Semua cabang</option>${options(shops, selected)}</select>`)}
       ${field(
         "Jenis barang",

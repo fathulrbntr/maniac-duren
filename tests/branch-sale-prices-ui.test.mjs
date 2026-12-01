@@ -110,6 +110,11 @@ const ctx = {
 bindBranchPricing(ctx);
 const select = root.querySelector("[data-retail-store]"),
   list = root.querySelector("[data-retail-rows]");
+assert.ok(
+  select.closest("form").matches('form[role="search"]'),
+  "Price filters belong to a named search form, excluded from unsaved-data tracking",
+);
+assert.equal(select.closest("form").attrs["aria-label"], "Filter harga");
 assert.equal(select.value, a);
 assert.equal(select.options.length, 4);
 assert(list.textContent.includes("Gula"));

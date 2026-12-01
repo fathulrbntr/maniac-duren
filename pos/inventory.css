@@ -187,7 +187,7 @@
 .inventory-workspace .inv-status-filters button.selected {
   color: var(--action-bg);
   border-color: var(--action-bg);
-  background: var(--glass-selected);
+  background: var(--glass-lens);
   box-shadow: var(--glass-shadow);
 }
 .inventory-workspace .inv-status-filters b {
@@ -510,6 +510,9 @@
 }
 .inv-variant-group > summary {
   cursor: pointer;
+}
+.inventory-workspace .inv-variant-group > summary:focus-visible {
+  outline-offset: -3px;
 }
 .inv-card[role="button"] {
   cursor: pointer;

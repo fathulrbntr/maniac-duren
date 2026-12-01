@@ -243,6 +243,9 @@ async function assertSkuCardTemplate(workspace, description) {
 }
 async function assertInventoryNumbers(workspace, description) {
   await assertSkuCardTemplate(workspace, description);
+  await assertSelectedControl(
+    workspace.locator('[data-inv-status][aria-pressed="true"]'),
+  );
   assert.deepEqual(
     await workspace.locator("[data-inv-status] > span").allTextContents(),
     ["Semua", "Tersedia", "Dikirim"],
@@ -725,7 +728,7 @@ try {
             {
               home: ".home-hero",
               orders: ".order-product",
-              products: ".inv-catalog-card",
+              products: ".inv-catalog-card > .inv-variant-group",
               stock: ".inv-card",
               reports: "#report-filters",
               kitchen: ".kitchen-lane",
@@ -1822,7 +1825,7 @@ try {
         );
         assert(catalogStyle.searchFillsWidth && catalogStyle.resultsFit);
         await assertGlass(
-          catalog.locator(".inv-catalog-card"),
+          catalog.locator(".inv-catalog-card > .inv-variant-group"),
           `Master Barang ${theme} ${width}px`,
         );
         await assertInventoryNumbers(catalog, `Master Barang ${theme} ${width}px list`);
