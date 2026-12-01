@@ -14,6 +14,7 @@ import { productPhoto } from "./product-photos.mjs";
 import { inPosCategory, posCategories, posCategoryName } from "./pos-categories.mjs";
 import {
   inventoryStatusFilters,
+  inventoryStockSummary,
   inventoryToolbar,
   inventoryViewControls,
 } from "./inventory-ui.mjs";
@@ -49,15 +50,27 @@ function stockCards(s, rows, place) {
           ? "Ada stok fisik di lokasi"
           : inTransit(b)
             ? "Stok dalam perjalanan"
-            : "Tidak ada stok fisik";
+            : "Tidak ada stok fisik",
+        quantities =
+          row.unit === "kg_butir"
+            ? [
+                { value: b.onHand + b.transit, unit: "kg" },
+                { value: b.pieces + b.transitPieces, unit: "butir" },
+              ]
+            : [{ value: b.onHand + b.transit, unit: row.unit }];
       return `<div class="inv-card-container" data-inv-id="${e(p.id)}" data-inv-unit="${e(row.unit)}"><article class="inv-card inv-office-card">
       <div class="inv-card-top"><div class="inv-photo">${photo ? `<img src="${e(photo)}" alt="" loading="lazy" decoding="async">` : `<span>${icon("box")}</span>`}</div>
-      <div class="inv-copy"><h3 title="${e(p.name)}">${e(p.name)}</h3><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small>${e(itemTypes[p.itemType] || p.itemType)}${p.variant ? ` · ${e(p.variant)}` : ""}</small><span class="inv-meta" data-product-categories>${e(posCategoryName(s, p))}</span></div></div>
-      <span class="inv-ready-dot ${atLocation(b) ? "" : inTransit(b) ? "is-transit" : "is-empty"}" role="img" aria-label="${status}" title="${status}"></span>
+      <div class="inv-copy"><h3 title="${e(p.name)}">${e(p.name)}</h3><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small>${e(itemTypes[p.itemType] || p.itemType)}${p.variant ? ` · ${e(p.variant)}` : ""}</small><span class="inv-meta" data-product-categories>${e(posCategoryName(s, p))}</span></div>
+      <span data-inv-total>${inventoryStockSummary(quantities, {
+        label: "Total stok",
+        status: atLocation(b) ? "ready" : inTransit(b) ? "transit" : "empty",
+        statusLabel: status,
+      })}</span></div>
+      <div class="inv-stock-details inv-stock-breakdown">
+        <div class="inv-stock-detail-row" data-inv-onhand><span>Di lokasi</span><b>${qty(b.onHand, row.unit, b.pieces)}</b></div>
+        <div class="inv-stock-detail-row" data-inv-transit><span>Dalam perjalanan</span><b>${qty(b.transit, row.unit, b.transitPieces)}</b></div>
+      </div>
       <button type="button" class="inv-more" data-inv-trace="${e(p.id)}" aria-label="Lihat jejak ${e(p.name)}">Lihat jejak ${icon("arrow")}</button>
-      <div class="inv-metric inv-secondary" data-inv-onhand><span>DI LOKASI</span><div class="inv-price-value"><strong>${qty(b.onHand, row.unit, b.pieces)}</strong></div></div>
-      <div class="inv-metric" data-inv-transit><span>DALAM PERJALANAN</span><div class="inv-price-value"><strong>${qty(b.transit, row.unit, b.transitPieces)}</strong></div></div>
-      <div class="inv-stock-details" data-inv-total><span>Total stok <b>${qty(b.onHand + b.transit, row.unit, b.pieces + b.transitPieces)}</b></span></div>
     </article></div>`;
     })
     .join("");
@@ -172,7 +185,7 @@ export function officeInventoryPage(s, workspace) {
       </form>
       <form id="office-inventory-barcode" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
     </div><div class="inv-content">
-      <details class="inv-office-overview" open><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
+      <details class="inv-office-overview"><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
       <div class="inv-context"><span data-inv-scope>Semua lokasi</span><span data-inv-count aria-live="polite"></span></div>
       <div class="inv-results" data-inv-rows></div>
       <p class="inv-footnote">Stok fisik mencakup semua kondisi barang. Ringkasan mengikuti lokasi yang dipilih dan tetap menampilkan semua satuan meskipun daftar difilter.</p>
