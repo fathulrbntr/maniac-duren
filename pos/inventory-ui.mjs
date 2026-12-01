@@ -219,15 +219,68 @@ function cards(rows, mode, state) {
                 p: { ...row.p, variant: "", variantOptions: [] },
               }))
             : group;
-        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}"><span class="inv-card-top"><span class="inv-summary-photo">${photo}</span><span class="inv-summary-copy"><b title="${e(title)}">${e(title)}</b><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small class="inv-kind" title="${e(itemTypes[p.itemType])}${subtitle ? ` · ${e(subtitle)}` : ""}">${e(itemTypes[p.itemType])}${subtitle ? ` · <span data-variant-count>${e(subtitle)}</span>` : ""}</small><small class="inv-summary-categories" title="${e(categoryNames)}" data-product-categories>${e(categoryNames)}</small><span class="inv-stockline">${stockLabel(group)}</span>${group.some((row) => row.expired) ? '<small class="inv-expired">Ada kedaluwarsa</small>' : ""}</span></span>${statusDot(group.some((row) => row.ready))}${summaryPrices(group, state)}${action}</summary><div class="variant-group-actions"><small>${grouped ? "Pilih Edit pada varian" : "Pilih Edit pada barang"} untuk mengubah harga, SKU, barcode, atau foto.</small></div><div class="variant-group-items">${leafCards(detailRows, mode, state)}</div></details></article>`;
+        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}"><span class="inv-card-top"><span class="inv-summary-photo">${photo}</span><span class="inv-summary-copy"><b title="${e(title)}">${e(title)}</b><span class="inv-summary-meta"><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small class="inv-kind" title="${e(itemTypes[p.itemType])}${subtitle ? ` · ${e(subtitle)}` : ""}">${e(itemTypes[p.itemType])}${subtitle ? ` · <span data-variant-count>${e(subtitle)}</span>` : ""}</small><small class="inv-summary-categories" title="${e(categoryNames)}" data-product-categories>${e(categoryNames)}</small></span><span class="inv-stockline">${stockLabel(group)}</span>${group.some((row) => row.expired) ? '<small class="inv-expired">Ada kedaluwarsa</small>' : ""}</span></span>${statusDot(group.some((row) => row.ready))}${summaryPrices(group, state)}${action}</summary><div class="variant-group-actions"><small>${grouped ? "Pilih Edit pada varian" : "Pilih Edit pada barang"} untuk mengubah harga, SKU, barcode, atau foto.</small></div><div class="variant-group-items">${leafCards(detailRows, mode, state)}</div></details></article>`;
       })
       .join("") || leafCards([], mode, state)
   );
 }
+function catalogWorkspace(state, store, filter, rows, shown) {
+  const cats = posCategories(state),
+    canManage = !state.access || state.access.master,
+    category = cats.some((c) => c.id === filter.category) ? filter.category : "",
+    ready = rows.filter((row) => row.ready).length,
+    place =
+      state.stores.find((location) => location.id === store)?.name || "Semua cabang";
+  return `<section class="inventory-workspace supply-workspace" data-inventory-mode="products" data-master-catalog>
+  <section class="panel inv-catalog-summary">
+    <div class="toolbar"><h2>Pengaturan barang</h2><button type="button" class="primary" id="add-catalog-product">${icon("plus")}Tambah barang</button></div>
+    <p class="muted">Kelola barang, varian, dan kategori. Ketersediaan stok: ${e(place)}.</p>
+    <div class="form-grid">
+      <label class="field inv-search">Cari barang<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Nama barang, SKU, atau barcode" aria-label="Cari produk"></label>
+      <label class="field">Ketersediaan barang<select form="catalog-filter" name="status" data-inv-availability>${options(
+        [
+          ["", `Semua (${rows.length})`],
+          ["ready", `Tersedia (${ready})`],
+          ["empty", `Habis / belum siap (${rows.length - ready})`],
+        ],
+        filter.status || "",
+      )}</select></label>
+    </div>
+    <div class="inv-catalog-filters"><button type="button" class="inv-filter-toggle" aria-controls="catalog-filter" aria-expanded="${Boolean(filter.filtersOpen)}">Filter barang</button><form id="catalog-filter" class="form-grid">
+      <label class="field">Jenis barang<select name="itemType"><option value="">Semua jenis item</option>${options(Object.entries(itemTypes), filter.itemType)}</select></label>
+      <label class="field">Kategori<select id="inv-category" name="category"><option value="">Semua</option>${options(
+        cats.map((c) => [c.id, c.name]),
+        category,
+      )}</select></label>
+      <label class="field">Urutkan<select name="sort">${options(
+        [
+          ["az", "Nama: A–Z"],
+          ["za", "Nama: Z–A"],
+          ["price-low", "Harga jual terendah"],
+          ["price-high", "Harga jual tertinggi"],
+        ],
+        filter.sort || "az",
+      )}</select></label>
+      <details class="inv-advanced" ${filter.expired || filter.minPrice || filter.maxPrice ? "open" : ""}><summary>Filter lainnya</summary><div class="inv-advanced-fields">
+        <label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label>
+        <div class="inv-price-filters"><label class="field">Harga jual minimum<input type="number" name="minPrice" min="0" step="any" value="${e(filter.minPrice || "")}" placeholder="Rp0" aria-label="Harga minimum"></label><label class="field">Harga jual maksimum<input type="number" name="maxPrice" min="0" step="any" value="${e(filter.maxPrice || "")}" placeholder="Tanpa batas" aria-label="Harga maksimum"></label></div>
+      </div></details>
+      <div class="toolbar inv-filter-actions"><button type="submit" class="primary">Terapkan</button>${canManage ? '<button type="button" data-inventory-category-manage>Kelola Kategori</button><button type="button" data-inventory-category-add>Tambah kategori</button>' : ""}</div>
+    </form></div>
+  </section>
+  <section class="panel inv-catalog-list-panel inv-content">
+    <div class="toolbar"><h2>Daftar barang</h2><span class="muted" data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span></div>
+    <div class="inv-layout-tools"><div class="inv-view segmented-control" role="group" aria-label="Tampilan produk">${["list", "grid"].map((layout) => `<button type="button" data-inv-view="${layout}" class="${(filter.layout || "list") === layout ? "selected" : ""}" aria-pressed="${(filter.layout || "list") === layout}" aria-label="Tampilan ${layout === "list" ? "daftar" : "kisi ringkas"}">${icon(layout)}${layout === "list" ? "Daftar" : "Kisi"}</button>`).join("")}</div><button type="button" data-inv-reset>Reset filter</button></div>
+    <div class="inv-results ${filter.layout === "grid" ? "is-grid" : ""}">${cards(shown, "products", state)}</div>
+    <p class="inv-footnote">Buka barang untuk melihat detail dan mengedit setiap SKU atau varian. Ketersediaan menu mengikuti bahan siap pakai; Habis juga mencakup barang yang belum siap dipakai.</p>
+  </section>
+  </section>`;
+}
 export function inventoryPanel(state, store, filter = {}, mode = "products") {
   const rows = entries(state, store, mode),
-    shown = filtered(rows, filter, state),
-    cats = posCategories(state);
+    shown = filtered(rows, filter, state);
+  if (mode === "products") return catalogWorkspace(state, store, filter, rows, shown);
+  const cats = posCategories(state);
   const selectedCategory = cats.some((c) => c.id === filter.category)
     ? filter.category
     : "";
@@ -320,6 +373,11 @@ export function bindInventory(state, store, filter, mode, ctx) {
     filter.query = search.value;
     draw();
   });
+  const availability = root.querySelector("[data-inv-availability]");
+  availability?.addEventListener("change", () => {
+    filter.status = availability.value;
+    draw();
+  });
   root.addEventListener("click", (ev) => {
     const manage = ev.target.closest("[data-inventory-category-manage]"),
       add = ev.target.closest("[data-inventory-category-add]");
@@ -360,6 +418,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
       form.elements.itemType.value = "";
       form.elements.category.value = "";
       form.elements.sort.value = "az";
+      if (availability) availability.value = "";
       draw();
     }
     const firstVariant = ev.target.closest("[data-add-product-variant]");

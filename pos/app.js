@@ -804,7 +804,7 @@ function shell(body, access, dockOptions) {
     activeIcon = activeLocation?.locationType === "warehouse" ? "warehouse" : "stores";
   const scopeLabel = central ? "Pusat · Semua cabang" : locationLabel(activeLocation);
   const selectableLocations = workspaceLocations();
-  return `<div class="shell ${["products", "stock"].includes(view) ? "inventory-shell" : ""} ${view === "home" ? "dashboard-shell" : ""}" ${sidebar.attributes()} data-page="${e(view)}">
+  return `<div class="shell ${view === "stock" ? "inventory-shell" : ""} ${view === "home" ? "dashboard-shell" : ""}" ${sidebar.attributes()} data-page="${e(view)}">
     <aside class="sidebar" id="pos-sidebar" aria-label="Sidebar Maniac Duren">
       <div class="sidebar-header">
         <div class="sidebar-brand-row"><div class="brand"><img src="/assets/logo.png" alt=""><div><strong>Maniac Duren</strong><span>${central ? "Back Office pusat" : "Operasional outlet"}</span></div></div><button type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Tutup sidebar">${sidebarIcon}</button></div>
