@@ -1,5 +1,5 @@
 import { escape as e, money, num, today } from "./core.mjs";
-import { transactions, cashierTransactions, stockReport, label } from "./reports.mjs";
+import { transactions, cashierTransactions, stockReport, expenseReport, label } from "./reports.mjs";
 import { uiIcon } from "./ui-icons.mjs";
 import { downloadWorkbook } from "./report-export.mjs";
 
@@ -10,7 +10,7 @@ export function historyRows(s, store, workspace) {
   const rows = [];
   const add = (r) => { if (scope(r.storeId) && r.date) rows.push(r); };
   const sales = a.reports ? transactions(s) : a.sell && store ? cashierTransactions(s, store) : [];
-  for (const t of sales) add({ type:"Transaksi", title:"Penjualan POS", date:t.date, time:t.order?.paid_at || t.createdAt || "", storeId:t.storeId, ref:t.id, sub:t.payment || "Pembayaran tidak tercatat", value:money(t.total), tone:"success", details:t.lines.map(l => [l.name, num(l.qty)+" "+(l.unit || "")]) });
+  for (const t of sales) add({ type:"Transaksi", title:"Penjualan POS", date:t.date, time:t.order?.paid_at || t.createdAt || "", storeId:t.storeId, ref:t.id, sub:t.payment || "Pembayaran tidak tercatat", amount:Number(t.total), value:money(t.total), tone:"success", details:t.lines.map(l => [l.name, num(l.qty)+" "+(l.unit || "")]) });
   if (a.reports || a.sell) {
     const seen = new Set();
     for (const t of [...(s.orders || []), ...(s.sales || [])]) {
@@ -29,6 +29,10 @@ export function historyRows(s, store, workspace) {
       add({type:"Stok",title:j.label,date:j.date,time:event?.created_at || j.created_at || "",storeId:j.store_id,ref:j.event_id || j.lot_id,sub:j.product,value:(qty>0?"+":"")+num(qty)+" "+j.unit,tone:qty>0?"success":qty<0?"danger":"",details:[["Batch",j.lot_id],["Supplier",j.supplier],["Butir",j.pieces],["Barcode",j.barcode || event?.payload?.barcode]].filter(x=>x[1]!=null)});
     }
   }
+  if (a.finance) for (const x of expenseReport(s,{from:"0000-01-01",to:"9999-12-31",store:central?"":store}).rows) {
+    if(x.kind!=="expense") continue;
+    add({type:"Keuangan",title:x.category || "Pengeluaran",date:x.date,time:x.created_at || "",storeId:x.storeId,ref:x.id,sub:x.description || x.reference || "",amount:x.amount==null?null:-Math.abs(Number(x.amount)),value:x.amount==null?"—":money(-Math.abs(Number(x.amount))),tone:"danger",details:[]});
+  }
   return rows.sort((a,b)=>b.date.localeCompare(a.date)||String(b.time).localeCompare(String(a.time)));
 }
 let filters = {type:"Semua",from:"",to:"",store:"",query:""};
@@ -37,7 +41,7 @@ export function historyPage(s,store,workspace) {
   const key = [s.me?.id,workspace,store].join(":");
   if(key!==scopeKey){scopeKey=key;filters={type:"Semua",from:"",to:"",store:"",query:""};}
   const locations=(s.stores||[]).filter(x=>workspace==="backoffice"&&s.access?.backoffice||x.id===store);
-  return `<section class="activity-history"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export">Ekspor</button></header><div class="segmented-control history-tabs">${["Semua","Transaksi","Stok"].map(t=>`<button type="button" data-history-type="${t}" aria-pressed="${filters.type===t}">${t}</button>`).join("")}</div><details class="history-filter"><summary>Filter riwayat</summary><div class="history-fields"><label>Dari<input id="history-from" type="date" value="${e(filters.from)}"></label><label>Sampai<input id="history-to" type="date" value="${e(filters.to)}"></label><label>Cabang<select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map(x=>`<option value="${e(x.id)}" ${filters.store===x.id?"selected":""}>${e(x.name)}</option>`).join("")}</select></label></div></details><input id="history-query" type="search" placeholder="Cari produk, nota, barcode…" value="${e(filters.query)}"><div id="history-list"></div><button type="button" id="history-more">Tampilkan lainnya</button><p class="muted">Riwayat berdasarkan transaksi dan jurnal stok yang tersedia. Data historis yang belum tercatat tidak ditampilkan.</p></section>`;
+  return `<section class="activity-history"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export">Unduh laporan</button></header><div class="segmented-control history-tabs">${["Semua","Transaksi",...(s.access?.finance?["Keuangan"]:[]),"Stok"].map(t=>`<button type="button" data-history-type="${t}" aria-pressed="${filters.type===t}">${t}</button>`).join("")}</div><details class="history-filter"><summary>Filter riwayat</summary><div class="history-fields"><label>Dari<input id="history-from" type="date" value="${e(filters.from)}"></label><label>Sampai<input id="history-to" type="date" value="${e(filters.to)}"></label><label>Cabang<select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map(x=>`<option value="${e(x.id)}" ${filters.store===x.id?"selected":""}>${e(x.name)}</option>`).join("")}</select></label></div></details><input id="history-query" type="search" placeholder="Cari produk, nota, barcode…" value="${e(filters.query)}"><div id="history-list"></div><button type="button" id="history-more">Tampilkan lainnya</button><p class="muted">Riwayat berdasarkan transaksi dan jurnal stok yang tersedia. Data historis yang belum tercatat tidak ditampilkan.</p></section>`;
 }
 export function bindHistory(s,store,workspace,ctx){
   const root=document.querySelector(".activity-history");
@@ -57,6 +61,27 @@ export function bindHistory(s,store,workspace,ctx){
   for(const k of ["from","to","store","query"])get(k).addEventListener(k==="query"?"input":"change",()=>{filters[k]=get(k).value;limit=50;draw();});
   get("more").onclick=()=>{limit+=50;draw();};
   get("list").onclick=ev=>{const b=ev.target.closest("[data-history-index]");if(!b)return;const r=visible[Number(b.dataset.historyIndex)];if(!r)return;const d=ctx.modal(e(r.title),`<div class="history-detail"><strong>${e(r.value)}</strong>${[["Tanggal",r.date],["Waktu",r.time],["Cabang",label(s,"stores",r.storeId)],["Referensi",r.ref],["Keterangan",r.sub],...r.details].filter(x=>x[1]!=null&&x[1]!=="").map(([k,v])=>`<div><small>${e(k)}</small><b>${e(v)}</b></div>`).join("")}</div>`,"Tutup");d.querySelector("form").onsubmit=ev=>{ev.preventDefault();d.close();};};
-  get("export").onclick=()=>downloadWorkbook([{name:"Riwayat",headers:["Tanggal","Waktu","Jenis","Aktivitas","Cabang","Referensi","Keterangan","Nilai"],rows:visible.map(r=>[r.date,r.time,r.type,r.title,label(s,"stores",r.storeId),r.ref,r.sub,r.value])}],"Riwayat-Maniac-Duren");
+  get("export").onclick=()=>{
+    const now=new Date();
+    const months=Array.from({length:3},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-i,1);return [d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),d.toLocaleDateString("id-ID",{month:"long",year:"numeric"})];});
+    const d=ctx.modal("Unduh laporan",`<div class="history-fields"><label>Jenis laporan<select id="statement-type">${["Semua","Transaksi",...(s.access?.finance?["Keuangan"]:[]),"Stok"].map(t=>`<option ${t===filters.type?"selected":""}>${t}</option>`).join("")}</select></label><label>Cabang<select id="statement-store">${get("store").innerHTML}</select></label><fieldset style="border:0;padding:0"><legend>Pilih periode</legend>${[...months,["custom","Periode lainnya"]].map(([v,l],i)=>`<label style="display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #8883">${e(l)}<input type="radio" name="statement-month" value="${v}" ${i===0?"checked":""}></label>`).join("")}</fieldset><div id="statement-custom" hidden><label>Dari<input type="date" id="statement-from"></label><label>Sampai<input type="date" id="statement-to"></label></div><p class="muted">PDF melalui dialog cetak perangkat. Maksimal 3 tahun.</p><p id="statement-error" role="alert"></p></div>`,"Unduh laporan PDF");
+    const el=id=>d.querySelector("#statement-"+id);
+    el("store").value=filters.store;
+    d.querySelectorAll('[name="statement-month"]').forEach(x=>x.onchange=()=>{el("custom").hidden=x.value!=="custom";});
+    d.querySelector("form").onsubmit=ev=>{
+      ev.preventDefault();
+      const month=d.querySelector('[name="statement-month"]:checked').value;
+      let from=el("from").value,to=el("to").value;
+      if(month!=="custom"){const [y,m]=month.split("-").map(Number);from=month+"-01";to=month+"-"+new Date(y,m,0).getDate();}
+      const max=new Date(from+"T00:00:00Z");max.setUTCFullYear(max.getUTCFullYear()+3);
+      if(!from||!to||from>to||new Date(to+"T00:00:00Z")>=max){el("error").textContent="Pilih rentang tanggal yang valid, maksimal 3 tahun.";return;}
+      const type=el("type").value,location=el("store").value;
+      const selected=rows.filter(r=>(type==="Semua"||r.type===type)&&(!location||r.storeId===location)&&r.date>=from&&r.date<=to);
+      const w=window.open("","_blank");if(!w){el("error").textContent="Izinkan pop-up untuk membuka laporan.";return;}
+      const incoming=selected.reduce((a,r)=>a+(r.amount>0?r.amount:0),0),outgoing=selected.reduce((a,r)=>a+(r.amount<0?-r.amount:0),0);
+      w.document.write(`<!doctype html><html lang="id"><meta charset="utf-8"><title>Riwayat Maniac Duren ${e(from)} - ${e(to)}</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#222}h1{color:#426b29;margin:0}header{border-bottom:2px solid #426b29;padding-bottom:12px}.summary{display:flex;gap:8px;margin:16px 0}.summary div{flex:1;background:#f1f4ef;padding:12px;border-radius:8px}table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}tr{break-inside:avoid}th{background:#eef2eb}td:last-child,th:last-child{text-align:right}footer{margin-top:20px;color:#426b29;border-top:2px solid;padding-top:10px}@media print{button{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style><body><header><h1>MANIAC DUREN</h1>PT. Altara Rasa Nusantara · E-Statement</header><h2>Riwayat ${e(type)}</h2><p>Periode: ${e(from)} – ${e(to)} · ${e(location?label(s,"stores",location):"Semua lokasi yang dapat diakses")}</p><div class="summary"><div>Aktivitas<br><b>${selected.length}</b></div>${type!=="Stok"?`<div>Penjualan tercatat<br><b>${e(money(incoming))}</b></div>${s.access?.finance?`<div>Pengeluaran tercatat<br><b>${e(money(outgoing))}</b></div>`:""}`:""}</div><table><thead><tr><th>Tanggal / waktu</th><th>Aktivitas / keterangan</th><th>Cabang</th><th>Referensi</th><th>Nilai</th></tr></thead><tbody>${selected.map(r=>`<tr><td>${e(r.date)}<br>${e(r.time)}</td><td>${e(r.title)}<br>${e(r.sub)}</td><td>${e(label(s,"stores",r.storeId))}</td><td>${e(r.ref||"")}</td><td>${e(r.value)}</td></tr>`).join("")||'<tr><td colspan="5">Tidak ada aktivitas.</td></tr>'}</tbody></table><footer>MANIAC DUREN · maniacduren.com<br>Ringkasan berdasarkan aktivitas yang tersedia, bukan rekonsiliasi saldo kas.</footer><button onclick="window.print()">Cetak / Simpan PDF</button></body></html>`);
+      w.document.close();w.focus();w.print();d.close();
+    };
+  };
   draw();
 }
