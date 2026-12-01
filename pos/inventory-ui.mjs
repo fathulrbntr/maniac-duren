@@ -1,12 +1,13 @@
 import { uiIcon as icon } from "./ui-icons.mjs";
 import { pricesForBranch } from "./branch-prices.mjs";
-import { productPhoto } from "./product-photos.mjs";
 import { posCategories, inPosCategory, posCategoryName } from "./pos-categories.mjs";
 import { posCategoryManager, posCategoryDialog } from "./pos-categories-ui.mjs";
 import { showWeighingHistory } from "./receipt-weighing.mjs";
 import { escape as e, money, num, today } from "./core.mjs";
 import { productDefaults, itemTypes, isMaterial, isLegacyStock } from "./catalog.mjs";
 import { availableStock, menuStatus } from "./order-stock.mjs";
+import { balanceAt, inventorySnapshot } from "./office-inventory.mjs";
+import { skuCardHeader, skuCardRows, bindSkuCardActivation } from "./sku-card-ui.mjs";
 const options = (values, selected) =>
   values
     .map(
@@ -20,6 +21,12 @@ function entries(state, store, mode) {
   const central = mode === "products" && store === null;
   const locations = central ? state.stores.map((l) => l.id) : [store];
   const balances = locations.map((id) => availableStock(state, id, today()));
+  const physical = new Map(
+    inventorySnapshot(state).map((row) => [
+      row.product.id + "|" + row.unit,
+      balanceAt(row, central ? "" : store),
+    ]),
+  );
   const available = (key, unit) =>
     balances.reduce(
       (sum, balance) => sum + Math.max(0, balance.get(key)?.[unit] || 0),
@@ -35,7 +42,8 @@ function entries(state, store, mode) {
         (l) => (central || l.storeId === store) && l.productId === p.id,
       );
       const qty = own.reduce((n, l) => n + Number(dual ? l.kg : l.qty), 0),
-        pieces = own.reduce((n, l) => n + Number(l.pieces || 0), 0);
+        pieces = own.reduce((n, l) => n + Number(l.pieces || 0), 0),
+        shipment = physical.get(p.id + "|" + p.stockUnit);
       const usable = dual
         ? own.reduce((n, l) => n + available("lot:" + l.id, "qty"), 0)
         : available("product:" + p.id, "qty");
@@ -51,6 +59,8 @@ function entries(state, store, mode) {
         p,
         qty,
         pieces,
+        transit: shipment?.transit || 0,
+        transitPieces: shipment?.transitPieces || 0,
         usable,
         availablePieces,
         ready,
@@ -60,14 +70,24 @@ function entries(state, store, mode) {
       };
     });
 }
+const onHand = (row) => !row.menu && (row.qty > 0 || row.pieces > 0);
+const inTransit = (row) => row.transit > 0 || row.transitPieces > 0;
+function statusMatches(row, status) {
+  if (status === "onhand") return onHand(row);
+  if (status === "transit") return inTransit(row);
+  if (status === "ready") return row.ready;
+  if (status === "empty") return !row.ready;
+  return true;
+}
 function filtered(rows, f, state) {
   const q = (f.query || "").toLowerCase().trim();
   const category = posCategories(state).some((c) => c.id === f.category)
     ? f.category
     : "";
   return rows
-    .filter(
-      ({ p, ready, expired }) =>
+    .filter((row) => {
+      const { p, expired } = row;
+      return (
         (!q ||
           [p.name, p.variantGroupName, p.sku, p.variant, p.barcode]
             .join(" ")
@@ -75,11 +95,13 @@ function filtered(rows, f, state) {
             .includes(q)) &&
         (!f.itemType || p.itemType === f.itemType) &&
         (!category || inPosCategory(state, p, category)) &&
-        (!f.status || (f.status === "ready" ? ready : !ready)) &&
+        statusMatches(row, f.status) &&
+        statusMatches(row, f.availability) &&
         (!f.expired || expired) &&
         (!f.minPrice || (amount(p) != null && Number(amount(p)) >= Number(f.minPrice))) &&
-        (!f.maxPrice || (amount(p) != null && Number(amount(p)) <= Number(f.maxPrice))),
-    )
+        (!f.maxPrice || (amount(p) != null && Number(amount(p)) <= Number(f.maxPrice)))
+      );
+    })
     .sort((a, b) =>
       f.sort === "za"
         ? b.p.name.localeCompare(a.p.name, "id")
@@ -92,7 +114,7 @@ function filtered(rows, f, state) {
 }
 export function inventoryStockSummary(
   quantities,
-  { label = "Stok fisik", status = "ready", statusLabel = "Tersedia", note = "" } = {},
+  { label = "Stok", status = "ready", statusLabel = "Tersedia", note = "" } = {},
 ) {
   const tone = status === "transit" ? "is-transit" : status === "empty" ? "is-empty" : "";
   return `<span class="inv-stock-summary" data-card-stock><span class="inv-stock-caption"><span>${e(label)}</span><span class="inv-ready-dot ${tone}" role="img" aria-label="${e(statusLabel)}" title="${e(statusLabel)}"></span></span>${
@@ -111,40 +133,73 @@ function stockSummary(group) {
     ready = group.some((row) => row.ready),
     quantities = [
       {
-        value: group.reduce((sum, row) => sum + row.qty, 0),
+        value: group.reduce((sum, row) => sum + row.qty + row.transit, 0),
         unit: dual ? "kg" : group[0].p.stockUnit,
       },
       ...(dual
-        ? [{ value: group.reduce((sum, row) => sum + row.pieces, 0), unit: "butir" }]
+        ? [
+            {
+              value: group.reduce((sum, row) => sum + row.pieces + row.transitPieces, 0),
+              unit: "butir",
+            },
+          ]
         : []),
     ];
   return inventoryStockSummary(quantities, {
-    label: group[0].menu ? "Menu" : "Stok fisik",
-    status: ready ? "ready" : "empty",
-    statusLabel: ready ? "Tersedia" : "Habis / belum siap",
+    label: group[0].menu ? "Menu" : "Stok",
+    status: ready ? "ready" : group.some(inTransit) ? "transit" : "empty",
+    statusLabel: ready
+      ? "Tersedia"
+      : group.some(inTransit)
+        ? "Dikirim"
+        : "Habis / belum siap",
     note: group[0].menu ? "Dibuat sesuai pesanan" : "",
   });
+}
+function stockQuantity(row, transit = false) {
+  const dual = isLegacyStock(row.p);
+  return `${num(transit ? row.transit : row.qty)} ${e(dual ? "kg" : row.p.stockUnit)}${dual ? ` · ${num(transit ? row.transitPieces : row.pieces)} butir` : ""}`;
+}
+function cardMeta(state, p, variant = "") {
+  const category = posCategoryName(state, p);
+  return `<span data-product-categories>${e(category && category !== "Semua" ? category : itemTypes[p.itemType] || p.itemType)}</span>${variant ? ` · ${e(variant)}` : ""}`;
 }
 function leafCards(rows, mode, state) {
   return (
     rows
       .map((row) => {
-        const { p, usable, availablePieces, expired, own } = row;
-        const dual = isLegacyStock(p),
-          unit = dual ? "kg" : p.stockUnit;
+        const { p, expired } = row;
         const variant = p.variantOptions?.length
           ? p.variantOptions.map((o) => o.value).join(" / ")
           : p.variant;
-        const sale = priceRange([p], amount),
-          buy = priceRange([p], (p) => p.buyPrice, true);
-        return `<div class="inv-card-container"><article class="inv-card"><div class="inv-card-top">
-  <div class="inv-photo">${productPhoto(p) ? `<img src="${e(productPhoto(p))}" alt="" loading="lazy" decoding="async">` : `<span>${icon("box")}</span>`}</div>
-  <div class="inv-copy"><h3 title="${e(p.name)}">${e(p.name)}</h3><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small>${e(itemTypes[p.itemType] || p.itemType)}${variant ? ` · ${e(variant)}` : ""}</small><span class="inv-meta" title="${e(posCategoryName(state, p))}" data-product-categories>${e(posCategoryName(state, p))}</span>${expired ? '<span class="inv-expired">Ada kedaluwarsa</span>' : ""}</div>
-  ${stockSummary([row])}</div>
-  <button class="inv-more" type="button" ${mode === "products" ? `data-edit-product="${e(p.id)}"` : `data-stock-detail="${e(p.id)}"`} aria-label="${mode === "products" ? "Edit" : "Detail stok"} ${e(p.name)}">${mode === "products" ? "Edit barang" : "Detail stok"} ${icon("arrow")}</button>
-  <div class="inv-metric" data-card-sale><span>HARGA JUAL</span><div class="inv-price-value"><strong>${e(sale.label)}</strong>${!isMaterial(p) && !sale.missing ? `<em>/${e(unit)}</em>` : ""}</div><small>${isMaterial(p) ? "Bahan internal" : dual ? `${e(priceRange([p], (p) => p.pricePiece).label)} /butir` : sale.missing ? "Belum diisi" : ""}</small></div>
-  ${state.supplierStockVersion >= 122 && !state.stockDemo ? batchCostMetric([row]) : `<div class="inv-metric inv-secondary" data-card-buy><span>HARGA BELI</span><div class="inv-price-value"><strong>${e(buy.label)}</strong>${!buy.missing ? `<em>/${e(unit)}</em>` : ""}</div><small>${dual ? `${e(priceRange([p], (p) => p.buyPricePiece, true).label)} /butir` : buy.missing ? "Belum diisi" : "Harga referensi"}</small></div>`}
-  ${mode === "stock" ? `<div class="inv-stock-details"><span class="inv-stock-detail-row"><span>Tersedia dipakai</span><b>${num(usable)} ${e(unit)}${dual ? ` · ${num(availablePieces)} butir` : ""}</b></span><span class="inv-stock-detail-row"><span>Penerimaan</span><b>${own.filter((l) => Number(dual ? l.kg : l.qty) > 0).length}</b></span></div>` : ""}
+        const action =
+          mode === "stock"
+            ? ` role="button" tabindex="0" data-stock-detail="${e(p.id)}" aria-label="Detail stok ${e(p.name)}"`
+            : "";
+        return `<div class="inv-card-container"><article class="inv-card"${action}>
+  ${skuCardHeader({
+    product: p,
+    meta: cardMeta(state, p, variant),
+    extra: expired ? '<span class="inv-expired">Ada kedaluwarsa</span>' : "",
+    summary: stockSummary([row]),
+  })}
+  ${
+    mode === "stock"
+      ? skuCardRows([
+          {
+            label: "Tersedia",
+            value: stockQuantity(row),
+            attributes: { "data-inv-onhand": "" },
+          },
+          {
+            label: "Dikirim",
+            value: stockQuantity(row, true),
+            attributes: { "data-inv-transit": "" },
+          },
+        ])
+      : summaryPrices([row], state)
+  }
+  ${mode === "products" ? `<button class="inv-more" type="button" data-edit-product="${e(p.id)}" aria-label="Edit ${e(p.name)}">Edit barang ${icon("arrow")}</button>` : ""}
  </article></div>`;
       })
       .join("") ||
@@ -167,7 +222,7 @@ function priceRange(products, value, allowZero = false) {
     range: low !== high,
   };
 }
-function batchCostMetric(group) {
+function batchCostValue(group) {
   const dual = isLegacyStock(group[0].p);
   const unit = dual ? "kg" : group[0].p.stockUnit;
   const batches = group
@@ -184,7 +239,7 @@ function batchCostMetric(group) {
         true,
       )
     : null;
-  return `<span class="inv-summary-metric inv-secondary" data-card-buy><span>MODAL BATCH</span><span class="inv-price-value"><strong>${e(price.label)}</strong>${price.label !== "—" ? `<em>/${e(unit)}</em>` : ""}</span>${pieces && pieces.label !== "—" ? `<small>${e(pieces.label)} /butir</small>` : ""}</span>`;
+  return `<span class="inv-price-value"><strong>${e(price.label)}</strong>${price.label !== "—" ? `<em>/${e(unit)}</em>` : ""}</span>${pieces && pieces.label !== "—" ? `<small>${e(pieces.label)} /butir</small>` : ""}<small>${price.missing === batches.length ? "Belum ada modal batch" : "Per batch"}</small>`;
 }
 function summaryPrices(group, state) {
   const products = group.map((row) => row.p),
@@ -200,10 +255,21 @@ function summaryPrices(group, state) {
         ? "Belum diisi"
         : `${range.missing} harga belum diisi`
       : "";
-  return `<span class="inv-summary-prices">
-  <span class="inv-summary-metric" data-card-sale><span>HARGA JUAL</span><span class="inv-price-value ${sale.range ? "is-range" : ""}"><strong>${e(sale.label)}</strong>${!material && sale.missing < products.length ? `<em>/${e(unit)}</em>` : ""}</span><small>${material ? "Bahan internal" : dual ? `${e(priceRange(products, (p) => p.pricePiece).label)} /butir` : ""}</small>${!material && missing(sale) ? `<small>${e(missing(sale))}</small>` : ""}</span>
-  ${state.supplierStockVersion >= 122 && !state.stockDemo ? batchCostMetric(group) : `<span class="inv-summary-metric" data-card-buy><span>HARGA BELI</span><span class="inv-price-value ${buy.range ? "is-range" : ""}"><strong>${e(buy.label)}</strong>${buy.missing < products.length ? `<em>/${e(unit)}</em>` : ""}</span><small>${dual ? `${e(priceRange(products, (p) => p.buyPricePiece, true).label)} /butir` : e(missing(buy) || "Harga referensi")}</small></span>`}
- </span>`;
+  return skuCardRows([
+    {
+      label: "Jual",
+      value: `<span class="inv-price-value ${sale.range ? "is-range" : ""}"><strong>${e(sale.label)}</strong>${!material && sale.missing < products.length ? `<em>/${e(unit)}</em>` : ""}</span><small>${material ? "Bahan internal" : dual ? `${e(priceRange(products, (p) => p.pricePiece).label)} /butir` : ""}</small>${!material && missing(sale) ? `<small>${e(missing(sale))}</small>` : ""}`,
+      attributes: { "data-card-sale": "" },
+    },
+    {
+      label: "Modal",
+      value:
+        state.supplierStockVersion >= 122 && !state.stockDemo
+          ? batchCostValue(group)
+          : `<span class="inv-price-value ${buy.range ? "is-range" : ""}"><strong>${e(buy.label)}</strong>${buy.missing < products.length ? `<em>/${e(unit)}</em>` : ""}</span><small>${dual ? `${e(priceRange(products, (p) => p.buyPricePiece, true).label)} /butir` : e(missing(buy) || "Harga referensi")}</small>`,
+      attributes: { "data-card-buy": "" },
+    },
+  ]);
 }
 function cards(rows, mode, state) {
   if (mode !== "products") return leafCards(rows, mode, state);
@@ -229,15 +295,10 @@ function cards(rows, mode, state) {
         const subtitle = grouped
           ? `${group.length === total ? total : `${group.length} dari ${total}`} variant`
           : "";
-        const categoryNames =
-          posCategories(state)
-            .filter((c) => group.some((row) => inPosCategory(state, row.p, c.id)))
-            .map((c) => c.name)
-            .join(" · ") || "Semua";
-        // The thumbnail follows the first row actually shown after sorting/filtering.
-        const photo = productPhoto(p)
-          ? `<img src="${e(productPhoto(p))}" alt="" loading="lazy" decoding="async">`
-          : `<span>${icon("box")}</span>`;
+        const categoryNames = posCategories(state)
+          .filter((c) => group.some((row) => inPosCategory(state, row.p, c.id)))
+          .map((c) => c.name)
+          .join(" · ");
         const action = `<button type="button" class="inv-add-first-variant" ${grouped ? `data-add-variant="${e(p.variantGroupId)}"` : `data-add-product-variant="${e(p.id)}"`} aria-label="Tambah variant ${e(title)}"><span aria-hidden="true">+</span> Tambah Variant</button>`;
         const detailRows =
           !grouped && p.variantGroupId
@@ -246,7 +307,17 @@ function cards(rows, mode, state) {
                 p: { ...row.p, variant: "", variantOptions: [] },
               }))
             : group;
-        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}"><span class="inv-card-top"><span class="inv-summary-photo">${photo}</span><span class="inv-summary-copy"><b title="${e(title)}">${e(title)}</b><span class="inv-sku" title="${e(p.sku || "—")}">${e(p.sku || "—")}</span><small class="inv-kind" title="${e(itemTypes[p.itemType])}${subtitle ? ` · ${e(subtitle)}` : ""}">${e(itemTypes[p.itemType])}${subtitle ? ` · <span data-variant-count>${e(subtitle)}</span>` : ""}</small><small class="inv-summary-categories" title="${e(categoryNames)}" data-product-categories>${e(categoryNames)}</small>${group.some((row) => row.expired) ? '<small class="inv-expired">Ada kedaluwarsa</small>' : ""}</span>${stockSummary(group)}</span>${summaryPrices(group, state)}${action}</summary><div class="variant-group-actions"><small>${grouped ? "Pilih Edit pada varian" : "Pilih Edit pada barang"} untuk mengubah harga, SKU, barcode, atau foto.</small></div><div class="variant-group-items">${leafCards(detailRows, mode, state)}</div></details></article>`;
+        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}">${skuCardHeader(
+          {
+            product: p,
+            title,
+            meta: `<span data-product-categories>${e(categoryNames || itemTypes[p.itemType] || p.itemType)}</span>${subtitle ? ` · <span data-variant-count>${e(subtitle)}</span>` : ""}`,
+            extra: group.some((row) => row.expired)
+              ? '<span class="inv-expired">Ada kedaluwarsa</span>'
+              : "",
+            summary: stockSummary(group),
+          },
+        )}${summaryPrices(group, state)}</summary><div class="variant-group-actions">${action}<small>${grouped ? "Pilih Edit pada varian" : "Pilih Edit pada barang"} untuk mengubah harga, SKU, barcode, atau foto.</small></div><div class="variant-group-items">${leafCards(detailRows, mode, state)}</div></details></article>`;
       })
       .join("") || leafCards([], mode, state)
   );
@@ -289,30 +360,19 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
           : '<button type="button" id="movement" class="inv-transfer">Transfer</button><button type="button" class="inv-add" id="add-receipt">' +
             icon("plus") +
             "Barang masuk</button>";
-  const stockHeading = stockActions ? "Stok & penerimaan" : "Stok cabang";
-  const stockDescription = stockActions
-    ? "Catat barang datang, periksa hasil timbang, lalu selesaikan penerimaan."
-    : "Lihat ketersediaan dan riwayat stok di cabang ini.";
-  return `<section class="inventory-workspace" data-inventory-mode="${mode}">
-  ${inventoryToolbar(
-    mode === "stock" ? stockHeading : "Master Barang",
-    mode === "stock"
-      ? stockDescription
-      : "Kelola produk, varian, harga, dan kategori dalam satu tempat.",
-    mode === "stock"
-      ? stockActions
-      : `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`,
-  )}
-  <label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label>
+  return `<section class="inventory-workspace sku-workspace" data-inventory-mode="${mode}" data-filters-open="${Boolean(filter.filtersOpen)}">
+  <h2 class="sr-only">${mode === "stock" ? "Inventory" : "Master Barang"}</h2>
   ${inventoryStatusFilters(
     [
       { key: "", label: "Semua", count: rows.length },
-      { key: "ready", label: "Tersedia", count: rows.filter((row) => row.ready).length },
-      { key: "empty", label: "Habis", count: rows.filter((row) => !row.ready).length },
+      { key: "onhand", label: "Tersedia", count: rows.filter(onHand).length },
+      { key: "transit", label: "Dikirim", count: rows.filter(inTransit).length },
     ],
     filter.status || "",
+    "Posisi stok",
   )}
-  <div class="inv-layout"><div class="inv-filters"><button type="button" class="inv-filter-toggle" aria-controls="catalog-filter" aria-expanded="${Boolean(filter.filtersOpen)}">Filter dan tampilan</button><form id="catalog-filter">
+  <div class="inv-search-row"><label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label><button type="button" class="inv-filter-toggle" aria-controls="catalog-filter-options" aria-expanded="${Boolean(filter.filtersOpen)}">${icon("settings")}Filter</button></div>
+  <div class="inv-layout"><div class="inv-filters" id="catalog-filter-options"><form id="catalog-filter">
    <label class="inv-filter-section"><span class="inv-label">JENIS ITEM</span><select name="itemType"><option value="">Semua jenis item</option>${options(
      Object.entries(itemTypes).filter(([k]) => mode !== "stock" || k !== "recipe"),
      filter.itemType,
@@ -330,10 +390,18 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
      cats.map((c) => [c.id, c.name]),
      selectedCategory,
    )}</select></div>
+   <label class="inv-filter-section"><span class="inv-label">SIAP PAKAI</span><select name="availability">${options(
+     [
+       ["", "Semua kondisi"],
+       ["ready", "Siap dipakai"],
+       ["empty", "Habis / belum siap"],
+     ],
+     filter.availability || "",
+   )}</select></label>
    ${inventoryViewControls(filter.layout || "list")}
    <details class="inv-advanced" ${filter.expired || filter.minPrice || filter.maxPrice ? "open" : ""}><summary>Filter lainnya</summary><div class="inv-advanced-fields"><label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" placeholder="Harga minimum" aria-label="Harga minimum"></label><label class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" placeholder="Harga maksimum" aria-label="Harga maksimum"></label></div>${canManage ? '<button type="button" data-inventory-category-add>+ Tambah kategori</button>' : ""}</div></details>
-  <button type="submit" class="primary">Terapkan</button></form></div>
-  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || (mode === "products" && store === null ? "Semua cabang" : "Pilih toko"))}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span></div><div class="inv-results ${filter.layout === "grid" ? "is-grid" : ""}">${cards(shown, mode, state)}</div><p class="inv-footnote">${mode === "stock" ? "Stok fisik termasuk barang belum siap dan kedaluwarsa. Tersedia dipakai menghitung tanggal, kondisi buah, kedaluwarsa, serta cadangan pesanan." : `Harga jual berlaku di semua toko. Harga beli merupakan referensi, bukan HPP. Ketersediaan ${e(itemTypes.recipe)} mengikuti bahan siap pakai.`} Filter Habis juga mencakup barang yang belum siap dipakai.</p></div></div>
+  <button type="submit" class="primary">Terapkan</button></form>${mode === "stock" && stockActions ? `<div class="inv-page-actions">${stockActions}</div>` : ""}<p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi. Siap dipakai memperhitungkan kondisi, kedaluwarsa, dan cadangan pesanan. Dikirim menampilkan kiriman menuju lokasi yang belum diterima.</p></div>
+  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${mode === "products" && canManage ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>` : ""}</div><div class="inv-results ${filter.layout === "grid" ? "is-grid" : ""}">${cards(shown, mode, state)}</div></div></div>
  </section>`;
 }
 export function bindInventory(state, store, filter, mode, ctx) {
@@ -361,6 +429,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
   toggle?.addEventListener("click", () => {
     filter.filtersOpen = !filter.filtersOpen;
     toggle.setAttribute("aria-expanded", String(filter.filtersOpen));
+    root.setAttribute("data-filters-open", String(filter.filtersOpen));
   });
   form.onsubmit = (ev) => {
     ev.preventDefault();
@@ -371,6 +440,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
     filter.query = search.value;
     draw();
   });
+  bindSkuCardActivation(root, "[data-stock-detail]");
   root.addEventListener("click", (ev) => {
     const manage = ev.target.closest("[data-inventory-category-manage]"),
       add = ev.target.closest("[data-inventory-category-add]");
@@ -411,6 +481,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
       form.elements.itemType.value = "";
       form.elements.category.value = "";
       form.elements.sort.value = "az";
+      form.elements.availability.value = "";
       draw();
     }
     const firstVariant = ev.target.closest("[data-add-product-variant]");
@@ -429,11 +500,13 @@ export function bindInventory(state, store, filter, mode, ctx) {
     if (edit) ctx.edit(edit.dataset.editProduct);
     const detail = ev.target.closest("[data-stock-detail]");
     if (detail) {
-      const { p, own } = rows.find((x) => x.p.id === detail.dataset.stockDetail),
+      const { p, own, usable, availablePieces } = rows.find(
+          (x) => x.p.id === detail.dataset.stockDetail,
+        ),
         dual = isLegacyStock(p);
       const d = ctx.modal(
         "Stok " + e(p.name),
-        `<p>${e(itemTypes[p.itemType])} · ${e(p.sku)}</p><p>Kategori: ${e(posCategoryName(state, p))}</p><div class="table-wrap"><table><thead><tr><th>Tanggal / lot</th><th>Supplier / asal</th>${state.supplierStockVersion >= 122 && state.access?.finance ? "<th>Modal batch</th>" : ""}<th>Sisa fisik</th><th>Kondisi / kedaluwarsa</th></tr></thead><tbody>${own.map((l) => `<tr><td>${e(l.date)}<small>${e(l.id)}</small></td><td>${e((state.suppliers || []).find((s) => s.id === l.supplierId)?.name || l.kind || "—")}<small>${e(l.invoiceNo || "")}</small></td>${state.supplierStockVersion >= 122 && state.access?.finance ? `<td>${l.unitCost == null ? "—" : `${money(l.unitCost)} /${e(dual ? "kg" : p.stockUnit)}`}</td>` : ""}<td>${dual ? `${num(l.kg)} kg / ${num(l.pieces)} butir` : `${num(l.qty)} ${e(p.stockUnit)}`}</td><td>${dual ? e({ ready: "Matang / siap jual", unripe: "Belum matang", unsorted: "Belum disortir", reject: "Reject" }[l.quality] || l.quality || "—") : e(l.expiry || "Tanpa tanggal")}<small>${e(l.note || "")}</small>${l.weighings?.length ? `<button type="button" data-weigh-log="${e(l.id)}">Riwayat timbang</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4">Belum ada penerimaan di toko ini.</td></tr>'}</tbody></table></div>`,
+        `<p>${e(itemTypes[p.itemType])} · ${e(p.sku)}</p><p>Siap dipakai: ${num(usable)} ${e(dual ? "kg" : p.stockUnit)}${dual ? ` · ${num(availablePieces)} butir` : ""}</p><p>Kategori: ${e(posCategoryName(state, p))}</p><div class="table-wrap"><table><thead><tr><th>Tanggal / lot</th><th>Supplier / asal</th>${state.supplierStockVersion >= 122 && state.access?.finance ? "<th>Modal batch</th>" : ""}<th>Sisa fisik</th><th>Kondisi / kedaluwarsa</th></tr></thead><tbody>${own.map((l) => `<tr><td>${e(l.date)}<small>${e(l.id)}</small></td><td>${e((state.suppliers || []).find((s) => s.id === l.supplierId)?.name || l.kind || "—")}<small>${e(l.invoiceNo || "")}</small></td>${state.supplierStockVersion >= 122 && state.access?.finance ? `<td>${l.unitCost == null ? "—" : `${money(l.unitCost)} /${e(dual ? "kg" : p.stockUnit)}`}</td>` : ""}<td>${dual ? `${num(l.kg)} kg / ${num(l.pieces)} butir` : `${num(l.qty)} ${e(p.stockUnit)}`}</td><td>${dual ? e({ ready: "Matang / siap jual", unripe: "Belum matang", unsorted: "Belum disortir", reject: "Reject" }[l.quality] || l.quality || "—") : e(l.expiry || "Tanpa tanggal")}<small>${e(l.note || "")}</small>${l.weighings?.length ? `<button type="button" data-weigh-log="${e(l.id)}">Riwayat timbang</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4">Belum ada penerimaan di toko ini.</td></tr>'}</tbody></table></div>`,
       );
       d.querySelector("[type=submit]").hidden = true;
       d.querySelectorAll("[data-weigh-log]").forEach(

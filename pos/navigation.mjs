@@ -4,6 +4,7 @@ import { confirmAction } from "../shared/confirmation.mjs";
 import { workspaceGroups } from "./workspaces.mjs";
 export const homePageId = (id) =>
   ["dashboard", "backoffice", "storehome", "warehouse"].includes(id) ? "home" : id;
+export const canonicalPageId = (id) => (id === "costPrices" ? "pricing" : homePageId(id));
 export const pageTitles = {
   home: "Beranda",
   history: "Riwayat",
@@ -13,9 +14,9 @@ export const pageTitles = {
   transfers: "Pengiriman & Tagihan",
   transferPrep: "Siapkan transfer",
   receiving: "Penerimaan Kiriman",
-  pricing: "Harga Jual",
+  pricing: "Harga",
   officeInventory: "Inventory",
-  costPrices: "Harga Modal",
+  costPrices: "Harga",
   legacyTransfers: "Dokumen distribusi lama",
   supplierNotes: "Nota Supplier",
   service: "Pelayanan Meja",

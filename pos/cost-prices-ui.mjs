@@ -14,6 +14,26 @@ function range(batches, key, unit) {
     high = Math.max(...values);
   return `${money(low)}${high === low ? "" : " – " + money(high)} /${e(unit)}`;
 }
+export function costPriceSummary(batches) {
+  const stocked = batches.filter((b) => b.remaining > 0);
+  const basis = stocked.length ? stocked : batches.slice(0, 1);
+  let price = "Belum tersedia",
+    source = "Belum ada batch";
+  if (basis.length) {
+    const first = basis[0];
+    price = range(basis, "price", first.unit);
+    if (first.lot.kg != null)
+      price += `<small>Rata-rata per butir · ${range(basis, "perPiece", "butir")}</small>`;
+    if (basis.some((b) => b.price == null) && basis.some((b) => b.price != null))
+      price += "<small>Sebagian batch belum memiliki modal</small>";
+    source = stocked.length
+      ? basis.length === 1
+        ? e(first.source)
+        : `${num(basis.length)} batch stok`
+      : "Batch terakhir · Stok habis";
+  }
+  return { price, source };
+}
 function rows(catalog, query = "") {
   const matches = (value) =>
     String(value ?? "")
@@ -29,29 +49,16 @@ function rows(catalog, query = "") {
   return table(
     ["Produk", "Harga modal", "Aksi"],
     products.map(({ product, batches }) => {
-      const stocked = batches.filter((b) => b.remaining > 0);
-      const basis = stocked.length ? stocked : batches.slice(0, 1);
-      let price = "Belum tersedia",
-        source = "Belum ada batch";
-      if (basis.length) {
-        const first = basis[0];
-        price = range(basis, "price", first.unit);
-        if (first.lot.kg != null)
-          price += `<small>Rata-rata per butir · ${range(basis, "perPiece", "butir")}</small>`;
-        if (basis.some((b) => b.price == null) && basis.some((b) => b.price != null))
-          price += "<small>Sebagian batch belum memiliki modal</small>";
-        source = stocked.length
-          ? basis.length === 1
-            ? e(first.source)
-            : `${num(basis.length)} batch stok`
-          : "Batch terakhir · Stok habis";
-      }
+      const { price, source } = costPriceSummary(batches);
       return `<tr data-cost-product="${e(product.id)}"><td><b>${e(product.name)}</b><small>${e(product.sku)}</small></td>
        <td>${price}<small>${source}</small></td><td><button type="button" data-cost-detail="${e(product.id)}" ${batches.length ? "" : "disabled"}>Lihat batch</button></td></tr>`;
     }),
   );
 }
-function openBatches(product, batches, shop, ctx) {
+export function openCostBatches(product, batches, shop, ctx) {
+  const state = ctx.getState();
+  if (!state.access?.backoffice || ctx.workspace !== "backoffice" || state.stockDemo)
+    return;
   const html = table(
     [
       "Tanggal / batch",
@@ -145,6 +152,6 @@ export function bindCostPrices(s, store, ctx) {
     const shop = locations(current).find((x) => x.id === select.value);
     if (select.value && !shop) return;
     const row = costCatalog(current, shop?.id).find((r) => r.product.id === id);
-    if (row?.batches.length) openBatches(row.product, row.batches, shop, ctx);
+    if (row?.batches.length) openCostBatches(row.product, row.batches, shop, ctx);
   };
 }

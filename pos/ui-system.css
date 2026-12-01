@@ -336,19 +336,6 @@ textarea {
   font-weight: var(--weight-semibold);
   letter-spacing: 0;
 }
-.inventory-workspace .inv-status-filters button {
-  border-radius: var(--radius-pill);
-}
-.inventory-workspace .inv-status-filters button.selected {
-  color: var(--action-bg);
-  border-color: var(--glass-rim);
-  background: var(--glass-lens);
-  box-shadow: var(--glass-shadow);
-}
-.inventory-workspace .inv-status-filters button.selected b {
-  color: inherit;
-  background: transparent;
-}
 th {
   background: var(--surface);
   color: var(--muted);
@@ -1189,15 +1176,6 @@ button:not(.primary):not(.danger):not(:disabled):hover {
 .inv-card .inv-photo,
 .employee-photo-wrap {
   border-radius: var(--radius-control);
-}
-@media (max-width: 700px) {
-  .inventory-workspace .inv-filters:has(.inv-filter-toggle[aria-expanded="false"]) {
-    width: fit-content;
-    max-width: 100%;
-    background: var(--glass-control);
-    box-shadow: none;
-    border-radius: var(--radius-pill);
-  }
 }
 .inv-filters input,
 .inv-filters select,

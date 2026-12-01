@@ -179,6 +179,15 @@ try {
   };
 
   await login("warehouse");
+  assert.equal(
+    await page
+      .locator(
+        '#pos-navigation [data-view="pricing"], #pos-navigation [data-view="costPrices"]',
+      )
+      .count(),
+    0,
+    "Warehouse roles cannot access combined cost and sale pricing",
+  );
   await nav("supplierNotes");
   const summary = page.getByRole("region", { name: "Ringkasan nota" });
   assert.equal(await summary.count(), 0);
@@ -272,24 +281,79 @@ try {
   await openSidebar(page);
   await page.locator("[data-workspace=backoffice]").click();
   await nav("pricing");
-  await page.getByRole("heading", { name: "Harga Jual", exact: true }).waitFor();
-  await page.getByText("Filter barang", { exact: true }).click();
-  const outlet = page.locator("[data-retail-store]");
+  await page
+    .locator(".topbar h1")
+    .filter({ hasText: /^Harga$/ })
+    .waitFor();
+  assert.equal(await page.locator('#pos-navigation [data-view="pricing"]').count(), 1);
+  assert.equal(await page.locator('#pos-navigation [data-view="costPrices"]').count(), 0);
+  const pricing = page.locator("[data-branch-pricing]");
+  const priceRow = pricing.locator(`[data-price-product="${product}"]`);
+  assert.equal(await priceRow.count(), 1, "All branches share one card per SKU");
+  assert.equal(await priceRow.locator(".sku-card-top .inv-photo").count(), 1);
+  assert.equal(await priceRow.locator("[data-price-sale]").count(), 1);
+  assert.equal(await priceRow.locator("[data-price-cost]").count(), 1);
+  await priceRow.focus();
+  await priceRow.press("Enter");
+  const priceDetail = page.locator("dialog[open]");
+  await priceDetail.getByRole("heading", { name: /^Harga · / }).waitFor();
+  const branchEditors = await priceDetail
+    .locator(`[data-edit-retail="${product}"]`)
+    .evaluateAll((buttons) => buttons.map((button) => button.dataset.priceBranch));
+  assert(branchEditors.includes(store) && branchEditors.includes(otherStore));
+  assert(!branchEditors.includes(wh), "Warehouses do not receive branch retail editors");
+  assert.equal(
+    new Set(branchEditors).size,
+    branchEditors.length,
+    "All-branch details expose each shop once without duplicating the SKU card",
+  );
+  const costButton = priceDetail.locator(`[data-cost-detail="${product}"]`);
+  assert(await costButton.isEnabled());
+  await costButton.click();
+  const costDetail = page.locator("dialog[open]");
+  await costDetail.getByRole("heading", { name: /^Modal per batch · / }).waitFor();
+  assert.equal(
+    await costDetail.locator("input, select, textarea").count(),
+    0,
+    "Batch cost details are read-only",
+  );
+  assert.match(await costDetail.innerText(), /SUP-BROWSER/);
+  await costDetail.locator(".modal-head .close").click();
+  await pricing.locator("[data-price-filter]").click();
+  const outlet = pricing.locator("[data-retail-store]");
   await outlet.selectOption(store);
-  const priceButton = page.locator(`[data-edit-retail="${product}"]`);
-  const priceRow = priceButton.locator("xpath=ancestor::tr");
+  await priceRow.click();
+  const priceButton = page.locator(
+    `dialog[open] [data-edit-retail="${product}"][data-price-branch="${store}"]`,
+  );
   await priceButton.click();
   const editor = page.locator("dialog[open]");
+  await editor.getByRole("heading", { name: /^Harga jual · / }).waitFor();
   await editor.locator('[name="priceKg"]').fill("107000");
   await editor.locator('[name="pricePiece"]').fill("163000");
   await editor.getByRole("button", { name: "Simpan", exact: true }).click();
   await priceRow.filter({ hasText: "Khusus cabang" }).waitFor();
-  assert.match(await priceRow.innerText(), /107\.000/);
+  assert.match(await priceRow.locator("[data-price-sale]").innerText(), /107\.000/);
   await outlet.selectOption(otherStore);
   await priceRow.filter({ hasText: "Master Barang" }).waitFor();
+  assert.doesNotMatch(
+    await priceRow.locator("[data-price-sale]").innerText(),
+    /107\.000/,
+  );
   await outlet.selectOption(store);
   await priceRow.filter({ hasText: "Khusus cabang" }).waitFor();
+  assert.notEqual(
+    await pricing.locator("#pricing-filter").getAttribute("data-dirty"),
+    "true",
+    "Changing price filters must not create unsaved product edits",
+  );
   await nav("supplierNotes");
+  assert.equal(
+    await page.locator("dialog.brand-confirmation[open]").count(),
+    0,
+    "Leaving price filters must not ask to discard unsaved changes",
+  );
+  await page.locator('.shell[data-page="supplierNotes"]').waitFor();
   await summary.waitFor();
   const debt = summary.locator('[data-balance="payable"]');
   const settled = summary.locator('[data-balance="settled"]');
@@ -474,6 +538,15 @@ try {
     lines: [{ productId: item.id, purchaseCost: 5000, expectedQty: 125 }],
   });
   await login("warehouse");
+  assert.equal(
+    await page
+      .locator(
+        '#pos-navigation [data-view="pricing"], #pos-navigation [data-view="costPrices"]',
+      )
+      .count(),
+    0,
+    "Warehouse roles cannot access combined cost and sale pricing",
+  );
   await nav("supplierNotes");
   await page.locator(`[data-session-open="${unitPlan}"]`).click();
   const unitRow = receiptDialog.getByRole("row").filter({ hasText: item.name });
@@ -510,7 +583,7 @@ try {
   assert.equal(await qty.inputValue(), "120");
   assert.deepEqual(errors, []);
   console.log(
-    "PASS workflow browser + real SQL: persistent receiving after reload, privacy, variance, BO pricing, wholesale invoice and barcode dispatch, 360/390/1440 and dark/light.",
+    "PASS workflow browser + real SQL: persistent receiving after reload, privacy, variance, unified SKU pricing with read-only batch cost and branch edits, wholesale invoice and barcode dispatch, 360/390/1440 and dark/light.",
   );
 } finally {
   await browser.close();

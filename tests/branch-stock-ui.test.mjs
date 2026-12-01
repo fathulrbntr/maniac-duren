@@ -3,6 +3,7 @@ import { workspaceGroups, spacesFor, defaultSpace } from "../pos/workspaces.mjs"
 import { receivingPage } from "../pos/receiving-session-ui.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { bindCostPrices, costPricesPage } from "../pos/cost-prices-ui.mjs";
+import { bindBranchPricing, branchPricingPage } from "../pos/branch-prices-ui.mjs";
 import { transfersPage, supplyHome } from "../pos/warehouse-ui.mjs";
 import {
   scanForDispatch,
@@ -61,10 +62,11 @@ const pages = (workspace, access) =>
 assert.ok(!pages("store", state.access).includes("transfers"));
 assert.ok(!pages("store", { receive: true }).includes("transfers"));
 const bo = { ...state, access: { backoffice: true, stock: true, finance: true } };
-for (const page of ["costPrices", "transfers"]) {
+for (const page of ["pricing", "transfers"]) {
   assert.ok(pages("backoffice", bo.access).includes(page));
   assert.ok(!pages("store", bo.access).includes(page));
 }
+assert.ok(!pages("backoffice", bo.access).includes("costPrices"));
 assert.ok(pages("store", state.access).includes("receiving"));
 assert.doesNotMatch(supplyHome(state, origin.id, "store"), /Kirim ke cabang/);
 assert.doesNotMatch(costPricesPage(state, origin.id, "backoffice"), /data-cost-prices/);
@@ -198,6 +200,43 @@ allCosts.onclick({ target: allCosts.querySelector('[data-cost-detail="durian"]')
 assert.match(modal.latest.textContent, /Cikarang/);
 assert.match(modal.latest.textContent, /Harapan Indah/);
 assert.match(modal.latest.textContent, /4 kg · 2 butir/);
+// The unified page preserves the full cost catalogue and the same scoped batch drilldown.
+root.innerHTML = branchPricingPage(current, null, "backoffice");
+bindBranchPricing(ctx);
+const priceList = root.querySelector("[data-retail-rows]");
+assert.equal(
+  priceList.querySelectorAll("[data-price-product]").length,
+  current.products.length,
+);
+assert.equal(priceList.querySelectorAll('[data-price-product="durian"]').length, 1);
+const priceScope = root.querySelector("[data-retail-store]");
+assert.ok(priceScope.textContent.includes("Gudang lama"));
+priceScope.value = destination.id;
+await priceScope.fire("change");
+const durianPrice = priceList.querySelector('[data-price-product="durian"]');
+for (const price of ["50.000", "60.000", "100.000"])
+  assert.ok(
+    durianPrice.querySelector("[data-price-cost]").textContent.includes(price),
+    price,
+  );
+priceList.listeners.click[0]({ target: durianPrice });
+const detail = modal.latest;
+detail.listeners.click[0]({
+  target: detail.querySelector('[data-cost-detail="durian"]'),
+});
+assert.match(modal.latest.textContent, /SUP-01/);
+assert.match(modal.latest.textContent, /Harapan Indah/);
+assert.doesNotMatch(modal.latest.textContent, /4 kg · 2 butir/);
+assert.equal(modal.latest.querySelectorAll('input[type="number"]').length, 0);
+priceScope.value = origin.id;
+await priceScope.fire("change");
+const priceSearch = root.querySelector("[data-retail-search]");
+priceSearch.value = "SUP-01";
+await priceSearch.fire("input");
+assert.equal(priceList.querySelectorAll("[data-price-product]").length, 1);
+assert.doesNotMatch(priceList.textContent, /60.000|1.200/);
+assert.equal(branchPricingPage(state, origin.id, "backoffice"), "");
+assert.equal(branchPricingPage(bo, origin.id, "store"), "");
 const branchPage = receivingPage(state, origin.id, "store");
 assert.match(branchPage, /SUP-CKR/);
 assert.doesNotMatch(branchPage, /SUP-HI|data-note-new/);

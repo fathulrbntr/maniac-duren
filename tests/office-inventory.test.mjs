@@ -68,6 +68,34 @@ assert.deepEqual(totals.get("kg_butir"), {
 });
 assert.equal(totals.get("pcs").onHand, 0);
 assert.equal(inventoryTotals(rows, "a").get("g").onHand, 0);
+const legacyUnits = structuredClone(state);
+delete legacyUnits.unitLots[0].unit;
+legacyUnits.unitLots.push(
+  { productId: "milk", storeId: "a", unit: "pcs", qty: 4 },
+  { productId: "unknown-unit", storeId: "b", qty: 3 },
+);
+const legacyUnitRows = inventorySnapshot(legacyUnits);
+assert.equal(
+  balanceAt(
+    legacyUnitRows.find((row) => row.product.id === "milk" && row.unit === "ml"),
+    "a",
+  ).onHand,
+  100.5,
+  "A legacy lot without a unit uses its product's stock unit",
+);
+assert.equal(
+  balanceAt(
+    legacyUnitRows.find((row) => row.product.id === "milk" && row.unit === "pcs"),
+    "a",
+  ).onHand,
+  4,
+  "An explicitly different lot unit remains a separate balance",
+);
+assert.equal(
+  legacyUnitRows.find((row) => row.product.id === "unknown-unit").unit,
+  "pcs",
+  "Unknown nonfruit lots without any unit retain a countable fallback",
+);
 const legacy = inventoryHistory(state, "milk", "a");
 assert.equal(legacy.length, 1);
 assert.equal(legacy[0].qty, 120);
@@ -177,7 +205,7 @@ assert.equal(
 assert.equal(officeInventoryPage(ui, "warehouse"), "");
 assert.equal(officeInventoryPage({ ...ui, stockDemo: true }, "backoffice"), "");
 const markup = officeInventoryPage(ui, "backoffice");
-assert.match(markup, /class="inventory-workspace"/);
+assert.match(markup, /class="inventory-workspace sku-workspace"/);
 assert(
   !markup.includes('class="panel"'),
   "Inventory must use the original Master Barang workspace, not the replaced two-panel layout",
@@ -228,6 +256,20 @@ try {
   bindOfficeInventory(ui, ctx);
   const overview = get(".inv-office-overview");
   assert(!overview.hasAttribute("open"), "Stock overview is initially compact");
+  assert(overview.closest(".inv-filters"), "Optional overview stays in the filter panel");
+  assert.equal(get(".inv-search-row .inv-filter-toggle").textContent, "Filter");
+  assert.equal(get('[data-inv-status="onhand"] span').textContent, "Tersedia");
+  assert.equal(get('[data-inv-status="transit"] span').textContent, "Dikirim");
+  assert.equal(get("[data-inv-scope]").textContent, "");
+  assert.equal(get("button[data-inv-trace]"), null, "The whole card opens stock history");
+  const stockCard = get('[data-inv-trace="milk"]');
+  assert.equal(stockCard.attrs.role, "button");
+  assert.equal(stockCard.attrs.tabindex, "0");
+  assert(stockCard.querySelector(".sku-card-top"));
+  assert(stockCard.querySelector(".sku-card-details"));
+  assert(!stockCard.textContent.includes("Semua lokasi"));
+  assert.equal(stockCard.querySelector("[data-inv-onhand] span").textContent, "Tersedia");
+  assert.equal(stockCard.querySelector("[data-inv-transit] span").textContent, "Dikirim");
   assert.equal(ids().length, 6);
   assert.equal(ids().filter((id) => id === "fruit").length, 2);
   assert(!ids().includes("recipe"));
@@ -292,6 +334,22 @@ try {
     /4 pcs/,
     "SKU trace retains its additional stock unit",
   );
+  const traceCard = get('[data-inv-trace="milk"]');
+  traceCard.click = () => get("[data-inv-rows]").onclick({ target: traceCard });
+  for (const key of ["Enter", " "]) {
+    const previousDialog = modal.latest;
+    let prevented = false;
+    get("[data-inv-rows]").listeners.keydown[0]({
+      target: traceCard,
+      key,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert(prevented, "Card activation prevents Space from scrolling the page");
+    assert.notEqual(modal.latest, previousDialog);
+    assert.match(modal.latest.textContent, /MILK/);
+  }
   await change("[data-inv-barcode]", "000123", "input");
   await get("[data-inv-barcode-form]").fire("submit");
   assert.deepEqual(calls, [{ name: "pos_fruit_history", payload: { code: "000123" } }]);

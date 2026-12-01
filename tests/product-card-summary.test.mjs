@@ -66,16 +66,26 @@ assert.equal(
   `${money(30000)} – ${money(90000)}`,
 );
 const leaves = group.querySelectorAll(".inv-card");
-assert.equal(leaves[0].querySelector(".inv-metric strong").textContent, money(50000));
-assert.equal(leaves[1].querySelector(".inv-metric strong").textContent, money(135000));
-assert.equal(leaves[1].querySelector(".inv-secondary strong").textContent, money(90000));
+assert.equal(
+  leaves[0].querySelector("[data-card-sale] strong").textContent,
+  money(50000),
+);
+assert.equal(
+  leaves[1].querySelector("[data-card-sale] strong").textContent,
+  money(135000),
+);
+assert.equal(leaves[1].querySelector("[data-card-buy] strong").textContent, money(90000));
 const normal = root
   .querySelector(".no-variants")
   .querySelector(".inv-variant-group summary");
 assert.equal(normal.querySelector("img").attrs.src, single.photo);
 assert.equal(normal.querySelector("[data-card-sale] strong").textContent, money(25000));
 assert.equal(normal.querySelector("[data-card-buy] strong").textContent, money(15000));
-assert(normal.querySelector("[data-add-product-variant]"));
+assert(normal.closest(".no-variants").querySelector("[data-add-product-variant]"));
+assert(!normal.querySelector("button"), "Collapsed Master cards stay compact");
+assert(normal.querySelector(".sku-card-top"));
+assert(normal.querySelector(".sku-card-details"));
+assert(!normal.textContent.includes("Semua lokasi"));
 summary = render({ query: "Durpas B" }).querySelector(".inv-variant-group summary");
 assert.match(
   summary.textContent,
@@ -90,6 +100,134 @@ assert.equal(
   b.photo,
 );
 assert.deepEqual(state, before, "Rendering cannot mutate product metadata or stocks");
+
+const positionState = {
+  ...emptyState(),
+  stores: [
+    { id: "origin", name: "Gudang", locationType: "warehouse" },
+    { id: "destination", name: "Toko", locationType: "store" },
+  ],
+  products: [
+    product("unripe", "Buah belum matang", { itemType: "direct", stockUnit: "kg_butir" }),
+    product("incoming", "Susu kiriman", { itemType: "raw", stockUnit: "ml" }),
+    product("ready", "Barang siap"),
+    product("recipe", "Menu resep", { itemType: "recipe", stockUnit: "porsi" }),
+  ],
+  lots: [
+    {
+      id: "fruit-lot",
+      productId: "unripe",
+      storeId: "destination",
+      kg: 1.25,
+      pieces: 1,
+      quality: "unripe",
+      date: "2026-01-01",
+    },
+  ],
+  unitLots: [
+    {
+      id: "ready-lot",
+      productId: "ready",
+      storeId: "destination",
+      qty: 3,
+      unit: "pcs",
+      kind: "purchase",
+      date: "2026-01-01",
+    },
+  ],
+  transfers: [
+    {
+      id: "shipment",
+      status: "in_transit",
+      sourceId: "origin",
+      targetId: "destination",
+      origin: { name: "Gudang" },
+      destination: { name: "Toko" },
+      createdAt: "2026-01-02T00:00:00Z",
+      lines: [
+        {
+          productId: "incoming",
+          sourceLotId: "milk-lot",
+          kind: "unit",
+          qty: 25,
+          unit: "ml",
+        },
+      ],
+    },
+  ],
+};
+const positionBefore = structuredClone(positionState);
+const positionView = (mode, filter = {}, store = "destination") => {
+  const view = new Node();
+  view.innerHTML = inventoryPanel(positionState, store, filter, mode);
+  return view;
+};
+const shownIds = (view, mode) =>
+  view
+    .querySelectorAll(
+      mode === "products" ? "[data-catalog-product]" : "[data-stock-detail]",
+    )
+    .map((node) => node.dataset.catalogProduct || node.dataset.stockDetail)
+    .sort();
+for (const mode of ["products", "stock"]) {
+  const physical = positionView(mode, { status: "onhand" });
+  assert.deepEqual(
+    shownIds(physical, mode),
+    ["ready", "unripe"],
+    "Tersedia shows physical stock, including unripe fruit, without claiming recipe quantity",
+  );
+  assert.equal(
+    physical.querySelector('[data-inv-status="onhand"] span').textContent,
+    "Tersedia",
+  );
+  assert.equal(
+    physical.querySelector('[data-inv-status="transit"] span').textContent,
+    "Dikirim",
+  );
+  const incoming = positionView(mode, { status: "transit" });
+  assert.deepEqual(
+    shownIds(incoming, mode),
+    ["incoming"],
+    "Dikirim uses incoming transfer stock, not the old empty/ready filter",
+  );
+  assert.match(incoming.querySelector("[data-card-stock]").textContent, /25 ml/);
+  assert.deepEqual(
+    shownIds(positionView(mode, { status: "transit" }, "origin"), mode),
+    [],
+    "Transit belongs to its destination, not its source",
+  );
+  const usable = positionView(mode, { availability: "ready" });
+  assert.deepEqual(
+    shownIds(usable, mode),
+    ["ready"],
+    "Advanced ready filter retains usable-stock semantics",
+  );
+  assert(
+    shownIds(positionView(mode, { availability: "empty" }), mode).includes("unripe"),
+  );
+}
+const incomingCard = positionView("stock", { status: "transit" }).querySelector(
+  "[data-stock-detail]",
+);
+assert.equal(incomingCard.attrs.role, "button");
+assert.equal(incomingCard.attrs.tabindex, "0");
+assert.match(incomingCard.querySelector("[data-inv-onhand]").textContent, /0 ml/);
+assert.match(incomingCard.querySelector("[data-inv-transit]").textContent, /25 ml/);
+assert.equal(
+  incomingCard.querySelector("button"),
+  null,
+  "The card itself opens stock details",
+);
+assert.match(
+  positionView("products", { query: "recipe" }).querySelector("[data-card-stock]")
+    .textContent,
+  /Dibuat sesuai pesanan/,
+);
+assert.deepEqual(
+  positionState,
+  positionBefore,
+  "Physical/transit filters never change stock or pricing data",
+);
 
 b.buyPrice = null;
 b.salePrice = null;

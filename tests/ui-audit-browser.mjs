@@ -5,6 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { fixture } from "./stock-demo-fixture.mjs";
+import { inventorySnapshot } from "../pos/office-inventory.mjs";
+import { availableStock, menuStatus } from "../pos/order-stock.mjs";
+import { today } from "../pos/core.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import {
   createStockDemo,
@@ -109,7 +112,7 @@ async function inventoryAppearance(workspace) {
         filters.getBoundingClientRect().right <= content.getBoundingClientRect().left + 1,
       searchFillsWidth:
         Math.abs(
-          root.querySelector(".inv-search").getBoundingClientRect().width -
+          root.querySelector(".inv-search-row").getBoundingClientRect().width -
             root.clientWidth,
         ) < 1,
       resultsFit: results.scrollWidth <= results.clientWidth + 1,
@@ -120,57 +123,134 @@ async function inventoryAppearance(workspace) {
 }
 async function assertInventoryFilterLayout(workspace, width) {
   const filters = workspace.locator(".inv-filters"),
-    toggle = filters.locator(".inv-filter-toggle"),
-    forms = filters.locator(":scope > form");
-  const formIds = await forms.evaluateAll((nodes) => nodes.map((form) => form.id).sort());
-  assert.deepEqual(
-    (await toggle.getAttribute("aria-controls")).split(/\s+/).sort(),
-    formIds,
-    "The filter toggle must name every form it controls",
+    toggle = workspace.locator(".inv-filter-toggle"),
+    forms = filters.locator("form");
+  const controls = (await toggle.getAttribute("aria-controls")).split(/\s+/);
+  const controlledForms = await forms.evaluateAll(
+    (nodes, ids) =>
+      nodes.every((form) =>
+        ids.some((id) => {
+          const controlled = document.getElementById(id);
+          return controlled === form || controlled?.contains(form);
+        }),
+      ),
+    controls,
   );
-  if (width <= 700) {
-    assert(await toggle.isVisible());
-    if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
-    assert.equal(await filters.locator(":scope > form:visible").count(), 0);
-    const compact = await filters.evaluate((element) => {
-      const style = getComputedStyle(element),
-        button = element.querySelector(".inv-filter-toggle");
-      const inset = [
-        "paddingTop",
-        "paddingBottom",
-        "borderTopWidth",
-        "borderBottomWidth",
-      ].reduce((sum, key) => sum + parseFloat(style[key]), 0);
-      return (
-        element.getBoundingClientRect().height <=
-        button.getBoundingClientRect().height + inset + 1
-      );
-    });
-    assert(compact, "Collapsed Inventory filters must remain one compact toggle row");
-    await toggle.click();
-    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-  } else {
-    assert(!(await toggle.isVisible()));
-    const radius = await filters.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return {
-        actual: style.borderTopLeftRadius,
-        expected: style.getPropertyValue("--radius-card").trim(),
-      };
-    });
-    assert.equal(
-      radius.actual,
-      radius.expected,
-      "Visible desktop filters must keep their card radius above 700px",
-    );
-  }
+  assert(controlledForms, "The filter toggle must name every form it controls");
+  assert(await toggle.isVisible(), `Filter must remain beside search at ${width}px`);
+  if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
+  assert.equal(await filters.locator("form:visible").count(), 0);
+  const layout = await workspace.evaluate((root) => {
+    const box = (selector) => root.querySelector(selector).getBoundingClientRect(),
+      statuses = root.querySelector(".inv-status-filters")?.getBoundingClientRect(),
+      search = box(".inv-search"),
+      button = box(".inv-filter-toggle"),
+      row = box(".inv-search-row"),
+      panel = box(".inv-filters");
+    return {
+      statusesBeforeSearch: !statuses || statuses.bottom <= row.top + 1,
+      searchAndFilterAligned:
+        Math.abs(search.top - button.top) < 1 &&
+        Math.abs(search.height - button.height) < 1 &&
+        search.right <= button.left - 3 &&
+        button.right <= row.right + 1,
+      collapsedPanelHeight: panel.height,
+      rowFits: row.width <= root.clientWidth + 1,
+    };
+  });
+  assert(layout.statusesBeforeSearch, "Status pills must appear before the search row");
+  assert(layout.searchAndFilterAligned, "Search and Filter must share one aligned row");
+  assert(
+    layout.rowFits && layout.collapsedPanelHeight <= 1,
+    "Collapsed filters must not reserve a sidebar or an empty panel",
+  );
+  await toggle.focus();
+  await toggle.press("Enter");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert.equal(
-    await filters.locator(":scope > form:visible").count(),
-    formIds.length,
+    await filters.locator("form:visible").count(),
+    await forms.count(),
     "Expanded filters must expose every filter and barcode form",
   );
+  const panelBelowSearch = await workspace.evaluate(
+    (root) =>
+      root.querySelector(".inv-filters").getBoundingClientRect().top >=
+      root.querySelector(".inv-search-row").getBoundingClientRect().bottom - 1,
+  );
+  assert(panelBelowSearch, "Expanded filters must be below search at every viewport");
+}
+async function assertSkuCardTemplate(workspace, description) {
+  const failures = await workspace.evaluate((root) => {
+    const failures = [];
+    for (const header of root.querySelectorAll(".sku-card-top")) {
+      if (!header.getClientRects().length) continue;
+      const photo = header.querySelector(".inv-photo"),
+        identity = header.querySelector(".inv-copy"),
+        value = header.querySelector(".sku-card-value"),
+        name = header.querySelector("[data-sku-name]")?.textContent || "Unknown SKU";
+      if (!photo || !identity || !value) {
+        failures.push(`Incomplete shared SKU header: ${name}`);
+        continue;
+      }
+      const frame = header.getBoundingClientRect(),
+        picture = photo.getBoundingClientRect(),
+        copy = identity.getBoundingClientRect(),
+        amount = value.getBoundingClientRect();
+      const minimumPhoto = frame.width <= 320 ? 64 : 80;
+      if (
+        picture.width < minimumPhoto ||
+        Math.abs(picture.height - picture.width) > 1 ||
+        picture.right > copy.left - 3 ||
+        copy.right > amount.left + 1 ||
+        amount.right > frame.right + 1 ||
+        header.scrollWidth > header.clientWidth + 1
+      )
+        failures.push(`Photo / identity / right value layout is unstable: ${name}`);
+      if (/Semua lokasi/.test(identity.textContent))
+        failures.push(`Redundant location text remains in the card: ${name}`);
+      const details = header.parentElement.querySelector(".sku-card-details");
+      if (!details || !details.getClientRects().length) {
+        failures.push(`Missing shared SKU details below the header: ${name}`);
+        continue;
+      }
+      const footer = details.getBoundingClientRect();
+      if (
+        footer.top < frame.bottom - 1 ||
+        Math.abs(footer.left - frame.left) > 1 ||
+        Math.abs(footer.right - frame.right) > 1
+      )
+        failures.push(`SKU detail rows must span the card below the photo: ${name}`);
+      for (const row of details.querySelectorAll(".inv-stock-detail-row")) {
+        const label = row.querySelector(":scope > span").getBoundingClientRect(),
+          value = row.querySelector(":scope > b"),
+          amount = value.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        if (
+          amount.left < label.right - 1 ||
+          amount.right > footer.right + 1 ||
+          getComputedStyle(value).textOverflow === "ellipsis" ||
+          ![...range.getClientRects()].every(
+            (box) => box.left >= amount.left - 1 && box.right <= amount.right + 1,
+          )
+        )
+          failures.push(`SKU detail value is clipped or overlaps its label: ${name}`);
+      }
+    }
+    return failures;
+  });
+  assert.deepEqual(failures, [], `${description}: ${JSON.stringify(failures)}`);
 }
 async function assertInventoryNumbers(workspace, description) {
+  await assertSkuCardTemplate(workspace, description);
+  await assertSelectedControl(
+    workspace.locator('[data-inv-status][aria-pressed="true"]'),
+  );
+  assert.deepEqual(
+    await workspace.locator("[data-inv-status] > span").allTextContents(),
+    ["Semua", "Tersedia", "Dikirim"],
+    "Every Inventory surface uses the approved one-word status labels",
+  );
   const failures = await workspace.evaluate((root) => {
     const failures = [],
       visible = (node) => node.getClientRects().length > 0,
@@ -179,24 +259,30 @@ async function assertInventoryNumbers(workspace, description) {
       statuses = [...root.querySelectorAll("[data-inv-status]")];
     const heights = statuses.map((button) => button.getBoundingClientRect().height);
     if (Math.max(...heights) - Math.min(...heights) > 1 || Math.min(...heights) < 44)
-      failures.push("Status segments must have equal touch-target heights");
+      failures.push("Status pills must have equal touch-target heights");
     for (const button of statuses) {
       const label = button.querySelector("span"),
         count = button.querySelector("b"),
         frame = button.getBoundingClientRect(),
         text = label.getBoundingClientRect(),
         number = count.getBoundingClientRect(),
-        style = getComputedStyle(button),
-        inset = parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth);
+        overlaps =
+          number.left < text.right - 1 &&
+          number.right > text.left + 1 &&
+          number.top < text.bottom - 1 &&
+          number.bottom > text.top + 1;
       if (
-        number.left < text.right - 1 ||
-        Math.abs(number.top + number.height / 2 - (frame.top + frame.height / 2)) > 1 ||
-        Math.abs(number.right - (frame.right - inset)) > 1.5 ||
-        number.height > parseFloat(getComputedStyle(count).lineHeight) + 1 ||
+        overlaps ||
+        number.top + number.height / 2 > frame.top + 6 ||
+        number.bottom < frame.top ||
+        number.right > frame.right + 1 ||
+        number.right < frame.right - number.width - 16 ||
+        number.height > frame.height * 0.65 ||
+        count.scrollWidth > count.clientWidth + 1 ||
         button.scrollWidth > button.clientWidth + 1
       )
         failures.push(
-          `Status count must stay on the right: ${button.textContent.trim()}`,
+          `Status count must remain a readable top-right badge: ${button.textContent.trim()}`,
         );
     }
     for (const header of [...root.querySelectorAll(".inv-card-top")].filter(visible)) {
@@ -246,7 +332,7 @@ async function assertInventoryNumbers(workspace, description) {
   });
   assert.deepEqual(failures, [], `${description}: ${JSON.stringify(failures)}`);
 }
-async function assertLastInventoryActionAboveDock(page, workspace, description) {
+async function assertLastInventoryCardAboveDock(page, workspace, description) {
   await page.evaluate(() =>
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
   );
@@ -254,7 +340,9 @@ async function assertLastInventoryActionAboveDock(page, workspace, description) 
     .locator(".inv-results > .inv-card-container")
     .last()
     .evaluate((card) => {
-      const action = card.querySelector(".inv-more").getBoundingClientRect(),
+      const action = card
+          .querySelector("[data-inv-trace], [data-stock-detail]")
+          .getBoundingClientRect(),
         dock = document.querySelector(".dock-inner").getBoundingClientRect(),
         header = document.querySelector(".topbar").getBoundingClientRect();
       return {
@@ -266,7 +354,7 @@ async function assertLastInventoryActionAboveDock(page, workspace, description) 
     });
   assert(
     bounds.top >= bounds.header && bounds.bottom <= bounds.dock - 4,
-    `${description}: final action is hidden behind fixed navigation: ${JSON.stringify(bounds)}`,
+    `${description}: final card is hidden behind fixed navigation: ${JSON.stringify(bounds)}`,
   );
 }
 async function assertReportChart(page, description) {
@@ -640,8 +728,8 @@ try {
             {
               home: ".home-hero",
               orders: ".order-product",
-              products: ".inv-results:not(.is-grid)",
-              stock: ".inv-results:not(.is-grid)",
+              products: ".inv-catalog-card > .inv-variant-group",
+              stock: ".inv-card",
               reports: "#report-filters",
               kitchen: ".kitchen-lane",
               payments: ".payment-group",
@@ -839,6 +927,9 @@ try {
       await productDialog.waitFor({ state: "hidden" });
       await nav("stock");
       step.phase = "receipt dialog";
+      const stockFilter = page.locator(".inventory-workspace .inv-filter-toggle");
+      if ((await stockFilter.getAttribute("aria-expanded")) === "false")
+        await stockFilter.click();
       await page.locator("#add-receipt").click();
       await page.locator("dialog[open] #receive-durian").click();
       // close() clears [open] before the queued close event removes the chooser.
@@ -917,6 +1008,7 @@ try {
     warehouseVersion: 107,
     warehouseWorkflowVersion: 114,
     branchStockVersion: 132,
+    branchPricingVersion: 123,
     branchNoteVersion: 135,
     pettyCashVersion: 130,
     retailBalance: 775000,
@@ -1401,6 +1493,7 @@ try {
     for (const view of [
       "products",
       "officeInventory",
+      "pricing",
       ...([320, 390, 768, 1280].includes(width) &&
       theme === ([320, 768].includes(width) ? "light" : "dark")
         ? ["supplierNotes", "transfers", "retailFunds", "recipes"]
@@ -1480,7 +1573,7 @@ try {
           `Back Office Inventory must use the original Master Barang layout at ${theme} ${width}px`,
         );
         await assertGlass(
-          inventory.locator(".inv-results"),
+          inventory.locator(".inv-office-card"),
           `Inventory ${theme} ${width}px`,
         );
         await assertInventoryFilterLayout(inventory, width);
@@ -1511,13 +1604,29 @@ try {
           );
           await inventory.locator("[data-inv-place]").selectOption(origin.id);
           assert.equal(await inventory.locator("[data-inv-id]").count(), 1);
-          await inventory.locator(`[data-inv-trace="${item.id}"]`).click();
+          const traceCard = inventory.locator(`[data-inv-trace="${item.id}"]`);
+          assert.equal(await traceCard.getAttribute("role"), "button");
+          assert.equal(await traceCard.getAttribute("tabindex"), "0");
+          assert.equal(
+            await traceCard.locator("button").count(),
+            0,
+            "The whole Inventory card replaces its separate trace button",
+          );
+          await traceCard.locator("[data-sku-name]").click();
           await dialog
             .getByRole("heading", { name: `Jejak stok · ${item.name}` })
             .waitFor();
           assert(await dialog.locator("[data-ledger-search]").isVisible());
           await assertDialogFits("Inventory trace", width);
           await dialog.locator(".modal-head .close").click();
+          for (const key of ["Enter", "Space"]) {
+            await traceCard.focus();
+            await traceCard.press(key);
+            await dialog
+              .getByRole("heading", { name: `Jejak stok · ${item.name}` })
+              .waitFor();
+            await dialog.locator(".modal-head .close").click();
+          }
           await inventory.locator('[data-inv-status="onhand"]').click();
           await inventory.locator("[data-inv-refresh]").click();
           await page.waitForFunction(
@@ -1716,7 +1825,7 @@ try {
         );
         assert(catalogStyle.searchFillsWidth && catalogStyle.resultsFit);
         await assertGlass(
-          catalog.locator(".inv-results"),
+          catalog.locator(".inv-catalog-card > .inv-variant-group"),
           `Master Barang ${theme} ${width}px`,
         );
         await assertInventoryNumbers(catalog, `Master Barang ${theme} ${width}px list`);
@@ -1772,25 +1881,77 @@ try {
             await catalog.locator("[data-edit-product]").count(),
             state.products.length,
           );
-          const baselineAvailability = await catalog
-            .locator(".inv-card")
-            .evaluateAll((cards) =>
-              cards.map((card) => ({
-                id: card.querySelector("[data-edit-product]").dataset.editProduct,
-                ready: !card
-                  .querySelector(".inv-ready-dot")
-                  .classList.contains("is-empty"),
-              })),
+          const physical = inventorySnapshot(live());
+          for (const [key, fields] of [
+            ["onhand", ["onHand", "pieces"]],
+            ["transit", ["transit", "transitPieces"]],
+          ]) {
+            const expectedIds = [
+              ...new Set(
+                physical
+                  .filter((row) => fields.some((field) => row.balance[field] > 0))
+                  .map((row) => row.product.id),
+              ),
+            ].sort();
+            await catalog.locator(`[data-inv-status="${key}"]`).click();
+            assert.deepEqual(
+              await catalog
+                .locator("[data-edit-product]")
+                .evaluateAll((buttons) =>
+                  buttons.map((button) => button.dataset.editProduct).sort(),
+                ),
+              expectedIds,
+              `${key} must filter actual stock, not ingredient readiness`,
             );
+            await catalog.locator('[data-inv-status=""]').click();
+          }
+          const balances = state.stores.map((shop) => ({
+            shop,
+            balance: availableStock(live(), shop.id, today()),
+          }));
+          const baselineAvailability = state.products.map((product) => {
+            const ready =
+              product.itemType === "recipe"
+                ? balances.some(
+                    ({ shop }) => menuStatus(live(), shop.id, product, [], today()).ok,
+                  )
+                : product.stockUnit === "kg_butir"
+                  ? ["qty", "pieces"].every(
+                      (unit) =>
+                        balances.reduce(
+                          (sum, { shop, balance }) =>
+                            sum +
+                            state.lots
+                              .filter(
+                                (lot) =>
+                                  lot.storeId === shop.id && lot.productId === product.id,
+                              )
+                              .reduce(
+                                (amount, lot) =>
+                                  amount +
+                                  Math.max(0, balance.get("lot:" + lot.id)?.[unit] || 0),
+                                0,
+                              ),
+                          0,
+                        ) > 0,
+                    )
+                  : balances.reduce(
+                      (sum, { balance }) =>
+                        sum + Math.max(0, balance.get("product:" + product.id)?.qty || 0),
+                      0,
+                    ) > 0;
+            return { id: product.id, ready };
+          });
           for (const status of ["empty", "ready"]) {
-            const availability = catalog.locator(`[data-inv-status="${status}"]`);
+            const availability = catalog.locator('#catalog-filter [name="availability"]');
             const expectedIds = baselineAvailability
               .filter((product) => product.ready === (status === "ready"))
               .map((product) => product.id)
               .sort();
             assert(expectedIds.length > 0, `Missing ${status} catalog fixture`);
-            await availability.click();
-            await assertSelectedControl(availability);
+            await availability.selectOption(status);
+            await catalog.locator('#catalog-filter [type="submit"]').click();
+            assert.equal(await availability.inputValue(), status);
             assert.deepEqual(
               await catalog
                 .locator("[data-edit-product]")
@@ -1803,15 +1964,10 @@ try {
               await catalog.locator("[data-inv-count]").innerText(),
               `${expectedIds.length} dari ${state.products.length} item`,
             );
-            assert(
-              await catalog
-                .locator(".inv-variant-group > summary .inv-stock-summary .inv-ready-dot")
-                .evaluateAll(
-                  (dots, empty) =>
-                    dots.length > 0 &&
-                    dots.every((dot) => dot.classList.contains("is-empty") === empty),
-                  status === "empty",
-                ),
+            assert.equal(
+              await catalog.locator('[data-inv-status=""]').getAttribute("aria-pressed"),
+              "true",
+              "Readiness filtering must not relabel the physical stock tabs",
             );
             const product = state.products.find(
               (product) => product.id === expectedIds[0],
@@ -1822,7 +1978,7 @@ try {
               .locator('#catalog-filter [name="itemType"]')
               .selectOption(product.itemType);
             await catalog.locator('#catalog-filter [type="submit"]').click();
-            assert.equal(await availability.getAttribute("aria-pressed"), "true");
+            assert.equal(await availability.inputValue(), status);
             assert.equal(await search.inputValue(), query);
             assert.deepEqual(
               await catalog
@@ -1834,6 +1990,7 @@ try {
               "Applying form filters must retain the external search and selected availability",
             );
             await catalog.locator("[data-inv-reset]").click();
+            assert.equal(await availability.inputValue(), "");
             assert.equal(
               await catalog.locator('[data-inv-status=""]').getAttribute("aria-pressed"),
               "true",
@@ -1867,7 +2024,7 @@ try {
         const cardActions = await page.locator(".inv-catalog-card").evaluateAll((cards) =>
           cards.map((card) => ({
             row: card.offsetTop,
-            bottom: card.querySelector("summary button").getBoundingClientRect().bottom,
+            bottom: card.getBoundingClientRect().bottom,
           })),
         );
         assert(cardActions.length >= 2);
@@ -1875,7 +2032,7 @@ try {
           if (action.row === cardActions[i - 1]?.row)
             assert(
               Math.abs(action.bottom - cardActions[i - 1].bottom) < 1,
-              `Misaligned product actions at ${width}px`,
+              `Uneven product card rows at ${width}px`,
             );
         }
         if (exerciseInventory) {
@@ -1888,6 +2045,15 @@ try {
             catalog,
             `Master Barang ${theme} ${width}px expanded grid`,
           );
+          const addVariant = catalog.locator(
+            ".has-variants .variant-group-actions [data-add-variant]",
+          );
+          assert(await addVariant.isVisible());
+          await addVariant.click();
+          const variantDialog = page.locator("dialog.variants-modal[open]");
+          await variantDialog.waitFor();
+          await assertSaveFooter(variantDialog);
+          await variantDialog.locator(".modal-head .close").click();
           await grouped.press("Enter");
         }
         await page.locator("[data-inv-reset]").click();
@@ -1898,7 +2064,146 @@ try {
           assert(await page.locator(".inv-search input").isVisible());
         }
       }
-      if (["officeInventory", "products"].includes(view) && [390, 1280].includes(width)) {
+      if (view === "pricing") {
+        const pricing = page.locator("[data-branch-pricing]"),
+          cards = pricing.locator("[data-price-product]"),
+          search = pricing.locator("[data-retail-search]"),
+          toggle = pricing.locator("[data-price-filter]");
+        assert.equal(
+          await page.locator('#pos-navigation [data-view="pricing"]').count(),
+          1,
+        );
+        assert.equal(
+          await page.locator('#pos-navigation [data-view="costPrices"]').count(),
+          0,
+        );
+        assert.deepEqual(
+          await cards.evaluateAll((nodes) =>
+            nodes.map((node) => node.dataset.priceProduct).sort(),
+          ),
+          state.products.map((product) => product.id).sort(),
+          "Combined prices must show each master SKU once, including materials, recipes and missing batches",
+        );
+        assert.equal(
+          await cards.locator("[data-price-sale]").count(),
+          state.products.length,
+        );
+        assert.equal(
+          await cards.locator("[data-price-cost]").count(),
+          state.products.length,
+        );
+        await assertGlass(cards, `Unified Harga ${theme} ${width}px`);
+        await assertSkuCardTemplate(pricing, `Unified Harga ${theme} ${width}px`);
+        await assertInventoryFilterLayout(pricing, width);
+        if (exerciseInventory) {
+          const branch = pricing.locator("[data-retail-store]");
+          await search.fill("tidak-ada-harga-audit");
+          assert.equal(await cards.count(), 0);
+          assert(await pricing.locator(".inv-empty").isVisible());
+          await search.fill(item.barcode);
+          assert.equal(await cards.count(), 1);
+          assert.equal(await cards.getAttribute("data-price-product"), item.id);
+          await search.fill("");
+          const raw = state.products.find((product) => product.itemType === "raw");
+          await pricing.locator("[data-price-kind]").selectOption("raw");
+          assert.deepEqual(
+            await cards.evaluateAll((nodes) =>
+              nodes.map((node) => node.dataset.priceProduct).sort(),
+            ),
+            state.products
+              .filter((product) => product.itemType === "raw")
+              .map((product) => product.id)
+              .sort(),
+          );
+          const rawCard = pricing.locator(`[data-price-product="${raw.id}"]`);
+          assert.match(
+            await rawCard.locator("[data-price-sale]").innerText(),
+            /Bahan internal/,
+          );
+          await rawCard.focus();
+          await rawCard.press("Space");
+          await dialog
+            .getByRole("heading", { name: `Harga · ${raw.name}`, exact: true })
+            .waitFor();
+          assert.equal(
+            await dialog.locator("[data-edit-retail]").count(),
+            0,
+            "Materials have cost information without a POS sale-price editor",
+          );
+          assert.equal(
+            await dialog.locator("input, select, textarea").count(),
+            0,
+            "A combined price detail cannot edit batch costs",
+          );
+          await assertDialogFits("Material price detail", width);
+          await dialog.locator(".modal-head .close").click();
+          await pricing.locator("[data-price-reset]").click();
+          const withoutStock = pricing.locator(
+            '[data-price-product="catalog-without-stock"]',
+          );
+          assert.match(
+            await withoutStock.locator("[data-price-cost]").innerText(),
+            /Belum tersedia/,
+          );
+          await withoutStock.click();
+          await dialog
+            .getByRole("heading", { name: "Harga · Kemasan belum tersedia", exact: true })
+            .waitFor();
+          assert.equal(await dialog.locator("[data-cost-detail]").isEnabled(), false);
+          await dialog.locator(".modal-head .close").click();
+          const fruitCard = pricing.locator(`[data-price-product="${fruit.id}"]`);
+          await fruitCard.focus();
+          await fruitCard.press("Enter");
+          await dialog
+            .getByRole("heading", { name: `Harga · ${fruit.name}`, exact: true })
+            .waitFor();
+          assert.deepEqual(
+            await dialog
+              .locator("[data-edit-retail]")
+              .evaluateAll((buttons) =>
+                buttons.map((button) => button.dataset.priceBranch).sort(),
+              ),
+            state.stores
+              .filter((shop) => shop.locationType === "store")
+              .map((shop) => shop.id)
+              .sort(),
+          );
+          await assertDialogFits("Combined branch price detail", width);
+          await dialog
+            .locator(`[data-edit-retail="${fruit.id}"][data-price-branch="${origin.id}"]`)
+            .click();
+          await dialog
+            .getByRole("heading", { name: `Harga jual · ${fruit.name}`, exact: true })
+            .waitFor();
+          assert.equal(await dialog.locator('[name="priceKg"]').inputValue(), "150.000");
+          assert.equal(
+            await dialog.locator('[name="pricePiece"]').inputValue(),
+            "300.000",
+          );
+          await assertSaveFooter(dialog);
+          await assertDialogFits("Branch sale-price editor", width);
+          await dialog.locator(".modal-head .close").click();
+          await branch.selectOption(origin.id);
+          assert.equal(await fruitCard.count(), 1);
+          assert.match(
+            await fruitCard.locator("[data-price-sale]").innerText(),
+            /Khusus cabang/,
+          );
+          await branch.selectOption(destination.id);
+          assert.match(
+            await fruitCard.locator("[data-price-sale]").innerText(),
+            /Master Barang/,
+          );
+          await pricing.locator("[data-price-reset]").click();
+        }
+        if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
+        assert.equal(await pricing.locator("#pricing-filter").isVisible(), false);
+        assert.equal(await search.isVisible(), true);
+      }
+      if (
+        ["officeInventory", "products", "pricing"].includes(view) &&
+        [390, 1280].includes(width)
+      ) {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
         await page.screenshot({
           path: path.join(output, `${view}-backoffice-${theme}-${width}.png`),
@@ -1938,14 +2243,16 @@ try {
     assert.equal(
       await page
         .locator(
-          '#pos-navigation [data-view="products"], #pos-navigation [data-view="officeInventory"]',
+          '#pos-navigation [data-view="products"], #pos-navigation [data-view="officeInventory"], #pos-navigation [data-view="pricing"], #pos-navigation [data-view="costPrices"]',
         )
         .count(),
       0,
     );
     assert.equal(
       await inventory
-        .locator("[data-edit-product], [data-inventory-category-manage], #add-receipt")
+        .locator(
+          "[data-edit-product], [data-card-buy], [data-inventory-category-manage], #add-receipt",
+        )
         .count(),
       0,
     );
@@ -1955,7 +2262,10 @@ try {
       `Warehouse Inventory must use the original Master Barang layout at ${theme} ${width}px`,
     );
     await assertInventoryNumbers(inventory, `Warehouse ${theme} ${width}px list`);
-    await inventory.locator(`[data-stock-detail="${item.id}"]`).click();
+    const warehouseCard = inventory.locator(`[data-stock-detail="${item.id}"]`);
+    assert.equal(await warehouseCard.getAttribute("role"), "button");
+    await warehouseCard.focus();
+    await warehouseCard.press("Enter");
     await dialog
       .getByRole("heading", { name: `Stok ${item.name}`, exact: true })
       .waitFor();
@@ -2036,7 +2346,7 @@ try {
     await page.screenshot({
       path: path.join(output, `inventory-zero-107-${theme}-390.png`),
     });
-    await assertLastInventoryActionAboveDock(page, inventory, `${theme} 107-item list`);
+    await assertLastInventoryCardAboveDock(page, inventory, `${theme} 107-item list`);
   }
 
   const longFruit = {
@@ -2045,6 +2355,8 @@ try {
     name: "Musang King Fresh pilihan premium dengan nama barang panjang",
     sku: "BUAH-MUSANG-KING-PREMIUM-1234567890",
     barcode: "000123456789",
+    priceKg: 123456789.12,
+    pricePiece: 1234567890.12,
   };
   state.products = [
     longFruit,
@@ -2065,6 +2377,7 @@ try {
       pieces: 9876,
       receivedKg: 12345.678,
       receivedPieces: 9876,
+      unitCost: 12345678.9,
       quality: "ready",
       date: "2026-11-28",
     },
@@ -2077,7 +2390,38 @@ try {
       qty: 1234567,
       receivedQty: 1234567,
       unit: "ml",
+      unitCost: 0,
       date: "2026-11-28",
+    },
+  ];
+  state.transfers = [
+    {
+      id: "inventory-transit",
+      sourceId: destination.id,
+      targetId: origin.id,
+      origin: destination,
+      destination: origin,
+      status: "in_transit",
+      createdAt: "2026-11-28T10:00:00Z",
+      deliveryNo: "SJ-SKU-TRANSIT",
+      lines: [
+        {
+          kind: "unit",
+          sourceLotId: "transit-packs",
+          productId: "inventory-short",
+          qty: 37,
+          unit: "pcs",
+        },
+      ],
+    },
+  ];
+  state.branchPrices = [
+    {
+      productId: longFruit.id,
+      storeId: destination.id,
+      stockUnit: "kg_butir",
+      priceKg: 234567890.12,
+      pricePiece: 2345678901.12,
     },
   ];
   await page.reload();
@@ -2122,6 +2466,30 @@ try {
             await largeUnit.locator(".inv-stock-quantity").textContent(),
             "1.234.567 ml",
           );
+          await inventory.locator('[data-inv-status="transit"]').click();
+          assert.equal(
+            await inventory
+              .locator(view === "products" ? "[data-catalog-product]" : "[data-inv-id]")
+              .count(),
+            1,
+          );
+          const dispatched = inventory.locator(
+            view === "products"
+              ? '[data-catalog-product="inventory-short"] > details > summary'
+              : '[data-inv-id="inventory-short"]',
+          );
+          assert.equal(
+            await dispatched.locator(".inv-stock-quantity").textContent(),
+            "37 pcs",
+          );
+          await inventory.locator('[data-inv-status="onhand"]').click();
+          assert.equal(
+            await inventory
+              .locator(view === "products" ? "[data-catalog-product]" : "[data-inv-id]")
+              .count(),
+            2,
+          );
+          await inventory.locator('[data-inv-status=""]').click();
           if ([390, 1280].includes(width) && (layout === "list" || theme === "dark")) {
             if (await toggle.isVisible()) await toggle.click();
             await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -2137,6 +2505,40 @@ try {
         }
         await inventory.locator('[data-inv-view="list"]').click();
         if (await toggle.isVisible()) await toggle.click();
+      }
+      step = { phase: "unified price ranges", theme, width, view: "pricing" };
+      await nav("pricing");
+      const pricing = page.locator("[data-branch-pricing]");
+      assert.equal(await pricing.locator("[data-price-product]").count(), 3);
+      await assertSkuCardTemplate(pricing, `Unified long prices ${theme} ${width}px`);
+      const priceCard = pricing.locator(`[data-price-product="${longFruit.id}"]`);
+      assert.match(
+        await priceCard.locator("[data-price-sale]").innerText(),
+        /123\.456\.789/,
+      );
+      assert.match(
+        await priceCard.locator("[data-price-sale]").innerText(),
+        /234\.567\.890/,
+      );
+      assert.match(
+        await priceCard.locator("[data-price-cost]").innerText(),
+        /12\.345\.678/,
+      );
+      const zeroCost = await pricing
+        .locator('[data-price-product="inventory-large-unit"] [data-price-cost]')
+        .innerText();
+      assert.match(zeroCost, /Rp\s*0\s*\/ml/);
+      assert.doesNotMatch(
+        zeroCost,
+        /Belum tersedia/,
+        "A known zero batch cost must remain distinct from missing cost data",
+      );
+      if ([390, 1280].includes(width)) {
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await page.screenshot({
+          path: path.join(output, `pricing-sku-long-${theme}-${width}.png`),
+          fullPage: true,
+        });
       }
     }
   }
@@ -2156,11 +2558,16 @@ try {
     await nav("stock");
     const inventory = page.locator('[data-inventory-mode="stock"]');
     await assertInventoryNumbers(inventory, `Store large stock ${theme} ${width}px`);
-    await assertLastInventoryActionAboveDock(
-      page,
-      inventory,
-      `Store ${theme} ${width}px`,
+    await assertLastInventoryCardAboveDock(page, inventory, `Store ${theme} ${width}px`);
+    await inventory.locator('[data-inv-status="transit"]').click();
+    assert.equal(await inventory.locator("[data-stock-detail]").count(), 1);
+    assert.equal(
+      await inventory
+        .locator('[data-stock-detail="inventory-short"] [data-inv-transit] b')
+        .innerText(),
+      "37 pcs",
     );
+    await inventory.locator('[data-inv-status=""]').click();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({
       path: path.join(output, `stock-store-right-${theme}-${width}.png`),
@@ -2183,7 +2590,7 @@ try {
   assert.deepEqual(missing, []);
   fs.writeFileSync(path.join(output, "layouts.json"), JSON.stringify(layouts, null, 2));
   console.log(
-    `PASS UI audit: ${views.length} menus × 8 viewport steps × 2 themes, aligned action buttons, breakpoint round trips, product/receipt dialogs, session reload, unique module URLs, supplier note, receiving, payment, correction, transfer, expense and recipe dialogs; shared Master/Inventory styling with search, filters, add/edit, physical stock trace/barcode and refresh; right-aligned counts and stock in list/grid/expanded variants, 107 empty SKUs, long names and fruit quantities at 320/360/390/430/720/1280px, and final-row dock clearance.`,
+    `PASS UI audit: ${views.length} menus × 8 viewport steps × 2 themes, aligned action buttons, breakpoint round trips, product/receipt dialogs, session reload, unique module URLs, supplier note, receiving, payment, correction, transfer, expense and recipe dialogs; shared SKU template for Master/Inventory/Harga with status badges above search, aligned Filter, large photos, full-width details, keyboard card actions, add/edit/variants, physical/transit filters, trace/barcode and refresh; 107 empty SKUs, long names, stock quantities and combined price ranges at 320/360/390/430/720/1280px, role privacy, and final-card dock clearance.`,
   );
 } catch (error) {
   // Preserve the exact phase and state; a click timeout alone cannot distinguish
