@@ -105,6 +105,13 @@ try {
   await guard();
   await back();
   await prompt.locator("[data-accept]").click();
+  await page.locator("dialog[open]").waitFor({ state: "hidden" });
+  await guard();
+  await back();
+  if (!(await home.isVisible())) {
+    await guard();
+    await back();
+  }
   await home.waitFor();
   await guard();
   await back();
@@ -157,8 +164,9 @@ try {
   await phone.evaluate(() => window.dispatchEvent(new Event("pos-test-launch")));
   await phoneHome.waitFor();
   await reports.click();
-  await phone.locator("[data-dock-settings]").click();
-  await phone.getByRole("dialog", { name: "Atur dock" }).waitFor();
+  await phone.locator(".system-dock [data-sidebar-toggle]").click();
+  await phone.locator("#pos-sidebar").waitFor({ state: "visible" });
+  await phone.keyboard.press("Escape");
   await phone.keyboard.press("Escape");
   await phoneHome.waitFor();
   assert.equal(await phone.locator("dialog[open]").count(), 0);

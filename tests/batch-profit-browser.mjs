@@ -83,7 +83,8 @@ try {
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
-  await page.locator("[data-report-tab=batches]").click();
+  await page.locator("#report-picker").selectOption("batches");
+  await page.locator(".flat-batch-filter > summary").click();
   await page.locator("#batch-supplier").selectOption("sup");
   await page.locator("#batch-from").fill("2026-10-21");
   await page.locator("#batch-search").fill("Monthong");
@@ -252,7 +253,7 @@ try {
   assert.equal(await dialog.locator("[data-batch-unit-cost]").count(), 0);
   assert.equal(await dialog.locator("[data-batch-ratio]").count(), 6);
   await dialog.locator("[type=submit]").click();
-  await page.locator("[data-report-tab=summary]").click();
+  await page.locator("#report-picker").selectOption("summary");
   const stopped = reads;
   await page.clock.runFor(5100);
   assert.equal(reads, stopped, "batch polling stops after leaving its tab");
