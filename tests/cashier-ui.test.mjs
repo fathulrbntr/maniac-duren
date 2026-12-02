@@ -11,7 +11,7 @@ import { voidDialog, discountsPage } from "../pos/cashier-ui.mjs";
 import { cashierQuote, checkoutTotals } from "../pos/cashier.mjs";
 import { visibleSections } from "../pos/navigation.mjs";
 import { orderMargins } from "../pos/finance.mjs";
-import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
+import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
 const f = fixture(),
@@ -61,6 +61,7 @@ globalThis.window = {
 globalThis.requestAnimationFrame = (fn) => fn();
 globalThis.FormData = FormDataAdapter;
 globalThis.document = {
+  ...eventTarget(),
   querySelector: (q) => root.querySelector(q),
   querySelectorAll: (q) => root.querySelectorAll(q),
   createElement: (tag) => {

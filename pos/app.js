@@ -10,6 +10,7 @@ import { createBackNavigation } from "./back-navigation.mjs";
 import { homePage, bindHome } from "./home-ui.mjs";
 import { supplierDialog, bindSupplierSelect } from "./supplier-ui.mjs";
 import { commitMutation } from "./data/mutations.mjs";
+import { updateConnectionStatus } from "./connection-ui.mjs";
 import { branchPreparationPage } from "./branch-notes-ui.mjs";
 import { supplyActions, location } from "./warehouse-flow.mjs";
 import {
@@ -87,6 +88,8 @@ import {
   reconcileRetry,
   pendingRetry,
   setRetryScope,
+  retryStatus,
+  withRetryLock,
 } from "./retry.mjs";
 import { wastePage, bindWaste } from "./waste-ui.mjs";
 import {
@@ -149,6 +152,7 @@ const storeContext = () => ({
   mutate,
   render,
   toast,
+  assertCheckoutReady,
   crmRead: async (payload) => {
     const session = activeSessionId,
       currentMode = mode,
@@ -219,6 +223,9 @@ let stateRevision = 0,
   audioContext;
 let reportRefreshPending = false,
   reportRefreshRevision = 0;
+let connectionFailed = navigator.onLine === false,
+  connectionChecking = false,
+  connectionCheck = null;
 const seenKitchen = new Map();
 let state = emptyState(),
   mode = "",
@@ -241,6 +248,180 @@ function toast(text, duration = 5000) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.style.display = "none"), duration);
 }
+function disconnected() {
+  return Object.assign(
+    Error("Koneksi terputus. Sambungkan kembali sebelum menyimpan transaksi."),
+    { definitive: true, offline: true, notSent: true },
+  );
+}
+function assertCheckoutReady() {
+  if (mode !== "live") return;
+  if (navigator.onLine === false || connectionFailed) throw disconnected();
+  const status = retryStatus();
+  if (status.error) throw status.error;
+  if (status.pending)
+    throw Error("Periksa transaksi yang belum terkonfirmasi sebelum pembayaran baru.");
+}
+function updateConnectionBanner() {
+  const live = mode === "live",
+    status = live ? retryStatus() : {};
+  updateConnectionStatus({
+    root: document.querySelector(".workspace-content"),
+    live,
+    offline: navigator.onLine === false,
+    failed: connectionFailed,
+    checking: connectionChecking,
+    busy,
+    pending: status.pending,
+    storageError: status.error,
+    recover: recoverPendingOperation,
+    check: checkConnection,
+  });
+  // A pending checkout owns the displayed cart until its result is established.
+  // Keep the rest of the workspace available for reviewing transactions.
+  const freeze = live && (!!status.pending || !!status.error);
+  document
+    .querySelectorAll(".order-screen button, .order-screen input, .order-screen select")
+    .forEach((control) => {
+      if (freeze && !busy) {
+        if (!control.hasAttribute("data-connection-disabled"))
+          control.dataset.connectionDisabled = String(control.disabled);
+        control.disabled = true;
+      } else if (!freeze && control.hasAttribute("data-connection-disabled")) {
+        control.disabled = control.dataset.connectionDisabled === "true";
+        delete control.dataset.connectionDisabled;
+      }
+    });
+}
+async function reconcilePendingOperation() {
+  const original = retryStatus(),
+    sessionId = activeSessionId,
+    snapshot = state;
+  if (!original.pending || mode !== "live") return false;
+  try {
+    return await withRetryLock(() => {
+      const current = retryStatus(),
+        pending = current.pending;
+      if (
+        sessionId !== activeSessionId ||
+        mode !== "live" ||
+        snapshot !== state ||
+        current.scope !== original.scope ||
+        pending?.id !== original.pending.id ||
+        !reconcileRetry(snapshot, { scope: original.scope })
+      )
+        return false;
+      if (pending.action === "sale") cart = [];
+      if (pending.action === "order_create") clearOrderDraft();
+      document.dispatchEvent(
+        new CustomEvent("pos-operation-confirmed", {
+          detail: { action: pending.action, id: pending.id },
+        }),
+      );
+      toast("Transaksi sebelumnya sudah tersimpan. Tidak perlu mengulang pembayaran.");
+      updateConnectionBanner();
+      return true;
+    });
+  } catch (error) {
+    // Another tab may still be saving. A later read will retry reconciliation.
+    if (!error.retryBlocked) throw error;
+    return false;
+  }
+}
+function refreshVisibleData() {
+  document
+    .querySelector("#order-products")
+    ?.dispatchEvent(new CustomEvent("stock-refresh", { detail: state }));
+  updateConnectionBanner();
+}
+async function checkConnection() {
+  if (connectionCheck) return connectionCheck;
+  if (navigator.onLine === false || busy || startupBusy) return;
+  if (mode !== "live") {
+    if (sessions?.read() && !document.querySelector("#login-form"))
+      return restoreSession();
+    return;
+  }
+  const sessionId = activeSessionId;
+  connectionChecking = true;
+  updateConnectionBanner();
+  const operation = (async () => {
+    try {
+      await refresh();
+      if (sessionId !== activeSessionId || mode !== "live") return;
+      connectionFailed = false;
+      refreshVisibleData();
+    } catch {
+      if (sessionId === activeSessionId) connectionFailed = true;
+    } finally {
+      connectionChecking = false;
+      connectionCheck = null;
+      updateConnectionBanner();
+    }
+  })();
+  connectionCheck = operation;
+  return operation;
+}
+async function recoverPendingOperation() {
+  if (busy || connectionChecking) return;
+  const before = retryStatus(),
+    sessionId = activeSessionId;
+  try {
+    if (navigator.onLine === false) throw disconnected();
+    await refresh();
+    refreshVisibleData();
+    const current = retryStatus();
+    if (
+      sessionId !== activeSessionId ||
+      current.scope !== before.scope ||
+      !current.pending ||
+      current.pending.id !== before.pending?.id
+    )
+      return;
+    if (
+      !(await confirmAction(
+        "Status belum terkonfirmasi. Kirim ulang data tersimpan yang sama? Ini hanya memeriksa atau menyimpan transaksi, bukan menagih pelanggan lagi.",
+      ))
+    )
+      return;
+    const latest = retryStatus();
+    if (
+      sessionId !== activeSessionId ||
+      latest.scope !== before.scope ||
+      latest.pending?.id !== current.pending.id
+    )
+      return;
+    const pending = latest.pending;
+    if (await mutate(pending.action, pending.payload)) {
+      if (pending.action === "sale") cart = [];
+      if (pending.action === "order_create") clearOrderDraft();
+      render();
+      toast("Transaksi sudah terkonfirmasi. Data tersimpan satu kali.");
+    }
+  } catch (error) {
+    if (sessionId === activeSessionId) toast(error.message);
+  } finally {
+    updateConnectionBanner();
+  }
+}
+window.addEventListener("offline", () => {
+  connectionFailed = true;
+  updateConnectionBanner();
+});
+window.addEventListener("online", () => {
+  updateConnectionBanner();
+  void checkConnection();
+});
+window.addEventListener("storage", () => updateConnectionBanner());
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && (connectionFailed || pendingRetry())) void checkConnection();
+});
+window.addEventListener("beforeunload", (event) => {
+  if (mode !== "live" || (!busy && !pendingRetry() && !hasOrderDraft() && !cart.length))
+    return;
+  event.preventDefault();
+  event.returnValue = "";
+});
 // Preserve the existing detail action and native keyboard access.
 document.addEventListener("click", (event) => {
   const target = event.target;
@@ -438,11 +619,21 @@ async function request(path, body, auth = true, allowDemoRead = false) {
   assertDemoRequest(path, allowDemoRead);
   const sessionId = activeSessionId;
   try {
+    if (navigator.onLine === false) throw disconnected();
     let requestToken = auth ? await sessions.accessToken(sessionId) : "";
     if (auth) token = requestToken;
     assertDemoRequest(path, allowDemoRead);
-    const send = () =>
-      fetch(config.url + path, {
+    const send = () => {
+      if (
+        auth &&
+        (sessionId !== activeSessionId || sessions.read()?.sessionId !== sessionId)
+      )
+        throw Object.assign(Error("Sesi berubah. Silakan masuk kembali."), {
+          sessionChanged: true,
+        });
+      assertDemoRequest(path, allowDemoRead);
+      if (navigator.onLine === false) throw disconnected();
+      return fetch(config.url + path, {
         method: body ? "POST" : "GET",
         headers: {
           apikey: config.key,
@@ -452,6 +643,7 @@ async function request(path, body, auth = true, allowDemoRead = false) {
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(30000),
       });
+    };
     let response = await send();
     if (auth && response.status === 401) {
       requestToken = await sessions.accessToken(sessionId, {
@@ -484,7 +676,10 @@ async function request(path, body, auth = true, allowDemoRead = false) {
       const error = Object.assign(
         Error(data.message || data.error_description || data.msg || "Koneksi gagal"),
         {
-          definitive: response.status < 500,
+          definitive:
+            response.status >= 400 &&
+            response.status < 500 &&
+            ![408, 425, 429].includes(response.status),
           code: data.code,
           status: response.status,
         },
@@ -496,8 +691,21 @@ async function request(path, body, auth = true, allowDemoRead = false) {
       }
       throw error;
     }
+    if (!auth || sessionId === activeSessionId) {
+      connectionFailed = false;
+      updateConnectionBanner();
+    }
     return data;
   } catch (error) {
+    if (
+      sessionId === activeSessionId &&
+      !error.authExpired &&
+      !error.sessionChanged &&
+      (!error.definitive || error.offline)
+    ) {
+      connectionFailed = true;
+      updateConnectionBanner();
+    }
     if (
       auth &&
       (error.authExpired || error.sessionChanged) &&
@@ -578,6 +786,9 @@ async function restoreSession() {
   setRetryScope(config.url + ":" + saved.userId);
   loadingPage("Memulihkan sesi dan memuat data outlet…");
   try {
+    // Only local journal migration runs here; connection recovery never sends money.
+    await withRetryLock(() => {}).catch(() => {});
+    if (activeSessionId !== saved.sessionId) return;
     await refresh();
     if (activeSessionId !== saved.sessionId) return;
     workspace = spacesFor(state).includes(saved.workspace)
@@ -606,31 +817,46 @@ async function refresh() {
   if (busy) throw Error("Tunggu proses simpan selesai.");
   if (mode === "stock-demo") return;
   if (mode === "live") {
-    const revision = stateRevision;
+    const revision = stateRevision,
+      sessionId = activeSessionId;
     const fresh = await request("/rest/v1/rpc/pos_read", {});
-    if (mode !== "live" || busy || revision !== stateRevision) return;
+    if (
+      mode !== "live" ||
+      busy ||
+      revision !== stateRevision ||
+      sessionId !== activeSessionId
+    )
+      return;
+    if (!fresh?.me?.id || !Array.isArray(fresh.products) || !Array.isArray(fresh.stores))
+      throw Error("Data server belum lengkap. Periksa koneksi lalu coba lagi.");
     state = fresh;
     if (!store || !state.stores.some((x) => x.id === store))
       store = state.stores[0]?.id || "";
   } else if (!store) store = state.stores[0]?.id || "";
-  const pending = pendingRetry();
-  if (reconcileRetry(state)) {
-    if (pending.action === "sale") cart = [];
-    if (pending.action === "order_create") clearOrderDraft();
-    toast("Pengiriman sebelumnya sudah tersimpan.");
-  }
+  await reconcilePendingOperation();
+  updateConnectionBanner();
 }
 async function mutate(action, payload, { throwOnError = false } = {}) {
   if (busy) {
-    if (throwOnError) throw Error("Tunggu proses simpan selesai.");
+    if (throwOnError)
+      throw Object.assign(Error("Tunggu proses simpan selesai."), {
+        definitive: !(mode === "live" && pendingRetry()),
+      });
     return false;
   }
+  const mutationMode = mode,
+    sessionId = activeSessionId,
+    originalRetry = retryStatus(),
+    scope = originalRetry.scope;
+  let prepared = false;
   try {
     if (!["live", "stock-demo"].includes(mode))
       throw Error("Masuk ke POS sebelum menyimpan.");
-    if (mode === "live") Object.assign(payload, prepareRetry(action, payload));
+    if (mode === "live" && navigator.onLine === false) throw disconnected();
   } catch (error) {
+    error.definitive = !originalRetry.pending && !originalRetry.error;
     toast(error.message);
+    updateConnectionBanner();
     if (throwOnError) throw error;
     return false;
   }
@@ -640,30 +866,78 @@ async function mutate(action, payload, { throwOnError = false } = {}) {
     (node) => ({ node, disabled: node.disabled }),
   );
   controls.forEach(({ node }) => (node.disabled = true));
-  try {
-    if (mode === "stock-demo") {
+  const performCommit = async () => {
+    if (mutationMode !== mode || sessionId !== activeSessionId)
+      throw Object.assign(
+        Error("Sesi berubah. Periksa transaksi setelah masuk kembali."),
+        {
+          sessionChanged: true,
+        },
+      );
+    if (mutationMode === "stock-demo") {
       if (supplyActions.has(action))
         throw Error("Operasional gudang tidak tersedia di mode demo POS.");
       const engine = await demoEngine();
+      if (mode !== mutationMode || sessionId !== activeSessionId)
+        throw Error("Sesi demo berubah. Buka kembali halaman.");
       state = engine.applyStockDemoAction(state, action, payload);
     } else {
-      state = await commitMutation(state, action, payload, request);
+      if (navigator.onLine === false) throw disconnected();
+      Object.assign(payload, prepareRetry(action, payload));
+      prepared = true;
+      updateConnectionBanner();
+      const fresh = await commitMutation(state, action, payload, request);
+      if (
+        mode !== mutationMode ||
+        sessionId !== activeSessionId ||
+        sessions.read()?.sessionId !== sessionId ||
+        retryStatus().scope !== scope
+      )
+        throw Object.assign(
+          Error("Sesi berubah. Periksa transaksi setelah masuk kembali."),
+          {
+            sessionChanged: true,
+          },
+        );
+      state = fresh;
+      settleRetry(action, false, payload.id, scope, { confirmed: true });
     }
-    if (mode === "live") settleRetry(action);
     return true;
+  };
+  const commit = async () => {
+    try {
+      return await performCommit();
+    } catch (error) {
+      // Keep error settlement under the same cross-tab lock as dispatch.
+      if (mutationMode === "live" && prepared) {
+        settleRetry(action, !error.definitive, payload.id, scope);
+        const status = retryStatus();
+        // A later rejection cannot disprove an earlier ambiguous request.
+        // Feature journals also need this classification to retain their payload.
+        if (
+          error.sessionChanged ||
+          error.authExpired ||
+          (status.scope === scope && status.pending?.id === payload.id)
+        )
+          error.definitive = false;
+      }
+      throw error;
+    }
+  };
+  try {
+    return await (mutationMode === "live" ? withRetryLock(commit) : commit());
   } catch (error) {
-    if (mode === "live") settleRetry(action, !error.definitive);
-    {
+    if (!prepared) error.definitive = !originalRetry.pending && !originalRetry.error;
+    if (mutationMode === "live" && prepared && !error.definitive)
+      error.message +=
+        " · Status simpan belum terkonfirmasi. Data tersimpan di perangkat; periksa transaksi sebelum membayar lagi.";
+    if (sessionId === activeSessionId) {
       const formError = [...document.querySelectorAll("dialog[open]")]
         .at(-1)
         ?.querySelector("#form-error");
       if (formError) formError.textContent = error.message;
+      toast(error.message);
     }
-    error.message +=
-      mode === "live" && !error.definitive
-        ? " · Status simpan belum pasti. Periksa stok atau kirim ulang data yang sama."
-        : "";
-    toast(error.message);
     if (throwOnError) throw error;
     return false;
   } finally {
@@ -671,6 +945,7 @@ async function mutate(action, payload, { throwOnError = false } = {}) {
     controls.forEach(({ node, disabled }) => {
       if (node.isConnected) node.disabled = disabled;
     });
+    updateConnectionBanner();
   }
 }
 function login(message = "") {
@@ -704,6 +979,8 @@ function login(message = "") {
       mode = "live";
       demoSource = null;
       setRetryScope(config.url + ":" + saved.userId);
+      await withRetryLock(() => {}).catch(() => {});
+      if (attempt !== loginAttempt || activeSessionId !== saved.sessionId) return;
       setLoginProgress(form, "Memuat data outlet…", true);
       await refresh();
       if (attempt !== loginAttempt) return;
@@ -1248,33 +1525,6 @@ function render() {
         if (lot) showWeighingHistory(lot, { modal });
       }),
   );
-  const pending = mode === "live" ? pendingRetry() : null;
-  if (pending) {
-    const box = document.createElement("div");
-    box.className = "notice";
-    box.innerHTML =
-      '<b>Ada pengiriman yang belum terkonfirmasi.</b> <button id="recover-pending">Periksa / kirim ulang</button>';
-    document.querySelector("main").prepend(box);
-    box.querySelector("button").onclick = async () => {
-      try {
-        await refresh();
-        if (
-          pendingRetry() &&
-          (await confirmAction(
-            "Kirim ulang data transaksi sebelumnya dengan ID yang sama?",
-          ))
-        ) {
-          if (await mutate(pending.action, { ...pending.payload })) {
-            if (pending.action === "sale") cart = [];
-            if (pending.action === "order_create") clearOrderDraft();
-            render();
-          }
-        } else render();
-      } catch (error) {
-        toast(error.message);
-      }
-    };
-  }
   if (!chooseBranch || officeBranch)
     bindOps(view, state, pageStore, {
       ...storeContext(),
@@ -1498,6 +1748,7 @@ function render() {
       .querySelectorAll("[data-master]")
       .forEach((b) => (b.onclick = () => addMaster(b.dataset.master)));
   }
+  updateConnectionBanner();
 }
 function modal(title, body, submitLabel = "Simpan") {
   const d = document.createElement("dialog");
@@ -1856,9 +2107,21 @@ function observeKitchen() {
   }
 }
 setInterval(async () => {
+  if (
+    mode === "live" &&
+    !busy &&
+    !polling &&
+    !document.hidden &&
+    navigator.onLine !== false &&
+    (connectionFailed || pendingRetry())
+  ) {
+    await checkConnection();
+    return;
+  }
   const liveBatch = view === "reports" && document.querySelector("#batch-results");
   if (
     mode !== "live" ||
+    navigator.onLine === false ||
     busy ||
     polling ||
     (!["orders", "kitchen", "discounts"].includes(view) && !liveBatch)
@@ -1879,7 +2142,11 @@ setInterval(async () => {
       reportRevision !== reportRefreshRevision
     )
       return;
+    if (!fresh?.me?.id || !Array.isArray(fresh.products) || !Array.isArray(fresh.stores))
+      throw Error("Data server belum lengkap.");
     state = fresh;
+    await reconcilePendingOperation();
+    if (mode !== "live" || busy || sessionId !== activeSessionId) return;
     observeKitchen();
     if (view === "reports")
       document
@@ -1898,6 +2165,7 @@ setInterval(async () => {
     if (status)
       status.textContent =
         "Terhubung · diperbarui " + new Date().toLocaleTimeString("id-ID");
+    updateConnectionBanner();
   } catch (err) {
     if (
       mode !== "live" ||

@@ -19,6 +19,103 @@ const actionRoutes = new Map([
   ["cashier_shift_close", "pos_cashier_shift_mutate"],
 ]);
 
+const record = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+const identifier = (value) => typeof value === "string" && value.trim().length > 0;
+const revision = (value) => Number.isInteger(value) && value >= 0;
+const scans = (value) =>
+  Array.isArray(value) &&
+  value.every(
+    (row) =>
+      record(row) &&
+      identifier(row.barcode) &&
+      identifier(row.productId) &&
+      Number.isFinite(row.grams) &&
+      row.grams > 0,
+  );
+
+function incompleteResponse() {
+  // A valid HTTP response alone does not establish that this operation was saved.
+  // Keep its original payload/ID available for reconciliation or an exact retry.
+  return Error(
+    "Respons penyimpanan belum lengkap. Status transaksi belum pasti; periksa pengiriman tertunda sebelum mencoba lagi.",
+  );
+}
+
+function validDelta(state, action, payload, response) {
+  const event = response.event;
+  if (
+    !record(event) ||
+    !identifier(event.id) ||
+    event.id !== payload.id ||
+    event.action !== action
+  )
+    return false;
+  if (response.supplyDelta === true && !response.warehouseDelta) {
+    const hasPlan = identifier(response.planId),
+      hasOutbound = record(response.outbound);
+    if (hasPlan === hasOutbound) return false;
+    if (hasPlan) {
+      const receiving = response.receiving;
+      return (
+        (!payload.planId || response.planId === payload.planId) &&
+        state.receiptPlans?.some((plan) => plan.id === response.planId) &&
+        record(receiving) &&
+        identifier(receiving.status) &&
+        revision(receiving.revision) &&
+        scans(receiving.scanChanges ?? receiving.scans) &&
+        (receiving.removedBarcode == null || identifier(receiving.removedBarcode))
+      );
+    }
+    const outbound = response.outbound;
+    return (
+      identifier(outbound.id) &&
+      (!payload.orderId || outbound.id === payload.orderId) &&
+      (action !== "outbound_save" || outbound.id === (payload.orderId || payload.id)) &&
+      identifier(outbound.status) &&
+      revision(outbound.revision) &&
+      Array.isArray(outbound.lines) &&
+      scans(outbound.items) &&
+      (outbound.itemsDelta == null || outbound.itemsDelta === true) &&
+      (outbound.removedBarcode == null || identifier(outbound.removedBarcode))
+    );
+  }
+  if (response.warehouseDelta !== true || response.supplyDelta) return false;
+  return (
+    identifier(response.transferId) &&
+    (!payload.transferId || response.transferId === payload.transferId) &&
+    (!event.transferId || event.transferId === response.transferId) &&
+    state.transfers?.some((transfer) => transfer.id === response.transferId) &&
+    Array.isArray(response.scans) &&
+    response.scans.every(
+      (row) =>
+        record(row) &&
+        identifier(row.barcode) &&
+        (row.scannedAt === null || identifier(row.scannedAt)),
+    )
+  );
+}
+
+function validateResponse(state, action, payload, response, supply) {
+  if (!record(response)) throw incompleteResponse();
+  if (response.supplyDelta || response.warehouseDelta) {
+    if (!supply || !validDelta(state, action, payload, response))
+      throw incompleteResponse();
+    return;
+  }
+  if (
+    !record(response.me) ||
+    !identifier(response.me.id) ||
+    !Array.isArray(response.stores) ||
+    !Array.isArray(response.products) ||
+    (state.me?.id && response.me.id !== state.me.id) ||
+    (state.me?.userId && response.me.userId !== state.me.userId) ||
+    ["lots", "orders", "unitLots"].some(
+      (key) => Array.isArray(state[key]) && !Array.isArray(response[key]),
+    )
+  )
+    throw incompleteResponse();
+}
+
 export async function commitMutation(state, action, payload, request) {
   const supply = supplyActions.has(action);
   const payloadOnly = payloadRoutes.has(action);
@@ -29,5 +126,6 @@ export async function commitMutation(state, action, payload, request) {
     "/rest/v1/rpc/" + rpc,
     payloadOnly ? { payload } : { action, payload },
   );
+  validateResponse(state, action, payload, response, supply);
   return supply ? applySupplyResponse(state, response) : response;
 }

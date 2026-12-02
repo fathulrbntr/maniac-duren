@@ -1,18 +1,25 @@
 import { supplyActions } from "./warehouse-flow.mjs";
-// Keep the same operation ID after an uncertain network result, including page reloads.
-let KEY = "maniac-pos-pending-operation-v1";
-let pending;
-export function setRetryScope(scope) {
-  KEY = "maniac-pos-pending-operation-v1:" + scope;
-  try {
-    pending = JSON.parse(sessionStorage.getItem(KEY) || "null");
-    // Rebuild older signatures without changing the saved operation or its ID.
-    if (pending?.payload && typeof pending.action === "string")
-      pending.key = signature(pending.action, pending.payload);
-  } catch {
-    pending = null;
-  }
-}
+// The journal is durable before dispatch. Replays always retain the original ID.
+const PREFIX = "maniac-pos-pending-operation-v1";
+let scope = "",
+  key = PREFIX,
+  pending = null,
+  settledId = "",
+  blockingError = null,
+  migrationError = null,
+  migrationWriteError = null,
+  legacyKey = PREFIX,
+  migrationPending = false,
+  legacyRecord = null,
+  fromLegacy = false;
+const heldLocks = new Set();
+const blocked = (message) =>
+  Object.assign(Error(message), { retryBlocked: true, definitive: true });
+const storageFailure = () =>
+  blocked(
+    "Catatan transaksi belum dapat disimpan atau dibaca di perangkat. Transaksi baru dihentikan. Jangan hapus data browser; coba kembali atau hubungi admin.",
+  );
+
 const tracked = new Set([
   ...supplyActions,
   "cash_deposit_save",
@@ -60,6 +67,9 @@ const tracked = new Set([
   "attendance_out",
   "work_hours_save",
   "sale",
+  "void",
+  "production_void",
+  "waste_void",
   "receipt",
   "receipt_batch",
   "movement",
@@ -77,40 +87,257 @@ const signature = (action, payload) =>
         )
       : value,
   );
-function persist() {
+
+function decode(raw) {
+  if (raw === null || raw === "null") return null;
+  const value = JSON.parse(raw);
+  if (value?.scope !== undefined && value.scope !== scope) throw storageFailure();
+  if (value?.version === 2 && typeof value.settledId === "string")
+    return { settledId: value.settledId };
+  if (
+    !value ||
+    !tracked.has(value.action) ||
+    typeof value.id !== "string" ||
+    !value.id ||
+    !value.payload ||
+    typeof value.payload !== "object" ||
+    Array.isArray(value.payload) ||
+    value.payload.id !== value.id
+  )
+    throw storageFailure();
+  return { ...value, key: signature(value.action, value.payload) };
+}
+
+function syncPending({ restored = false } = {}) {
   try {
-    if (pending) sessionStorage.setItem(KEY, JSON.stringify(pending));
-    else sessionStorage.removeItem(KEY);
+    const saved = decode(globalThis.localStorage.getItem(key));
+    if (!saved && pending && !fromLegacy) throw storageFailure();
+    if (saved?.settledId) {
+      pending = null;
+      settledId = saved.settledId;
+      fromLegacy = false;
+    } else if (saved) {
+      fromLegacy = false;
+      settledId = "";
+      const same = pending?.id === saved.id && pending?.key === saved.key;
+      pending = {
+        ...saved,
+        uncertain: restored || !same || pending?.uncertain || !!saved.uncertain,
+      };
+    }
+    blockingError = migrationError || migrationWriteError;
   } catch {
-    /* Retry remains safe during this open tab. */
+    blockingError = storageFailure();
+  }
+  return pending;
+}
+
+function write(record) {
+  const raw = JSON.stringify(record);
+  try {
+    globalThis.localStorage.setItem(key, raw);
+    if (globalThis.localStorage.getItem(key) !== raw) throw storageFailure();
+    blockingError = null;
+    return true;
+  } catch {
+    blockingError = storageFailure();
+    return false;
   }
 }
-export function prepareRetry(action, payload) {
-  if (!tracked.has(action)) return payload;
-  const key = signature(action, payload);
-  if (pending && pending.key !== key)
-    throw Error(
-      "Pengiriman sebelumnya belum pasti. Klik Perbarui stok untuk memeriksa status sebelum membuat transaksi berbeda.",
+
+function inspectLegacy() {
+  if (
+    !migrationPending ||
+    (blockingError &&
+      blockingError !== migrationError &&
+      blockingError !== migrationWriteError)
+  )
+    return;
+  migrationError = null;
+  try {
+    legacyRecord = decode(globalThis.sessionStorage?.getItem(legacyKey) ?? null);
+    if (!legacyRecord || legacyRecord.settledId) {
+      if (fromLegacy && pending) throw storageFailure();
+      migrationPending = false;
+      blockingError = null;
+      return;
+    }
+    if (settledId === legacyRecord.id) {
+      blockingError = null;
+      return;
+    }
+    if (pending && (pending.id !== legacyRecord.id || pending.key !== legacyRecord.key)) {
+      blockingError = migrationError = blocked(
+        "Ada transaksi tertunda dari sesi sebelumnya yang perlu diperiksa. Jangan membuat transaksi baru atau menghapus data browser; hubungi admin.",
+      );
+      return;
+    }
+    if (!pending) {
+      pending = { ...legacyRecord, scope, uncertain: true };
+      fromLegacy = true;
+    }
+    blockingError = migrationWriteError;
+  } catch {
+    blockingError = migrationError = storageFailure();
+  }
+}
+
+function migrateLegacy() {
+  retryStatus();
+  if (blockingError && blockingError !== migrationWriteError) throw blockingError;
+  if (!migrationPending) return;
+  if (!heldLocks.has(key))
+    throw blocked("Tunggu pemulihan catatan transaksi sebelum menyimpan kembali.");
+  // The caller owns the same cross-tab lock used by preparation and settlement.
+  // Read-only UI updates never overwrite a journal or remove an older tab copy.
+  if (settledId !== legacyRecord.id) {
+    if (!write({ ...pending, version: 2, scope })) {
+      migrationWriteError = blockingError;
+      throw blockingError;
+    }
+    migrationWriteError = null;
+    fromLegacy = false;
+  }
+  try {
+    globalThis.sessionStorage.removeItem(legacyKey);
+    if (globalThis.sessionStorage.getItem(legacyKey) !== null) throw storageFailure();
+    legacyRecord = null;
+    migrationPending = false;
+    migrationError = null;
+  } catch {
+    blockingError = migrationError = storageFailure();
+    throw blockingError;
+  }
+}
+
+export function setRetryScope(nextScope, { legacyScope = nextScope } = {}) {
+  scope = String(nextScope || "");
+  key = PREFIX + (scope ? ":" + scope : "");
+  legacyKey = PREFIX + (legacyScope ? ":" + legacyScope : "");
+  migrationPending = true;
+  legacyRecord = null;
+  fromLegacy = false;
+  pending = null;
+  settledId = "";
+  blockingError = null;
+  migrationError = null;
+  migrationWriteError = null;
+  syncPending({ restored: true });
+  inspectLegacy();
+}
+
+export function retryStatus() {
+  syncPending();
+  inspectLegacy();
+  return {
+    scope,
+    pending: pending ? structuredClone(pending) : null,
+    error: blockingError,
+    migrationNeeded: migrationPending && !!legacyRecord,
+  };
+}
+
+export function pendingRetry() {
+  return retryStatus().pending;
+}
+
+export async function withRetryLock(callback) {
+  const expectedScope = scope,
+    expectedKey = key;
+  let locks;
+  try {
+    locks = globalThis.navigator?.locks;
+  } catch {}
+  if (!locks?.request)
+    throw blocked(
+      "Browser belum mendukung penguncian transaksi aman. Perbarui browser sebelum menyimpan transaksi.",
     );
+  return locks.request(
+    expectedKey,
+    { mode: "exclusive", ifAvailable: true },
+    async (lock) => {
+      if (!lock)
+        throw blocked(
+          "Transaksi sedang diproses di tab lain. Tunggu hasilnya sebelum mencoba kembali.",
+        );
+      if (scope !== expectedScope)
+        throw blocked("Sesi berubah. Periksa akun aktif sebelum mencoba kembali.");
+      heldLocks.add(expectedKey);
+      try {
+        migrateLegacy();
+        return await callback();
+      } finally {
+        heldLocks.delete(expectedKey);
+      }
+    },
+  );
+}
+
+export function prepareRetry(action, payload) {
+  migrateLegacy();
+  if (blockingError) throw blockingError;
+  const operationKey = signature(action, payload);
+  // Untracked settings writes must not bypass an unresolved financial operation.
+  if (pending && pending.key !== operationKey)
+    throw blocked(
+      "Pengiriman sebelumnya belum pasti. Periksa / kirim ulang transaksi tersebut sebelum membuat transaksi berbeda.",
+    );
+  if (!tracked.has(action)) return payload;
+  if (typeof payload.id !== "string" || !payload.id)
+    throw blocked("ID transaksi tidak valid. Muat ulang dan periksa transaksi tertunda.");
   if (!pending) {
     pending = {
-      key,
+      version: 2,
+      scope,
+      key: operationKey,
       id: payload.id,
       action,
       payload: structuredClone(payload),
+      createdAt: new Date().toISOString(),
+      uncertain: false,
     };
-    persist();
   }
-  return { ...payload, id: pending.id };
+  if (!write(pending)) throw blockingError;
+  return structuredClone(pending.payload);
 }
-export const pendingRetry = () => pending;
-export function settleRetry(action, uncertain = false) {
-  if (pending?.action === action && !uncertain) {
-    pending = null;
-    persist();
+
+export function settleRetry(
+  action,
+  uncertain = false,
+  expectedId,
+  expectedScope = scope,
+  { confirmed = false } = {},
+) {
+  if (expectedScope !== scope) return false;
+  retryStatus();
+  if (!pending || pending.action !== action) return false;
+  if (expectedId && pending.id !== expectedId) return false;
+  if (uncertain) {
+    pending.uncertain = true;
+    if (!blockingError) write(pending);
+    return false;
   }
+  if (blockingError) return false;
+  // A rejection after an uncertain attempt cannot prove the earlier attempt failed.
+  if (!expectedId || (pending.uncertain && !confirmed)) return false;
+  const current = pending;
+  if (
+    !write({
+      version: 2,
+      scope,
+      settledId: current.id,
+      settledAt: new Date().toISOString(),
+    })
+  )
+    return false;
+  pending = null;
+  settledId = current.id;
+  return true;
 }
-export function reconcileRetry(state) {
+
+export function reconcileRetry(state, { scope: expectedScope = scope } = {}) {
+  if (expectedScope !== scope) return false;
+  retryStatus();
   if (!pending) return false;
   if (
     pending.action === "receipt_batch" &&
@@ -121,9 +348,7 @@ export function reconcileRetry(state) {
       ),
     )
   ) {
-    pending = null;
-    persist();
-    return true;
+    return settleRetry(pending.action, false, pending.id, scope, { confirmed: true });
   }
   const rows = supplyActions.has(pending.action)
     ? state.supplyEvents || []
@@ -170,9 +395,7 @@ export function reconcileRetry(state) {
     (["order_void", "order_cancel"].includes(pending.action) &&
       (state.orders || []).some((o) => o.void_meta?.eventId === pending.id))
   ) {
-    pending = null;
-    persist();
-    return true;
+    return settleRetry(pending.action, false, pending.id, scope, { confirmed: true });
   }
   return false;
 }

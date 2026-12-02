@@ -15,7 +15,7 @@ const deferred = () => {
 
 test("Mutation dispatcher preserves retry IDs, full responses and warehouse scan deltas", async () => {
   const payload = { id: "same-retry-id" },
-    response = { stores: [], lots: [] };
+    response = { me: { id: "cashier" }, stores: [], products: [], lots: [] };
   const calls = [];
   const request = async (path, body) => {
     calls.push({ path, body });
@@ -47,7 +47,7 @@ test("Mutation dispatcher preserves retry IDs, full responses and warehouse scan
         warehouseDelta: true,
         transferId: "transfer",
         scans: [{ barcode: "label", scannedAt: "now" }],
-        event: { id: payload.id },
+        event: { id: payload.id, action: "transfer_scan" },
       };
     },
   );

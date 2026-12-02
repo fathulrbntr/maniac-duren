@@ -6,7 +6,7 @@ import {
   openCustomerDisplay,
   resetCustomerDisplay,
 } from "../pos/customer-display-channel.mjs";
-import { Node, makeModal } from "./variant-dom.mjs";
+import { Node, makeModal, eventTarget } from "./variant-dom.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 import { testPaymentQR } from "./payment-qr-fixture.mjs";
 const f = fixture();
@@ -28,6 +28,7 @@ const order = {
 };
 state.orders = [order];
 const original = {
+    document: globalThis.document,
     window: globalThis.window,
     BroadcastChannel: globalThis.BroadcastChannel,
     localStorage: globalThis.localStorage,
@@ -45,6 +46,7 @@ class Channel {
   close() {}
 }
 globalThis.BroadcastChannel = Channel;
+globalThis.document = eventTarget();
 globalThis.window = {
   open: () => ({ closed: false, focus() {} }),
   addEventListener: (e, fn) => {

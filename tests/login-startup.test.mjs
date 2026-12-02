@@ -47,7 +47,7 @@ globalThis.window = {
     url: "https://fixture.invalid",
     key: "fixture",
   }),
-  addEventListener: (type, cb) => (windowListeners[type] = cb),
+  addEventListener: (type, cb) => (windowListeners[type] ??= []).push(cb),
 };
 globalThis.localStorage = {
   setItem() {},
@@ -88,7 +88,8 @@ try {
       }),
     });
   assert.equal(document.documentElement.dataset.theme, "dark");
-  windowListeners.storage({ key: "maniac-pos-theme", newValue: "light" });
+  for (const listener of windowListeners.storage || [])
+    listener({ key: "maniac-pos-theme", newValue: "light" });
   assert.equal(document.documentElement.dataset.theme, "light");
   let prevented = false;
   await form.onsubmit({

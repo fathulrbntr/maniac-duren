@@ -31,6 +31,7 @@ globalThis.document = {
   body: root,
   documentElement: { dataset: { theme: "dark" } },
   addEventListener: (key, fn) => (listeners[key] ??= []).push(fn),
+  createElement: (tag) => new Node(tag),
   querySelector: (q) =>
     q === "#toast" ? { textContent: "", style: {} } : root.querySelector(q),
   querySelectorAll: (q) => root.querySelectorAll(q),

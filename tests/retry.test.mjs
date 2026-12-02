@@ -1,3 +1,10 @@
+// A durable journal must be readable after writing, just like browser storage.
+const retryStorageData = new Map();
+globalThis.localStorage = {
+  getItem: (key) => retryStorageData.get(key) ?? null,
+  setItem: (key, value) => retryStorageData.set(key, String(value)),
+  removeItem: (key) => retryStorageData.delete(key),
+};
 import assert from "node:assert/strict";
 import {
   prepareRetry,
@@ -55,7 +62,7 @@ for (const [action, table] of [
   assert.equal(prepareRetry(action, { id: "second", qty: 1 }).id, "first");
   assert.equal(reconcileRetry({ [table]: [{ id: "first" }] }), true);
   prepareRetry(action, { id: "failed", qty: 2 });
-  settleRetry(action, false);
+  settleRetry(action, false, "failed", "staff-A");
   assert.equal(pendingRetry(), null);
 }
 prepareRetry("order_void", { id: "void-retry", orderId: "order" });

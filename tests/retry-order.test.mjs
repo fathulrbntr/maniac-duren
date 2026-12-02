@@ -1,8 +1,20 @@
+// A durable journal must be readable after writing, just like browser storage.
+const retryStorageData = new Map();
+globalThis.localStorage = {
+  getItem: (key) => retryStorageData.get(key) ?? null,
+  setItem: (key, value) => retryStorageData.set(key, String(value)),
+  removeItem: (key) => retryStorageData.delete(key),
+};
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareRetry, pendingRetry, setRetryScope } from "../pos/retry.mjs";
+import {
+  prepareRetry,
+  pendingRetry,
+  setRetryScope,
+  withRetryLock,
+} from "../pos/retry.mjs";
 
-test("equivalent payload key order reuses the pending operation, including older saved retries", () => {
+test("equivalent payload key order reuses the pending operation, including older saved retries", async () => {
   const disk = new Map();
   globalThis.sessionStorage = {
     getItem: (key) => disk.get(key) ?? null,
@@ -33,6 +45,11 @@ test("equivalent payload key order reuses the pending operation, including older
     }),
   );
   setRetryScope("legacy");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { locks: { request: async (name, _options, callback) => callback({ name }) } },
+  });
+  await withRetryLock(() => {});
   assert.equal(prepareRetry("order_create", reordered).id, "original");
   assert.deepEqual(pendingRetry().payload, first);
   setRetryScope("array-order");

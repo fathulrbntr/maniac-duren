@@ -249,6 +249,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
   };
   save.onclick = () => {
     try {
+      ctx.assertCheckoutReady?.();
       ready(ctx.getState());
       requireShift(ctx.getState(), store);
       const { s, p, a } = approval();
@@ -283,6 +284,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
 }
 export function payExistingOrder(ctx, store, orderId) {
   try {
+    ctx.assertCheckoutReady?.();
     requireShift(ctx.getState(), store);
   } catch (error) {
     return ctx.toast(error.message);
@@ -410,6 +412,8 @@ function paymentDialog(ctx, p, t, onSaved) {
   };
 }
 function confirmPayment(ctx, p, t, onSaved) {
+  // Keep the confirmed payment independent of later edits to the displayed cart.
+  p = structuredClone(p);
   const autoPrint = readDeviceSettings().printer.autoPrint;
   const s = ctx.getState(),
     d = ctx.modal(
@@ -438,7 +442,41 @@ function confirmPayment(ctx, p, t, onSaved) {
         : "Pesanan belum disimpan. Keranjang tetap tersedia.",
     });
   };
-  d.addEventListener("close", cancel);
+  const finish = () => {
+    if (done) return;
+    done = true;
+    onSaved();
+    d.close();
+    ctx.render();
+    const current = ctx.getState().orders.find((o) => o.id === (p.orderId || p.id));
+    const paid =
+      current?.status !== "cancelled" &&
+      (current?.payment_status === "paid" ||
+        (!current?.payment_status && current?.status === "paid"));
+    display(paid ? "paid" : "cart");
+    resultPopup(ctx, {
+      success: true,
+      title: paid ? "Pesanan berhasil" : "Transaksi sudah terkonfirmasi",
+      message: paid
+        ? "Pembayaran tersimpan. Struk siap dicetak."
+        : "Transaksi sudah tercatat. Periksa status terbarunya pada daftar transaksi.",
+      orderId: current?.id,
+      print: paid && autoPrint,
+    });
+  };
+  const confirmed = (event) => {
+    if (
+      d.open &&
+      event.detail?.id === p.id &&
+      event.detail?.action === (p.orderId ? "order_pay" : "order_create")
+    )
+      finish();
+  };
+  document.addEventListener("pos-operation-confirmed", confirmed);
+  d.addEventListener("close", () => {
+    document.removeEventListener("pos-operation-confirmed", confirmed);
+    cancel();
+  });
   d.querySelectorAll(".modal-actions .close").forEach((b) => (b.textContent = "Cancel"));
   d.querySelector("form").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -447,42 +485,38 @@ function confirmPayment(ctx, p, t, onSaved) {
     submitted(d).disabled = true;
     let sent = false;
     try {
-      requireShift(ctx.getState(), p.storeId);
-      const existing = p.orderId
-        ? ctx.getState().orders.find((o) => o.id === p.orderId)
-        : null;
-      if (
-        p.orderId &&
-        (!existing ||
-          existing.payment_status !== "unpaid" ||
-          existing.status === "cancelled")
-      )
-        throw Error("Pesanan sudah dibayar atau dibatalkan");
-      const current = existing
-        ? { total: existing.total }
-        : checkoutTotals(ctx.getState(), p);
-      validPayment(p, current.total);
-      requireEnabledPayment(ctx.getState(), p.storeId, p.payment);
-      if (current.total !== t.total)
-        throw Error("Total berubah. Tutup dan periksa kembali pesanan");
+      if (uncertain && !s.stockDemo) {
+        await ctx.refresh?.();
+        if (done) return;
+        // Replay the original operation. The server checks its idempotency record
+        // before current stock, shift and price rules, which may have changed.
+      } else {
+        requireShift(ctx.getState(), p.storeId);
+        const existing = p.orderId
+          ? ctx.getState().orders.find((o) => o.id === p.orderId)
+          : null;
+        if (
+          p.orderId &&
+          (!existing ||
+            existing.payment_status !== "unpaid" ||
+            existing.status === "cancelled")
+        )
+          throw Error("Pesanan sudah dibayar atau dibatalkan");
+        const current = existing
+          ? { total: existing.total }
+          : checkoutTotals(ctx.getState(), p);
+        validPayment(p, current.total);
+        requireEnabledPayment(ctx.getState(), p.storeId, p.payment);
+        if (current.total !== t.total)
+          throw Error("Total berubah. Tutup dan periksa kembali pesanan");
+      }
       display("confirming");
       sent = true;
       const ok = await ctx.mutate(p.orderId ? "order_pay" : "order_create", p, {
         throwOnError: true,
       });
       if (!ok) throw Error("Transaksi belum tersimpan");
-      done = true;
-      onSaved();
-      d.close();
-      ctx.render();
-      display("paid");
-      resultPopup(ctx, {
-        success: true,
-        title: "Pesanan berhasil",
-        message: "Pembayaran tersimpan. Struk siap dicetak.",
-        orderId: p.orderId || p.id,
-        print: autoPrint,
-      });
+      finish();
     } catch (error) {
       uncertain = uncertain || (!s.stockDemo && sent && !error.definitive);
       display(uncertain ? "uncertain" : "cart");

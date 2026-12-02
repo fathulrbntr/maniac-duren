@@ -7,7 +7,7 @@ import {
   clearOrderDraft,
   hasOrderDraft,
 } from "../pos/operations-ui.mjs";
-import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
+import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
 const f = fixture(),
@@ -44,6 +44,7 @@ globalThis.window = { print() {} };
 globalThis.requestAnimationFrame = (fn) => fn();
 globalThis.FormData = FormDataAdapter;
 globalThis.document = {
+  ...eventTarget(),
   querySelector: (q) => root.querySelector(q),
   querySelectorAll: (q) => root.querySelectorAll(q),
   createElement: (tag) => {

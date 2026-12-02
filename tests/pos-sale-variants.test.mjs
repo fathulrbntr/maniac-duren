@@ -8,7 +8,7 @@ import {
 } from "../pos/pos-categories.mjs";
 import { posMenuEntries, posVariantDialog, menuKey } from "../pos/pos-menu.mjs";
 import { opsPage, bindOps, clearOrderDraft } from "../pos/operations-ui.mjs";
-import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
+import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 const cats = defaultPosCategories(),
   cat = (name) => cats.find((c) => c.name === name).id,
   promo = id();
@@ -158,6 +158,7 @@ Node.prototype.scrollIntoView = function () {};
 globalThis.requestAnimationFrame = (fn) => fn();
 globalThis.FormData = FormDataAdapter;
 globalThis.document = {
+  ...eventTarget(),
   querySelector: (q) => root.querySelector(q),
   querySelectorAll: (q) => root.querySelectorAll(q),
   createElement: (tag) => {

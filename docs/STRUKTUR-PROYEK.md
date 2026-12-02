@@ -54,6 +54,13 @@ Saat POS dibuka atau dimuat ulang, sesi yang masih aktif membuka Beranda dengan 
 
 Modul offline/page-cache dan batch lama dipisahkan ke `tests/legacy/`, tidak lagi berada di folder aplikasi aktif. SQL historis dipertahankan untuk pengujian dan kompatibilitas. Aplikasi aktif memakai mode web online; PWA hanya menyediakan instalasi, bukan antrean transaksi offline. Jangan mengaktifkan modul lama hanya karena file tersebut masih ada.
 
+Pengiriman yang terputus dilindungi oleh jurnal perangkat dan penguncian antar-tab
+di `pos/retry.mjs`. `pos/app.js` memeriksa ulang status setelah tersambung;
+`pos/connection-ui.mjs` menampilkan pemulihan tanpa mengganti formulir kasir.
+Pengiriman ulang mempertahankan payload dan ID asli, serta tetap melalui dispatcher
+yang sama. Baca [POS-KONEKSI-TERPUTUS.md](POS-KONEKSI-TERPUTUS.md) untuk kontrak,
+batas offline, dan pengujiannya.
+
 ## Pemeriksaan sebelum commit
 
 Jalankan `npm run check`, `npm test`, lalu `npm run test:browser` untuk perubahan UI/alur. `check` memeriksa sintaks, tujuan impor/aset HTML lokal, identitas impor POS, duplikasi menu/stylesheet, dan kecocokan SQL fondasi dengan sumbernya. Script ini tidak membuktikan seluruh URL dinamis valid; pengujian browser melengkapi pemeriksaan tersebut.

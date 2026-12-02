@@ -1,3 +1,10 @@
+// A durable journal must be readable after writing, just like browser storage.
+const retryStorageData = new Map();
+globalThis.localStorage = {
+  getItem: (key) => retryStorageData.get(key) ?? null,
+  setItem: (key, value) => retryStorageData.set(key, String(value)),
+  removeItem: (key) => retryStorageData.delete(key),
+};
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
 import { emptyState, today } from "../pos/core.mjs";
