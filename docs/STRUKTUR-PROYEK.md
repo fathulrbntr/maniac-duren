@@ -314,6 +314,10 @@ menyesuaikan jumlah kolom dengan lebar ruang kerjanya. Font kontrol tetap 16 px
 di ponsel; checkbox mempertahankan ukurannya sendiri. Pencarian Inventory memakai
 permukaan luar 44 px dengan input tanpa border di dalamnya.
 
+Pemilih lokasi Beranda dan Back Office memakai geometri kontrol yang sama.
+Panel Riwayat yang terbuka membentang selebar pencarian dan tombol Filter;
+rentang harga Master Barang memiliki label tetap di atas masing-masing kolom.
+
 Laporan menyandingkan **Periode / Toko** dan **Dari / Sampai**. Pola yang sama
 dipakai untuk label dan kontrol pada nota, kiriman, shift, riwayat setoran,
 karyawan, CRM, resep, produksi, reject, dokumen, batch, penjualan toko, serta

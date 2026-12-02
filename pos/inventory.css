@@ -265,8 +265,10 @@
 .inv-filter-actions > button,
 .inv-barcode-filter > button {
   height: var(--control-height);
+  min-width: max-content;
   padding-block: 0;
   line-height: 20px;
+  white-space: nowrap;
 }
 .inv-filters > .inv-office-overview {
   margin: 16px 0 0;
@@ -371,13 +373,15 @@
 }
 .inv-advanced-fields {
   display: grid;
-  gap: 14px;
+  align-items: end;
+  gap: 12px;
   padding-top: 16px;
 }
 .inv-check {
   display: flex;
   align-items: center;
   gap: 9px;
+  min-height: var(--control-height);
   margin: 0;
   color: var(--inv-ink);
   font-size: var(--text-xs);
@@ -391,7 +395,8 @@
 }
 .inv-price-filters {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
   gap: 12px;
 }
 .inv-price {
@@ -840,12 +845,8 @@
   .inventory-workspace {
     max-width: none;
   }
-  .inv-filters .filter-fields:not(.inv-barcode-filter) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .inv-advanced-fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
   }
   .inventory-workspace .inv-view button {
     display: flex;

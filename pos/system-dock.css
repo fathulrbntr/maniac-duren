@@ -367,6 +367,10 @@ body:has(.system-dock) #toast {
 .history-filter[open] {
   display: contents;
 }
+/* Keep the native disclosure content in the search/filter grid. */
+.history-filter[open]::details-content {
+  display: contents;
+}
 .history-fields {
   grid-column: 1/-1;
   margin: 0;

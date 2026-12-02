@@ -389,12 +389,24 @@
 .home-scope .dash-store {
   display: grid;
   width: 100%;
+  min-width: 0;
   gap: 6px;
+  margin: 0;
 }
 .home-scope .dash-store > span {
   display: block;
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+}
+.home-scope .dash-store select {
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 10px 36px 10px 14px;
+  font-size: var(--text-control);
+  font-weight: var(--weight-normal);
+  line-height: 20px;
 }
 .home-work-grid + .home-deposits {
   margin-top: 10px;
@@ -566,15 +578,15 @@
 
 .home-scope {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   align-items: flex-end;
 }
 .home-scope .dash-store {
   flex: 1;
 }
 .home-scope [data-supply-refresh] {
-  width: 44px;
-  height: 44px;
+  width: var(--control-height);
+  height: var(--control-height);
   flex: none;
   padding: 10px;
 }

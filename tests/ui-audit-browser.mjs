@@ -32,7 +32,7 @@ async function assertFilterGeometry(scope, description) {
     const failures = [],
       seen = new Set();
     for (const control of root.querySelectorAll(
-      '.filter-fields input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]), .filter-fields select, .inv-search, .order-search, .inv-filter-toggle, .inv-barcode-filter > button, #history-query, .history-filter > summary',
+      '.filter-fields input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]), .filter-fields select, .inv-search, .order-search, .inv-filter-toggle, .inv-barcode-filter > button, #history-query, .history-filter > summary, .home-scope #dash-store',
     )) {
       if (!control.getClientRects().length) continue;
       const surface =
@@ -50,6 +50,17 @@ async function assertFilterGeometry(scope, description) {
         : control.querySelector("input, select");
       if (innerWidth <= 600 && field && parseFloat(getComputedStyle(field).fontSize) < 16)
         failures.push(`${label}: mobile filter text must be at least 16px`);
+    }
+    const historyFields = root.querySelector(".history-filter[open] .history-fields"),
+      historyTools = root.querySelector(".history-tools");
+    if (historyFields && historyTools) {
+      const fields = historyFields.getBoundingClientRect(),
+        tools = historyTools.getBoundingClientRect();
+      if (
+        Math.abs(fields.left - tools.left) > 1 ||
+        Math.abs(fields.right - tools.right) > 1
+      )
+        failures.push("History fields must span the search and Filter columns");
     }
     for (const actions of root.querySelectorAll(".filter-actions")) {
       if (!actions.getClientRects().length) continue;
@@ -1813,7 +1824,14 @@ try {
       "pricing",
       ...([320, 390, 768, 1280].includes(width) &&
       theme === ([320, 768].includes(width) ? "light" : "dark")
-        ? ["supplierNotes", "transfers", "retailFunds", "recipes"]
+        ? [
+            "supplierNotes",
+            "transfers",
+            "retailFunds",
+            "recipes",
+            "payments",
+            "attendance",
+          ]
         : []),
     ]) {
       step = { ...step, phase: "back office", theme, width, view };
