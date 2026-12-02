@@ -5,16 +5,40 @@ const decode = (s) =>
     (_, x) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[x],
   );
 const camel = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+const dataAttribute = (s) =>
+  "data-" + String(s).replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+export function eventTarget() {
+  const target = new EventTarget();
+  return {
+    addEventListener: target.addEventListener.bind(target),
+    removeEventListener: target.removeEventListener.bind(target),
+    dispatchEvent: target.dispatchEvent.bind(target),
+  };
+}
 export class Node {
   constructor(tag = "div", attrs = {}) {
     this.tagName = tag.toUpperCase();
     this.attrs = attrs;
     this.children = [];
     this.listeners = {};
-    this.dataset = Object.fromEntries(
-      Object.entries(attrs)
-        .filter(([k]) => k.startsWith("data-"))
-        .map(([k, v]) => [camel(k.slice(5)), v]),
+    this.dataset = new Proxy(
+      Object.fromEntries(
+        Object.entries(attrs)
+          .filter(([k]) => k.startsWith("data-"))
+          .map(([k, v]) => [camel(k.slice(5)), v]),
+      ),
+      {
+        set: (target, key, value) => {
+          target[key] = String(value);
+          this.attrs[dataAttribute(key)] = String(value);
+          return true;
+        },
+        deleteProperty: (target, key) => {
+          delete target[key];
+          delete this.attrs[dataAttribute(key)];
+          return true;
+        },
+      },
     );
     this.hidden = "hidden" in attrs;
     this.disabled = "disabled" in attrs;
@@ -29,6 +53,19 @@ export class Node {
   }
   get parentNode() {
     return this.parent || null;
+  }
+  get id() {
+    return this.attrs.id || "";
+  }
+  set id(value) {
+    this.attrs.id = String(value);
+  }
+  get open() {
+    return this.hasAttribute("open");
+  }
+  set open(value) {
+    if (value) this.setAttribute("open", "");
+    else this.removeAttribute("open");
   }
   get className() {
     return this.attrs.class || "";
@@ -62,6 +99,9 @@ export class Node {
   get type() {
     return this.attrs.type || "";
   }
+  set type(value) {
+    this.attrs.type = String(value);
+  }
   get options() {
     return this.querySelectorAll("option");
   }
@@ -92,12 +132,14 @@ export class Node {
   }
   setAttribute(k, v) {
     this.attrs[k] = String(v);
+    if (k.startsWith("data-")) this.dataset[camel(k.slice(5))] = String(v);
   }
   getAttribute(k) {
     return k in this.attrs ? this.attrs[k] : null;
   }
   removeAttribute(k) {
     delete this.attrs[k];
+    if (k.startsWith("data-")) delete this.dataset[camel(k.slice(5))];
   }
   hasAttribute(k) {
     return k in this.attrs;
@@ -210,6 +252,11 @@ export class Node {
   }
   addEventListener(type, fn) {
     (this.listeners[type] ||= []).push(fn);
+  }
+  removeEventListener(type, fn) {
+    this.listeners[type] = (this.listeners[type] || []).filter(
+      (listener) => listener !== fn,
+    );
   }
   focus() {
     Node.activeElement = this;

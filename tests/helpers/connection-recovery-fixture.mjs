@@ -1,0 +1,243 @@
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { randomUUID as id } from "node:crypto";
+import { warehouseDatabase } from "./warehouse-db.mjs";
+
+// Serve the shipped POS and execute its current RPCs against isolated PostgreSQL.
+// Dropping a socket is deliberate: route.fulfill would bypass real network loss.
+export async function connectionRecoveryFixture() {
+  const db = await warehouseDatabase();
+  const root = process.cwd();
+  let server;
+  try {
+    for (const name of [
+      "supplier-notes-112",
+      "warehouse-workflow-114",
+      "transfer-receive-119",
+      "supplier-stock-122",
+      "branch-sale-prices-123",
+      "outbound-batches-126",
+      "cash-flow-127",
+      "cashier-expenses-128",
+      "petty-cash-130",
+      "outbound-units-131",
+      "branch-stock-132",
+      "office-stock-transfers-133",
+      "supplier-note-cancel-134",
+      "branch-transfer-notes-135",
+      "branch-receipt-barcode-136",
+      "supplier-note-proof-137",
+      "branch-turnover-deposits-138",
+      "company-name-139",
+      "store-receiving-access-140",
+    ])
+      await db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
+
+    const owner = id(),
+      cashier = id(),
+      store = id(),
+      supplier = id(),
+      product = id(),
+      plan = id();
+    const barcode = "0000123456789";
+    const day = (
+      await db.query("select ((now() at time zone 'Asia/Jakarta')::date)::text d")
+    ).rows[0].d;
+    const as = (user) =>
+      db.query("select set_config('request.jwt.claim.sub',$1,false)", [user]);
+    const mutation = async (rpc, action, payload) =>
+      (
+        await db.query(`select public.${rpc}($1,$2::jsonb) s`, [
+          action,
+          JSON.stringify(payload),
+        ])
+      ).rows[0].s;
+    await db.query("insert into md_pos_stores(id,name) values($1,'Cabang Uji Wi-Fi')", [
+      store,
+    ]);
+    for (const [user, role] of [
+      [owner, "owner"],
+      [cashier, "cashier"],
+    ]) {
+      await db.query("insert into auth.users values($1,$2)", [
+        user,
+        `${role}@connection.fixture`,
+      ]);
+      await db.query("insert into md_pos_staff values($1)", [user]);
+      await db.query(
+        "insert into md_pos_employees(id,user_id,name,role,store_ids) values($1,$1,$2,$2,$3)",
+        [user, role, [store]],
+      );
+    }
+    await as(owner);
+    await mutation("pos_mutate_027", "master", {
+      id: supplier,
+      kind: "suppliers",
+      name: "Supplier Uji Koneksi",
+    });
+    await mutation("pos_mutate_027", "product_save", {
+      id: product,
+      name: "Air Uji Koneksi",
+      sku: "WIFI-TEST-WATER",
+      barcode,
+      itemType: "direct",
+      stockUnit: "pcs",
+      category: "Minuman",
+      salePrice: 10000,
+    });
+    await mutation("pos_warehouse_mutate", "receipt_plan_save", {
+      id: plan,
+      storeId: store,
+      supplierId: supplier,
+      date: day,
+      invoiceNo: "WIFI-FIXTURE-001",
+      shippingCost: 0,
+      lines: [{ productId: product, purchaseCost: 200000, expectedQty: 100 }],
+    });
+    await mutation("pos_warehouse_mutate", "receipt_quantity", {
+      id: id(),
+      planId: plan,
+      expectedSessionRevision: 0,
+      productId: product,
+      qty: 100,
+    });
+    await mutation("pos_warehouse_mutate", "receipt_finish", {
+      id: id(),
+      planId: plan,
+      expectedSessionRevision: 1,
+      confirmed: true,
+    });
+    await as(cashier);
+    await mutation("pos_cashier_shift_mutate", "cashier_shift_open", {
+      id: id(),
+      storeId: store,
+      openingCash: 0,
+    });
+
+    const control = { drop: "", failReads: false };
+    const calls = [];
+    const errors = [];
+    let origin = "";
+    let serial = Promise.resolve();
+    const queue = (work) => {
+      const result = serial.then(work);
+      serial = result.catch(() => {});
+      return result;
+    };
+    const token = () => ({
+      access_token: cashier,
+      refresh_token: cashier,
+      expires_in: 3600,
+      user: { id: cashier },
+    });
+    server = http.createServer(async (req, res) => {
+      const json = (value, status = 200) => {
+        res.writeHead(status, {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        });
+        res.end(JSON.stringify(value));
+      };
+      try {
+        const url = new URL(req.url, origin);
+        if (url.pathname === "/api/pos-config")
+          return json({ configured: true, url: origin, key: "local-fixture" });
+        if (["/api/pos-login", "/auth/v1/token"].includes(url.pathname))
+          return json(token());
+        if (url.pathname.startsWith("/rest/v1/rpc/")) {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+          const rpc = url.pathname.split("/").at(-1);
+          const call = { rpc, action: body.action, payload: body.payload };
+          calls.push(call);
+          if (rpc === "pos_read" && control.failReads) return req.socket.destroy();
+          if (rpc === "pos_product_photos") return json([]);
+          if (rpc === "pos_store_logo") return json({ logo: null });
+          // Chromium can transparently retry a broken socket. Keep the outage
+          // active until the test restores it, including those same-ID attempts.
+          const dropping = body.action === "order_create" ? control.drop : "";
+          if (dropping === "before") return req.socket.destroy();
+          const result = await queue(async () => {
+            if (rpc === "pos_read")
+              return (await db.query("select public.pos_read() s")).rows[0].s;
+            if (["pos_mutate_027", "pos_cashier_shift_mutate"].includes(rpc))
+              return mutation(rpc, body.action, body.payload);
+            if (rpc === "pos_cashier_shifts_read")
+              return (
+                await db.query("select public.pos_cashier_shifts_read($1::jsonb) s", [
+                  JSON.stringify(body.filters || {}),
+                ])
+              ).rows[0].s;
+            throw Error(`Unexpected fixture RPC ${rpc}`);
+          });
+          if (dropping === "after") return req.socket.destroy();
+          return json(result);
+        }
+        const file = path.resolve(
+          root,
+          "." + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname),
+        );
+        if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
+          res.writeHead(404);
+          return res.end();
+        }
+        const type = /\.m?js$/.test(file)
+          ? "text/javascript"
+          : file.endsWith(".html")
+            ? "text/html"
+            : file.endsWith(".css")
+              ? "text/css"
+              : file.endsWith(".woff2")
+                ? "font/woff2"
+                : file.endsWith(".svg")
+                  ? "image/svg+xml"
+                  : "image/png";
+        res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" });
+        res.end(fs.readFileSync(file));
+      } catch (error) {
+        errors.push(error.message);
+        if (!res.destroyed && !res.headersSent)
+          json({ message: error.message, code: error.code || "P0001" }, 400);
+      }
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    origin = `http://127.0.0.1:${server.address().port}`;
+    return {
+      origin,
+      barcode,
+      cashier,
+      product,
+      control,
+      calls,
+      errors,
+      async snapshot() {
+        return queue(async () => {
+          const { rows } = await db.query(
+            `select
+              (select count(*)::int from md_pos_order_runs where store_id=$1) orders,
+              (select count(*)::int from md_pos_events where action='order_create' and store_id=$1) events,
+              (select count(*)::int from md_pos_money_journal where category='sale' and store_id=$1) payments,
+              (select count(*)::int from md_pos_cashier_shift_entries where source_kind='order' and kind='sale') entries,
+              (select sum(revenue)::float8 from md_pos_money_journal where category='sale' and store_id=$1) revenue,
+              (select sum(qty)::float8 from md_pos_unit_lots where store_id=$1 and product_id=$2) quantity`,
+            [store, product],
+          );
+          return { ...rows[0], revenue: rows[0].revenue || 0 };
+        });
+      },
+      async close() {
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+        await serial;
+        await db.close();
+      },
+    };
+  } catch (error) {
+    server?.closeAllConnections();
+    server?.close();
+    await db.close();
+    throw error;
+  }
+}

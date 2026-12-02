@@ -6,6 +6,8 @@ import { commitMutation } from "../pos/data/mutations.mjs";
 
 const s = {
   cashFlowVersion: 127,
+  me: { id: "owner" },
+  products: [],
   access: { finance: true, reports: true, backoffice: true },
   stores: [
     { id: "a", name: "Toko A", locationType: "store" },

@@ -23,11 +23,15 @@ const source = app
     "let stockDemoModule=Promise.resolve(env.engine),demoSource=null;",
   );
 const pollSource = app.slice(pollBegin);
+const reconcileSource = app.slice(
+  app.indexOf("async function reconcilePendingOperation("),
+  app.indexOf("\nfunction refreshVisibleData("),
+);
 const build = new Function(
   "env",
-  `let {commitMutation,applySupplyResponse,supplyActions,state,mode='live',busy=false,document,fetch,config,token='token',refreshToken='',expires=Infinity,store,toast,render,pendingRetry,prepareRetry,settleRetry,reconcileRetry,confirmAction,hasUnsavedForm,confirmLeave,hasOrderDraft,clearOrderDraft}=env;
-let sessions=env.sessions,activeSessionId=sessions.read().sessionId;let reportRefreshPending=false,reportRefreshRevision=0;let stateRevision=0,cart=[],lastSale=null,seenKitchen=new Map(),polling=false,view='kitchen';const observeKitchen=()=>{};let poll;const setInterval=fn=>{poll=fn};
-${source}\n${pollSource}\nreturn {switchStockDemo,request,refresh,mutate,adminRpc,poll,getState:()=>state,getMode:()=>mode,isBusy:()=>busy};`,
+  `let {commitMutation,applySupplyResponse,supplyActions,state,mode='live',busy=false,document,fetch,config,token='token',refreshToken='',expires=Infinity,store,toast,render,pendingRetry,prepareRetry,settleRetry,reconcileRetry,retryStatus,withRetryLock,updateConnectionBanner,navigator,confirmAction,hasUnsavedForm,confirmLeave,hasOrderDraft,clearOrderDraft}=env;
+let sessions=env.sessions,activeSessionId=sessions.read().sessionId;let connectionFailed=false,reportRefreshPending=false,reportRefreshRevision=0;let stateRevision=0,cart=[],lastSale=null,seenKitchen=new Map(),polling=false,view='kitchen';const observeKitchen=()=>{};let poll;const setInterval=fn=>{poll=fn};
+${reconcileSource}\n${source}\n${pollSource}\nreturn {switchStockDemo,request,refresh,mutate,adminRpc,poll,getState:()=>state,getMode:()=>mode,isBusy:()=>busy};`,
 );
 const defer = () => {
   let resolve, reject;
@@ -90,6 +94,10 @@ function harness(options = {}) {
     toast: (message) => messages.push(message),
     render: () => ui.renders++,
     pendingRetry: () => ui.pending,
+    retryStatus: () => ({ scope: "fixture-scope", pending: ui.pending }),
+    withRetryLock: async (operation) => operation(),
+    updateConnectionBanner() {},
+    navigator: { onLine: true },
     prepareRetry: (a, p) => {
       retry.push(["prepare", a]);
       return p;
@@ -202,7 +210,7 @@ assert.equal(h.requests.at(-1).path, "/rest/v1/rpc/pos_mutate_027");
 assert.equal(h.requests.at(-1).body.action, "product_update");
 assert.deepEqual(h.retry, [
   ["prepare", "product_update"],
-  ["settle", "product_update"],
+  ["settle", "product_update", false, h.f.water.id, "fixture-scope", { confirmed: true }],
 ]);
 const failed = harness();
 await failed.switchStockDemo();

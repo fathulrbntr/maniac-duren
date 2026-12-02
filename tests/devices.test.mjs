@@ -15,7 +15,7 @@ import {
 } from "../pos/operations-ui.mjs";
 import { devicesPage } from "../pos/devices-ui.mjs";
 import { visibleSections } from "../pos/navigation.mjs";
-import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
+import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
@@ -103,6 +103,7 @@ const messages = [],
   actions = [];
 const printing = printDocument({
   base: {
+    ...eventTarget(),
     querySelector: (q) =>
       root.querySelector(q) ||
       (q === "dialog[open]" && modal.latest?.hasAttribute("open") ? modal.latest : null),

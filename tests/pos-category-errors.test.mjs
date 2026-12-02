@@ -16,7 +16,7 @@ const source = app.slice(
 );
 const build = new Function(
   "env",
-  `let {commitMutation,applySupplyResponse,supplyActions,busy=false,mode='live',state,stateRevision=0,document,prepareRetry,settleRetry,request,toast,localStorage,applyAction,saveVariantProducts,savePosCategory}=env;${source};return {mutate,getState:()=>state,isBusy:()=>busy};`,
+  `let {commitMutation,applySupplyResponse,supplyActions,busy=false,mode='live',state,stateRevision=0,document,prepareRetry,settleRetry,pendingRetry,retryStatus,withRetryLock,request,toast,activeSessionId,sessions,navigator,updateConnectionBanner}=env;${source};return {mutate,getState:()=>state,isBusy:()=>busy};`,
 );
 const category = defaultPosCategories().find((c) => c.name === "Durpas"),
   product = {
@@ -30,6 +30,7 @@ const category = defaultPosCategories().find((c) => c.name === "Durpas"),
   };
 const initial = {
   ...emptyState(),
+  me: { id: "fixture-cashier" },
   products: [product],
   posCategories: [category],
   posCategoryMembershipVersion: 2,
@@ -46,6 +47,13 @@ function harness(failure, extra = {}) {
     applySupplyResponse,
     supplyActions,
     state: structuredClone(initial),
+    activeSessionId: "fixture-session",
+    sessions: { read: () => ({ sessionId: "fixture-session" }) },
+    navigator: { onLine: true },
+    pendingRetry: () => null,
+    retryStatus: () => ({ scope: "fixture-scope", pending: null }),
+    withRetryLock: async (operation) => operation(),
+    updateConnectionBanner() {},
     document: {
       querySelectorAll: (selector) => (selector === "dialog[open]" ? [] : [control]),
       querySelector: () => null,
@@ -104,13 +112,23 @@ for (const failure of [
       /database\/pos-menu-categories.sql/,
     );
   if (!failure.definitive)
-    assert.match(d.querySelector("#form-error").textContent, /Status simpan belum pasti/);
+    assert.match(
+      d.querySelector("#form-error").textContent,
+      /Status simpan belum terkonfirmasi.*Data tersimpan di perangkat/,
+    );
   assert(d.querySelector("[data-category-member]").checked, "Keep selection to retry");
   assert(!d.querySelector("[data-category-remove]").disabled);
   assert.deepEqual(h.getState(), initial);
   assert(!h.isBusy());
   assert(!h.control.disabled);
-  assert.deepEqual(h.settled, [["pos_category_save", !failure.definitive]]);
+  assert.deepEqual(h.settled, [
+    [
+      "pos_category_save",
+      !failure.definitive,
+      h.requests[0].body.payload.id,
+      "fixture-scope",
+    ],
+  ]);
   assert.equal(h.requests[0].path, "/rest/v1/rpc/pos_menu_category_save");
   assert.equal(h.requests[0].body.payload.mode, "remove");
 }
@@ -135,15 +153,28 @@ await assert.rejects(
 assert.equal(await busy.mutate("sale", {}), false);
 assert.equal(busy.requests.length, 0);
 const legacy = harness(serverError("Penjualan gagal", "P0001"));
+const legacyOperation = { id: id() };
 assert.equal(
-  await legacy.mutate("sale", {}),
+  await legacy.mutate("sale", legacyOperation),
   false,
   "Existing boolean callers do not start throwing",
 );
-assert.deepEqual(legacy.settled, [["sale", false]]);
+assert.deepEqual(legacy.settled, [["sale", false, legacyOperation.id, "fixture-scope"]]);
 const ok = harness(null);
-assert.equal(await ok.mutate("pos_category_save", {}, { throwOnError: true }), true);
-assert.deepEqual(ok.settled, [["pos_category_save"]]);
+const categoryOperation = { id: id() };
+assert.equal(
+  await ok.mutate("pos_category_save", categoryOperation, { throwOnError: true }),
+  true,
+);
+assert.deepEqual(ok.settled, [
+  [
+    "pos_category_save",
+    false,
+    categoryOperation.id,
+    "fixture-scope",
+    { confirmed: true },
+  ],
+]);
 assert(!ok.isBusy());
 assert(!ok.control.disabled);
 // Supplier quick-add opens a child dialog over the unfinished note.

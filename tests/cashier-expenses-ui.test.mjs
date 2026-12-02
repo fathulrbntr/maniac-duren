@@ -1,3 +1,10 @@
+// A durable journal must be readable after writing, just like browser storage.
+const retryStorageData = new Map();
+globalThis.localStorage = {
+  getItem: (key) => retryStorageData.get(key) ?? null,
+  setItem: (key, value) => retryStorageData.set(key, String(value)),
+  removeItem: (key) => retryStorageData.delete(key),
+};
 import assert from "node:assert/strict";
 import { Node, FormDataAdapter } from "./variant-dom.mjs";
 import { storeExpensesPage, bindStoreExpenses } from "../pos/store-expenses-ui.mjs";
@@ -31,6 +38,7 @@ const s = {
   cashierExpenseVersion: 128,
   access: { sell: true },
   me: { id: "kasir", name: "Adi" },
+  products: [],
   stores: [{ id: "a", name: "Harapan Indah", locationType: "store" }],
   cashierShifts: [{ id: "shift", storeId: "a", cashierId: "kasir" }],
   myStoreExpenses: [

@@ -90,6 +90,7 @@ try {
   await page.locator("dialog[open] [name=points]").fill("5");
   await page.locator("dialog[open] [name=stepQty]").fill("1");
   await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] [name=points]").waitFor({ state: "detached" });
   assert.equal(state.pointRules[0].points, 5);
   await page.locator("#pos-navigation [data-view=orders]").click();
   await page.evaluate(async () => {
