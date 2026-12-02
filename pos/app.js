@@ -762,7 +762,7 @@ function officeBranchPanel(s, page, selected) {
         : "Belum diatur";
     return `<tr><td>${e(l.name)}</td><td>${e(detail)}</td></tr>`;
   });
-  return `<section class="panel">${field(payments ? "Atur pembayaran cabang" : "Pilih lokasi absensi", `<select id="office-branch"><option value="">Semua cabang</option>${choices}</select>`)}
+  return `<section class="panel"><div class="filter-fields filter-row"><label class="filter-field filter-field-wide"><span>${payments ? "Atur pembayaran cabang" : "Pilih lokasi absensi"}</span><select id="office-branch"><option value="">Semua cabang</option>${choices}</select></label></div>
     ${selected ? "" : `<div class="table-wrap"><table><thead><tr><th>Cabang</th><th>${payments ? "Metode pembayaran aktif" : "Jam kerja (WIB)"}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`}</section>`;
 }
 function workspaceTitles(access) {

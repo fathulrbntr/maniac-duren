@@ -46,7 +46,7 @@ export function documentsPage(s, store = "") {
             `<button class="primary" data-new-document="${k}" ${s.reportsAdminVersion >= 71 ? "" : "disabled"}>+ ${v}</button>`,
         )
         .join("")}</div>`;
-  return `${introduction}<section class="panel" style="margin-top:18px"><div class="report-filter-grid">${field("Cari nomor / referensi", '<input id="doc-search" type="search" placeholder="Nomor surat atau ID transaksi…">')}${field(
+  return `${introduction}<section class="panel" style="margin-top:18px"><div class="report-filter-grid document-filters filter-fields">${field("Cari nomor / referensi", '<input id="doc-search" type="search" placeholder="Nomor surat atau ID transaksi…">')}${field(
     "Jenis",
     `<select id="doc-kind"><option value="">Semua jenis</option>${Object.entries(
       documentKinds,

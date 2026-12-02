@@ -663,7 +663,7 @@ input[type="number"] {
   min-width: 140px;
 }
 .filters button {
-  height: 43px;
+  min-height: var(--control-height);
 }
 .section-actions {
   display: flex;
