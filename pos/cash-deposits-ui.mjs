@@ -185,7 +185,7 @@ export async function showDepositHistory(ctx, store = "") {
   if (!ready(s) || !canReadDeposits(s)) throw Error("Riwayat setoran belum tersedia.");
   const d = ctx.modal(
     "Riwayat setoran cabang",
-    `<div class="deposit-history-filters">${field("Dari tanggal", `<input type="date" data-deposit-from value="${today().slice(0, 8)}01">`)}${field("Sampai tanggal", `<input type="date" data-deposit-to value="${today()}">`)}<button type="button" data-deposits-filter>Tampilkan</button></div><p data-deposits-status role="status">Memuat setoran…</p><div data-deposit-rows></div><div class="shift-pager"><button type="button" data-deposit-prev disabled>Sebelumnya</button><span data-deposit-page>Halaman 1</span><button type="button" data-deposit-next disabled>Berikutnya</button></div>`,
+    `<div class="deposit-history-filters filter-fields">${field("Dari tanggal", `<input type="date" data-deposit-from value="${today().slice(0, 8)}01">`)}${field("Sampai tanggal", `<input type="date" data-deposit-to value="${today()}">`)}<div class="filter-actions"><button type="button" data-deposits-filter>Tampilkan</button></div></div><p data-deposits-status role="status">Memuat setoran…</p><div data-deposit-rows></div><div class="shift-pager"><button type="button" data-deposit-prev disabled>Sebelumnya</button><span data-deposit-page>Halaman 1</span><button type="button" data-deposit-next disabled>Berikutnya</button></div>`,
     "Selesai",
   );
   d.classList.add("cash-deposit-history");

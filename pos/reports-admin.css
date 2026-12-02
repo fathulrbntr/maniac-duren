@@ -7,10 +7,8 @@
 .report-tabs button {
   white-space: nowrap;
 }
-.report-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+.document-filters {
+  margin-bottom: 16px;
 }
 .report-pages {
   display: flex;
@@ -94,9 +92,6 @@
   line-height: 1.6;
 }
 @media (max-width: 760px) {
-  .report-filter-grid {
-    grid-template-columns: 1fr 1fr;
-  }
   .doc-line {
     min-width: 760px;
   }
@@ -127,12 +122,6 @@
     overflow-wrap: anywhere;
   }
 }
-@media (max-width: 440px) {
-  .report-filter-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .document-dialog [hidden],
 #report-filters[hidden] {
   display: none !important;
@@ -215,33 +204,6 @@
   padding: 18px;
   margin-bottom: 20px;
 }
-#report-filters .report-filter-grid {
-  gap: 14px;
-  align-items: start;
-}
-#report-filters .field {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-}
-#report-filters .field > span {
-  color: var(--muted);
-  line-height: 1.4;
-}
-#report-filters input,
-#report-filters select {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  height: 42px;
-  padding: 10px 11px;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-normal);
-}
 #report-error:empty {
   display: none;
 }
@@ -285,14 +247,6 @@
     white-space: normal;
     font-size: var(--text-xs);
     min-width: 0;
-  }
-  #report-filters .report-filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 12px;
-  }
-  #report-filters .field:first-child,
-  #report-filters .field:last-child {
-    grid-column: 1/-1;
   }
   #report-filters {
     padding: 16px;
@@ -365,10 +319,6 @@
   gap: 6px;
 }
 .report-delivery-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  align-items: end;
-  gap: 12px;
   margin-top: 12px;
 }
 .report-table-title {
@@ -483,7 +433,6 @@
 }
 
 .report-filter-actions {
-  justify-content: flex-end;
   margin-top: 12px;
 }
 
@@ -552,6 +501,7 @@
   background: var(--glass-control);
   border: 1px solid var(--line);
   min-height: 44px;
+  line-height: 20px;
 }
 .flat-report .report-filter-toggle small {
   color: var(--muted);
@@ -563,20 +513,6 @@
 }
 .flat-report #report-controls {
   margin-top: 12px;
-}
-.flat-report #report-filters .report-filter-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.flat-report #report-filters .field {
-  grid-column: auto;
-}
-.flat-report #report-filters select {
-  border-radius: var(--radius-pill);
-  height: 44px;
-}
-.flat-report #report-filters input {
-  height: 44px;
 }
 .flat-report-hero {
   display: grid;
@@ -687,9 +623,6 @@
 @media (max-width: 440px) {
   .flat-report-row > strong {
     font-size: 12px;
-  }
-  .flat-report #report-filters .report-filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -803,35 +736,17 @@
 }
 .flat-batch-filter > summary {
   cursor: pointer;
-  padding: 12px 16px;
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: 10px 16px;
   border-radius: var(--radius-pill);
   background: var(--glass-control);
   border: 1px solid var(--line);
+  font-size: var(--text-control);
+  line-height: 22px;
 }
 .flat-batch-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
   margin-top: 12px;
-}
-.flat-batch-controls > :is(select, input, label) {
-  min-width: 0;
-  width: 100%;
-  margin: 0;
-}
-.flat-batch-controls label {
-  display: grid;
-  gap: 6px;
-}
-.flat-batch-controls label input {
-  width: 100%;
-  min-width: 0;
-}
-.flat-batch-controls :is(select, input) {
-  min-height: 44px;
-}
-.flat-batch-controls #batch-search {
-  grid-column: 1/-1;
 }
 .flat-batch #batch-results {
   container: record-panel / inline-size;

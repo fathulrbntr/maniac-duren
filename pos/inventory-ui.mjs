@@ -372,12 +372,12 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
     "Posisi stok",
   )}
   <div class="inv-search-row"><label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label><button type="button" class="inv-filter-toggle" aria-controls="catalog-filter-options" aria-expanded="${Boolean(filter.filtersOpen)}">${icon("settings")}Filter</button></div>
-  <div class="inv-layout"><div class="inv-filters" id="catalog-filter-options"><form id="catalog-filter">
-   <label class="inv-filter-section"><span class="inv-label">JENIS ITEM</span><select name="itemType"><option value="">Semua jenis item</option>${options(
+  <div class="inv-layout"><div class="inv-filters" id="catalog-filter-options"><form id="catalog-filter" class="filter-fields">
+   <label class="inv-filter-section filter-field"><span class="inv-label">Jenis item</span><select name="itemType"><option value="">Semua jenis item</option>${options(
      Object.entries(itemTypes).filter(([k]) => mode !== "stock" || k !== "recipe"),
      filter.itemType,
    )}</select></label>
-   <label class="inv-filter-section"><span class="inv-label">URUTKAN</span><select name="sort">${options(
+   <label class="inv-filter-section filter-field"><span class="inv-label">Urutkan</span><select name="sort">${options(
      [
        ["az", "Nama: A–Z"],
        ["za", "Nama: Z–A"],
@@ -386,11 +386,11 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
      ],
      filter.sort || "az",
    )}</select></label>
-   <div class="inv-filter-section inv-shared-categories"><div class="inv-category-heading"><label class="inv-label" for="inv-category">KATEGORI</label>${canManage ? '<button type="button" data-inventory-category-manage>Kelola Kategori</button>' : ""}</div><select id="inv-category" name="category"><option value="">Semua</option>${options(
+   <div class="inv-filter-section filter-field inv-shared-categories"><label class="inv-label" for="inv-category">Kategori</label><select id="inv-category" name="category"><option value="">Semua</option>${options(
      cats.map((c) => [c.id, c.name]),
      selectedCategory,
    )}</select></div>
-   <label class="inv-filter-section"><span class="inv-label">SIAP PAKAI</span><select name="availability">${options(
+   <label class="inv-filter-section filter-field"><span class="inv-label">Siap pakai</span><select name="availability">${options(
      [
        ["", "Semua kondisi"],
        ["ready", "Siap dipakai"],
@@ -398,9 +398,8 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
      ],
      filter.availability || "",
    )}</select></label>
-   ${inventoryViewControls(filter.layout || "list")}
    <details class="inv-advanced" ${filter.expired || filter.minPrice || filter.maxPrice ? "open" : ""}><summary>Filter lainnya</summary><div class="inv-advanced-fields"><label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" placeholder="Harga minimum" aria-label="Harga minimum"></label><label class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" placeholder="Harga maksimum" aria-label="Harga maksimum"></label></div>${canManage ? '<button type="button" data-inventory-category-add>+ Tambah kategori</button>' : ""}</div></details>
-  <button type="submit" class="primary">Terapkan</button></form>${mode === "stock" && stockActions ? `<div class="inv-page-actions">${stockActions}</div>` : ""}<p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi. Siap dipakai memperhitungkan kondisi, kedaluwarsa, dan cadangan pesanan. Dikirim menampilkan kiriman menuju lokasi yang belum diterima.</p></div>
+   <div class="inv-filter-actions filter-actions">${inventoryViewControls(filter.layout || "list")}${canManage ? '<button type="button" data-inventory-category-manage>Kelola kategori</button>' : ""}<button type="submit" class="primary">Terapkan</button></div></form>${mode === "stock" && stockActions ? `<div class="inv-page-actions">${stockActions}</div>` : ""}<p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi. Siap dipakai memperhitungkan kondisi, kedaluwarsa, dan cadangan pesanan. Dikirim menampilkan kiriman menuju lokasi yang belum diterima.</p></div>
   <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${mode === "products" && canManage ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>` : ""}</div><div class="inv-results ${filter.layout === "grid" ? "is-grid" : ""}">${cards(shown, mode, state)}</div></div></div>
  </section>`;
 }

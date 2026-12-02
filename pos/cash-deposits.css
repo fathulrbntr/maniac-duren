@@ -93,15 +93,6 @@
   height: auto;
   margin: auto;
 }
-.deposit-history-filters {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 12px;
-  align-items: end;
-}
-.deposit-history-filters .field {
-  margin: 0;
-}
 .cash-deposit-history .table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -131,12 +122,6 @@
   .cash-deposit-actions button,
   .shift-banner-actions button {
     padding-inline: 4px;
-  }
-  .deposit-history-filters {
-    grid-template-columns: 1fr 1fr;
-  }
-  .deposit-history-filters button {
-    grid-column: 1/-1;
   }
   .cash-deposit-panel .dash-section-head {
     display: block;

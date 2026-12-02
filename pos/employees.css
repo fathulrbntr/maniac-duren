@@ -29,12 +29,6 @@
 .team-heading p {
   margin: 0;
 }
-.team-heading input {
-  max-width: 420px;
-}
-.team-heading select {
-  width: auto;
-}
 .team-actions {
   display: flex;
   gap: 8px;
@@ -263,9 +257,6 @@
   .team-heading {
     align-items: stretch;
     flex-direction: column;
-  }
-  .team-heading input {
-    max-width: none;
   }
   .team-stats {
     gap: 8px;

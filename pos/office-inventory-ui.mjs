@@ -187,21 +187,21 @@ export function officeInventoryPage(s, workspace) {
     ${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}
     <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label><button type="button" class="inv-filter-toggle" aria-controls="office-inventory-options" aria-expanded="false">${icon("settings")}Filter</button></div>
     <div class="inv-layout"><div class="inv-filters" id="office-inventory-options">
-      <form id="office-inventory-filter">
-        <label class="inv-filter-section"><span class="inv-label">LOKASI STOK</span><select name="place" data-inv-place></select></label>
-        <label class="inv-filter-section"><span class="inv-label">JENIS ITEM</span><select name="itemType" data-inv-type><option value="">Semua jenis item</option>${options(
+      <form id="office-inventory-filter" class="filter-fields">
+        <label class="inv-filter-section filter-field"><span class="inv-label">Lokasi stok</span><select name="place" data-inv-place></select></label>
+        <label class="inv-filter-section filter-field"><span class="inv-label">Jenis item</span><select name="itemType" data-inv-type><option value="">Semua jenis item</option>${options(
           Object.entries(itemTypes)
             .filter(([id]) => id !== "recipe")
             .map(([id, name]) => ({ id, name })),
           "",
         )}</select></label>
-        <label class="inv-filter-section"><span class="inv-label">KATEGORI</span><select name="category" data-inv-category></select></label>
-        <label class="inv-filter-section"><span class="inv-label">URUTKAN</span><select name="sort" data-inv-sort><option value="az">Nama: A–Z</option><option value="za">Nama: Z–A</option></select></label>
-        ${inventoryViewControls()}
+        <label class="inv-filter-section filter-field"><span class="inv-label">Kategori</span><select name="category" data-inv-category></select></label>
+        <label class="inv-filter-section filter-field"><span class="inv-label">Urutkan</span><select name="sort" data-inv-sort><option value="az">Nama: A–Z</option><option value="za">Nama: Z–A</option></select></label>
+        <div class="inv-filter-actions filter-actions">${inventoryViewControls()}
         <button type="button" data-inv-refresh>${icon("reset")}Perbarui stok</button>
-        <button type="submit" class="primary">Terapkan</button>
+        <button type="submit" class="primary">Terapkan</button></div>
       </form>
-      <form id="office-inventory-barcode" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
+      <form id="office-inventory-barcode" class="filter-fields inv-barcode-filter" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
       <details class="inv-office-overview"><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
       <p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi, termasuk barang yang belum siap dipakai. Ringkasan mengikuti lokasi yang dipilih dan tetap menampilkan semua satuan meskipun daftar difilter.</p>
     </div><div class="inv-content">

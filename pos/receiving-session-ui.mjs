@@ -143,11 +143,11 @@ function noteFilterPanel(s, filters) {
     { id: "yesterday", name: "Kemarin" },
   ];
   const locations = s.locations || s.stores || [];
-  return `<details class="page-filter note-filter"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel" data-note-filter>
-    <div class="form-grid">${field("Pembayaran", `<select name="payment">${options(paymentOptions, filters.payment)}</select>`)}
+  return `<details class="page-filter note-filter"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel filter-fields" data-note-filter>
+    ${field("Pembayaran", `<select name="payment">${options(paymentOptions, filters.payment)}</select>`)}
     ${field("Periode", `<select name="period">${options(periods, filters.period)}</select>`)}
-    ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}</div>
-    <div class="toolbar"><button type="button" data-note-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
+    ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}
+    <div class="filter-actions"><button type="button" data-note-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
 }
 function scopedNotes(plans, filters) {
   let date = "";

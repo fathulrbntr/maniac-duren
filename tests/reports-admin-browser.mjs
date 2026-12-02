@@ -46,7 +46,7 @@ try {
     if (u.pathname === "/fixture")
       return route.fulfill({
         contentType: "text/html",
-        body: '<!doctype html><html lang="id" data-theme="light"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/pos/pos.css"><link rel="stylesheet" href="/pos/reports-admin.css"><main id="test" style="padding:24px;min-width:0"></main></html>',
+        body: '<!doctype html><html lang="id" data-theme="light"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/pos/pos.css"><link rel="stylesheet" href="/pos/ui-tokens.css"><link rel="stylesheet" href="/pos/reports-admin.css"><link rel="stylesheet" href="/pos/ui-system.css"><main id="test" style="padding:24px;min-width:0"></main></html>',
       });
     const file = path.join(root, u.pathname);
     if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: "not found" });

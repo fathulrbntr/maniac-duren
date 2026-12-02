@@ -27,6 +27,94 @@ async function assertGlass(locator, description) {
     `Missing Liquid Glass on ${description}`,
   );
 }
+async function assertFilterGeometry(scope, description) {
+  const failures = await scope.evaluate((root) => {
+    const failures = [],
+      seen = new Set();
+    for (const control of root.querySelectorAll(
+      '.filter-fields input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]), .filter-fields select, .inv-search, .order-search, .inv-filter-toggle, .inv-barcode-filter > button, #history-query, .history-filter > summary',
+    )) {
+      if (!control.getClientRects().length) continue;
+      const surface =
+        control.closest(".inv-price, .inv-search, .order-search") || control;
+      if (seen.has(surface)) continue;
+      seen.add(surface);
+      const box = surface.getBoundingClientRect(),
+        label = control.id || control.name || control.className || control.tagName;
+      if (Math.abs(box.height - 44) > 1)
+        failures.push(`${label}: filter control height ${box.height}px`);
+      if (box.width <= 0 || box.left < -1 || box.right > innerWidth + 1)
+        failures.push(`${label}: filter control outside viewport`);
+      const field = control.matches("input, select")
+        ? control
+        : control.querySelector("input, select");
+      if (innerWidth <= 600 && field && parseFloat(getComputedStyle(field).fontSize) < 16)
+        failures.push(`${label}: mobile filter text must be at least 16px`);
+    }
+    for (const actions of root.querySelectorAll(".filter-actions")) {
+      if (!actions.getClientRects().length) continue;
+      const box = actions.getBoundingClientRect();
+      if (actions.parentElement.matches(".filter-fields")) {
+        const parent = actions.parentElement,
+          style = getComputedStyle(parent),
+          available =
+            parent.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight);
+        if (Math.abs(box.width - available) > 1)
+          failures.push("Filter actions must span the field grid");
+      }
+      for (const button of actions.querySelectorAll("button")) {
+        if (!button.getClientRects().length) continue;
+        const target = button.getBoundingClientRect();
+        if (
+          target.height < 44 ||
+          target.left < box.left - 1 ||
+          target.right > box.right + 1
+        )
+          failures.push(
+            `${button.textContent.trim()}: clipped or undersized filter action`,
+          );
+      }
+    }
+    return failures;
+  });
+  assert.deepEqual(failures, [], `${description}: aligned filter controls`);
+}
+async function inspectPageFilters(page, description, screenshotPath) {
+  const opened = [],
+    scroll = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
+  for (const toggle of await page
+    .locator(".inv-filter-toggle, #report-filter-toggle")
+    .all()) {
+    if (
+      (await toggle.isVisible()) &&
+      (await toggle.getAttribute("aria-expanded")) === "false"
+    ) {
+      await toggle.click();
+      opened.push(toggle);
+    }
+  }
+  for (const summary of await page
+    .locator(
+      ".page-filter > summary, .history-filter > summary, .flat-batch-filter > summary, .inv-advanced > summary",
+    )
+    .all()) {
+    if (
+      (await summary.isVisible()) &&
+      !(await summary.evaluate((node) => node.parentElement.open))
+    ) {
+      await summary.click();
+      opened.push(summary);
+    }
+  }
+  await assertFilterGeometry(page.locator(".workspace-content"), description);
+  if (screenshotPath && (await page.locator(".filter-fields:visible").count())) {
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+  }
+  for (const toggle of opened.reverse()) await toggle.click();
+  await page.evaluate((position) => window.scrollTo(position.x, position.y), scroll);
+}
 async function assertSelectedControl(button) {
   await button.hover();
   assert.equal(await button.getAttribute("aria-pressed"), "true");
@@ -180,6 +268,7 @@ async function assertInventoryFilterLayout(workspace, width) {
       root.querySelector(".inv-search-row").getBoundingClientRect().bottom - 1,
   );
   assert(panelBelowSearch, "Expanded filters must be below search at every viewport");
+  await assertFilterGeometry(workspace, `Inventory filter ${width}px`);
 }
 async function assertSkuCardTemplate(workspace, description) {
   const failures = await workspace.evaluate((root) => {
@@ -725,6 +814,13 @@ try {
       const inventoryStyles = new Map();
       for (const view of views) {
         await nav(view);
+        await inspectPageFilters(
+          page,
+          `${view} ${theme} ${width}px`,
+          [390, 1600].includes(width)
+            ? path.join(output, `filters-${view}-${theme}-${width}.png`)
+            : null,
+        );
         if (view === "orders") {
           await selectOrderTab(page, "transactions");
           const tabs = await page.locator(".order-page-tabs").boundingBox(),
@@ -1351,6 +1447,7 @@ try {
   await depositCard.getByRole("button", { name: "Riwayat setoran" }).click();
   const history = page.locator("dialog.cash-deposit-history[open]");
   await history.getByText("Belum ada setoran pada periode ini.").waitFor();
+  await assertFilterGeometry(history, "Deposit history dialog");
   await history.getByRole("button", { name: "Selesai" }).click();
   const hero = page.locator(".home-hero");
   assert.equal(
@@ -1469,6 +1566,7 @@ try {
   await page.locator("#report-picker").selectOption("batches");
   assert.equal(await page.locator("#report-picker").inputValue(), "batches");
   await page.locator(".flat-batch-filter > summary").click();
+  await assertFilterGeometry(page.locator(".flat-batch"), "Batch report filters");
   await page.locator("#batch-from").fill("2026-11-29");
   await page.locator("#batch-to").fill("2026-11-28");
   assert(await page.locator("#report-pdf").isDisabled());
@@ -1721,6 +1819,13 @@ try {
       step = { ...step, phase: "back office", theme, width, view };
       await nav(view);
       await page.evaluate(() => document.fonts.ready);
+      await inspectPageFilters(
+        page,
+        `Back Office ${view} ${theme} ${width}px`,
+        [390, 1280].includes(width)
+          ? path.join(output, `filters-${view}-${theme}-${width}.png`)
+          : null,
+      );
       const geometry = await page.evaluate(() => {
         const fits = (el) => el.scrollWidth <= el.clientWidth + 1;
         const content = document.querySelector(".workspace-content");

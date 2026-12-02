@@ -304,6 +304,25 @@ Cabang tujuan tetap mengonfirmasi penerimaan berdasarkan surat jalan.
 **Data & administrasi → Inventory** menampilkan saldo fisik dan kiriman aktif untuk semua lokasi atau satu lokasi. Kiriman masuk ke kolom dalam perjalanan di lokasi tujuan sampai cabang mengonfirmasi penerimaan. Total mencakup stok di lokasi dan dalam perjalanan satu kali, dengan satuan terpisah.
 `pos/office-inventory.mjs` menggunakan saldo batch, surat jalan dan jurnal stok. **Lihat jejak** menampilkan posisi dan mutasi per SKU, termasuk batch dan nomor dokumen yang tersedia. Scan atau ketik barcode untuk membuka riwayat satu buah.
 
+### Kolom filter bersama
+
+`pos/ui-system.css` memiliki kontrak `.filter-fields`, `.filter-field`, dan
+`.filter-actions`: kontrol kapsul setinggi 44 px, label di atas kontrol dengan
+jarak 6 px, jarak antarkolom 12 px, serta tindakan pada baris tersendiri. Grid
+umum memakai dua kolom dan menjadi satu kolom pada layar sampai 540 px. Inventory
+menyesuaikan jumlah kolom dengan lebar ruang kerjanya. Font kontrol tetap 16 px
+di ponsel; checkbox mempertahankan ukurannya sendiri. Pencarian Inventory memakai
+permukaan luar 44 px dengan input tanpa border di dalamnya.
+
+Laporan menyandingkan **Periode / Toko** dan **Dari / Sampai**. Pola yang sama
+dipakai untuk label dan kontrol pada nota, kiriman, shift, riwayat setoran,
+karyawan, CRM, resep, produksi, reject, dokumen, batch, penjualan toko, serta
+riwayat aktivitas. Pencarian menu Kasir mengikuti geometri kapsul yang sama.
+Modul fitur tetap memiliki urutan, lingkup akses dan perilaku filter: pencarian
+langsung tetap langsung; pilihan yang sebelumnya memerlukan **Terapkan** tetap
+menunggu tindakan itu. Tombol reset, refresh dan Terapkan dikelompokkan dalam
+`.filter-actions` tanpa memindahkan data atau mengubah handler bisnis.
+
 ### Template kartu SKU
 
 `pos/sku-card-ui.mjs` menjadi komponen presentasi bawaan untuk daftar SKU pada

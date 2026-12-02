@@ -116,7 +116,7 @@ export function branchPricingPage(state, activeStore, workspace = "backoffice") 
   return `<section class="inventory-workspace sku-workspace sku-pricing-workspace" data-branch-pricing data-filters-open="false">
     <h2 class="sr-only">Daftar harga</h2>
     <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" data-retail-search placeholder="Cari nama, SKU atau barcode…" aria-label="Cari harga barang"></label><button type="button" class="inv-filter-toggle" data-price-filter aria-controls="pricing-filter" aria-expanded="false">${icon("settings")}<span>Filter</span></button></div>
-    <div class="inv-filters"><form id="pricing-filter" class="inv-filter-panel" role="search" aria-label="Filter harga" hidden>
+    <div class="inv-filters"><form id="pricing-filter" class="inv-filter-panel filter-fields" role="search" aria-label="Filter harga" hidden>
       ${field("Lokasi", `<select data-retail-store><option value="">Semua cabang</option>${options(shops, selected)}</select>`)}
       ${field(
         "Jenis barang",
@@ -126,7 +126,7 @@ export function branchPricingPage(state, activeStore, workspace = "backoffice") 
           .map(([value, label]) => `<option value="${e(value)}">${e(label)}</option>`)
           .join("")}</select>`,
       )}
-      <div class="inv-filter-actions"><button type="button" data-retail-refresh>${icon("reset")}Perbarui harga</button><button type="button" data-price-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
+      <div class="inv-filter-actions filter-actions"><button type="button" data-retail-refresh>${icon("reset")}Perbarui harga</button><button type="button" data-price-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
     </form></div>
     <div class="inv-context"><span data-price-location>${e(shops.find((shop) => shop.id === selected)?.name || "Semua cabang")}</span><span data-price-count aria-live="polite">${num(result.count)} barang</span></div>
     <div class="inv-results" data-retail-rows>${result.html}</div>

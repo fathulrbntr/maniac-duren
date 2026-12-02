@@ -251,7 +251,7 @@ export function opsPage(view, s, store, salesFrom) {
           ? "Riwayat transaksi lunas di cabang aktif."
           : "Riwayat transaksi lunas yang Anda layani di cabang aktif.",
       ) +
-      `<section class="panel"><div class="form-grid">${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div><div id="sales-result"></div></section>`;
+      `<section class="panel"><div class="filter-fields filter-row">${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div><div id="sales-result"></div></section>`;
   if (view === "trace")
     html =
       header(
