@@ -119,8 +119,6 @@
   background-size: 27px 18px;
   background-position: right 16px center;
 }
-.product-entry-modal input:focus-visible,
-.product-entry-modal select:focus-visible,
 .product-entry-modal button:focus-visible,
 .product-entry-modal summary:focus-visible {
   outline: 2px solid var(--focus);

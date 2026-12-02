@@ -541,7 +541,7 @@ button:not(:disabled):active {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--focus);
+  border-color: var(--field-focus);
 }
 input[type="checkbox"],
 input[type="radio"] {

@@ -74,7 +74,12 @@ dialog.brand-confirmation {
   color: var(--action-ink, #fff);
   border: 1px solid transparent;
 }
-.brand-confirmation :focus-visible {
+.brand-confirmation button:focus-visible {
   outline: 2px solid var(--focus, #25622e);
   outline-offset: 2px;
+}
+.brand-confirmation textarea:focus {
+  border-color: var(--field-focus, var(--focus, #25622e));
+  outline: var(--field-focus-width, 1px) solid var(--field-focus, var(--focus, #25622e));
+  outline-offset: calc(-1 * var(--field-focus-width, 1px));
 }

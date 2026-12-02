@@ -57,7 +57,6 @@
 }
 .inventory-workspace button:focus-visible,
 .inventory-workspace summary:focus-visible,
-.inventory-workspace select:focus-visible,
 .inventory-workspace [role="button"]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
@@ -131,8 +130,9 @@
   color: var(--inv-ink);
 }
 .inv-search:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  border-color: var(--field-focus);
+  outline: var(--field-focus-width) solid var(--field-focus);
+  outline-offset: calc(-1 * var(--field-focus-width));
 }
 .inv-search input {
   width: 100%;
