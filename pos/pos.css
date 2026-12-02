@@ -1618,10 +1618,10 @@ button[data-edit-kind] {
   grid-column: 1/-1;
 }
 .kitchen-status {
-  padding: 12px 16px;
-  background: var(--surface-soft);
-  border-radius: 10px;
-  margin: 20px 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  margin: 16px 0;
   font-size: var(--text-body);
 }
 .kitchen-board {
@@ -1632,9 +1632,10 @@ button[data-edit-kind] {
 }
 .kitchen-lane {
   min-width: 0;
-  background: var(--surface-soft);
-  border-radius: 16px;
-  padding: 14px;
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
 }
 .kitchen-lane > h3 {
   display: flex;
@@ -1644,37 +1645,62 @@ button[data-edit-kind] {
   margin: 4px 0 18px;
 }
 .kitchen-lane > h3 span {
-  background: var(--surface);
-  border-radius: 20px;
-  padding: 2px 9px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .kitchen-ticket {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 16px;
-  margin-bottom: 14px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 16px 0;
+  margin: 0;
   overflow-wrap: anywhere;
+}
+.kitchen-ticket + .kitchen-ticket {
+  border-top: 1px solid var(--line);
+}
+.kitchen-ticket:last-child {
+  padding-bottom: 0;
 }
 .kitchen-ticket ul {
   list-style: none;
+  margin: 12px 0;
   padding: 0;
 }
 .kitchen-ticket li {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 6px 12px;
   border-top: 1px solid var(--line);
   padding: 12px 0;
+}
+.kitchen-ticket li > strong {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.kitchen-ticket li > span {
+  grid-column: 1;
+  grid-row: 1;
 }
 .kitchen-ticket li small {
   grid-column: 1/-1;
 }
 .kitchen-note {
-  background: var(--surface-soft);
-  padding: 10px;
-  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  padding: 0;
+  margin: 12px 0;
   white-space: pre-wrap;
+}
+.kitchen-note > small {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted);
 }
 .kitchen-ticket .header-row {
   flex-wrap: wrap;
@@ -1855,14 +1881,12 @@ tbody tr:hover {
   border-radius: 12px;
 }
 .tag,
-.pill,
-.kitchen-status {
+.pill {
   background: var(--success-bg);
   color: var(--success);
 }
 .notice,
-.callout,
-.kitchen-note {
+.callout {
   background: var(--warning-bg);
   color: var(--warning);
 }
@@ -1900,13 +1924,6 @@ tbody tr:hover {
 .order-count {
   background: var(--surface-raised);
   color: var(--ink);
-}
-.kitchen-lane {
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
-}
-.kitchen-ticket {
-  background: var(--surface);
 }
 .auth-brand {
   background: var(--sidebar);

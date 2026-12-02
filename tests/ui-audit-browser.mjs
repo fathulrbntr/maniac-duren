@@ -7,8 +7,10 @@ import { chromium } from "playwright";
 import { fixture } from "./stock-demo-fixture.mjs";
 import { inventorySnapshot } from "../pos/office-inventory.mjs";
 import { availableStock, menuStatus } from "../pos/order-stock.mjs";
-import { today } from "../pos/core.mjs";
+import { id, today } from "../pos/core.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
+import { openCheckoutOptions } from "./helpers/browser-checkout.mjs";
+import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
 import {
   createStockDemo,
   applyStockDemoAction,
@@ -723,6 +725,22 @@ try {
       const inventoryStyles = new Map();
       for (const view of views) {
         await nav(view);
+        if (view === "orders") {
+          await selectOrderTab(page, "transactions");
+          const tabs = await page.locator(".order-page-tabs").boundingBox(),
+            queue = await page.locator(".order-queue").boundingBox();
+          assert(
+            queue.y >= tabs.y + tabs.height && queue.y - tabs.y < 160,
+            `Transactions must appear directly below POS tabs at ${width}px`,
+          );
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            ),
+            `Transactions tab overflow ${theme} ${width}px`,
+          );
+          await selectOrderTab(page, "cashier");
+        }
         if (width === 390 || width === 1600) {
           const surface =
             {
@@ -962,6 +980,207 @@ try {
       .map(([pathname]) => pathname);
   });
   assert.deepEqual(duplicates, []);
+  // Populated POS/kitchen fixtures exercise the same actions as the isolated demo.
+  // These records stay inside the intercepted test backend and never reach production.
+  {
+    const previousState = state;
+    state = createStockDemo(f.state);
+    state.employees = previousState.employees;
+    const drinks = state.posCategories.find((category) => category.name === "Minuman");
+    state.products.find((product) => product.id === f.water.id).posCategoryIds = [
+      drinks.id,
+    ];
+    const mutateFixture = (action, payload) => {
+      state = applyStockDemoAction(state, action, {
+        id: id(),
+        storeId: f.store,
+        date: today(),
+        ...payload,
+      });
+    };
+    mutateFixture("cashier_shift_open", { openingCash: 0 });
+    const queued = id(),
+      preparing = id(),
+      ready = id(),
+      direct = id();
+    for (const [orderId, productId, tableNo, note] of [
+      [queued, f.menu.id, "2", "Es durian, belum mulai dibuat"],
+      [preparing, f.menu.id, "5", "Es durian tanpa tambahan gula"],
+      [ready, f.menu.id, "7", "Es durian siap diserahkan"],
+      [direct, f.water.id, "", "Air mineral takeaway"],
+    ]) {
+      const product = state.products.find((item) => item.id === productId);
+      mutateFixture("order_create", {
+        id: orderId,
+        payment: "Tunai",
+        paid: product.salePrice,
+        tableNo,
+        note,
+        lines: [{ productId, qty: 1, price: product.salePrice }],
+      });
+    }
+    for (const orderId of [preparing, ready]) mutateFixture("order_start", { orderId });
+    mutateFixture("order_ready", { orderId: ready });
+    step = { phase: "POS tabs and preserved draft", view: "orders", width: 1600 };
+    await page.reload();
+    await page.locator("#pos-main").waitFor();
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await nav("orders");
+    assert.equal(await page.locator('.order-page-tabs [role="tab"]').count(), 2);
+    assert(await page.locator("#order-panel-cashier").isVisible());
+    assert(await page.locator("#order-panel-transactions").isHidden());
+    step = { ...step, phase: "Sticky POS tabs and cart", width: 950 };
+    await page.setViewportSize({ width: 950, height: 720 });
+    await openSidebar(page);
+    assert.equal(
+      await page.locator(".shell").getAttribute("data-sidebar-collapsed"),
+      "false",
+    );
+    await page.locator(".shell").evaluate(async (shell) => {
+      await Promise.all(shell.getAnimations().map((animation) => animation.finished));
+    });
+    await page.evaluate(() => window.scrollTo({ top: 320, behavior: "instant" }));
+    assert(
+      await page.evaluate(() => scrollY >= 200),
+      "The narrow POS fixture must scroll",
+    );
+    const stickyTabs = await page.locator(".order-page-tabs").boundingBox(),
+      cartHeading = await page.locator(".order-summary-head").boundingBox();
+    assert(stickyTabs.y >= 0 && stickyTabs.y + stickyTabs.height < 720);
+    assert(
+      cartHeading.y >= stickyTabs.y + stickyTabs.height && cartHeading.y < 720,
+      "Sticky POS tabs must remain above the cart heading with the desktop sidebar open",
+    );
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    step = { ...step, phase: "POS tabs and preserved draft", width: 1600 };
+    await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();
+    await openCheckoutOptions(page);
+    await page.locator("#order-table").selectOption("11");
+    await page.locator("#order-note").fill("Pesanan berikutnya tetap tersimpan");
+    await page.locator("#order-search").fill("Air");
+    await page.locator(`[data-order-category="${drinks.id}"]`).click();
+    const beforeSwitch = {
+      cart: await page.locator("#order-draft").innerText(),
+      total: await page.locator("#order-total").innerText(),
+    };
+    await selectOrderTab(page, "transactions");
+    assert.equal(await page.locator("[data-order-count]").innerText(), "4");
+    assert.equal(await page.locator(".order-transaction").count(), 4);
+    assert.deepEqual(
+      await page
+        .locator('.order-transaction [data-op="order_receipt"]')
+        .evaluateAll((buttons) => buttons.map((button) => button.dataset.id)),
+      [ready, preparing, queued, direct],
+      "Ready orders must be above preparing, queued and completed transactions",
+    );
+    for (const orderId of [queued, preparing, ready, direct]) {
+      const row = page.locator(`.order-transaction:has([data-id="${orderId}"])`);
+      assert.match(await row.innerText(), /Lunas/);
+      assert.equal(await row.locator('[data-op="pay"]').count(), 0);
+    }
+    assert.equal(await page.locator('[data-op="order_complete"]').count(), 1);
+    const cashierTab = page.locator('[data-order-tab="cashier"]'),
+      transactionsTab = page.locator('[data-order-tab="transactions"]');
+    await transactionsTab.press("Home");
+    assert.equal(await cashierTab.getAttribute("aria-selected"), "true");
+    assert(await cashierTab.evaluate((node) => node === document.activeElement));
+    assert.equal(await page.locator("#order-search").inputValue(), "Air");
+    assert.equal(await page.locator("#order-table").inputValue(), "11");
+    assert.equal(
+      await page.locator("#order-note").inputValue(),
+      "Pesanan berikutnya tetap tersimpan",
+    );
+    assert.notEqual(await page.locator(".order-options").getAttribute("open"), null);
+    assert.equal(
+      await page
+        .locator(`[data-order-category="${drinks.id}"]`)
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(await page.locator("#order-draft").innerText(), beforeSwitch.cart);
+    assert.equal(await page.locator("#order-total").innerText(), beforeSwitch.total);
+    await cashierTab.press("ArrowLeft");
+    assert.equal(await transactionsTab.getAttribute("aria-selected"), "true");
+    await transactionsTab.press("ArrowRight");
+    assert.equal(await cashierTab.getAttribute("aria-selected"), "true");
+    await cashierTab.press("End");
+    assert.equal(await transactionsTab.getAttribute("aria-selected"), "true");
+
+    // The normal polling path must refresh a hidden cashier's queue without changing tabs.
+    const screenshotState = state;
+    mutateFixture("order_ready", { orderId: preparing });
+    await page.locator(`[data-op="order_complete"][data-id="${preparing}"]`).waitFor({
+      state: "visible",
+      timeout: 12000,
+    });
+    assert.equal(await transactionsTab.getAttribute("aria-selected"), "true");
+    assert(await page.locator("#order-panel-cashier").isHidden());
+    await page.locator(`[data-op="order_receipt"][data-id="${ready}"]`).click();
+    await page.locator(".receipt-print").waitFor();
+    assert.match(await page.locator(".receipt-print").innerText(), /Es durian/);
+    await page.locator('dialog[open] [type="submit"]').click();
+    await selectOrderTab(page, "cashier");
+    assert.equal(await page.locator("#order-search").inputValue(), "Air");
+    assert.equal(await page.locator("#order-table").inputValue(), "11");
+    assert.equal(
+      await page.locator("#order-note").inputValue(),
+      "Pesanan berikutnya tetap tersimpan",
+    );
+    assert.equal(await page.locator("#order-draft").innerText(), beforeSwitch.cart);
+    assert.equal(await page.locator("#order-total").innerText(), beforeSwitch.total);
+    await page.locator("[data-remove-line]").click();
+    // Reload the saved fixture to capture one paid order in each kitchen lane.
+    state = screenshotState;
+    await page.reload();
+    await page.locator("#pos-main").waitFor();
+    for (const theme of ["light", "dark"]) {
+      if ((await page.locator("html").getAttribute("data-theme")) !== theme)
+        await page.locator("[data-theme-toggle]").click();
+      for (const width of [1600, 390]) {
+        step = { phase: "POS transaction screenshots", theme, width, view: "orders" };
+        await page.setViewportSize({ width, height: 1000 });
+        await nav("orders");
+        await selectOrderTab(page, "transactions");
+        await assertGlass(page.locator(".order-queue"), "POS transactions");
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+          `Populated POS transactions overflow ${theme} ${width}px`,
+        );
+        assert.equal(await page.locator(".order-transaction").count(), 4);
+        await page.screenshot({
+          path: path.join(output, `orders-transactions-${theme}-${width}.png`),
+          fullPage: true,
+        });
+        await nav("kitchen");
+        step.phase = "Populated kitchen screenshots";
+        assert.equal(await page.locator(".kitchen-ticket").count(), 3);
+        for (const status of ["queued", "preparing", "ready"])
+          assert.equal(
+            await page
+              .locator(`.kitchen-lane[data-status="${status}"] .kitchen-ticket`)
+              .count(),
+            1,
+          );
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+          `Populated kitchen overflow ${theme} ${width}px`,
+        );
+        await assertGlass(page.locator(".kitchen-lane"), "populated kitchen");
+        await page.screenshot({
+          path: path.join(output, `kitchen-populated-${theme}-${width}.png`),
+          fullPage: true,
+        });
+      }
+    }
+    state = previousState;
+    await page.reload();
+    await page.locator("#pos-main").waitFor();
+  }
   // Operational back-office pages use different navigation and tables than the legacy fixture.
   const [origin, destination] = state.stores;
   origin.locationType = destination.locationType = "store";

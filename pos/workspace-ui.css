@@ -697,13 +697,6 @@ td {
   background: var(--surface);
   color: var(--ink);
 }
-.kitchen-lane {
-  border-radius: 14px;
-}
-.kitchen-ticket {
-  border-radius: 12px;
-  box-shadow: none;
-}
 .employee-card-v22:hover,
 .employee-card-v22:focus-visible {
   transform: none;

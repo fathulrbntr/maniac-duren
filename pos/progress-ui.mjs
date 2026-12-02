@@ -13,7 +13,7 @@ export function progressBadge(stage, label = stages[stage][0]) {
 }
 
 export function progressButton(stage, action, id, subject) {
-  return `<button type="button" class="progress-open" data-${action}="${e(id)}" title="Buka ${e(subject)}">${stages[stage][1]}</button>`;
+  return `<button type="button" class="progress-open" data-${action}="${e(id)}" aria-label="Buka ${e(subject)}" title="Buka ${e(subject)}">${stages[stage][1]}</button>`;
 }
 
 export function paymentStage(status) {

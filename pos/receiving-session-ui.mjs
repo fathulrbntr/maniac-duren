@@ -344,7 +344,7 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
     `Penerimaan · ${e(p.invoiceNo)}`,
     "<div data-receiving-session><div data-session-header></div><div data-session-detail></div></div>",
   );
-  d.classList.add("supply-modal");
+  d.classList.add("supply-modal", "detail-dialog", "receiving-session-dialog");
   d.querySelector("form").onsubmit = (event) => event.preventDefault();
   const actions = d.querySelector(".modal-actions");
   const body = d.querySelector("[data-receiving-session]");
@@ -394,8 +394,8 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
       totals = receiptTotals(p),
       unitLines = p.lines.filter((l) => p.expected?.[l.productId]?.unit),
       fruit = unitLines.length < p.lines.length;
-    header.innerHTML = `<p>${e(name(s, "suppliers", p.supplierId))} · ${e(p.date)}</p><p class="notice">${receiptBadge(p)} · ${receivedSummary(p)}${unitLines.length ? "" : " tersimpan"}</p>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}${editable && fruit ? '<div class="supply-scan"><input data-session-code autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error"><button type="button" data-session-scan>Simpan</button></div>' : ""}`;
-    detail.innerHTML = `${editable && fruit ? '<p class="muted">Tunggu konfirmasi tersimpan sebelum scan buah berikutnya. Barcode menentukan produk dan berat; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section ${fruit ? "" : "hidden"} data-receiving-barcodes aria-label="Barcode tersimpan"><h3>Barcode tersimpan (${totals.pieces})</h3>${recordTable(
+    header.innerHTML = `<div class="receipt-session-heading"><p class="muted">${e(name(s, "suppliers", p.supplierId))} · ${e(p.date)}</p><div class="receipt-session-status">${receiptBadge(p)}<span>${receivedSummary(p)}${unitLines.length ? "" : " tersimpan"}</span></div></div><section class="receipt-session-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section>${editable && fruit ? '<div class="supply-scan"><input data-session-code autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error"><button type="button" data-session-scan>Simpan</button></div>' : ""}`;
+    detail.innerHTML = `${editable && fruit ? '<p class="muted">Tunggu konfirmasi tersimpan sebelum scan buah berikutnya. Barcode menentukan produk dan berat; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="receipt-session-section" ${fruit ? "" : "hidden"} data-receiving-barcodes aria-label="Barcode tersimpan"><h3>Barcode tersimpan (${totals.pieces})</h3>${recordTable(
       ["Barcode", "Produk", "Berat", ...(editable ? ["Aksi"] : [])],
       p.receiving.scans
         .slice()

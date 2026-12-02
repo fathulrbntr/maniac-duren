@@ -202,6 +202,14 @@ try {
   const scanner = page.locator("[data-session-code]");
   const feedback = page.locator("dialog[open] #form-error");
   const savedCodes = page.locator("[data-receiving-barcodes] code");
+  const scanSeparation = await page
+    .locator("[data-session-header] .supply-scan")
+    .evaluate(
+      (row) =>
+        row.getBoundingClientRect().top -
+        row.previousElementSibling.getBoundingClientRect().bottom,
+    );
+  assert(scanSeparation >= 16, "The scanner needs space below the receipt table");
   await scanner.fill("8991102026352");
   await scanner.press("Enter");
   await feedback.filter({ hasText: "Gunakan barcode tracking 26 digit" }).waitFor();
@@ -219,9 +227,9 @@ try {
     await feedback.filter({ hasText: `Barcode ${code(n)} sudah tersimpan.` }).waitFor();
     newestFirst.unshift(code(n));
     assert(
-      (await page.locator("[data-receiving-session] .notice").innerText()).includes(
-        `${newestFirst.length} butir tersimpan`,
-      ),
+      (
+        await page.locator("[data-receiving-session] .receipt-session-status").innerText()
+      ).includes(`${newestFirst.length} butir tersimpan`),
     );
     assert.deepEqual(await savedCodes.allTextContents(), newestFirst);
     assert.equal(await scanner.evaluate((el) => document.activeElement === el), true);
@@ -234,6 +242,37 @@ try {
     "Jeda",
     "Selesai",
   ]);
+  const receiptScreenshotOutput =
+    process.env.SCREENSHOT_DIR || "test-results/warehouse-workflow";
+  fs.mkdirSync(receiptScreenshotOutput, { recursive: true });
+  const previousViewport = page.viewportSize(),
+    previousTheme = await page.locator("html").getAttribute("data-theme");
+  for (const theme of ["light", "dark"])
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.evaluate(
+        (value) => (document.documentElement.dataset.theme = value),
+        theme,
+      );
+      assert(
+        await receiptDialog.evaluate(
+          (dialog) => dialog.scrollWidth <= dialog.clientWidth + 1,
+        ),
+        `Receiving modal overflow ${theme} ${width}px`,
+      );
+      await page.screenshot({
+        path: path.join(
+          receiptScreenshotOutput,
+          `receiving-session-${theme}-${width}.png`,
+        ),
+        fullPage: true,
+      });
+    }
+  await page.setViewportSize(previousViewport);
+  await page.evaluate(
+    (value) => (document.documentElement.dataset.theme = value),
+    previousTheme,
+  );
   await receiptActions.getByRole("button", { name: "Jeda", exact: true }).click();
   await receiptActions.getByRole("button", { name: "Lanjutkan", exact: true }).waitFor();
   await page.reload();

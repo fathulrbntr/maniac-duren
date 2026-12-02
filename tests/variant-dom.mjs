@@ -93,6 +93,9 @@ export class Node {
   setAttribute(k, v) {
     this.attrs[k] = String(v);
   }
+  getAttribute(k) {
+    return k in this.attrs ? this.attrs[k] : null;
+  }
   removeAttribute(k) {
     delete this.attrs[k];
   }

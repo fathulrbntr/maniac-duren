@@ -134,7 +134,6 @@ h4 {
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
-.kitchen-ticket,
 .variant-row,
 .variant-bulk {
   border-color: var(--line);
@@ -143,9 +142,6 @@ h4 {
 .kitchen-lane {
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
-}
-.kitchen-ticket {
-  background: var(--glass-control);
 }
 .employee-avatar,
 .employee-photo-placeholder {
@@ -876,7 +872,9 @@ tbody tr:hover {
   align-items: center;
   gap: 8px;
   font-size: 16px;
-  margin: 0 0 16px;
+  margin: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
 }
 .kitchen-lane > h3::before {
   content: "";
@@ -894,19 +892,8 @@ tbody tr:hover {
 }
 .kitchen-lane > h3 > span {
   margin-left: auto;
-  font-size: 12px;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: var(--surface);
-}
-.kitchen-ticket {
-  padding: 16px;
-  border: 1px solid var(--line);
-  margin: 0 0 12px;
-}
-.kitchen-ticket .pill {
-  color: var(--success);
-  background: var(--success-bg);
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
 .kitchen-ticket li {
   font-size: 14px;
@@ -1131,6 +1118,7 @@ tbody tr:hover {
   display: inline-flex;
 }
 .segmented-control > button[aria-pressed="true"],
+.segmented-control > button[aria-selected="true"],
 .segmented-control > label > input:checked + span {
   background: var(--glass-lens);
   color: var(--action-bg);
@@ -1138,13 +1126,15 @@ tbody tr:hover {
   box-shadow: var(--glass-shadow);
 }
 @media (hover: hover) and (pointer: fine) {
-  .segmented-control > button[aria-pressed="false"]:hover {
+  .segmented-control > button[aria-pressed="false"]:hover,
+  .segmented-control > button[aria-selected="false"]:hover {
     background: var(--glass-control);
     color: var(--ink);
   }
 }
 @media (forced-colors: active) {
   .segmented-control > button[aria-pressed="true"],
+  .segmented-control > button[aria-selected="true"],
   .segmented-control input:checked + span {
     border-color: Highlight;
   }

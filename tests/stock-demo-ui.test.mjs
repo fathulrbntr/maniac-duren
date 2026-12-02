@@ -95,6 +95,8 @@ try {
   assert.equal(qty(state, f.water, f.store), 99);
   assert.equal(state.orders.length, 1);
   assert.equal(hasOrderDraft(), false);
+  await root.querySelector('[data-order-tab="transactions"]').fire("click");
+  assert.equal(root.querySelector("#order-panel-transactions").hidden, false);
   const detail = root.querySelector('[data-op="order_receipt"]');
   assert(detail);
   await detail.fire("click");
