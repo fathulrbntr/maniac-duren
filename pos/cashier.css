@@ -596,11 +596,14 @@
   font-variant-numeric: tabular-nums;
 }
 .order-transactions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
 }
 .order-transaction {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: 8px 16px;
   min-width: 0;
@@ -763,6 +766,9 @@
   }
   .order-page-tabs > [data-order-tab="transactions"] {
     flex-grow: 2;
+  }
+  .order-transactions {
+    grid-template-columns: minmax(0, 1fr);
   }
   .order-transaction {
     grid-template-columns: minmax(0, 1fr);

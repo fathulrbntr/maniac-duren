@@ -198,6 +198,7 @@ try {
     view = "orders";
     render();
   });
+  await selectOrderTab(page, "cashier");
   await page.locator(`[data-menu-key="product:${product}"]`).click();
   assert.equal(
     await page.locator("#save-order").isDisabled(),
