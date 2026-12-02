@@ -53,7 +53,9 @@
   padding: 0 12px;
 }
 .order-search:focus-within {
-  border-color: var(--focus);
+  border-color: var(--field-focus);
+  outline: var(--field-focus-width) solid var(--field-focus);
+  outline-offset: calc(-1 * var(--field-focus-width));
 }
 .order-search .ui-icon {
   width: 18px;
