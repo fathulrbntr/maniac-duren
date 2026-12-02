@@ -122,6 +122,90 @@ const button = (label, action, value, cls = "") =>
 const cost = (n) => (n == null ? "Belum diketahui" : money(n));
 const allowed = (s, p) => !s.access || s.access[p];
 let draft = [];
+let orderTabScope = "",
+  orderTab = "cashier";
+function currentOrderTab(s, store) {
+  const scope = JSON.stringify([s.me?.userId || s.me?.id || "", store]);
+  if (scope !== orderTabScope) {
+    orderTabScope = scope;
+    orderTab = "cashier";
+  }
+  if (!allowed(s, "sell")) orderTab = "transactions";
+  return orderTab;
+}
+function orderQueue(s, store) {
+  const priority = { ready: 0, preparing: 1, queued: 2, paid: 3, cancelled: 4 };
+  const orders = (s.orders || [])
+    .filter((o) => o.store_id === store)
+    .sort(
+      (a, b) =>
+        (priority[a.status] ?? 5) - (priority[b.status] ?? 5) ||
+        (b.created_at || b.business_date || "").localeCompare(
+          a.created_at || a.business_date || "",
+        ),
+    );
+  return `<section class="panel order-queue"><div class="header-row"><div><h3>Transaksi & penyerahan</h3><p class="muted">Buka transaksi untuk melihat detail dan struk. Pesanan yang perlu dilayani tampil lebih dahulu.</p></div><span class="order-queue-count">${num(orders.length)} pesanan</span></div><div class="order-transactions">${
+    orders
+      .map(
+        (o) =>
+          `<div class="order-transaction" data-progress="${orderProgress(o)}"><button type="button" class="order-transaction-open" data-op="order_receipt" data-id="${e(o.id)}" aria-label="Buka detail dan struk pesanan ${e(o.id.slice(0, 8))}"><span class="order-transaction-copy"><strong>#${e(o.id.slice(0, 8))}<span>${e(tableLabel(o.table_no))}</span></strong><span class="order-transaction-meta">${e(o.business_date)} · ${e(paymentLabel(o))}${o.payment ? " · " + e(o.payment) : ""}<span>Kasir: ${e(cashierName(o))}</span></span></span><span class="order-transaction-value"><strong>${money(o.total)}</strong>${progressBadge(orderProgress(o), orderLabel(o))}</span></button>${allowed(s, "sell") && o.status !== "cancelled" ? `<div class="order-transaction-actions">${isPaid(o) && !needsKitchen(o) && ["queued", "preparing", "ready"].includes(o.status) ? button("Selesai", "order_direct", o.id, "primary") : ""}${!isPaid(o) ? button("Bayar sekarang", "pay", o.id, "primary") : ""}${isPaid(o) && needsKitchen(o) && o.status === "ready" ? button("Selesai", "order_complete", o.id, "primary") : ""}${button("Void", "cashier_void", o.id, "danger")}</div>` : ""}</div>`,
+      )
+      .join("") || '<p class="empty">Belum ada transaksi di cabang ini.</p>'
+  }</div></section>`;
+}
+function orderWorkspace(s, store, cashier) {
+  const selected = currentOrderTab(s, store),
+    count = (s.orders || []).filter((o) => o.store_id === store).length;
+  const tabs = [
+    ...(allowed(s, "sell") ? [["cashier", "Kasir"]] : []),
+    ["transactions", "Transaksi & penyerahan"],
+  ];
+  return `<section class="order-workspace"><div class="order-page-tabs segmented-control" role="tablist" aria-label="Halaman POS">${tabs
+    .map(
+      ([key, label]) =>
+        `<button type="button" id="order-tab-${key}" role="tab" data-order-tab="${key}" aria-controls="order-panel-${key}" aria-selected="${selected === key}" tabindex="${selected === key ? 0 : -1}"><span>${label}</span>${key === "transactions" ? `<span class="order-tab-count" data-order-count>${num(count)}</span>` : ""}</button>`,
+    )
+    .join(
+      "",
+    )}</div>${cashier ? `<div id="order-panel-cashier" class="order-page-panel" role="tabpanel" aria-labelledby="order-tab-cashier" ${selected !== "cashier" ? "hidden" : ""}>${cashier}</div>` : ""}<div id="order-panel-transactions" class="order-page-panel" role="tabpanel" aria-labelledby="order-tab-transactions" ${selected !== "transactions" ? "hidden" : ""}>${orderQueue(s, store)}</div></section>`;
+}
+function bindOrderTabs(s, store) {
+  const root = document.querySelector(".order-workspace"),
+    tabs = root?.querySelector(".order-page-tabs");
+  if (!tabs) return;
+  const buttons = [...tabs.querySelectorAll("[data-order-tab]")];
+  const select = (key, focus = false) => {
+    const chosen = buttons.find((b) => b.dataset.orderTab === key);
+    if (!chosen) return;
+    orderTab = key;
+    for (const button of buttons) {
+      const selected = button === chosen;
+      button.setAttribute("aria-selected", String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      root.querySelector("#" + button.getAttribute("aria-controls")).hidden = !selected;
+    }
+    if (focus) chosen.focus({ preventScroll: true });
+  };
+  for (const button of buttons) {
+    button.onclick = () => {
+      select(button.dataset.orderTab);
+      tabs.scrollIntoView?.({ block: "nearest" });
+    };
+    button.onkeydown = (event) => {
+      const index = buttons.indexOf(button);
+      const next = {
+        ArrowRight: (index + 1) % buttons.length,
+        ArrowLeft: (index + buttons.length - 1) % buttons.length,
+        Home: 0,
+        End: buttons.length - 1,
+      }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      select(buttons[next].dataset.orderTab, true);
+    };
+  }
+  select(currentOrderTab(s, store));
+}
 const emptyCart = `<div class="order-empty">${uiIcon("bag")}<b>Pesanan masih kosong</b><small>Scan barcode atau pilih produk<br>untuk mulai melayani pelanggan.</small></div>`;
 function cartLines(s) {
   return (
@@ -154,19 +238,10 @@ export function opsPage(view, s, store, salesFrom) {
   if (view === "orders") {
     const draftTotal = draft.reduce((a, x) => a + x.qty * x.price, 0);
     const itemCount = draft.reduce((a, x) => a + x.qty, 0);
-    html =
-      (allowed(s, "sell")
-        ? `<div class="order-screen"><section class="panel order-catalog"><div class="order-catalog-head"><div><h3>Pilih menu</h3><p class="muted">Pilih produk atau scan label untuk menambah pesanan.</p></div><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari menu</span><input id="order-search" type="search" placeholder="Cari nama produk…" autocomplete="off"></label></div><div class="pos-scanbar"><label for="order-scan">${uiIcon("scan")}<span>Scan barcode</span></label><div class="pos-scan-controls"><input id="order-scan" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan label buah atau produk kemasan" ${readDeviceSettings().scanner.enabled ? "" : "disabled"}><button type="button" id="order-scan-add" ${readDeviceSettings().scanner.enabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${readDeviceSettings().scanner.enabled ? "Label tracking mengisi batch dan supplier secara otomatis." : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category">Tambah kategori</button><button type="button" id="manage-pos-categories">Kelola kategori & produk</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section><aside class="panel order-summary"><div class="order-summary-head"><div><h3>Pesanan saat ini</h3><span class="order-count" id="order-item-count">${num(itemCount)} item</span></div><button id="customer-display-open" type="button" class="order-display-button" title="Layar pelanggan wireless" aria-label="Buka layar pelanggan wireless">${uiIcon("display")}</button></div><div class="order-summary-scroll"><div id="order-draft" class="order-cart-items">${cartLines(s)}</div><details class="order-options"><summary>Meja, member & diskon ${uiIcon("settings")}</summary><div>${cashierFields(s)}</div></details></div><div class="order-checkout-footer"><div class="order-bill"><div><span>Subtotal</span><b id="order-subtotal">${money(draftTotal)}</b></div><div><span>Diskon</span><b id="order-discount-amount">${money(0)}</b></div><div class="order-total-row"><span>Total pembayaran</span><strong id="order-total">${money(draftTotal)}</strong></div></div><button class="primary full order-save" id="save-order" ${draft.length ? "" : "disabled"}>${s.stockDemo ? "Uji pembayaran" : "Bayar sekarang"} · ${money(draftTotal)}</button><p id="order-stock-message" class="order-payment-hint" aria-live="polite"></p><p id="checkout-block-reason" class="order-payment-hint" role="status" hidden></p></div></aside></div>`
-        : "") +
-      `<section class="panel order-queue"><div class="header-row"><div><h3>Transaksi & penyerahan</h3><p class="muted">Pantau pesanan kitchen yang sudah dibayar. Konfirmasi penyerahan ketika pesanan siap.</p></div></div>${table(
-        ["Pesanan / catatan", "Item", "Status / total", "Aksi"],
-        (s.orders || [])
-          .filter((o) => o.store_id === store)
-          .map(
-            (o) =>
-              `<tr data-progress="${orderProgress(o)}"><td><b>${e(o.id.slice(0, 8))}</b><small>${e(o.business_date)} · ${e(tableLabel(o.table_no))}</small>${e(o.note)}<small>Kasir: ${e(cashierName(o))}</small></td><td>${o.lines.map((l) => `${e(l.name)} × ${num(l.qty)} ${e(l.unit)}`).join("<br>")}</td><td>${progressBadge(orderProgress(o), orderLabel(o))}<small>${e(paymentLabel(o))} · ${money(o.total)}</small></td><td>${isPaid(o) && !needsKitchen(o) && ["queued", "preparing", "ready"].includes(o.status) && allowed(s, "sell") ? button("Selesai", "order_direct", o.id, "primary") : ""}${!isPaid(o) && o.status !== "cancelled" && allowed(s, "sell") ? button("Bayar sekarang", "pay", o.id, "primary") : ""}${isPaid(o) && needsKitchen(o) && o.status === "ready" && allowed(s, "sell") ? button("Selesai", "order_complete", o.id, "primary") : ""}${o.status !== "cancelled" && allowed(s, "sell") ? button("Void", "cashier_void", o.id, "danger") : ""}${button("Detail / struk", "order_receipt", o.id)}</td></tr>`,
-          ),
-      )}</section>`;
+    const cashier = allowed(s, "sell")
+      ? `<div class="order-screen"><section class="panel order-catalog"><div class="order-catalog-head"><div><h3>Pilih menu</h3><p class="muted">Pilih produk atau scan label untuk menambah pesanan.</p></div><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari menu</span><input id="order-search" type="search" placeholder="Cari nama produk…" autocomplete="off"></label></div><div class="pos-scanbar"><label for="order-scan">${uiIcon("scan")}<span>Scan barcode</span></label><div class="pos-scan-controls"><input id="order-scan" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan label buah atau produk kemasan" ${readDeviceSettings().scanner.enabled ? "" : "disabled"}><button type="button" id="order-scan-add" ${readDeviceSettings().scanner.enabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${readDeviceSettings().scanner.enabled ? "Label tracking mengisi batch dan supplier secara otomatis." : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category">Tambah kategori</button><button type="button" id="manage-pos-categories">Kelola kategori & produk</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section><aside class="panel order-summary"><div class="order-summary-head"><div><h3>Pesanan saat ini</h3><span class="order-count" id="order-item-count">${num(itemCount)} item</span></div><button id="customer-display-open" type="button" class="order-display-button" title="Layar pelanggan wireless" aria-label="Buka layar pelanggan wireless">${uiIcon("display")}</button></div><div class="order-summary-scroll"><div id="order-draft" class="order-cart-items">${cartLines(s)}</div><details class="order-options"><summary>Meja, member & diskon ${uiIcon("settings")}</summary><div>${cashierFields(s)}</div></details></div><div class="order-checkout-footer"><div class="order-bill"><div><span>Subtotal</span><b id="order-subtotal">${money(draftTotal)}</b></div><div><span>Diskon</span><b id="order-discount-amount">${money(0)}</b></div><div class="order-total-row"><span>Total pembayaran</span><strong id="order-total">${money(draftTotal)}</strong></div></div><button class="primary full order-save" id="save-order" ${draft.length ? "" : "disabled"}>${s.stockDemo ? "Uji pembayaran" : "Bayar sekarang"} · ${money(draftTotal)}</button><p id="order-stock-message" class="order-payment-hint" aria-live="polite"></p><p id="checkout-block-reason" class="order-payment-hint" role="status" hidden></p></div></aside></div>`
+      : "";
+    html = orderWorkspace(s, store, cashier);
   }
   if (view === "salesreport")
     html =
@@ -258,6 +333,7 @@ export function bindOps(view, s, store, ctx) {
     );
   };
   bindActions(document);
+  if (view === "orders") bindOrderTabs(s, store);
   if (view === "orders" && document.querySelector("#order-products")) {
     const categoryContext = () => ({
       ...ctx,
@@ -333,12 +409,17 @@ export function bindOps(view, s, store, ctx) {
       showDraft();
       variantDialog?.refresh();
       const template = document.createElement("template");
-      template.innerHTML = opsPage("orders", s, store);
+      template.innerHTML = orderQueue(s, store);
       const queue = template.content.querySelector(".order-queue");
       if (queue) {
         document.querySelector(".order-queue")?.replaceWith(queue);
         bindActions(queue);
       }
+      const count = document.querySelector("[data-order-count]");
+      if (count)
+        count.textContent = num(
+          (s.orders || []).filter((o) => o.store_id === store).length,
+        );
     });
     const scanInput = document.querySelector("#order-scan");
     const scanStatus = document.querySelector("#order-scan-status");
@@ -668,6 +749,8 @@ export function bindOps(view, s, store, ctx) {
 }
 export function clearOrderDraft() {
   draft = [];
+  orderTabScope = "";
+  orderTab = "cashier";
 }
 export function hasOrderDraft() {
   return draft.length > 0;
@@ -703,7 +786,7 @@ function kitchenPage(s, store) {
               .filter((o) => o.status === status)
               .map(
                 (o) =>
-                  `<article class="kitchen-ticket" data-progress="${status === "ready" ? "done" : orderProgress(o)}"><div class="header-row"><b>#${e(o.id.slice(0, 8))}</b><span class="muted">${e(o.business_date)}</span></div>${progressBadge(status === "ready" ? "done" : orderProgress(o))}<p><b>${e(tableLabel(o.table_no))}</b></p><p class="kitchen-note">${e(o.note || "Tanpa catatan")}</p><ul>${o.lines
+                  `<article class="kitchen-ticket" data-progress="${status === "ready" ? "done" : orderProgress(o)}"><div class="header-row"><b>#${e(o.id.slice(0, 8))}</b><span class="muted">${e(o.business_date)}</span></div><p><b>${e(tableLabel(o.table_no))}</b></p>${o.note ? `<p class="kitchen-note"><small>Catatan</small>${e(o.note)}</p>` : ""}<ul>${o.lines
                     .filter((l) => l.itemType === "recipe")
                     .map(
                       (l) =>

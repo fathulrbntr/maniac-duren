@@ -9,11 +9,54 @@
 .shell[data-page="orders"] .workspace-content {
   max-width: 1800px;
 }
+.order-workspace {
+  --order-tabs-top: 96px;
+  --order-summary-top: calc(var(--order-tabs-top) + var(--control-height) + 24px);
+  min-width: 0;
+}
+.order-page-tabs {
+  position: sticky;
+  top: var(--order-tabs-top);
+  z-index: 5;
+  display: inline-flex;
+  max-width: 100%;
+  margin-bottom: 20px;
+  scroll-margin-top: var(--order-tabs-top);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.order-page-tabs > [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  padding-inline: 18px;
+  font-size: var(--text-body);
+  line-height: 1.35;
+}
+.order-tab-count {
+  flex: none;
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-track);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.order-page-tabs > [role="tab"][aria-selected="true"] .order-tab-count {
+  background: var(--surface-raised);
+  color: var(--action-bg);
+}
+.order-page-panel[hidden] {
+  display: none !important;
+}
 .order-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   align-items: start;
   gap: 24px;
+  margin: 0;
 }
 .order-screen .order-catalog {
   container: catalog / inline-size;
@@ -229,11 +272,11 @@
 }
 .order-screen .order-summary {
   position: sticky;
-  top: 104px;
+  top: var(--order-summary-top);
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 104px - var(--dock-clearance));
-  min-height: min(540px, calc(100dvh - 104px - var(--dock-clearance)));
+  max-height: calc(100dvh - var(--order-summary-top) - var(--dock-clearance));
+  min-height: min(540px, calc(100dvh - var(--order-summary-top) - var(--dock-clearance)));
   padding: 22px;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -531,10 +574,118 @@
   display: none;
 }
 .order-queue {
-  margin-top: 28px;
+  margin: 0;
 }
-.order-queue .table-wrap {
-  margin-top: 16px;
+.order-queue > .header-row {
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.order-queue > .header-row h3 {
+  margin: 0;
+}
+.order-queue > .header-row p {
+  margin: 6px 0 0;
+  max-width: 65ch;
+}
+.order-queue-count {
+  flex: none;
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.order-transactions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+}
+.order-transaction {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 14px 0;
+}
+.order-transaction + .order-transaction {
+  border-top: 1px solid var(--line);
+}
+.order-transaction-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, auto);
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  text-align: start;
+}
+.order-transaction-copy,
+.order-transaction-value {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.order-transaction-copy > strong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.order-transaction-copy > strong > span {
+  font-weight: var(--weight-normal);
+}
+.order-transaction-meta {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.order-transaction-meta > span {
+  display: inline-block;
+  margin-inline-start: 10px;
+}
+.order-transaction-value {
+  justify-items: end;
+  text-align: end;
+}
+.order-transaction-value > strong {
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.order-transaction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.order-transaction-actions button {
+  min-height: var(--control-height);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  .order-transaction-open:hover {
+    background: var(--glass-control);
+    color: var(--ink);
+  }
+}
+.order-transaction-open:active {
+  background: var(--surface-raised);
+}
+.order-transaction-open:focus-visible {
+  outline: 2px solid var(--field-focus);
+  outline-offset: -2px;
 }
 @container catalog (max-width: 600px) {
   .order-categories {
@@ -588,18 +739,54 @@
   }
 }
 @media (max-width: 900px) {
+  .order-workspace {
+    --order-tabs-top: 78px;
+  }
   .order-screen {
     grid-template-columns: minmax(0, 1fr) 310px;
     gap: 20px;
   }
   .order-screen .order-summary {
     padding: 18px;
-    top: 84px;
-    min-height: min(500px, calc(100dvh - var(--dock-clearance) - 84px));
-    max-height: calc(100dvh - var(--dock-clearance) - 84px);
+    min-height: min(
+      500px,
+      calc(100dvh - var(--dock-clearance) - var(--order-summary-top))
+    );
   }
 }
 @media (max-width: 760px) {
+  .order-page-tabs {
+    width: 100%;
+    margin-bottom: 16px;
+  }
+  .order-page-tabs > [role="tab"] {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+    font-size: var(--text-sm);
+  }
+  .order-page-tabs > [data-order-tab="transactions"] {
+    flex-grow: 2;
+  }
+  .order-transactions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-transaction {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-block: 12px;
+  }
+  .order-transaction-open {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    gap: 12px;
+    padding: 8px 4px;
+  }
+  .order-transaction-meta > span {
+    display: block;
+    margin-inline-start: 0;
+  }
+  .order-transaction-actions {
+    padding-inline: 4px;
+  }
   .order-screen {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -659,6 +846,7 @@
   }
 }
 @media print {
+  .order-page-tabs,
   .order-screen,
   .order-queue {
     display: none !important;

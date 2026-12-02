@@ -675,10 +675,12 @@
 .workflow-list .record-table tr {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
   gap: 12px;
   align-items: center;
-  padding: 10px 0;
+  min-height: 64px;
+  padding: 12px;
+  border-radius: var(--radius-control);
 }
 .workflow-list tr + tr {
   border-top: 1px solid var(--line);
@@ -698,24 +700,48 @@
 }
 .workflow-list .record-table td:last-child {
   justify-items: end;
+  text-align: end;
+}
+.workflow-list .record-table td:first-child strong {
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+.workflow-list .record-table td:first-child small {
+  margin-top: 2px;
+  font-size: var(--text-sm);
 }
 .workflow-list .record-table .progress-open {
-  width: auto;
-  min-width: 0;
-  min-height: 0;
-  padding: 2px 6px;
-  border: 0;
-  background: transparent;
-  font-size: var(--text-xs);
-}
-.workflow-list .progress-open::after {
-  content: "";
   position: absolute;
   inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: var(--control-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
 }
-.workflow-list tr:has(:focus-visible) {
+.workflow-list .progress-open::after {
+  content: none;
+}
+.workflow-list .record-table .progress-open:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+.workflow-list tr:has(.progress-open:focus-visible) {
+  background: var(--hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .workflow-list tr:has(.progress-open:not(:disabled)):hover {
+    background: var(--hover);
+  }
 }
 /* Supplier note detail: independently payable invoice and freight. */
 .note-detail {
@@ -793,6 +819,80 @@
 }
 
 /* Receiving sessions and per-document outbound prices (114). */
+.receiving-session-dialog .modal-head {
+  margin-bottom: 16px;
+  border: 0;
+}
+.receiving-session-dialog .modal-head .close {
+  background: transparent;
+  box-shadow: none;
+}
+.receiving-session-dialog > form,
+[data-receiving-session],
+[data-session-header],
+[data-session-detail] {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+[data-receiving-session] :is(p, h3) {
+  margin: 0;
+}
+.receipt-session-heading {
+  display: grid;
+  gap: 10px;
+}
+.receipt-session-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.receipt-session-section {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.receipt-session-section[hidden] {
+  display: none;
+}
+.receipt-session-section h3 {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--muted);
+}
+.receiving-session-dialog .table-wrap {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.receiving-session-dialog .record-table :is(th, td) {
+  background: transparent;
+  box-shadow: none;
+}
+.receiving-session-dialog .record-table td {
+  font-size: var(--text-body);
+}
+.receiving-session-dialog .supply-scan {
+  align-items: stretch;
+}
+.receiving-session-dialog .supply-scan :is(input, button) {
+  min-height: var(--control-height);
+}
+.receiving-session-dialog .supply-scan button {
+  padding-inline: 16px;
+  font-size: var(--text-body);
+}
+[data-receiving-session] #form-error:empty {
+  display: none;
+}
+.receiving-session-dialog .modal-actions {
+  margin-top: 0;
+  box-shadow: none;
+}
 .receipt-quantity-entry {
   display: flex;
   flex-wrap: wrap;

@@ -347,6 +347,23 @@ Di **Back Office → Nota Supplier → Buka nota → Batalkan nota**, petugas me
 
 Klik kartu buah lalu scan atau ketik nomor barcode pada label. Scan label langsung di kolom kasir juga memasukkan buah ke pesanan. Setiap label terdaftar menentukan SKU, batch, supplier, dan berat satu butir. POS memakai harga jual per kg cabang aktif dan membukukan penjualan saat pembayaran.
 
+Menu **POS** mempunyai tab **Kasir** dan **Transaksi & penyerahan** di bagian atas.
+Kasir memuat katalog, keranjang, dan pembayaran; tab transaksi membuka daftar
+pesanan tanpa menggulir melewati katalog. Pergantian tab mempertahankan keranjang,
+pencarian, kategori, serta isian pembayaran karena kedua panel tetap terpasang.
+Pilihan tab bertahan saat data diperbarui dan dibatasi per akun serta cabang.
+Panah kiri/kanan dan Home/End dapat dipakai untuk berpindah tab dengan keyboard.
+Pesanan yang siap diserahkan atau masih diproses tampil sebelum transaksi selesai.
+Ketuk baris transaksi untuk membuka detail/struk; pembayaran, penyerahan, dan void
+tetap menggunakan aksi dan pemeriksaan akses yang sama.
+
+Daftar penerimaan dan nota transfer memakai satu baris yang dapat diketuk dengan
+status titik dan teks. Dialog penerimaan memisahkan ringkasan, jumlah barang,
+kolom scan, dan barcode tersimpan melalui jarak yang konsisten. Status proses
+biasa tidak memakai panel peringatan; pesan gagal dan pemulihan penyimpanan tetap
+ditampilkan terpisah. Antrean dapur memakai panel kaca yang sama dengan bagian POS
+lainnya, tanpa bingkai bertumpuk atau warna peringatan untuk catatan pesanan biasa.
+
 ### Back Office pusat
 
 Back Office menampilkan seluruh cabang yang tersedia untuk akun pusat. Pilihan **Lokasi aktif** ada di ruang kerja operasional. Kembali ke **Toko** memulihkan cabang operasional yang dipilih. Filter lokasi di Harga, Inventory dan Laporan hanya berlaku pada halaman tersebut.

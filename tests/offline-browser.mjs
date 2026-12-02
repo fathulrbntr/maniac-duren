@@ -5,6 +5,7 @@ import path from "node:path";
 import http from "node:http";
 import { chromium } from "playwright";
 import { demoState } from "../pos/core.mjs";
+import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
 const root = path.resolve("."),
   state = demoState();
 for (const l of state.lots) l.quality = "ready";
@@ -215,9 +216,11 @@ try {
   await page.locator("#save-order").waitFor();
   assert.equal((await queue()).length, 2);
   assert((await page.locator("#sync-status").innerText()).includes("2 transaksi"));
+  await selectOrderTab(page, "transactions");
   await page.locator("[data-op=order_receipt]").first().click();
   assert((await page.locator(".receipt-print").innerText()).includes("BELUM TERSINKRON"));
   await page.locator("dialog .close").first().click();
+  await selectOrderTab(page, "cashier");
   await page.locator("#logout").click();
   assert(await page.locator("#save-order").isVisible());
   // Another tab must not sell against the same offline balances.

@@ -1,4 +1,5 @@
 import { acceptConfirmations } from "./helpers/browser-confirmation.mjs";
+import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -124,6 +125,7 @@ try {
     /Kasir: Siti <Kasir>/,
   );
   await page.locator("dialog[open] [type=submit]").click();
+  await selectOrderTab(page, "transactions");
   assert.match(await page.locator(".order-queue").innerText(), /Kasir: Siti <Kasir>/);
   await page.evaluate(() => {
     view = "shifts";
@@ -196,6 +198,7 @@ try {
     view = "orders";
     render();
   });
+  await selectOrderTab(page, "cashier");
   await page.locator(`[data-menu-key="product:${product}"]`).click();
   assert.equal(
     await page.locator("#save-order").isDisabled(),
