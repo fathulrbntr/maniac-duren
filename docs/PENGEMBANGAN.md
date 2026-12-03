@@ -136,6 +136,30 @@ posisi potong setelah baris pembayaran.
 nominal, serta membuat PDF sesuai panjang isi dan simulasi roll 327 mm. Bila
 `pdftotext` tersedia, tes juga memeriksa posisi teks tercetak dan header/footer.
 
+## Pembuatan akun karyawan setelah reset
+
+`api/pos-employee.js` memeriksa target akun melalui `pos_account_target`, lalu
+membaca `pos_read` dengan sesi pemanggil sebelum mengubah Auth. Penyambungan
+`employee_link` membawa `dataEpoch` dari pembacaan tersebut. Jika reset terjadi
+di tengah proses, biarkan pengaman menolak; jangan mengganti epoch otomatis.
+Endpoint mengambil epoch sendiri agar formulir yang sudah terbuka tetap bekerja.
+
+ID penyambungan tetap untuk kombinasi karyawan, akun Auth, pemanggil dan epoch.
+Percobaan ulang menggunakan akun yang telah dibuat untuk karyawan tersebut,
+berdasarkan metadata aplikasi tepercaya dan email pada RPC target. Password yang
+tersimpan saat akun Auth pertama dibuat tetap berlaku saat pemulihan, termasuk
+bila isian password pada percobaan ulang berbeda. Perubahan password memakai
+tindakan **Ubah password** secara eksplisit. Tindakan pembuatan akun tidak boleh
+mengubah password akun yang sudah ada, termasuk saat beberapa percobaan berjalan
+bersamaan.
+Password dan token tidak boleh masuk payload event atau jurnal perangkat.
+
+`tests/employee-account-recovery.test.mjs` memeriksa penolakan akses, kegagalan
+respons, retry dan pengaman epoch. `tests/employee-account-recovery-browser.mjs`
+menguji formulir asli, endpoint akun/login, serta database fixture sampai patch
+142; penyedia Auth memakai pengganti lokal. Pengujian mencakup pembuatan akun,
+login dari sesi baru, dan pemulihan setelah Auth berhasil tetapi link terputus.
+
 ## Antrean pembayaran lokal 149
 
 Pembayaran baru disimpan atomik melalui modul checkout sebelum struk dibuka.
