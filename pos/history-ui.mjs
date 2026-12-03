@@ -1,4 +1,4 @@
-import { escape as e, money, num, today } from "./core.mjs";
+import { escape as e, money, num, today, receiptCode } from "./core.mjs";
 import {
   transactions,
   cashierTransactions,
@@ -30,6 +30,7 @@ export function historyRows(s, store, workspace) {
       time: t.order?.paid_at || t.createdAt || "",
       storeId: t.storeId,
       ref: t.id,
+      receipt: "#" + receiptCode(t.id),
       sub: t.payment || "Pembayaran tidak tercatat",
       amount: Number(t.total),
       value: money(t.total),
@@ -54,6 +55,7 @@ export function historyRows(s, store, workspace) {
         time,
         storeId: t.store_id || t.storeId,
         ref: t.id,
+        receipt: "#" + receiptCode(t.id),
         sub: t.voidReason || "Dibatalkan",
         value: "",
         tone: "danger",
@@ -222,7 +224,14 @@ export function bindHistory(s, store, workspace, ctx) {
         (!filters.to || r.date <= filters.to) &&
         (!filters.store || r.storeId === filters.store) &&
         (!q ||
-          [r.title, r.sub, r.ref, label(s, "stores", r.storeId), ...r.details.flat()]
+          [
+            r.title,
+            r.sub,
+            r.ref,
+            r.receipt,
+            label(s, "stores", r.storeId),
+            ...r.details.flat(),
+          ]
             .join(" ")
             .toLowerCase()
             .includes(q)),
@@ -274,7 +283,7 @@ export function bindHistory(s, store, workspace, ctx) {
         ["Tanggal", r.date],
         ["Waktu", r.time],
         ["Cabang", label(s, "stores", r.storeId)],
-        ["Referensi", r.ref],
+        [r.receipt ? "Kode struk" : "Referensi", r.receipt || r.ref],
         ["Keterangan", r.sub],
         ...r.details,
       ]
@@ -344,7 +353,7 @@ export function bindHistory(s, store, workspace, ctx) {
       const incoming = selected.reduce((a, r) => a + (r.amount > 0 ? r.amount : 0), 0),
         outgoing = selected.reduce((a, r) => a + (r.amount < 0 ? -r.amount : 0), 0);
       w.document.write(
-        `<!doctype html><html lang="id"><meta charset="utf-8"><title>Riwayat Maniac Duren ${e(from)} - ${e(to)}</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#222}h1{color:#426b29;margin:0}header{border-bottom:2px solid #426b29;padding-bottom:12px}.summary{display:flex;gap:8px;margin:16px 0}.summary div{flex:1;background:#f1f4ef;padding:12px;border-radius:8px}table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}tr{break-inside:avoid}th{background:#eef2eb}td:last-child,th:last-child{text-align:right}footer{margin-top:20px;color:#426b29;border-top:2px solid;padding-top:10px}@media print{button{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style><body><header><h1>MANIAC DUREN</h1>PT. Altara Rasa Nusantara · E-Statement</header><h2>Riwayat ${e(type)}</h2><p>Periode: ${e(from)} – ${e(to)} · ${e(location ? label(s, "stores", location) : "Semua lokasi yang dapat diakses")}</p><div class="summary"><div>Aktivitas<br><b>${selected.length}</b></div>${type !== "Stok" ? `<div>Penjualan tercatat<br><b>${e(money(incoming))}</b></div>${s.access?.finance ? `<div>Pengeluaran tercatat<br><b>${e(money(outgoing))}</b></div>` : ""}` : ""}</div><table><thead><tr><th>Tanggal / waktu</th><th>Aktivitas / keterangan</th><th>Cabang</th><th>Referensi</th><th>Nilai</th></tr></thead><tbody>${selected.map((r) => `<tr><td>${e(r.date)}<br>${e(r.time)}</td><td>${e(r.title)}<br>${e(r.sub)}</td><td>${e(label(s, "stores", r.storeId))}</td><td>${e(r.ref || "")}</td><td>${e(r.value)}</td></tr>`).join("") || '<tr><td colspan="5">Tidak ada aktivitas.</td></tr>'}</tbody></table><footer>MANIAC DUREN · maniacduren.com<br>Ringkasan berdasarkan aktivitas yang tersedia, bukan rekonsiliasi saldo kas.</footer><button onclick="window.print()">Cetak / Simpan PDF</button></body></html>`,
+        `<!doctype html><html lang="id"><meta charset="utf-8"><title>Riwayat Maniac Duren ${e(from)} - ${e(to)}</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#222}h1{color:#426b29;margin:0}header{border-bottom:2px solid #426b29;padding-bottom:12px}.summary{display:flex;gap:8px;margin:16px 0}.summary div{flex:1;background:#f1f4ef;padding:12px;border-radius:8px}table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}tr{break-inside:avoid}th{background:#eef2eb}td:last-child,th:last-child{text-align:right}footer{margin-top:20px;color:#426b29;border-top:2px solid;padding-top:10px}@media print{button{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style><body><header><h1>MANIAC DUREN</h1>PT. Altara Rasa Nusantara · E-Statement</header><h2>Riwayat ${e(type)}</h2><p>Periode: ${e(from)} – ${e(to)} · ${e(location ? label(s, "stores", location) : "Semua lokasi yang dapat diakses")}</p><div class="summary"><div>Aktivitas<br><b>${selected.length}</b></div>${type !== "Stok" ? `<div>Penjualan tercatat<br><b>${e(money(incoming))}</b></div>${s.access?.finance ? `<div>Pengeluaran tercatat<br><b>${e(money(outgoing))}</b></div>` : ""}` : ""}</div><table><thead><tr><th>Tanggal / waktu</th><th>Aktivitas / keterangan</th><th>Cabang</th><th>Referensi</th><th>Nilai</th></tr></thead><tbody>${selected.map((r) => `<tr><td>${e(r.date)}<br>${e(r.time)}</td><td>${e(r.title)}<br>${e(r.sub)}</td><td>${e(label(s, "stores", r.storeId))}</td><td>${e(r.receipt || r.ref || "")}</td><td>${e(r.value)}</td></tr>`).join("") || '<tr><td colspan="5">Tidak ada aktivitas.</td></tr>'}</tbody></table><footer>MANIAC DUREN · maniacduren.com<br>Ringkasan berdasarkan aktivitas yang tersedia, bukan rekonsiliasi saldo kas.</footer><button onclick="window.print()">Cetak / Simpan PDF</button></body></html>`,
       );
       w.document.close();
       w.focus();

@@ -4,6 +4,8 @@ import { productionAction } from "./production.mjs";
 import { saveProduct, isLegacyStock } from "./catalog.mjs";
 export const today = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+// Display only. Keep the full transaction ID for lookups, payments and voids.
+export const receiptCode = (value) => String(value ?? "").slice(0, 8);
 export const money = (n) =>
   new Intl.NumberFormat("id-ID", {
     style: "currency",

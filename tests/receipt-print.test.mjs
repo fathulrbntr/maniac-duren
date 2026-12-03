@@ -20,7 +20,7 @@ const saved = {
   fetch: globalThis.fetch,
 };
 const order = {
-  id: "receipt-order",
+  id: "048af3b3-8bc5-4c03-ad86-e99885190e57",
   store_id: "store",
   business_date: "2026-10-08",
   status: "paid",
@@ -116,6 +116,8 @@ try {
   await flush(automatic);
   assert.equal(printDom.printed.length, 1);
   const first = printDom.printed[0];
+  assert.match(first.text, /#048af3b3/);
+  assert(!first.text.includes(order.id));
   assert.match(first.text, /Durpas Bawor/);
   assert.match(first.text, /Meja 7/);
   assert.match(first.text, /Tanpa es/);

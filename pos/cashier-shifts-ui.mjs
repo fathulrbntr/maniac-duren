@@ -1,6 +1,6 @@
 import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { depositButtons, bindDeposits } from "./cash-deposits-ui.mjs";
-import { id, today, money, escape as e } from "./core.mjs";
+import { id, today, money, escape as e, receiptCode } from "./core.mjs";
 import { activeShift } from "./cashier-shifts.mjs";
 import { showReceipt } from "./cashier-ui.mjs";
 const time = (v) =>
@@ -179,7 +179,7 @@ const options = (rows, selected) =>
     )
     .join("");
 const entryTable = (rows) =>
-  `<div class="table-wrap"><table class="shift-log"><thead><tr><th>Waktu / transaksi</th><th>Kasir / outlet</th><th>Jenis</th><th>Pembayaran</th><th>Jumlah</th><th>Struk</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${e(time(x.createdAt))}<small>#${e(x.sourceId.slice(0, 8))}</small></td><td>${e(x.cashierName)}<small>${e(x.storeName)}</small></td><td>${x.kind === "refund" ? "Refund" : "Penjualan"}</td><td>${e(x.payment)}</td><td>${x.kind === "refund" ? "−" : ""}${money(x.amount)}</td><td><button type="button" class="small" data-shift-receipt="${e(x.sourceId)}" data-source="${e(x.sourceKind)}">Lihat / cetak</button></td></tr>`).join("") || '<tr><td colspan="6" class="empty">Belum ada transaksi pada filter ini.</td></tr>'}</tbody></table></div>`;
+  `<div class="table-wrap"><table class="shift-log"><thead><tr><th>Waktu / transaksi</th><th>Kasir / outlet</th><th>Jenis</th><th>Pembayaran</th><th>Jumlah</th><th>Struk</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${e(time(x.createdAt))}<small>#${e(receiptCode(x.sourceId))}</small></td><td>${e(x.cashierName)}<small>${e(x.storeName)}</small></td><td>${x.kind === "refund" ? "Refund" : "Penjualan"}</td><td>${e(x.payment)}</td><td>${x.kind === "refund" ? "−" : ""}${money(x.amount)}</td><td><button type="button" class="small" data-shift-receipt="${e(x.sourceId)}" data-source="${e(x.sourceKind)}">Lihat / cetak</button></td></tr>`).join("") || '<tr><td colspan="6" class="empty">Belum ada transaksi pada filter ini.</td></tr>'}</tbody></table></div>`;
 const pager = (key, offset, more) =>
   `<div class="shift-pager"><button type="button" class="small" data-${key}-prev ${offset ? "" : "disabled"}>Sebelumnya</button><span>Halaman ${Math.floor(offset / 20) + 1}</span><button type="button" class="small" data-${key}-next ${more ? "" : "disabled"}>Berikutnya</button></div>`;
 export function shiftsPage(s, store) {

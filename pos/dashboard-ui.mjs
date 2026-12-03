@@ -1,5 +1,5 @@
 import { uiIcon } from "./ui-icons.mjs";
-import { escape as e, today, money, num } from "./core.mjs";
+import { escape as e, today, money, num, receiptCode } from "./core.mjs";
 import { productPhoto } from "./product-photos.mjs";
 import {
   dashboardRange,
@@ -181,7 +181,7 @@ function recentTransactions(a, s, workspace) {
         String(y.id).localeCompare(String(x.id)),
     )
     .slice(0, 6);
-  return `<section class="dash-panel dash-recent">${heading("Transaksi terbaru", "Penjualan pada outlet dan periode terpilih", link("Semua transaksi", workspace === "store" ? "salesreport" : "reports", workspace === "store" ? "" : "summary"))}${rows.length ? `<div class="table-wrap"><table><caption class="sr-only">Enam transaksi penjualan terbaru</caption><thead><tr><th>Transaksi</th><th>Outlet</th><th>Pembayaran</th><th>Status</th><th>Tanggal</th><th class="dash-numeric">Total</th></tr></thead><tbody>${rows.map((t) => `<tr><td><strong title="${e(t.id)}">#${e(String(t.id).slice(-8).toUpperCase())}</strong><small>${e(t.lines[0]?.name || "Penjualan POS")}${t.lines.length > 1 ? " +" + (t.lines.length - 1) : ""}</small></td><td>${e(s.stores.find((st) => st.id === t.storeId)?.name || "—")}</td><td>${e(t.payment || "Belum tercatat")}</td><td><span class="dash-paid"><i></i>${t.sourceType === "wholesale" && t.paymentStatus !== "paid" ? (t.paymentStatus === "partial" ? "Dibayar sebagian" : "Belum dibayar") : "Lunas"}</span></td><td>${e(dateLabel(t.date))}</td><td class="dash-numeric"><strong>${money(t.total)}</strong></td></tr>`).join("")}</tbody></table></div>` : empty("Belum ada transaksi lunas", "Transaksi yang sudah dibayar akan tampil sesuai outlet dan periode yang dipilih.")}</section>`;
+  return `<section class="dash-panel dash-recent">${heading("Transaksi terbaru", "Penjualan pada outlet dan periode terpilih", link("Semua transaksi", workspace === "store" ? "salesreport" : "reports", workspace === "store" ? "" : "summary"))}${rows.length ? `<div class="table-wrap"><table><caption class="sr-only">Enam transaksi penjualan terbaru</caption><thead><tr><th>Transaksi</th><th>Outlet</th><th>Pembayaran</th><th>Status</th><th>Tanggal</th><th class="dash-numeric">Total</th></tr></thead><tbody>${rows.map((t) => `<tr><td><strong>#${e(t.sourceType === "wholesale" ? String(t.id).slice(-8).toUpperCase() : receiptCode(t.id))}</strong><small>${e(t.lines[0]?.name || "Penjualan POS")}${t.lines.length > 1 ? " +" + (t.lines.length - 1) : ""}</small></td><td>${e(s.stores.find((st) => st.id === t.storeId)?.name || "—")}</td><td>${e(t.payment || "Belum tercatat")}</td><td><span class="dash-paid"><i></i>${t.sourceType === "wholesale" && t.paymentStatus !== "paid" ? (t.paymentStatus === "partial" ? "Dibayar sebagian" : "Belum dibayar") : "Lunas"}</span></td><td>${e(dateLabel(t.date))}</td><td class="dash-numeric"><strong>${money(t.total)}</strong></td></tr>`).join("")}</tbody></table></div>` : empty("Belum ada transaksi lunas", "Transaksi yang sudah dibayar akan tampil sesuai outlet dan periode yang dipilih.")}</section>`;
 }
 function transactionPanel(a, s, f, workspace) {
   const m = financeAccess(s) ? dashboardReport(s, f).financial : null;

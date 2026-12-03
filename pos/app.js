@@ -109,7 +109,7 @@ import {
   receiptDialog,
   bindProduction,
 } from "./production-ui.mjs";
-import { today, money, num, escape as e, id, emptyState } from "./core.mjs";
+import { today, money, num, escape as e, id, emptyState, receiptCode } from "./core.mjs";
 import { isLegacyStock } from "./catalog.mjs";
 import { catalogPanel, productDialog } from "./catalog-ui.mjs";
 
@@ -1987,7 +1987,7 @@ function receipt(saleId) {
       receiptAmount: line.total,
     })),
   });
-  d.innerHTML = `<div class="modal-head"><h2>Struk transaksi</h2><button id="close-receipt" aria-label="Tutup">${uiIcon("close")}</button></div><div class="receipt-print">${receiptHeader(state.stores.find((x) => x.id === s.storeId))}<p class="receipt-meta">#${e(short(s.id))} · ${e(s.date)}<br>Kasir: ${e(cashierName(s))}</p>${memberReceipt(s)}${bill}${s.voided ? `<p>DIBATALKAN: ${e(s.voidReason)}</p>` : ""}</div><div class="modal-actions">${!s.voided ? '<button class="danger" id="void-sale">Batalkan transaksi</button>' : ""}<button class="primary" id="print">Cetak</button></div>`;
+  d.innerHTML = `<div class="modal-head"><h2>Struk transaksi</h2><button id="close-receipt" aria-label="Tutup">${uiIcon("close")}</button></div><div class="receipt-print">${receiptHeader(state.stores.find((x) => x.id === s.storeId))}<p class="receipt-meta">#${e(receiptCode(s.id))} · ${e(s.date)}<br>Kasir: ${e(cashierName(s))}</p>${memberReceipt(s)}${bill}${s.voided ? `<p>DIBATALKAN: ${e(s.voidReason)}</p>` : ""}</div><div class="modal-actions">${!s.voided ? '<button class="danger" id="void-sale">Batalkan transaksi</button>' : ""}<button class="primary" id="print">Cetak</button></div>`;
   document.body.append(d);
   d.oncancel = (ev) => {
     if (busy) ev.preventDefault();
