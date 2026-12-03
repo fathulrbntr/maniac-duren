@@ -55,10 +55,20 @@ try {
   const confirm = () => page.locator('dialog[open] button[type="submit"]').click();
   const pending = () =>
     page.evaluate(async () => (await import("/pos/retry.mjs")).pendingRetry());
+  const waitJournal = async (expectedPending) => {
+    const retry = await page.evaluateHandle(() => import("/pos/retry.mjs"));
+    try {
+      // Import before polling: a Promise is truthy before its result is known.
+      await page.waitForFunction(
+        ({ retry, expectedPending }) => Boolean(retry.pendingRetry()) === expectedPending,
+        { retry, expectedPending },
+      );
+    } finally {
+      await retry.dispose();
+    }
+  };
   const waitPending = async () => {
-    await page.waitForFunction(
-      async () => !!(await import("/pos/retry.mjs")).pendingRetry(),
-    );
+    await waitJournal(true);
     return pending();
   };
   const watchDisplay = () =>
@@ -199,10 +209,23 @@ try {
   const beforeReplay = fixture.calls.filter(
     (call) => call.action === "order_create",
   ).length;
-  await page.locator("#recover-pending").click();
-  await page.waitForFunction(
-    async () => !(await import("/pos/retry.mjs")).pendingRetry(),
-  );
+  const [replayResponse] = await Promise.all([
+    page.waitForResponse((response) => {
+      const request = response.request();
+      if (
+        !response.url().endsWith("/rest/v1/rpc/pos_mutate_027") ||
+        request.method() !== "POST"
+      )
+        return false;
+      const body = request.postDataJSON();
+      return body.action === "order_create" && body.payload?.id === firstPending.id;
+    }),
+    page.locator("#recover-pending").click(),
+  ]);
+  assert.equal(replayResponse.status(), 200);
+  const replayState = await replayResponse.json();
+  assert(replayState.orders.some((order) => order.id === firstPending.id));
+  await waitJournal(false);
   await assertBalances(1);
   const firstCalls = fixture.calls.filter((call) => call.action === "order_create");
   assert(beforeReplay >= 1);
@@ -241,9 +264,7 @@ try {
     // Only accept that race if the journal has actually been reconciled.
     if (await pending()) throw error;
   }
-  await page.waitForFunction(
-    async () => !(await import("/pos/retry.mjs")).pendingRetry(),
-  );
+  await waitJournal(false);
   await assertBalances(2);
   assert.equal(
     fixture.calls.filter((call) => call.action === "order_create").length,

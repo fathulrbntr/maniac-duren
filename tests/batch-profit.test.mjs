@@ -197,10 +197,11 @@ test("summary/export preserve unknown results, filters and finance permissions",
     rows = batchReports(s);
   rows[0].revenueIncomplete = true;
   assert.equal(batchProfitTotals(s, rows).realized, null);
-  let sheets = batchReportSheets(s, { store: "a" }),
-    row = sheets.find((x) => x.name === "Laba rugi batch").rows[0];
-  near(row[5], 1693440);
-  near(row[11], 7160000);
+  let sheets = batchReportSheets(s, { store: "a" });
+  const profitSheet = sheets.find((x) => x.name === "Laba rugi batch"),
+    row = profitSheet.rows[0];
+  near(row[profitSheet.headers.indexOf("Laba rugi berjalan")], 1693440);
+  near(row[profitSheet.headers.indexOf("Estimasi hasil akhir batch")], 7160000);
   assert.equal(
     batchReportSheets(s, { store: "b" }).find((x) => x.name === "Laba rugi batch").rows
       .length,

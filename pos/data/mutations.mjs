@@ -1,4 +1,5 @@
 import { applySupplyResponse, supplyActions } from "../warehouse-flow.mjs";
+import { stockOpnameActions } from "../stock-opname.mjs";
 
 // One route per mutation. Database authorization and retry IDs remain authoritative.
 const payloadRoutes = new Map([
@@ -8,6 +9,7 @@ const payloadRoutes = new Map([
   ["receipt_batch", "pos_receive_shipment"],
 ]);
 const actionRoutes = new Map([
+  ...[...stockOpnameActions].map((action) => [action, "pos_stock_opname_mutate"]),
   ["petty_request", "pos_petty_mutate"],
   ["petty_pay", "pos_petty_mutate"],
   ["petty_reject", "pos_petty_mutate"],

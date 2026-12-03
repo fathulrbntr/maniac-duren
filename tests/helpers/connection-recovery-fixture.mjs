@@ -6,7 +6,7 @@ import { warehouseDatabase } from "./warehouse-db.mjs";
 
 // Serve the shipped POS and execute its current RPCs against isolated PostgreSQL.
 // Dropping a socket is deliberate: route.fulfill would bypass real network loss.
-export async function connectionRecoveryFixture() {
+export async function connectionRecoveryFixture({ operationEpoch = false } = {}) {
   const db = await warehouseDatabase();
   const root = process.cwd();
   let server;
@@ -115,6 +115,16 @@ export async function connectionRecoveryFixture() {
       openingCash: 0,
     });
 
+    let epoch = null;
+    if (operationEpoch) {
+      for (const name of ["stock-opname-141", "operation-epoch-142"])
+        await db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
+      epoch = id();
+      await db.query(
+        "update md_supply.operation_epoch set epoch=$1,reset_at=now() where singleton",
+        [epoch],
+      );
+    }
     const control = { drop: "", failReads: false };
     const calls = [];
     const errors = [];
@@ -212,6 +222,18 @@ export async function connectionRecoveryFixture() {
       control,
       calls,
       errors,
+      epoch,
+      async rotateEpoch() {
+        if (!operationEpoch) throw Error("Epoch fixture is disabled");
+        return queue(async () => {
+          epoch = id();
+          await db.query(
+            "update md_supply.operation_epoch set epoch=$1,reset_at=now() where singleton",
+            [epoch],
+          );
+          return epoch;
+        });
+      },
       async snapshot() {
         return queue(async () => {
           const { rows } = await db.query(

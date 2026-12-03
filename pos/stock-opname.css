@@ -1,0 +1,166 @@
+.stock-opname-workspace,
+.opname-modal {
+  font-size: 1rem;
+}
+.opname-filters {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(10rem, 1fr) minmax(12rem, 1.5fr) auto;
+  align-items: end;
+  gap: 0.8rem;
+  margin-block-end: 1rem;
+}
+.opname-modal {
+  width: min(70rem, calc(100vw - 2rem));
+}
+.opname-heading,
+.opname-actions,
+.opname-scan-row,
+.opname-barcode,
+.opname-count-difference {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.opname-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.opname-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding-block: 0.8rem;
+  margin-block: 0.4rem 1rem;
+}
+.opname-summary > span {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.opname-summary strong {
+  color: var(--ink);
+  font-size: 1.125rem;
+}
+.opname-qty {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.opname-qty small,
+.opname-barcode small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.opname-summary .opname-qty {
+  text-align: left;
+}
+.opname-line-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.opname-line-action small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.opname-line-action button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.opname-line-card .sku-card-details,
+.opname-line-card .sku-card-details b {
+  font-size: 0.875rem;
+}
+.opname-difference strong,
+.opname-difference small {
+  color: var(--warning);
+}
+.opname-actions {
+  flex-wrap: wrap;
+  margin-block: 1rem;
+}
+.opname-scan-row {
+  align-items: end;
+}
+.opname-scan-row .field {
+  flex: 1;
+  min-width: 0;
+}
+.opname-scan-message {
+  min-height: 1.4em;
+  margin-block: 0.4rem 0.8rem;
+  color: var(--success);
+  font-size: 0.875rem;
+}
+.opname-scan-message[data-error="true"] {
+  color: var(--danger);
+}
+.opname-barcode-list {
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.opname-barcode {
+  justify-content: space-between;
+  padding-block: 0.65rem;
+  border-bottom: 1px solid var(--line);
+}
+.opname-barcode code {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.opname-barcode > span {
+  min-width: 0;
+}
+.opname-barcode button {
+  flex-shrink: 0;
+}
+.opname-unseen {
+  margin-block: 1rem;
+}
+.opname-unseen summary {
+  color: var(--muted);
+  cursor: pointer;
+  padding-block: 0.5rem;
+}
+.opname-unseen > div {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.opname-count-difference {
+  justify-content: space-between;
+  margin-block: 1rem;
+}
+.stock-opname-workspace .inv-empty small {
+  display: block;
+  max-width: 38rem;
+  margin: 0.5rem auto 0;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .opname-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .opname-filters .field:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .opname-filters > button {
+    justify-self: start;
+  }
+  .opname-modal {
+    width: calc(100vw - 1rem);
+  }
+  .opname-line-action {
+    flex-wrap: wrap;
+  }
+  .opname-actions > button {
+    flex: 1 1 auto;
+  }
+}

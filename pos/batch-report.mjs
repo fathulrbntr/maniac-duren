@@ -95,6 +95,7 @@ export function batchReports(s, store = "") {
           soldPieces: 0,
           soldEquivalent: 0,
           lostEquivalent: 0,
+          adjustedEquivalent: 0,
           remainingEquivalent: 0,
           fruitRevenue: 0,
           allocatedRevenue: 0,
@@ -225,6 +226,14 @@ export function batchReports(s, store = "") {
         if (j.event_id === event.id)
           distribute(j.lot_id, -j.qty, (r, q) => (r.lostEquivalent += q));
     }
+  const opnameEvents = new Set(
+    (s.events || [])
+      .filter((event) => event.action === "stock_opname_approve")
+      .map((event) => event.id),
+  );
+  for (const j of s.journal || [])
+    if (j.action === "stock_opname_approve" || opnameEvents.has(j.event_id))
+      distribute(j.lot_id, Number(j.qty), (r, q) => (r.adjustedEquivalent += q));
   // Non-finance readers get physical journals, but no order cost/consumption document.
   // Net stock out to orders still reconciles the batch without exposing prices or cost.
   if (s.access && !s.access.finance) {
@@ -257,7 +266,11 @@ export function batchReports(s, store = "") {
   return [...reports.values()]
     .map((r) => {
       const untraced =
-        r.root.receivedKg - r.remainingEquivalent - r.soldEquivalent - r.lostEquivalent;
+        r.root.receivedKg +
+        r.adjustedEquivalent -
+        r.remainingEquivalent -
+        r.soldEquivalent -
+        r.lostEquivalent;
       const known = r.root.unitCost != null;
       return {
         ...r,
@@ -265,6 +278,7 @@ export function batchReports(s, store = "") {
         remainingCost: known ? r.remainingEquivalent * r.root.unitCost : null,
         cogs: known ? r.soldEquivalent * r.root.unitCost : null,
         lossCost: known ? r.lostEquivalent * r.root.unitCost : null,
+        adjustmentCost: known ? -r.adjustedEquivalent * r.root.unitCost : null,
         totalCost:
           r.root.totalCost ?? (known ? r.root.receivedKg * r.root.unitCost : null),
         status: r.scopeIncomplete

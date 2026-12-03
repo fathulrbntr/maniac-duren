@@ -314,6 +314,7 @@ const actionLabels = {
   reject_coral: "Olah Coral",
   reject_loss: "Waste",
   inventory_loss: "Waste / susut",
+  stock_opname_approve: "Penyesuaian stock opname",
   produce: "Produksi",
   production_void: "Batal produksi",
   reject_void: "Batal reject",
@@ -535,10 +536,18 @@ export function marginReport(s, f) {
   });
   return {
     rows,
-    unknown: totals.unknownCogs + totals.unknownLoss + totals.unknownOperating,
+    unknown:
+      totals.unknownCogs +
+      totals.unknownLoss +
+      totals.unknownOperating +
+      totals.unknownAdjustment,
     revenue: tx.reduce((sum, t) => sum + t.total, 0),
     cogs: totals.knownCogs,
     loss: totals.knownLoss,
+    adjustment: totals.adjustment,
+    knownAdjustment: totals.knownAdjustment,
+    unknownAdjustment: totals.unknownAdjustment,
+    adjustments: totals.adjustments,
     operating: totals.operating,
     result: totals.result,
   };
@@ -677,6 +686,7 @@ export function reportSheets(s, f, selected = "summary") {
         "Penjualan",
         "HPP tercatat",
         "Waste tercatat",
+        "Stock opname (+kurang / −lebih)",
         "Operasional",
         "Hasil setelah biaya",
         "Biaya belum lengkap",
@@ -686,6 +696,7 @@ export function reportSheets(s, f, selected = "summary") {
           m.revenue,
           m.cogs,
           m.loss,
+          m.adjustment ?? "Belum lengkap",
           m.operating ?? "Belum lengkap",
           m.result ?? "Belum lengkap",
           m.unknown,
@@ -745,6 +756,10 @@ export function reportSheets(s, f, selected = "summary") {
       [
         "Pengeluaran",
         "Biaya pembelian termasuk ongkir + operasional. PO, invoice, transfer, HPP, dan waste tidak dijumlahkan ulang. Bukan laporan arus kas pembayaran utang.",
+      ],
+      [
+        "Stock opname",
+        "Penyesuaian setelah persetujuan: nilai positif mengurangi hasil karena stok kurang; nilai negatif menambah hasil karena stok ditemukan kembali. Tidak dihitung sebagai penjualan atau reject.",
       ],
       [
         "Stok *",
@@ -992,6 +1007,7 @@ export function batchReportSheets(s, f = {}) {
         "Penjualan bersih bagian batch",
         "Modal terjual",
         "Waste tercatat",
+        "Stock opname (+kurang / −lebih)",
         "Laba rugi berjalan",
         "Status hasil",
         "Modal stok tersisa",
@@ -1007,6 +1023,7 @@ export function batchReportSheets(s, f = {}) {
         known(p.revenue),
         known(p.cogs),
         known(p.loss),
+        known(p.adjustment),
         p.realized ?? "Belum lengkap",
         p.status,
         known(p.capital),
@@ -1056,7 +1073,7 @@ export function batchReportSheets(s, f = {}) {
       .rows.push(
         [
           "Laba/rugi berjalan",
-          "Penjualan bersih bagian batch − modal terjual − waste tercatat. Stok tersisa tetap menjadi persediaan; bukan otomatis kerugian. Belum termasuk operasional.",
+          "Penjualan bersih bagian batch − modal terjual − waste tercatat − penyesuaian stock opname. Stock opname positif adalah kekurangan stok; negatif adalah stok ditemukan kembali. Stok tersisa tetap menjadi persediaan; bukan otomatis kerugian. Belum termasuk operasional.",
         ],
         [
           "Estimasi stok",

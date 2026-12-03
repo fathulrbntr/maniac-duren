@@ -202,3 +202,19 @@ Patch **138** (`branch-turnover-deposits-138.sql`) dipasang setelah 137. Beranda
 Patch **139** (`company-name-139.sql`) memperbarui nama perusahaan pada pesan validasi saldo dan biaya operasional menjadi PT. Altara Rasa Nusantara. Pasang setelah 138.
 
 Patch **140** (`store-receiving-access-140.sql`) dipasang setelah 139. Kasir dapat melihat stok cabangnya dan memindai barang untuk penjualan. Petugas dengan izin Stok dapat memindai dan mengonfirmasi kiriman di cabang penugasannya.
+
+
+### Stock opname dan pengaman reset (141–142)
+
+Pasang `stock-opname-141.sql` setelah 140, lalu `operation-epoch-142.sql`.
+Sesi opname menyimpan snapshot per batch; buah dihitung lewat barcode dan barang
+satuan lewat jumlah fisik. Owner/admin menyetujui penyesuaian; biaya batch tetap
+terjaga dan mutasi tercatat. RLS aktif pada tabel privat `md_supply.stock_opnames`.
+Semua operasi masuk melalui RPC yang memeriksa akun, cabang, revisi dan ID operasi.
+
+Patch 142 menambahkan generasi data pada state dan mutasi. Pengaman belum aktif
+sampai reset pemeliharaan yang diizinkan pemilik memutarnya. Reset operasional
+terbaru berada di `reset-operasional-current.sql`; file ini **bukan migrasi** dan
+tidak dijalankan otomatis. Data sebelum reset tidak dapat dikirim ulang ke
+generasi baru. Jurnal perangkat tetap tersedia untuk pemeriksaan Back Office.
+Lihat [alur, pemasangan dan pengujian](../docs/PATCH-141-STOCK-OPNAME.md).

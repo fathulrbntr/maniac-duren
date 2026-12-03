@@ -39,6 +39,7 @@ export const fruitStatus = {
   available: "Tersedia",
   in_transit: "Dalam perjalanan",
   sold: "Terjual",
+  missing: "Tidak ditemukan saat stock opname",
   reject: "Reject",
   processed: "Diolah",
   waste: "Waste",

@@ -22,6 +22,9 @@ export async function openFruitHistory(s, code, ctx) {
     reject_process: "Olah reject",
     reject_loss: "Waste",
     reject_void: "Pembatalan reject / waste",
+    stock_opname_approve: "Penyesuaian stock opname",
+    stock_opname_missing: "Tidak ditemukan saat stock opname",
+    stock_opname_found: "Ditemukan kembali saat stock opname",
   };
   const h = sessionDialog(
     ctx,

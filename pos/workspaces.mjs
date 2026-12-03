@@ -69,6 +69,7 @@ export function workspaceGroups(a) {
               label: "Data & administrasi",
               pages: [
                 "officeInventory",
+                "stockOpname",
                 "products",
                 "recipes",
                 "suppliers",
@@ -91,6 +92,7 @@ export function workspaceGroups(a) {
                   "transfers",
                   "waste",
                   "stock",
+                  "stockOpname",
                   "reports",
                 ],
               },
@@ -111,9 +113,10 @@ export function workspaceGroups(a) {
                       "receiving",
                       ...(a.branchNotes ? ["transferPrep"] : []),
                       "stock",
+                      "stockOpname",
                       "waste",
                     ]
-                  : ["receiving", "stock", "waste"],
+                  : ["receiving", "stock", "stockOpname", "waste"],
               },
               {
                 id: "cashier",
@@ -132,6 +135,7 @@ export function workspaceGroups(a) {
     supplierNotes: all || a.stock,
     transfers: a.workspace === "backoffice" ? all : a.dispatch,
     officeInventory: all,
+    stockOpname: a.stockOpname && (all || a.stock),
     legacyTransfers: all,
     warehouse: all || a.stock,
     storehome: true,

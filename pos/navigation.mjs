@@ -16,6 +16,7 @@ export const pageTitles = {
   receiving: "Penerimaan Kiriman",
   pricing: "Harga",
   officeInventory: "Inventory",
+  stockOpname: "Stock Opname",
   costPrices: "Harga",
   legacyTransfers: "Dokumen distribusi lama",
   supplierNotes: "Nota Supplier",
@@ -63,6 +64,7 @@ const pageIcons = {
   receiving: "download",
   pricing: "price",
   officeInventory: "box",
+  stockOpname: "stockTrace",
   costPrices: "calculator",
   supplierNotes: "note",
   service: "food",
@@ -106,7 +108,7 @@ export const sections = [
   {
     id: "inventory",
     label: "01 · Gudang & Penerimaan",
-    pages: ["stock", "products", "suppliers"],
+    pages: ["stock", "stockOpname", "products", "suppliers"],
   },
   {
     id: "pelayanan",
@@ -148,6 +150,7 @@ export function visibleSections(access) {
         kitchen: access.kitchen || access.sell,
         shifts: access.sell || access.reports || access.finance,
         stock: access.stock || access.produce,
+        stockOpname: access.stockOpname && (access.stock || access.backoffice),
         production: access.produce,
         waste: access.waste,
         losses: access.waste,
