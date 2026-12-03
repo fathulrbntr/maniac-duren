@@ -5,7 +5,7 @@ import { openCheckoutOptions } from "./helpers/browser-checkout.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { connectionRecoveryFixture } from "./helpers/connection-recovery-fixture.mjs";
 
-const fixture = await connectionRecoveryFixture();
+const fixture = await connectionRecoveryFixture({ lineDiscounts: true });
 let browser, page;
 try {
   browser = await chromium.launch({
@@ -293,6 +293,32 @@ try {
     beforeReconcile,
   );
   await assertBalances(2);
+  const picker = page.locator('[data-line-discount="0"]');
+  assert.equal(await picker.locator("option").count(), 2);
+  await picker.selectOption({ label: "Promo kasir · Rp 2.500" });
+  assert.match(await page.locator("#order-total").innerText(), /7\.500/);
+  assert.equal(
+    await page.locator("#order-draft").evaluate((n) => getComputedStyle(n).overflowY),
+    "visible",
+  );
+  // Scanning the same SKU again starts a separately priced row.
+  await scan();
+  assert.equal(await page.locator(".order-cart-line").count(), 2);
+  assert.match(await page.locator("#order-total").innerText(), /17\.500/);
+  await page.locator('[data-remove-line="1"]').click();
+  await payment();
+  await confirm();
+  await page.waitForFunction(
+    () => document.querySelector("#order-item-count")?.textContent === "0 item",
+  );
+  assert.deepEqual(await fixture.snapshot(), {
+    orders: 3,
+    events: 3,
+    payments: 3,
+    entries: 3,
+    revenue: 27500,
+    quantity: 97,
+  });
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(errors, []);
   console.log(

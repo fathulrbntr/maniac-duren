@@ -113,6 +113,10 @@ export function cashierDemo(s, action, p, createOrder) {
       paid = validPayment(p, t.total);
     createOrder(s, { ...p, paid: t.subtotal });
     const o = s.orders.at(-1);
+    for (const [index, line] of o.lines.entries()) {
+      const discount = t.quote.lines[index].lineDiscount;
+      if (discount) line.lineDiscount = discount;
+    }
     Object.assign(o, {
       table_no: t.quote.tableNo,
       subtotal: t.subtotal,

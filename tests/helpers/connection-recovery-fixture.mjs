@@ -6,7 +6,10 @@ import { warehouseDatabase } from "./warehouse-db.mjs";
 
 // Serve the shipped POS and execute its current RPCs against isolated PostgreSQL.
 // Dropping a socket is deliberate: route.fulfill would bypass real network loss.
-export async function connectionRecoveryFixture({ operationEpoch = false } = {}) {
+export async function connectionRecoveryFixture({
+  operationEpoch = false,
+  lineDiscounts = false,
+} = {}) {
   const db = await warehouseDatabase();
   const root = process.cwd();
   let server;
@@ -108,6 +111,24 @@ export async function connectionRecoveryFixture({ operationEpoch = false } = {})
       expectedSessionRevision: 1,
       confirmed: true,
     });
+    if (lineDiscounts) {
+      await db.exec(fs.readFileSync("database/line-discounts-146.sql", "utf8"));
+      for (const [name, active] of [
+        ["Promo kasir", true],
+        ["Promo lama", false],
+      ])
+        await mutation("pos_mutate_027", "discount_save", {
+          id: id(),
+          storeId: store,
+          date: day,
+          discountId: id(),
+          name,
+          kind: "amount",
+          value: 2500,
+          active,
+          expectedVersion: 0,
+        });
+    }
     await as(cashier);
     await mutation("pos_cashier_shift_mutate", "cashier_shift_open", {
       id: id(),
