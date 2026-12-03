@@ -9,6 +9,9 @@ import { warehouseDatabase } from "./warehouse-db.mjs";
 export async function connectionRecoveryFixture({
   operationEpoch = false,
   lineDiscounts = false,
+  checkoutOutbox = false,
+  deferCheckoutUpgrade = false,
+  loginRole = "cashier",
 } = {}) {
   const db = await warehouseDatabase();
   const root = process.cwd();
@@ -36,6 +39,21 @@ export async function connectionRecoveryFixture({
       "store-receiving-access-140",
     ])
       await db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
+
+    if (checkoutOutbox) {
+      operationEpoch = lineDiscounts = true;
+      for (const name of [
+        "stock-opname-141",
+        "operation-epoch-142",
+        "payment-transfer-debit-143",
+        "opening-stock-144",
+        "opening-stock-supplier-145",
+        "line-discounts-146",
+        "opening-stock-batch-147",
+        "per-kg-discounts-148",
+      ])
+        await db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
+    }
 
     const owner = id(),
       cashier = id(),
@@ -113,8 +131,10 @@ export async function connectionRecoveryFixture({
       confirmed: true,
     });
     if (lineDiscounts) {
-      await db.exec(fs.readFileSync("database/line-discounts-146.sql", "utf8"));
-      await db.exec(fs.readFileSync("database/per-kg-discounts-148.sql", "utf8"));
+      if (!checkoutOutbox) {
+        await db.exec(fs.readFileSync("database/line-discounts-146.sql", "utf8"));
+        await db.exec(fs.readFileSync("database/per-kg-discounts-148.sql", "utf8"));
+      }
       await mutation("pos_mutate_027", "discount_save", {
         id: id(),
         storeId: store,
@@ -189,15 +209,32 @@ export async function connectionRecoveryFixture({
 
     let epoch = null;
     if (operationEpoch) {
-      for (const name of ["stock-opname-141", "operation-epoch-142"])
-        await db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
+      if (!checkoutOutbox)
+        for (const name of ["stock-opname-141", "operation-epoch-142"])
+          await db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
       epoch = id();
       await db.query(
         "update md_supply.operation_epoch set epoch=$1,reset_at=now() where singleton",
         [epoch],
       );
     }
-    const control = { drop: "", failReads: false };
+    let checkoutEnabled = checkoutOutbox && !deferCheckoutUpgrade;
+    if (checkoutEnabled)
+      await db.exec(fs.readFileSync("database/checkout-outbox-149.sql", "utf8"));
+    const loginUser = loginRole === "owner" ? owner : cashier;
+    await as(loginUser);
+    const control = {
+      drop: "",
+      failReads: false,
+      holdCheckouts: false,
+      rejectCheckout: "",
+    };
+    const checkoutWaiters = new Set();
+    const releaseCheckouts = () => {
+      control.holdCheckouts = false;
+      for (const resume of checkoutWaiters) resume();
+      checkoutWaiters.clear();
+    };
     const calls = [];
     const errors = [];
     let origin = "";
@@ -208,10 +245,10 @@ export async function connectionRecoveryFixture({
       return result;
     };
     const token = () => ({
-      access_token: cashier,
-      refresh_token: cashier,
+      access_token: loginUser,
+      refresh_token: loginUser,
       expires_in: 3600,
-      user: { id: cashier },
+      user: { id: loginUser },
     });
     server = http.createServer(async (req, res) => {
       const json = (value, status = 200) => {
@@ -237,6 +274,10 @@ export async function connectionRecoveryFixture({
           if (rpc === "pos_read" && control.failReads) return req.socket.destroy();
           if (rpc === "pos_product_photos") return json([]);
           if (rpc === "pos_store_logo") return json({ logo: null });
+          if (body.action === "order_create" && control.holdCheckouts)
+            await new Promise((resolve) => checkoutWaiters.add(resolve));
+          if (body.action === "order_create" && control.rejectCheckout)
+            return json({ message: control.rejectCheckout, code: "P0001" }, 400);
           // Chromium can transparently retry a broken socket. Keep the outage
           // active until the test restores it, including those same-ID attempts.
           const dropping = body.action === "order_create" ? control.drop : "";
@@ -244,8 +285,22 @@ export async function connectionRecoveryFixture({
           const result = await queue(async () => {
             if (rpc === "pos_read")
               return (await db.query("select public.pos_read() s")).rows[0].s;
-            if (["pos_mutate_027", "pos_cashier_shift_mutate"].includes(rpc))
+            if (
+              [
+                "pos_mutate_027",
+                "pos_cashier_shift_mutate",
+                ...(checkoutEnabled
+                  ? ["pos_checkout_commit", "pos_checkout_terminal_mutate"]
+                  : []),
+              ].includes(rpc)
+            )
               return mutation(rpc, body.action, body.payload);
+            if (rpc === "pos_payment_settings_save")
+              return (
+                await db.query("select public.pos_payment_settings_save($1::jsonb) s", [
+                  JSON.stringify(body.payload),
+                ])
+              ).rows[0].s;
             if (rpc === "pos_cashier_shifts_read")
               return (
                 await db.query("select public.pos_cashier_shifts_read($1::jsonb) s", [
@@ -271,11 +326,13 @@ export async function connectionRecoveryFixture({
             ? "text/html"
             : file.endsWith(".css")
               ? "text/css"
-              : file.endsWith(".woff2")
-                ? "font/woff2"
-                : file.endsWith(".svg")
-                  ? "image/svg+xml"
-                  : "image/png";
+              : file.endsWith(".webmanifest")
+                ? "application/manifest+json"
+                : file.endsWith(".woff2")
+                  ? "font/woff2"
+                  : file.endsWith(".svg")
+                    ? "image/svg+xml"
+                    : "image/png";
         res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" });
         res.end(fs.readFileSync(file));
       } catch (error) {
@@ -291,11 +348,20 @@ export async function connectionRecoveryFixture({
       barcode,
       weightBarcode,
       cashier,
+      store,
       product,
       control,
       calls,
       errors,
       epoch,
+      releaseCheckouts,
+      async applyCheckoutUpgrade() {
+        if (!checkoutOutbox) throw Error("Checkout upgrade fixture is disabled");
+        return queue(async () => {
+          await db.exec(fs.readFileSync("database/checkout-outbox-149.sql", "utf8"));
+          checkoutEnabled = true;
+        });
+      },
       async rotateEpoch() {
         if (!operationEpoch) throw Error("Epoch fixture is disabled");
         return queue(async () => {
@@ -323,6 +389,7 @@ export async function connectionRecoveryFixture({
         });
       },
       async close() {
+        releaseCheckouts();
         server.closeAllConnections();
         await new Promise((resolve) => server.close(resolve));
         await serial;

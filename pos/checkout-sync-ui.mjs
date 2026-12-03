@@ -1,0 +1,145 @@
+import { escape as e, money, receiptCode } from "./core.mjs";
+import { confirmAction } from "../shared/confirmation.mjs";
+
+export function updateCheckoutStatus({
+  root,
+  controller,
+  storeId,
+  online,
+  activate,
+  details,
+}) {
+  if (!root) return;
+  let box = root.querySelector("#checkout-sync-status");
+  if (!controller?.enabled()) {
+    box?.remove();
+    return;
+  }
+  if (!box) {
+    box = document.createElement("section");
+    box.id = "checkout-sync-status";
+    box.className = "checkout-sync-status";
+    box.setAttribute("aria-label", "Penyimpanan transaksi kasir");
+    box.innerHTML =
+      '<div role="status" aria-live="polite"><strong data-checkout-title></strong><p data-checkout-message></p></div><div class="checkout-sync-actions"><button type="button" class="small" id="checkout-activate">Aktifkan kasir cepat</button><button type="button" class="small" id="checkout-sync-details">Lihat transaksi</button></div>';
+    root.prepend(box);
+  }
+  const status = controller.status();
+  const terminal = status.terminals.find((t) => t.storeId === storeId);
+  const active = terminal?.terminalId === status.terminalId;
+  const title = status.error
+    ? "Penyimpanan kasir perlu diperiksa"
+    : status.review
+      ? `Perlu diperiksa · ${status.review}`
+      : status.pending
+        ? `Tersimpan di kasir · ${status.pending} menunggu`
+        : status.claiming
+          ? "Menyiapkan kasir cepat…"
+          : active
+            ? "Semua tersinkron"
+            : terminal
+              ? "Perangkat kasir lain aktif"
+              : "Kasir cepat belum aktif";
+  const message =
+    status.error?.message ||
+    (status.review
+      ? "Catatan pembayaran tetap tersimpan. Buka transaksi untuk memeriksa pengirimannya."
+      : status.pending
+        ? status.syncing
+          ? "Mengirim data ke pusat. Kasir tetap dapat melayani pelanggan berikutnya."
+          : "Data akan dikirim otomatis ketika POS terhubung. Jangan ulangi pembayaran pelanggan."
+        : active
+          ? online
+            ? "Transaksi disimpan di perangkat ini sebelum dikirim ke pusat."
+            : "Koneksi terputus. Penjualan memakai data terakhir yang tersimpan."
+          : terminal
+            ? "Gunakan perangkat kasir utama cabang ini untuk menerima pembayaran."
+            : "Buka shift kasir dan sambungkan internet untuk menyiapkan perangkat ini.");
+  box.dataset.checkoutStatus = status.error
+    ? "error"
+    : status.review
+      ? "review"
+      : status.pending
+        ? "pending"
+        : active
+          ? "ready"
+          : "setup";
+  box.querySelector("[data-checkout-title]").textContent = title;
+  box.querySelector("[data-checkout-message]").textContent = message;
+  const claim = box.querySelector("#checkout-activate");
+  claim.hidden = active || !!terminal;
+  claim.disabled = !online || status.claiming;
+  claim.onclick = activate;
+  const list = box.querySelector("#checkout-sync-details");
+  list.onclick = details;
+}
+
+export function showCheckoutQueue(controller, ctx, storeId) {
+  const status = controller.status();
+  const rows = [...status.records].sort(
+    (a, b) =>
+      (a.status === "synced") - (b.status === "synced") || b.sequence - a.sequence,
+  );
+  const terminal = status.terminals.find((t) => t.storeId === storeId);
+  const d = ctx.modal(
+    "Transaksi tersimpan di kasir",
+    `<p class="muted">Pembayaran dan pengiriman data memiliki status terpisah. Pengiriman ulang memakai transaksi yang sama.</p><div class="checkout-sync-list">${rows.map((r) => `<article data-checkout-id="${e(r.id)}"><div><strong>#${e(receiptCode(r.order.id))} · ${money(r.order.total)}</strong><small>${e(r.order.business_date)} · ${e(r.order.payment)} · ${r.status === "synced" ? "Tersinkron" : r.status === "review" ? "Perlu diperiksa" : "Menunggu sinkronisasi"}</small>${r.lastError ? `<p class="error">${e(r.lastError)}</p>` : ""}</div><div class="checkout-sync-actions"><button type="button" class="small" data-checkout-receipt="${e(r.order.id)}">Struk</button>${r.status !== "synced" ? `<button type="button" class="small" data-checkout-retry="${e(r.id)}">Kirim ulang</button>` : ""}</div></article>`).join("") || '<p class="muted">Belum ada transaksi tersimpan di perangkat ini.</p>'}</div><div class="checkout-sync-actions">${rows.length ? '<button type="button" class="small" data-checkout-export>Unduh catatan</button>' : ""}${terminal?.terminalId === status.terminalId ? '<button type="button" class="small" data-checkout-release>Lepas perangkat utama</button>' : ""}</div>`,
+    "Tutup",
+  );
+  d.querySelector("form").onsubmit = (event) => {
+    event.preventDefault();
+    d.close();
+  };
+  d.querySelectorAll("[data-checkout-receipt]").forEach((button) => {
+    button.onclick = () => {
+      d.close();
+      ctx.showReceipt(button.dataset.checkoutReceipt);
+    };
+  });
+  d.querySelectorAll("[data-checkout-retry]").forEach((button) => {
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        await controller.retry(button.dataset.checkoutRetry);
+        d.close();
+        ctx.toast("Data transaksi yang sama masuk antrean pengiriman.");
+      } catch (error) {
+        ctx.toast(error.message);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  });
+  const release = d.querySelector("[data-checkout-release]");
+  if (release)
+    release.onclick = async () => {
+      if (
+        !(await confirmAction(
+          "Lepas perangkat kasir utama setelah seluruh transaksi tersinkron? Perangkat lain dapat diaktifkan setelah ini.",
+        ))
+      )
+        return;
+      release.disabled = true;
+      try {
+        await ctx.release();
+        d.close();
+      } catch (error) {
+        ctx.toast(error.message);
+      } finally {
+        release.disabled = false;
+      }
+    };
+  const download = d.querySelector("[data-checkout-export]");
+  if (download)
+    download.onclick = () => {
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(status.records, null, 2)], { type: "application/json" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "catatan-transaksi-kasir.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+  return d;
+}

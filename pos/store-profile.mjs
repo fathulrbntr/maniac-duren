@@ -1,5 +1,25 @@
 import { escape as e } from "./core.mjs";
 const logos = new Map();
+const cachedLogos = new Map();
+const logoKey = (store) => store.id + ":" + store.logoVersion;
+
+export function cachedStoreLogo(store = {}) {
+  try {
+    if (Object.hasOwn(store, "logo")) return storeLogo(store.logo);
+    if (!store.hasLogo) return "";
+    const key = logoKey(store);
+    if (cachedLogos.has(key)) return cachedLogos.get(key);
+    const saved = globalThis.localStorage?.getItem("maniac-pos-receipt-logo-v1:" + key);
+    if (saved) {
+      const logo = storeLogo(saved);
+      cachedLogos.set(key, logo);
+      return logo;
+    }
+  } catch {
+    /* A missing logo must not prevent printing a saved transaction. */
+  }
+  return "";
+}
 export function storeLogo(value = "") {
   const data = String(value || "");
   if (!data) return "";
@@ -52,13 +72,22 @@ export function receiptHeader(store = {}) {
 export async function loadStoreLogo(store = {}, ctx = {}) {
   if (Object.hasOwn(store, "logo")) return storeLogo(store.logo);
   if (!store.hasLogo) return "";
-  const key = store.id + ":" + store.logoVersion;
+  const key = logoKey(store);
+  const cached = cachedStoreLogo(store);
+  if (cached) return cached;
   if (logos.has(key)) return logos.get(key);
   if (ctx.demo) return ""; // Demo never requests data from the live server.
   if (!ctx.loadStoreLogo) throw Error("Logo toko belum dapat dimuat. Muat ulang POS.");
   const pending = Promise.resolve()
     .then(() => ctx.loadStoreLogo(store.id, store.logoVersion))
-    .then(storeLogo);
+    .then(storeLogo)
+    .then((logo) => {
+      cachedLogos.set(key, logo);
+      try {
+        globalThis.localStorage?.setItem("maniac-pos-receipt-logo-v1:" + key, logo);
+      } catch {}
+      return logo;
+    });
   for (const old of logos.keys()) if (old.startsWith(store.id + ":")) logos.delete(old);
   logos.set(key, pending);
   try {

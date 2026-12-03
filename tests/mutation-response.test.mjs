@@ -226,3 +226,96 @@ test("Transport and database failures are passed through without changing certai
     (error) => error === failure,
   );
 });
+
+test("Compact checkout acknowledgements must match operation, account, epoch and order", async () => {
+  const state = snapshot();
+  const payload = {
+    id: "checkout-a",
+    storeId: "store-a",
+    dataEpoch: "epoch-a",
+    checkoutTerminalId: "device-a",
+  };
+  const response = {
+    checkoutDelta: true,
+    checkoutVersion: 149,
+    operationId: payload.id,
+    action: "order_create",
+    me: state.me,
+    dataEpoch: payload.dataEpoch,
+    order: {
+      id: payload.id,
+      store_id: payload.storeId,
+      total: 100000,
+      paid: 100000,
+      lines: [],
+    },
+  };
+  let call;
+  assert.equal(
+    await commitMutation(state, "order_create", payload, async (path, body) => {
+      call = { path, body };
+      return response;
+    }),
+    response,
+  );
+  assert.deepEqual(call, {
+    path: "/rest/v1/rpc/pos_checkout_commit",
+    body: { action: "order_create", payload },
+  });
+  for (const invalid of [
+    { ...response, operationId: "different" },
+    { ...response, action: "order_pay" },
+    { ...response, dataEpoch: "older" },
+    { ...response, me: { ...state.me, userId: "other-account" } },
+    { ...response, checkoutTerminalDelta: true },
+    { ...response, checkoutVersion: 148 },
+    { ...response, order: { ...response.order, id: "other-order" } },
+    { ...response, order: { ...response.order, store_id: "other-store" } },
+    { ...response, order: { ...response.order, total: undefined } },
+    { ...response, order: { ...response.order, lines: null } },
+    state,
+  ])
+    await mustRemainUncertain(state, "order_create", payload, invalid);
+});
+
+test("Terminal setup acknowledgements cannot confirm another device or a stale release", async () => {
+  const state = snapshot();
+  const payload = {
+    id: "claim-a",
+    storeId: "store-a",
+    dataEpoch: "epoch-a",
+    checkoutTerminalId: "device-a",
+  };
+  const response = {
+    checkoutTerminalDelta: true,
+    checkoutVersion: 149,
+    operationId: payload.id,
+    action: "checkout_terminal_claim",
+    storeId: payload.storeId,
+    dataEpoch: payload.dataEpoch,
+    me: state.me,
+    terminal: { storeId: payload.storeId, terminalId: payload.checkoutTerminalId },
+  };
+  assert.equal(
+    await commitMutation(state, response.action, payload, async (path) => {
+      assert.equal(path, "/rest/v1/rpc/pos_checkout_terminal_mutate");
+      return response;
+    }),
+    response,
+  );
+  for (const terminal of [
+    null,
+    { storeId: "other-store", terminalId: "device-a" },
+    { storeId: "store-a", terminalId: "device-b" },
+  ])
+    await mustRemainUncertain(state, response.action, payload, { ...response, terminal });
+  await mustRemainUncertain(state, "checkout_terminal_release", payload, {
+    ...response,
+    action: "checkout_terminal_release",
+  });
+  const released = { ...response, action: "checkout_terminal_release", terminal: null };
+  assert.equal(
+    await commitMutation(state, released.action, payload, async () => released),
+    released,
+  );
+});

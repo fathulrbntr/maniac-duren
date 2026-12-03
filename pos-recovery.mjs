@@ -1,14 +1,15 @@
-// Loaded outside /pos/, beyond the scope of the retired POS service worker.
+// Loaded outside /pos/, beyond the scope of the POS service worker.
 const DATABASE = "maniac-pos-offline-v1";
+const CHECKOUT_DATABASE = "maniac-pos-checkout-v1";
 
-async function openExistingDatabase(indexedDB) {
+async function openExistingDatabase(indexedDB, name = DATABASE) {
   if (!indexedDB) return null;
   if (typeof indexedDB.databases === "function") {
-    if (!(await indexedDB.databases()).some((row) => row.name === DATABASE)) return null;
+    if (!(await indexedDB.databases()).some((row) => row.name === name)) return null;
   }
   return new Promise((resolve, reject) => {
     let absent = false;
-    const request = indexedDB.open(DATABASE);
+    const request = indexedDB.open(name);
     request.onupgradeneeded = (event) => {
       if (event.oldVersion === 0) {
         absent = true;
@@ -19,6 +20,47 @@ async function openExistingDatabase(indexedDB) {
     request.onerror = () => (absent ? resolve(null) : reject(request.error));
     request.onblocked = () => reject(Error("Tutup tab POS lainnya, lalu coba lagi."));
   });
+}
+
+// Maintenance shows counts only, without exposing another cashier's orders.
+// This database is never modified, even when the operator clears app caches.
+export async function inspectCheckoutPending(indexedDB) {
+  const result = { pending: 0, protectedAccounts: 0 };
+  const db = await openExistingDatabase(indexedDB, CHECKOUT_DATABASE);
+  if (!db) return result;
+  try {
+    if (!db.objectStoreNames.contains("operations")) {
+      result.protectedAccounts++;
+      return result;
+    }
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("operations", "readonly");
+      const request = tx.objectStore("operations").openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const record = cursor.value;
+        if (["pending", "review"].includes(record?.status)) result.pending++;
+        else if (record?.status !== "synced") result.protectedAccounts++;
+        cursor.continue();
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = tx.onerror = () =>
+        reject(tx.error || Error("Antrean kasir belum dapat diperiksa."));
+    });
+    return result;
+  } finally {
+    db.close();
+  }
+}
+
+function withCheckoutCount(legacy, checkout) {
+  return {
+    ...legacy,
+    pending: legacy.pending + checkout.pending,
+    checkoutPending: checkout.pending,
+    protectedAccounts: legacy.protectedAccounts + checkout.protectedAccounts,
+  };
 }
 
 export async function clearOfflineSnapshots(indexedDB, inspectOnly = false) {
@@ -110,7 +152,10 @@ export function inspectRetries(storage) {
 
 export async function inspectPending({ indexedDB, sessionStorage }) {
   return {
-    ...(await clearOfflineSnapshots(indexedDB, true)),
+    ...withCheckoutCount(
+      await clearOfflineSnapshots(indexedDB, true),
+      await inspectCheckoutPending(indexedDB),
+    ),
     retry: inspectRetries(sessionStorage),
   };
 }
@@ -124,7 +169,14 @@ export async function recoverPos({
   locks,
 }) {
   const clean = async () => {
-    const result = { ...(await clearOfflineSnapshots(indexedDB)), workers: 0, assets: 0 };
+    const result = {
+      ...withCheckoutCount(
+        await clearOfflineSnapshots(indexedDB),
+        await inspectCheckoutPending(indexedDB),
+      ),
+      workers: 0,
+      assets: 0,
+    };
     const scope = new URL("/pos/", origin).href;
     if (serviceWorker) {
       for (const registration of await serviceWorker.getRegistrations()) {

@@ -1,6 +1,6 @@
 import { uiIcon } from "./ui-icons.mjs";
-// Installation only: no service worker registration, offline queue or asset cache.
-// The existing retirement worker remains available to retire older installations.
+// The service worker caches static application files only. Financial records are
+// owned by the durable checkout outbox and are never deleted by worker updates.
 let deferredPrompt = null;
 let started = false;
 let installed = false;
@@ -56,6 +56,13 @@ export function startPWA() {
   if (started || typeof window === "undefined" || typeof document === "undefined")
     return false;
   started = true;
+  if (globalThis.navigator?.serviceWorker?.register)
+    navigator.serviceWorker
+      .register("/pos/sw.js", { scope: "/pos/", updateViaCache: "none" })
+      .catch(() => {
+        // Installation may be unavailable/offline; the active page and its
+        // durable checkout journal must keep working without a page reload.
+      });
   standalone = window.matchMedia?.("(display-mode: standalone)");
   standalone?.addEventListener?.("change", bindInstall);
   window.addEventListener("beforeinstallprompt", (event) => {

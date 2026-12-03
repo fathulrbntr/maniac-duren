@@ -22,6 +22,8 @@ const actionRoutes = new Map([
   ["cash_deposit_void", "pos_cash_deposit_mutate"],
   ["cashier_shift_open", "pos_cashier_shift_mutate"],
   ["cashier_shift_close", "pos_cashier_shift_mutate"],
+  ["checkout_terminal_claim", "pos_checkout_terminal_mutate"],
+  ["checkout_terminal_release", "pos_checkout_terminal_mutate"],
 ]);
 
 const record = (value) => !!value && typeof value === "object" && !Array.isArray(value);
@@ -102,6 +104,53 @@ function validDelta(state, action, payload, response) {
 
 function validateResponse(state, action, payload, response, supply) {
   if (!record(response)) throw incompleteResponse();
+  if (response.checkoutDelta || response.checkoutTerminalDelta) {
+    if (
+      response.checkoutVersion !== 149 ||
+      response.operationId !== payload.id ||
+      response.action !== action ||
+      response.dataEpoch !== payload.dataEpoch ||
+      !record(response.me) ||
+      response.me.id !== state.me?.id ||
+      response.me.userId !== state.me?.userId ||
+      !payload.checkoutTerminalId ||
+      (response.checkoutDelta && response.checkoutTerminalDelta)
+    )
+      throw incompleteResponse();
+    if (response.checkoutDelta) {
+      const order = response.order;
+      if (
+        !["order_create", "order_pay"].includes(action) ||
+        !record(order) ||
+        order.id !== (payload.orderId || payload.id) ||
+        order.store_id !== payload.storeId ||
+        !Array.isArray(order.lines) ||
+        !Number.isFinite(Number(order.total)) ||
+        !Number.isFinite(Number(order.paid))
+      )
+        throw incompleteResponse();
+    } else if (
+      !["checkout_terminal_claim", "checkout_terminal_release"].includes(action) ||
+      response.storeId !== payload.storeId ||
+      (action === "checkout_terminal_claim" &&
+        (!record(response.terminal) ||
+          response.terminal.storeId !== payload.storeId ||
+          response.terminal.terminalId !== payload.checkoutTerminalId)) ||
+      (action === "checkout_terminal_release" && response.terminal !== null)
+    )
+      throw incompleteResponse();
+    return;
+  }
+  if (
+    payload.checkoutTerminalId &&
+    [
+      "order_create",
+      "order_pay",
+      "checkout_terminal_claim",
+      "checkout_terminal_release",
+    ].includes(action)
+  )
+    throw incompleteResponse();
   if (response.supplyDelta || response.warehouseDelta) {
     if (!supply || !validDelta(state, action, payload, response))
       throw incompleteResponse();
@@ -129,9 +178,13 @@ function validateResponse(state, action, payload, response, supply) {
 export async function commitMutation(state, action, payload, request) {
   const supply = supplyActions.has(action);
   const payloadOnly = payloadRoutes.has(action);
-  const rpc = supply
-    ? "pos_warehouse_mutate"
-    : payloadRoutes.get(action) || actionRoutes.get(action) || "pos_mutate_027";
+  const checkout =
+    payload.checkoutTerminalId && ["order_create", "order_pay"].includes(action);
+  const rpc = checkout
+    ? "pos_checkout_commit"
+    : supply
+      ? "pos_warehouse_mutate"
+      : payloadRoutes.get(action) || actionRoutes.get(action) || "pos_mutate_027";
   const response = await request(
     "/rest/v1/rpc/" + rpc,
     payloadOnly ? { payload } : { action, payload },

@@ -279,3 +279,55 @@ Pasang `per-kg-discounts-148.sql` setelah 147. Owner dapat memilih jenis
 yang dijual dalam kg. Harga cabang dikurangi nominal per kg hingga minimum nol,
 kemudian dikalikan dengan berat penjualan. POS menyimpan versi promo dan total potongan
 di baris transaksi. Promo nominal tetap dan persentase memakai perhitungan sebelumnya.
+
+### Penyimpanan kasir dan pengiriman latar belakang (149)
+
+Pasang `checkout-outbox-149.sql` setelah 148, lalu frontend yang mendukung
+`checkoutVersion: 149`. Pemasangan tidak membuat penjualan, menetapkan perangkat,
+mengubah stok, atau mereset data. Jalankan sekali melalui jalur migrasi proyek.
+Salinan migrasi CLI adalah
+`supabase/migrations/20261203123828_checkout_outbox_149.sql`; pemeriksaan proyek
+memastikan isinya sama dengan patch bernomor.
+
+`pos_checkout_terminal_mutate(action, payload)` menerima
+`checkout_terminal_claim` atau `checkout_terminal_release`, dengan
+`{id, storeId, checkoutTerminalId, dataEpoch}`. Claim memerlukan akun aktif dengan
+izin jual dan shift terbuka. Satu cabang memiliki satu perangkat kasir utama;
+perangkat yang sama dapat digunakan oleh kasir berizin setelah pergantian akun.
+Perangkat lain tidak dapat mengambil alih. Pelepasan hanya dari perangkat yang
+sama, sesudah aplikasi mengunci antrean antar-tab dan memastikan semua transaksi
+sudah dikonfirmasi server. Koneksi terputus tidak membuat kepemilikan kedaluwarsa.
+
+`pos_checkout_commit(action, payload)` menerima `order_create` dan `order_pay`
+dengan payload transaksi asli ditambah `checkoutTerminalId` dan
+`checkoutShiftId`. Pesanan menu resep baru juga mengirim
+`checkoutRecipeVersions[productId] = {recipeId, version}` dari saat pembayaran
+disimpan. Versi resep yang berubah ditolak sebelum bahan dicadangkan.
+Nontunai memerlukan `paymentConfirmed: true`. Dispatcher tetap
+memakai `ctx.mutate`; aturan harga cabang, diskon, barcode, FIFO, pembayaran,
+otorisasi dan shift yang sudah ada tetap diperiksa oleh mesin transaksi yang sama.
+Harga berubah, stok berselisih, shift ditutup, dan generasi reset berbeda harus
+ditampilkan sebagai transaksi yang perlu diperiksa; catatan lokal tidak dibuang.
+
+Balasan ringkas berisi `checkoutDelta`, `operationId`, `action`, `actorId`,
+`me`, `dataEpoch`, dan `order`. Pembayaran, stok, log shift, serta pengakuan
+`md_supply.checkout_operations` tersimpan dalam satu transaksi database. Retry
+memakai ID dan payload yang sama; pengakuan terdahulu diperiksa sebelum aturan
+shift/harga terbaru. Aplikasi mempertahankan proyeksi stok lokal hingga pembacaan
+server yang lengkap sudah memuat transaksi itu, sehingga balasan ringkas tidak
+membuat stok yang telah dijual muncul kembali.
+Mesin transaksi terdahulu masih menjalankan pembacaan state internal. Balasan
+ringkas mengurangi data yang dikirim lewat jaringan; penyimpanan lokal membuat
+kasir dapat melanjutkan tanpa menunggu pengiriman tersebut.
+
+Tabel perangkat, log perangkat, dan pengakuan berada di schema privat `md_supply`,
+memakai RLS dan tidak menyediakan akses tabel langsung kepada klien. Wrapper RPC
+dan trigger penjualan menolak klien lama tanpa identitas perangkat selama cabang
+memiliki kasir utama. Pemulihan transaksi lama yang sudah tersimpan tetap diizinkan
+dengan ID dan payload asli. Tidak ada pengambilalihan perangkat otomatis.
+
+`tests/checkout-outbox-db.test.mjs` menguji idempotensi, rollback akuntansi dan stok,
+barcode, diskon per kg, pembayaran pesanan lama, batas akses, penguncian perangkat,
+pergantian shift, generasi reset, versi resep, proses kitchen, serta pemasangan
+ulang patch. Pengujian perangkat
+dan browser tetap diperlukan untuk ketahanan penyimpanan lokal dan printer.

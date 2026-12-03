@@ -14,9 +14,13 @@ const source = app.slice(
   app.indexOf("async function mutate("),
   app.indexOf("\nfunction login("),
 );
+const serverStateSource = app.slice(
+  app.indexOf("async function captureServerRead("),
+  app.indexOf("\nasync function activateCheckoutTerminal("),
+);
 const build = new Function(
   "env",
-  `let {commitMutation,applySupplyResponse,supplyActions,busy=false,mode='live',state,stateRevision=0,document,prepareRetry,settleRetry,pendingRetry,retryStatus,withRetryLock,request,toast,activeSessionId,sessions,navigator,updateConnectionBanner}=env;${source};return {mutate,getState:()=>state,isBusy:()=>busy};`,
+  `let {commitMutation,applySupplyResponse,supplyActions,busy=false,mode='live',state,stateRevision=0,checkoutSync=null,document,prepareRetry,settleRetry,pendingRetry,retryStatus,withRetryLock,request,toast,activeSessionId,sessions,navigator,updateConnectionBanner}=env;${serverStateSource};${source};return {mutate,getState:()=>state,isBusy:()=>busy};`,
 );
 const category = defaultPosCategories().find((c) => c.name === "Durpas"),
   product = {

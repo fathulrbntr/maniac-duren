@@ -54,7 +54,7 @@ Saat POS dibuka atau dimuat ulang, sesi yang masih aktif membuka Beranda dengan 
 5. SQL patch lama menggunakan rantai wrapper. Jangan menghapus definisi bernama sama atau mengulang patch lama di atas patch baru untuk 'merapikan' SQL.
 6. Panduan yang berlaku berada di `docs/`; petunjuk versi lama berada di `docs/archive/`. Berkas foto cadangan tetap lokal dan dikecualikan dari deployment.
 
-Modul offline/page-cache dan batch lama dipisahkan ke `tests/legacy/`, tidak lagi berada di folder aplikasi aktif. SQL historis dipertahankan untuk pengujian dan kompatibilitas. Aplikasi aktif memakai mode web online; PWA hanya menyediakan instalasi, bukan antrean transaksi offline. Jangan mengaktifkan modul lama hanya karena file tersebut masih ada.
+Modul offline/page-cache dan batch lama tetap berada di `tests/legacy/` untuk pengujian historis. Patch 149 menyediakan antrean kasir aktif melalui `pos/checkout-outbox.mjs`, `pos/checkout-local.mjs`, `pos/checkout-sync.mjs`, dan `pos/checkout-sync-ui.mjs`; tidak mengaktifkan kembali mesin demo atau modul offline lama. `pos/sw.js` menyimpan aplikasi statis sesuai manifest rilis `pos/shell-assets.js`. Bangun manifest dengan `node scripts/build-pos-shell.mjs` setelah perubahan runtime terakhir.
 
 Pengiriman yang terputus dilindungi oleh jurnal perangkat dan penguncian antar-tab
 di `pos/retry.mjs`. `pos/app.js` memeriksa ulang status setelah tersambung;

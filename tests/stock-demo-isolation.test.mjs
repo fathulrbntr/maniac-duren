@@ -27,11 +27,15 @@ const reconcileSource = app.slice(
   app.indexOf("async function reconcilePendingOperation("),
   app.indexOf("\nfunction refreshVisibleData("),
 );
+const serverStateSource = app.slice(
+  app.indexOf("async function captureServerRead("),
+  app.indexOf("\nasync function activateCheckoutTerminal("),
+);
 const build = new Function(
   "env",
-  `let {commitMutation,applySupplyResponse,supplyActions,state,mode='live',busy=false,document,fetch,config,token='token',refreshToken='',expires=Infinity,store,toast,render,pendingRetry,prepareRetry,settleRetry,reconcileRetry,retryStatus,withRetryLock,updateConnectionBanner,navigator,confirmAction,hasUnsavedForm,confirmLeave,hasOrderDraft,clearOrderDraft}=env;
+  `let {commitMutation,applySupplyResponse,supplyActions,state,mode='live',busy=false,checkoutSync=null,checkoutInitError=null,document,fetch,config,token='token',refreshToken='',expires=Infinity,store,toast,render,pendingRetry,prepareRetry,settleRetry,reconcileRetry,retryStatus,withRetryLock,updateConnectionBanner,navigator,confirmAction,hasUnsavedForm,confirmLeave,hasOrderDraft,clearOrderDraft}=env;
 let sessions=env.sessions,activeSessionId=sessions.read().sessionId;let connectionFailed=false,reportRefreshPending=false,reportRefreshRevision=0;let stateRevision=0,cart=[],lastSale=null,seenKitchen=new Map(),polling=false,view='kitchen';const observeKitchen=()=>{};let poll;const setInterval=fn=>{poll=fn};
-${reconcileSource}\n${source}\n${pollSource}\nreturn {switchStockDemo,request,refresh,mutate,adminRpc,poll,getState:()=>state,getMode:()=>mode,isBusy:()=>busy};`,
+${serverStateSource}\n${reconcileSource}\n${source}\n${pollSource}\nreturn {switchStockDemo,request,refresh,mutate,adminRpc,poll,getState:()=>state,getMode:()=>mode,isBusy:()=>busy};`,
 );
 const defer = () => {
   let resolve, reject;
