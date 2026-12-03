@@ -319,6 +319,35 @@ try {
     revenue: 27500,
     quantity: 97,
   });
+  await closeDialogs();
+  await page.locator("#order-scan").fill(fixture.weightBarcode);
+  await page.locator("#order-scan").press("Enter");
+  await picker.selectOption({ label: "Wrap timbang · Rp 10.000/kg" });
+  await page
+    .locator(".order-cart-copy")
+    .filter({ hasText: /3,412 kg × Rp\s*125\.000\/kg/ })
+    .waitFor();
+  assert.match(await page.locator("#order-total").innerText(), /426\.500/);
+  assert.match(await page.locator("#order-discount-amount").innerText(), /34\.120/);
+  assert.equal(
+    await page
+      .locator("#order-discount option")
+      .filter({ hasText: "Wrap timbang" })
+      .count(),
+    0,
+  );
+  await page.locator("#save-order").click();
+  await page.locator('dialog[open] [name="payment"]').selectOption("Tunai");
+  await page.locator('dialog[open] [name="paid"]').fill("426500");
+  await page.getByRole("button", { name: "Lanjut konfirmasi", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "Konfirmasi pembayaran", exact: true })
+    .waitFor();
+  await confirm();
+  await page.waitForFunction(
+    () => document.querySelector("#order-item-count")?.textContent === "0 item",
+  );
+  assert.equal((await fixture.snapshot()).revenue, 454000);
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(errors, []);
   console.log(

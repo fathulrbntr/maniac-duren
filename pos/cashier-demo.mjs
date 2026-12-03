@@ -3,6 +3,7 @@ import {
   isOwner,
   cashierQuote,
   discountAmount,
+  validateDiscountPolicy,
   checkoutTotals,
   validPayment,
 } from "./cashier.mjs";
@@ -27,7 +28,7 @@ export function cashierDemo(s, action, p, createOrder) {
       throw Error("Diskon berubah. Perbarui data");
     if (!p.name?.trim() || p.name.trim().length > 80)
       throw Error("Nama diskon wajib, maksimal 80 karakter");
-    discountAmount({ ...p, active: true }, 1000);
+    validateDiscountPolicy({ ...p, active: true });
     const d = {
       id: p.discountId,
       name: p.name.trim(),

@@ -84,16 +84,21 @@ export function cashierQuote(s, p) {
       : {}),
   };
 }
-export function discountAmount(discount, subtotal) {
+export function validateDiscountPolicy(discount) {
   const v = Number(discount?.value);
   if (
     !discount?.active ||
-    !["percent", "amount"].includes(discount.kind) ||
+    !["percent", "amount", "per_kg"].includes(discount.kind) ||
     !Number.isFinite(v) ||
     v <= 0 ||
     (discount.kind === "percent" && v > 100)
   )
     throw Error("Diskon berubah atau tidak aktif");
+  return v;
+}
+export function discountAmount(discount, subtotal) {
+  const v = validateDiscountPolicy(discount);
+  if (discount.kind === "per_kg") throw Error("Pilih diskon per kg pada baris produk.");
   return Math.min(
     subtotal,
     discount.kind === "percent" ? sumProducts([[subtotal, v, 0.01]]) : v,

@@ -3,6 +3,9 @@ import {
   netSubtotal,
   lineNet,
   productDiscountAmount,
+  displayedUnitPrice,
+  discountRateLabel,
+  soldByKg,
 } from "./line-discounts.mjs";
 import { progressBadge } from "./progress-ui.mjs";
 import { productPhoto } from "./product-photos.mjs";
@@ -221,16 +224,18 @@ function countCartItems(s) {
     return count + (line.pieces ?? (["pcs", "porsi"].includes(unit) ? line.qty : 1));
   }, 0);
 }
-function cartDiscountPicker(s, line, index, name) {
+function cartDiscountPicker(s, line, index, name, product) {
   if (!(s.stockDemo || s.lineDiscountVersion >= 146)) return "";
-  const promos = (s.discounts || []).filter((d) => d.active);
+  const promos = (s.discounts || []).filter(
+    (d) => d.active && (d.kind !== "per_kg" || soldByKg(product, line)),
+  );
   const chosen = line.lineDiscount;
   const stale =
     chosen && !promos.some((d) => d.id === chosen.id && d.version === chosen.version);
   return `<select class="order-line-promo" data-line-discount="${index}" aria-label="Diskon untuk ${e(name)}, baris ${index + 1}" ${!promos.length && !chosen ? "disabled" : ""}>
     <option value="">${chosen ? "Tanpa diskon" : promos.length ? "Pilih diskon" : "Belum ada diskon aktif"}</option>
     ${stale ? '<option value="stale" selected disabled>Pilih ulang diskon</option>' : ""}
-    ${promos.map((d) => `<option value="${e(d.id)}" ${!stale && chosen?.id === d.id ? "selected" : ""}>${e(d.name)} · ${d.kind === "percent" ? num(d.value) + "%" : money(d.value)}</option>`).join("")}
+    ${promos.map((d) => `<option value="${e(d.id)}" ${!stale && chosen?.id === d.id ? "selected" : ""}>${e(d.name)} · ${discountRateLabel(d)}</option>`).join("")}
   </select>`;
 }
 function cartLines(s) {
@@ -245,9 +250,9 @@ function cartLines(s) {
         const amount = productDiscountAmount(x);
         return `<article class="order-cart-line">
           <div class="order-cart-photo">${photo ? `<img src="${e(photo)}" alt="" loading="lazy" decoding="async">` : uiIcon("bag")}</div>
-          <div class="order-cart-copy"><strong>${e(name)}</strong><span>${num(x.qty)} ${e(unit)} × ${money(x.price)}</span></div>
+          <div class="order-cart-copy"><strong>${e(name)}</strong><span>${num(x.qty)} ${e(unit)} × ${money(displayedUnitPrice(x))}${x.lineDiscount?.kind === "per_kg" ? "/kg" : ""}</span></div>
           <div class="order-line-amount"><b>${money(lineNet(x))}</b>${amount ? `<small>−${money(amount)}</small>` : ""}</div>
-          <div class="order-cart-actions">${cartDiscountPicker(s, x, i, name)}
+          <div class="order-cart-actions">${cartDiscountPicker(s, x, i, name, p)}
             ${!fruit ? `<div class="order-qty"><button type="button" data-draft-qty="${i}" data-delta="-1" aria-label="Kurangi jumlah ${e(name)}">−</button><span aria-label="Jumlah ${e(name)}">${num(x.qty)}</span><button type="button" data-draft-qty="${i}" data-delta="1" aria-label="Tambah jumlah ${e(name)}">+</button></div>` : ""}
             <button type="button" class="order-remove" data-remove-line="${i}" aria-label="Hapus ${e(name)}" title="Hapus item">${uiIcon("remove")}</button>
           </div>
@@ -592,7 +597,14 @@ export function bindOps(view, s, store, ctx) {
       if (picker.value && !discount) return;
       if (discount) {
         const { id, version, name, kind, value } = discount;
-        line.lineDiscount = { id, version, name, kind, value };
+        line.lineDiscount = {
+          id,
+          version,
+          name,
+          kind,
+          value,
+          ...(kind === "per_kg" ? { basis: "kg" } : {}),
+        };
       } else delete line.lineDiscount;
       const index = picker.dataset.lineDiscount;
       showDraft();
