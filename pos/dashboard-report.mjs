@@ -135,7 +135,22 @@ export function dashboardReport(
       addGroup(products, l.productId, l.name, l.revenue, number(l.qty), unit);
     }
     const gross = o.subtotal ?? sum(t.lines.map((l) => number(l.total)));
-    const discount = amount(o.discount?.amount) ?? Math.max(0, gross - t.total);
+    let itemDiscount = 0;
+    for (const line of o.lines || []) {
+      const promo = line.lineDiscount;
+      if (!promo?.amount) continue;
+      itemDiscount += Number(promo.amount);
+      const group = addGroup(
+        discounts,
+        [channel, promo.id, promo.name].join("|"),
+        promo.name,
+        Number(promo.amount),
+      );
+      group.channel = channel;
+      group.code = promo.id;
+    }
+    const discount =
+      amount(o.discount?.amount) ?? Math.max(0, gross - t.total - itemDiscount);
     if (discount > 0) {
       const key = [
           channel,

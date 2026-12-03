@@ -1,3 +1,4 @@
+import { netSubtotal, lineNet } from "./line-discounts.mjs";
 // Pure report calculations; immutable transaction costs stay authoritative.
 export function sources(state, lotId, qty, seen = new Set()) {
   if (seen.has(lotId)) return [{ supplierId: null, cost: null, recovered: false }];
@@ -31,9 +32,8 @@ export function orderMargins(state, orders) {
       const known =
         consumption.length > 0 && consumption.every((c) => c.unitCost != null);
       const cost = known ? consumption.reduce((n, c) => n + c.qty * c.unitCost, 0) : null;
-      const gross =
-        order.subtotal ?? order.lines.reduce((n, l) => n + l.qty * l.price, 0);
-      const revenue = gross > 0 ? (line.qty * line.price * order.total) / gross : 0;
+      const gross = netSubtotal(order.lines);
+      const revenue = gross > 0 ? (lineNet(line) * order.total) / gross : 0;
       const recovered = ancestry.some((x) => x.recovered);
       return {
         orderId: order.id,

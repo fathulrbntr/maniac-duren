@@ -1,3 +1,4 @@
+import { grossSubtotal, netSubtotal, activeLineDiscount } from "./line-discounts.mjs";
 import { pricesForBranch } from "./branch-prices.mjs";
 import { isPaymentLabel } from "./payment-methods.mjs";
 import { today } from "./core.mjs";
@@ -65,6 +66,10 @@ export function cashierQuote(s, p) {
           ? "Harga jual cabang berubah. Perbarui kasir dan masukkan kembali produk."
           : "Harga mengikuti master. Gunakan diskon dengan persetujuan owner",
       );
+    if (l.lineDiscount) {
+      out.lineDiscount = activeLineDiscount(s, { ...out, lineDiscount: l.lineDiscount });
+      if (l.barcode) out.barcode = l.barcode;
+    }
     return out;
   });
   return {
@@ -73,7 +78,10 @@ export function cashierQuote(s, p) {
     tableNo,
     note,
     lines,
-    subtotal: sumProducts(lines.map((l) => [l.qty, l.price])),
+    subtotal: netSubtotal(lines),
+    ...(lines.some((line) => line.lineDiscount)
+      ? { grossSubtotal: grossSubtotal(lines) }
+      : {}),
   };
 }
 export function discountAmount(discount, subtotal) {
@@ -133,11 +141,12 @@ export function checkoutTotals(s, p) {
     delete discount.quote;
   } else if (p.discountId || Number(p.discountAmount))
     throw Error("Diskon perlu persetujuan owner");
+  const gross = quote.grossSubtotal ?? quote.subtotal;
   return {
     quote,
-    subtotal: quote.subtotal,
+    subtotal: gross,
     discount,
-    discountAmount: amount,
+    discountAmount: sumProducts([[gross], [-quote.subtotal], [amount]]),
     total: sumProducts([[quote.subtotal], [-amount]]),
   };
 }

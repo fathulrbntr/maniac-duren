@@ -1,3 +1,4 @@
+import { lineNet } from "./line-discounts.mjs";
 // A separate ephemeral channel for each cashier tab. Never persist auth, cart or QR.
 export const DISPLAY_PROTOCOL = "md-customer-display-1";
 export const DISPLAY_STALE_MS = 15000;
@@ -17,7 +18,7 @@ export function customerSnapshot(state, payment, totals, phase = "cart", qr = nu
       qty: Number(l.qty),
       unit: clip(l.unit, 12),
       price: Number(l.price),
-      subtotal: Number(l.qty) * Number(l.price),
+      subtotal: lineNet(l),
     })),
     subtotal: Number(totals.subtotal ?? totals.total),
     discount: Number(totals.discountAmount || 0),

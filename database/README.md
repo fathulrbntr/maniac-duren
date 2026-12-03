@@ -252,3 +252,10 @@ Pasang `opening-stock-supplier-145.sql` setelah 144. Owner/admin Back Office dap
 memilih supplier pada batch stok awal yang sudah tercatat. Koreksi dicatat per
 operasi dan diteruskan ke batch turunan. POS cabang mengenali barcode buah stok
 awal meskipun supplier belum diketahui, termasuk setelah transfer antarcabang.
+
+### Diskon aktif per produk (146)
+
+Pasang `line-discounts-146.sql` setelah 145. Kasir memilih satu diskon aktif per baris.
+Diskon nominal berlaku sekali pada baris tersebut. Persen mengikuti nilai baris.
+Diskon pesanan yang disetujui owner dihitung setelah potongan produk. Transaksi
+menyimpan versi promo, nama, dan jumlah potongan pada setiap produk.

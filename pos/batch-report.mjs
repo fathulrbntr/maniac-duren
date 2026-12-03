@@ -1,3 +1,4 @@
+import { netSubtotal, lineNet } from "./line-discounts.mjs";
 import { inTransitLots } from "./warehouse-flow.mjs";
 // Quantities in ancestry are equivalents of the original fruit, used internally
 // for attribution. Physical stock is always shown in each product's own unit.
@@ -186,13 +187,13 @@ export function batchReports(s, store = "") {
       continue;
     }
     if (!isPaid(order)) continue;
-    const gross = order.subtotal ?? order.lines.reduce((n, l) => n + l.qty * l.price, 0);
+    const gross = netSubtotal(order.lines);
     for (const line of order.lines) {
       const consumed = (order.consumption || []).filter((c) => c.lineId === line.lineId),
         costOf = (c) => (s.warehouseVersion ? supplierCost(c.lotId) : c.unitCost),
         known = consumed.length > 0 && consumed.every((c) => costOf(c) != null),
         base = known ? consumed.reduce((n, c) => n + c.qty * costOf(c), 0) : null,
-        revenue = gross > 0 ? (line.qty * line.price * order.total) / gross : 0;
+        revenue = gross > 0 ? (lineNet(line) * order.total) / gross : 0;
       if (line.itemType === "fruit")
         distribute(line.lotId, 1, (r) => {
           r.soldKg += line.kg;

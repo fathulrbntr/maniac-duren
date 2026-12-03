@@ -139,7 +139,7 @@ try {
   await countDialog.locator('[name="reason"]').fill("Satu buah tidak ditemukan");
   await countDialog.locator('button[type="submit"]').click();
   await input.waitFor({ state: "hidden" });
-  await page.locator(`[data-opname-line="${unitIndex}"]`).click();
+  await page.locator(`dialog[open] [data-opname-line="${unitIndex}"]`).click();
   const unitDialog = page
     .locator("dialog[open]")
     .filter({ has: page.locator("[data-opname-qty]") });

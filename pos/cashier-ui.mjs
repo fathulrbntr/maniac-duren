@@ -1,3 +1,9 @@
+import {
+  grossSubtotal,
+  netSubtotal,
+  lineNet,
+  productDiscountAmount,
+} from "./line-discounts.mjs";
 import { showWirelessDisplay } from "./customer-display-wireless-host.mjs";
 import {
   customerSnapshot,
@@ -84,7 +90,7 @@ export function showReceipt(ctx, orderId, autoPrint = false, result) {
     logoContext = { ...ctx, demo: !!s.stockDemo };
   const d = ctx.modal(
     result?.title || "Detail / struk",
-    `${result ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p>${e(o.business_date)}<br>#${e(o.id)}<br>Kasir: ${e(cashierName(o))}<br><b>${e(tableLabel(o.table_no))}</b><br>${e(o.note)}</p>${memberReceipt(o)}<table><thead><tr><th>Produk</th><th>Jumlah</th><th>Subtotal</th></tr></thead><tbody>${o.lines.map((l) => `<tr><td>${e(l.name)}</td><td>${num(l.qty)} ${e(l.unit)}</td><td>${money(l.qty * l.price)}</td></tr>`).join("")}</tbody></table><p>Subtotal: ${money(o.subtotal ?? o.total)}${o.discount ? `<br>Diskon ${e(o.discount.name)}: −${money(o.discount.amount)}<br>Disetujui: ${e(o.discount.approvedName)}` : ""}<br><b>Total: ${money(o.total)}</b><br>${e(o.payment)} · Diterima ${money(o.paid)}<br>Kembalian: ${money(Number(o.paid) - o.total)}</p>${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div><p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p><button id="print-order" type="button">Cetak struk</button>`,
+    `${result ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p>${e(o.business_date)}<br>#${e(o.id)}<br>Kasir: ${e(cashierName(o))}<br><b>${e(tableLabel(o.table_no))}</b><br>${e(o.note)}</p>${memberReceipt(o)}<table><thead><tr><th>Produk</th><th>Jumlah</th><th>Subtotal</th></tr></thead><tbody>${o.lines.map((l) => `<tr><td>${e(l.name)}${l.lineDiscount ? `<small> · ${e(l.lineDiscount.name)} −${money(productDiscountAmount(l))}</small>` : ""}</td><td>${num(l.qty)} ${e(l.unit)}</td><td>${money(lineNet(l))}</td></tr>`).join("")}</tbody></table><p>Subtotal: ${money(o.subtotal ?? o.total)}${o.lines.some((l) => l.lineDiscount) ? `<br>Diskon produk: −${money((o.subtotal ?? grossSubtotal(o.lines)) - netSubtotal(o.lines))}` : ""}${o.discount ? `<br>Diskon ${e(o.discount.name)}: −${money(o.discount.amount)}<br>Disetujui: ${e(o.discount.approvedName)}` : ""}<br><b>Total: ${money(o.total)}</b><br>${e(o.payment)} · Diterima ${money(o.paid)}<br>Kembalian: ${money(Number(o.paid) - o.total)}</p>${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div><p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p><button id="print-order" type="button">Cetak struk</button>`,
     "Selesai",
   );
   // The POS print stylesheet hides every body child except a receipt dialog.
@@ -151,11 +157,13 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
     const s = ctx.getState(),
       selected = select.value;
     let a = null,
-      total = getDraft().reduce((n, l) => n + l.qty * l.price, 0),
+      invalid = false,
+      total = netSubtotal(getDraft()),
       reason = "Diskon membutuhkan persetujuan owner.";
     try {
       const x = approval();
       a = x.a;
+      if (getDraft().some((l) => l.lineDiscount)) total = checkoutTotals(s, x.p).total;
       if (selected && a?.status === "approved") {
         const t = checkoutTotals(s, { ...x.p, discountApprovalId: a.id });
         total = t.total;
@@ -164,6 +172,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
         reason = a ? statusName[a.status] : "Belum ada persetujuan untuk pesanan ini.";
     } catch (error) {
       reason = error.message;
+      invalid = true;
       a = null;
     }
     status.textContent = lastError || reason;
@@ -171,7 +180,10 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
     requestButton.disabled = requesting || a?.status === "pending";
     const stock = checkOrder(s, store, getDraft(), today());
     save.disabled =
-      !getDraft().length || !stock.ok || !!(selected && a?.status !== "approved");
+      !getDraft().length ||
+      !stock.ok ||
+      invalid ||
+      !!(selected && a?.status !== "approved");
     if (!(s.cashierVersion >= 54)) {
       save.disabled = true;
       status.textContent = "Jalankan SQL kasir 054 terlebih dahulu.";
@@ -183,7 +195,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
           ? "Buka kasir sebelum menerima pembayaran."
           : "Pasang SQL cashier-shifts-083 terlebih dahulu.";
     }
-    const subtotal = getDraft().reduce((n, l) => n + l.qty * l.price, 0);
+    const subtotal = grossSubtotal(getDraft());
     publishCustomerCart(
       customerSnapshot(s, checkout(), {
         subtotal,
@@ -306,7 +318,7 @@ export function payExistingOrder(ctx, store, orderId) {
     },
     {
       subtotal: o.subtotal ?? o.total,
-      discountAmount: o.discount?.amount || 0,
+      discountAmount: (o.subtotal ?? o.total) - o.total,
       total: o.total,
     },
     () => {},
@@ -418,7 +430,7 @@ function confirmPayment(ctx, p, t, onSaved) {
   const s = ctx.getState(),
     d = ctx.modal(
       "Konfirmasi pembayaran",
-      `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)} <b>${money(l.qty * l.price)}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>−${money(t.discountAmount)}</b></p><p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
+      `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)}${l.lineDiscount ? ` · ${e(l.lineDiscount.name)} (−${money(productDiscountAmount(l))})` : ""} <b>${money(lineNet(l))}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>−${money(t.discountAmount)}</b></p><p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
       autoPrint ? "Konfirmasi & cetak struk" : "Konfirmasi pembayaran",
     );
   const displayEpoch = getDisplayEpoch();

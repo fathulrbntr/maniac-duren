@@ -1,3 +1,4 @@
+import { lineNet } from "./line-discounts.mjs";
 import { invoiceDate } from "./warehouse-workflow.mjs";
 import { batchLocationRows, transferStatus } from "./warehouse-flow.mjs";
 import { fruitStatus } from "./scale-label.mjs";
@@ -43,7 +44,7 @@ export function transactions(s) {
     lines: o.lines.map((l) => ({
       ...l,
       name: l.name || label(s, "products", l.productId),
-      total: n(l.qty) * n(l.price),
+      total: lineNet(l),
     })),
   }));
   const seen = new Set((s.orders || []).map((o) => o.id));
