@@ -30,7 +30,7 @@ function state() {
     ...extra,
   });
   s.orders = [
-    sale("depok-sale", "a", 200000),
+    sale("048af3b3-8bc5-4c03-ad86-e99885190e57", "a", 200000),
     sale("depok-free", "a", 0, { payment: "Tunai" }),
     sale("bekasi-sale", "b", 900000),
     sale("foreign-sale", "secret", 800000),
@@ -53,9 +53,10 @@ test("summary, payment composition and recent table share paid outlet/date scope
   );
   assert.match(root.querySelector(".dash-payment-list").textContent, /QRIS.*200\.000/);
   const recent = root.querySelector(".dash-recent").textContent;
-  assert.match(recent, /DEPOK-SALE|POK-SALE/);
+  assert.match(recent, /#048af3b3/);
+  assert(!recent.includes("e99885190e57"));
   assert.match(recent, /Durpas <aman>/);
-  for (const text of ["ASI-SALE", "IGN-SALE", "LED-SALE", "OLD-SALE", "AID-SALE"])
+  for (const text of ["#bekasi-s", "#foreign-", "#cancelle", "#old-sale", "#unpaid-s"])
     assert(!recent.includes(text), text);
   assert.deepEqual(s, before, "Rendering is read-only");
   assert(!dashboardPage(s, "a").includes("<aman>"), "Product labels must be escaped");

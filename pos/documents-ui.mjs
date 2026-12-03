@@ -1,7 +1,7 @@
 import { uiIcon } from "./ui-icons.mjs";
 import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { confirmAction } from "../shared/confirmation.mjs";
-import { escape as e, id, today, money, num } from "./core.mjs";
+import { escape as e, id, today, money, num, receiptCode } from "./core.mjs";
 import { transactions, label } from "./reports.mjs";
 import { printWindow, letterheadHTML } from "./report-export.mjs";
 import { activeShift } from "./cashier-shifts.mjs";
@@ -63,6 +63,12 @@ export function documentsPage(s, store = "") {
       .join("")}</select>`,
   )}${field("Toko", `<select id="doc-store"><option value="">Semua toko yang dapat diakses</option>${opts(s.stores)}</select>`)}</div><div id="documents-list"></div></section>`;
 }
+function documentReference(d, label, fallback = d.source_id || "—") {
+  if (label && label !== d.source_id) return label;
+  if (d.source_id && ["order", "sale"].includes(d.source_type))
+    return "#" + receiptCode(d.source_id);
+  return label || fallback;
+}
 export function documentPrint(d) {
   const b = d.body || {},
     h = d.header || {},
@@ -79,7 +85,7 @@ export function documentPrint(d) {
     (d.sourceCancelled
       ? '<p class="badge">TRANSAKSI SUMBER DIBATALKAN — dokumen ini adalah arsip.</p>'
       : "") +
-    `<div class="meta"><div><h2>${e(documentKinds[d.kind])}</h2><p><b>${e(d.number || "DRAFT · BELUM TERBIT")}</b><br>Tanggal: ${e(d.document_date)}<br>Status: ${e(statusNames[d.status])}</p></div><div><h3>Kepada</h3><p><b>${e(b.party || "—")}</b><br>${e(b.address || "")}</p></div></div><p>Referensi: ${e(b.sourceLabel || b.reference || d.source_id || "—")}${b.reference && b.sourceLabel ? "<br>Nota supplier: " + e(b.reference) : ""}${b.dueDate ? "<br>Jatuh tempo: " + e(b.dueDate) : ""}</p><table><thead><tr><th>No.</th><th>Barang</th><th>Jumlah</th><th>Satuan</th><th>Butir</th>${delivery ? "" : "<th>Harga</th><th>Jumlah (Rp)</th>"}</tr></thead><tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${e(l.name || l.productId || "—")}</td><td>${num(l.qty)}</td><td>${e(l.unit)}</td><td>${l.pieces ? num(l.pieces) : "—"}</td>${delivery ? "" : `<td>${money(l.price || 0)}</td><td>${money(l.total ?? Number(l.qty) * Number(l.price))}</td>`}</tr>`).join("")}</tbody></table>${delivery ? "" : `<div class="totals"><p>Subtotal: ${money(subtotal)}${b.shipping ? "<br>Ongkir: " + money(b.shipping) : ""}${subtotal + Number(b.shipping || 0) > total ? "<br>Diskon: " + money(subtotal + Number(b.shipping || 0) - total) : ""}</p><h3>Total: ${money(total)}</h3>${d.kind === "INV" ? `<p>Lunas · ${e(b.payment || "POS")}</p>` : ""}</div>`}<p>${e(b.note || "")}</p>${d.cancel_reason ? `<p>Dibatalkan: ${e(d.cancel_reason)}</p>` : ""}<div class="signature"><div>Dibuat oleh<span></span>${e(h.signer || h.name || "")}</div><div>${delivery ? "Diterima oleh" : "Disetujui / diterima"}<span></span>Nama & tanda tangan</div></div><footer>${e(h.footer || "")}<br>${e(d.number || "DRAFT")}</footer>`
+    `<div class="meta"><div><h2>${e(documentKinds[d.kind])}</h2><p><b>${e(d.number || "DRAFT · BELUM TERBIT")}</b><br>Tanggal: ${e(d.document_date)}<br>Status: ${e(statusNames[d.status])}</p></div><div><h3>Kepada</h3><p><b>${e(b.party || "—")}</b><br>${e(b.address || "")}</p></div></div><p>Referensi: ${e(documentReference(d, b.sourceLabel || b.reference))}${b.reference && b.sourceLabel ? "<br>Nota supplier: " + e(b.reference) : ""}${b.dueDate ? "<br>Jatuh tempo: " + e(b.dueDate) : ""}</p><table><thead><tr><th>No.</th><th>Barang</th><th>Jumlah</th><th>Satuan</th><th>Butir</th>${delivery ? "" : "<th>Harga</th><th>Jumlah (Rp)</th>"}</tr></thead><tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${e(l.name || l.productId || "—")}</td><td>${num(l.qty)}</td><td>${e(l.unit)}</td><td>${l.pieces ? num(l.pieces) : "—"}</td>${delivery ? "" : `<td>${money(l.price || 0)}</td><td>${money(l.total ?? Number(l.qty) * Number(l.price))}</td>`}</tr>`).join("")}</tbody></table>${delivery ? "" : `<div class="totals"><p>Subtotal: ${money(subtotal)}${b.shipping ? "<br>Ongkir: " + money(b.shipping) : ""}${subtotal + Number(b.shipping || 0) > total ? "<br>Diskon: " + money(subtotal + Number(b.shipping || 0) - total) : ""}</p><h3>Total: ${money(total)}</h3>${d.kind === "INV" ? `<p>Lunas · ${e(b.payment || "POS")}</p>` : ""}</div>`}<p>${e(b.note || "")}</p>${d.cancel_reason ? `<p>Dibatalkan: ${e(d.cancel_reason)}</p>` : ""}<div class="signature"><div>Dibuat oleh<span></span>${e(h.signer || h.name || "")}</div><div>${delivery ? "Diterima oleh" : "Disetujui / diterima"}<span></span>Nama & tanda tangan</div></div><footer>${e(h.footer || "")}<br>${e(d.number || "DRAFT")}</footer>`
   );
 }
 
@@ -184,7 +190,7 @@ export function bindDocuments(s, store, ctx) {
             const progress = { draft: "pending", issued: "done", cancelled: "cancelled" }[
               d.status
             ];
-            return `<tr data-progress="${progress}"><td><span class="doc-number">${e(d.number || "Draft · " + d.id.slice(0, 8))}</span><small>${e(d.document_date)}</small></td><td>${e(documentKinds[d.kind])}${d.source_id ? `<small>Ref. ${e(d.sourceLabel || d.source_id.slice(0, 8))}</small>` : ""}</td><td>${e(label(s, "stores", d.store_id))}</td><td>${progressBadge(progress, statusNames[d.status])}</td><td>${d.kind === "DO" ? "—" : d.status === "draft" ? "Belum terbit" : money(d.total)}</td><td>${progressButton(progress, "open-document", d.id, d.number || "draft dokumen")}</td></tr>`;
+            return `<tr data-progress="${progress}"><td><span class="doc-number">${e(d.number || "Draft · " + d.id.slice(0, 8))}</span><small>${e(d.document_date)}</small></td><td>${e(documentKinds[d.kind])}${d.source_id ? `<small>Ref. ${e(documentReference(d, d.sourceLabel, d.source_id.slice(0, 8)))}</small>` : ""}</td><td>${e(label(s, "stores", d.store_id))}</td><td>${progressBadge(progress, statusNames[d.status])}</td><td>${d.kind === "DO" ? "—" : d.status === "draft" ? "Belum terbit" : money(d.total)}</td><td>${progressButton(progress, "open-document", d.id, d.number || "draft dokumen")}</td></tr>`;
           })
           .join("") ||
         '<tr><td colspan="6" class="empty">Belum ada dokumen yang sesuai.</td></tr>'
@@ -414,7 +420,7 @@ export function bindDocuments(s, store, ctx) {
           .filter((x) => x.kind === t && x.storeId === st)
           .map((x) => ({
             id: x.id,
-            name: x.date + " · " + x.id.slice(0, 8) + " · " + money(x.total),
+            name: x.date + " · #" + receiptCode(x.id) + " · " + money(x.total),
           }));
       if (t === "po")
         return (current.documents || [])

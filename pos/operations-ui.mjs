@@ -40,7 +40,7 @@ import { fruitSaleLine } from "./fruit-stock.mjs";
 import { fruitSaleDialog } from "./fruit-sale-dialog.mjs";
 import { orderMargins } from "./finance.mjs";
 import { cashierTransactions } from "./reports.mjs";
-import { escape as e, id, today, num, money } from "./core.mjs";
+import { escape as e, id, today, num, money, receiptCode } from "./core.mjs";
 export const opsPages = [
   "devices",
   "discounts",
@@ -159,7 +159,7 @@ function orderQueue(s, store) {
     orders
       .map(
         (o) =>
-          `<div class="order-transaction" data-progress="${orderProgress(o)}"><button type="button" class="order-transaction-open" data-op="order_receipt" data-id="${e(o.id)}" aria-label="Buka detail dan struk pesanan ${e(o.id.slice(0, 8))}"><span class="order-transaction-copy"><strong>#${e(o.id.slice(0, 8))}<span>${e(tableLabel(o.table_no))}</span></strong><span class="order-transaction-meta">${e(o.business_date)} · ${e(paymentLabel(o))}${o.payment ? " · " + e(o.payment) : ""}<span>Kasir: ${e(cashierName(o))}</span></span></span><span class="order-transaction-value"><strong>${money(o.total)}</strong>${progressBadge(orderProgress(o), orderLabel(o))}</span></button>${allowed(s, "sell") && o.status !== "cancelled" ? `<div class="order-transaction-actions">${isPaid(o) && !needsKitchen(o) && ["queued", "preparing", "ready"].includes(o.status) ? button("Selesai", "order_direct", o.id, "primary") : ""}${!isPaid(o) ? button("Bayar sekarang", "pay", o.id, "primary") : ""}${isPaid(o) && needsKitchen(o) && o.status === "ready" ? button("Selesai", "order_complete", o.id, "primary") : ""}${button("Void", "cashier_void", o.id, "danger")}</div>` : ""}</div>`,
+          `<div class="order-transaction" data-progress="${orderProgress(o)}"><button type="button" class="order-transaction-open" data-op="order_receipt" data-id="${e(o.id)}" aria-label="Buka detail dan struk pesanan ${e(receiptCode(o.id))}"><span class="order-transaction-copy"><strong>#${e(receiptCode(o.id))}<span>${e(tableLabel(o.table_no))}</span></strong><span class="order-transaction-meta">${e(o.business_date)} · ${e(paymentLabel(o))}${o.payment ? " · " + e(o.payment) : ""}<span>Kasir: ${e(cashierName(o))}</span></span></span><span class="order-transaction-value"><strong>${money(o.total)}</strong>${progressBadge(orderProgress(o), orderLabel(o))}</span></button>${allowed(s, "sell") && o.status !== "cancelled" ? `<div class="order-transaction-actions">${isPaid(o) && !needsKitchen(o) && ["queued", "preparing", "ready"].includes(o.status) ? button("Selesai", "order_direct", o.id, "primary") : ""}${!isPaid(o) ? button("Bayar sekarang", "pay", o.id, "primary") : ""}${isPaid(o) && needsKitchen(o) && o.status === "ready" ? button("Selesai", "order_complete", o.id, "primary") : ""}${button("Void", "cashier_void", o.id, "danger")}</div>` : ""}</div>`,
       )
       .join("") || '<p class="empty">Belum ada transaksi di cabang ini.</p>'
   }</div></section>`;
@@ -709,7 +709,7 @@ export function bindOps(view, s, store, ctx) {
           ["Tanggal / struk", "Item", "Pembayaran", "Total"],
           rows.map(
             (o) =>
-              `<tr><td>${e(o.date)}<small>${e(o.id.slice(0, 8))}</small></td><td>${o.lines.map((l) => `${e(l.name)} × ${num(l.qty)} ${e(l.unit)}`).join("<br>")}</td><td>${e(o.payment)}</td><td>${money(o.total)}</td></tr>`,
+              `<tr><td>${e(o.date)}<small>${e(receiptCode(o.id))}</small></td><td>${o.lines.map((l) => `${e(l.name)} × ${num(l.qty)} ${e(l.unit)}`).join("<br>")}</td><td>${e(o.payment)}</td><td>${money(o.total)}</td></tr>`,
           ),
         )}`;
     };
@@ -790,7 +790,7 @@ export function bindOps(view, s, store, ctx) {
           ["Produk / pesanan", "Omzet", "Biaya bahan", "Laba kotor item"],
           recovered.map(
             (o) =>
-              `<tr><td>${e(o.name)}<small>${e(o.orderId.slice(0, 8))}</small></td><td>${money(o.revenue)}</td><td>${cost(o.cost)}</td><td>${cost(o.profit)}</td></tr>`,
+              `<tr><td>${e(o.name)}<small>${e(receiptCode(o.orderId))}</small></td><td>${money(o.revenue)}</td><td>${cost(o.cost)}</td><td>${cost(o.profit)}</td></tr>`,
           ),
         )}<h3>Alokasi penjualan pesanan menurut supplier bahan</h3><p class="muted">Untuk produk campuran, omzet dialokasikan menurut proporsi modal bahan. Ini alokasi analitis, bukan penjualan langsung buah. Item tanpa modal lengkap atau modal nol tidak dialokasikan.</p>${table(
           ["Supplier", "Alokasi omzet", "Modal bahan", "Selisih"],
@@ -852,7 +852,7 @@ function kitchenPage(s, store) {
               .filter((o) => o.status === status)
               .map(
                 (o) =>
-                  `<article class="kitchen-ticket" data-progress="${status === "ready" ? "done" : orderProgress(o)}"><div class="header-row"><b>#${e(o.id.slice(0, 8))}</b><span class="muted">${e(o.business_date)}</span></div><p><b>${e(tableLabel(o.table_no))}</b></p>${o.note ? `<p class="kitchen-note"><small>Catatan</small>${e(o.note)}</p>` : ""}<ul>${o.lines
+                  `<article class="kitchen-ticket" data-progress="${status === "ready" ? "done" : orderProgress(o)}"><div class="header-row"><b>#${e(receiptCode(o.id))}</b><span class="muted">${e(o.business_date)}</span></div><p><b>${e(tableLabel(o.table_no))}</b></p>${o.note ? `<p class="kitchen-note"><small>Catatan</small>${e(o.note)}</p>` : ""}<ul>${o.lines
                     .filter((l) => l.itemType === "recipe")
                     .map(
                       (l) =>

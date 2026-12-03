@@ -105,6 +105,9 @@ try {
         }
         const doc = frame.contentDocument,
           table = doc.querySelector(".receipt-bill");
+        const meta = doc.querySelector(".receipt-meta").textContent;
+        if (!meta.includes("#8fa8cd8a") || meta.includes(state.orders[0].id))
+          throw Error("Nomor struk harus sama dengan delapan karakter di kasir");
         const right = table.getBoundingClientRect().right;
         const edges = [...table.querySelectorAll("tr > :last-child")].map((cell) => {
           const range = doc.createRange();

@@ -1,4 +1,4 @@
-import { escape as e, id, num, money } from "./core.mjs";
+import { escape as e, id, num, money, receiptCode } from "./core.mjs";
 import {
   crmAdmin,
   consentText,
@@ -250,7 +250,7 @@ async function memberDetail(ctx, m) {
         data.ledger
           .map(
             (x) =>
-              `<article class="crm-ledger"><div><b>${x.kind === "refund" ? "Void / pengembalian" : "Pembelian"} #${e(x.sourceId.slice(0, 8))}</b><small>${e(when(x.createdAt))} · ${e(ctx.getState().stores.find((y) => y.id === x.storeId)?.name || "Outlet")} · ${money(x.total)}</small><small>${(x.breakdown || []).map((b) => `${e(b.name)}: ${num(b.qty)} ${e(b.unit)} → ${num(b.awarded)} poin`).join("<br>") || "Produk tanpa poin"}</small></div><strong>${x.points > 0 ? "+" : ""}${num(x.points)}</strong></article>`,
+              `<article class="crm-ledger"><div><b>${x.kind === "refund" ? "Void / pengembalian" : "Pembelian"} #${e(receiptCode(x.sourceId))}</b><small>${e(when(x.createdAt))} · ${e(ctx.getState().stores.find((y) => y.id === x.storeId)?.name || "Outlet")} · ${money(x.total)}</small><small>${(x.breakdown || []).map((b) => `${e(b.name)}: ${num(b.qty)} ${e(b.unit)} → ${num(b.awarded)} poin`).join("<br>") || "Produk tanpa poin"}</small></div><strong>${x.points > 0 ? "+" : ""}${num(x.points)}</strong></article>`,
           )
           .join("") ||
         "<p>Belum ada transaksi member pada outlet yang dapat diakses.</p>";
