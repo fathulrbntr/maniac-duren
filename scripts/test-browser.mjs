@@ -20,6 +20,7 @@ const files = [
   "receipt-shipment-browser.mjs",
   "thermal-receipt-browser.mjs",
   "employee-details-browser.cjs",
+  "employee-account-recovery-browser.mjs",
   "reject-report-browser.mjs",
   "reject-processing-browser.mjs",
   "batch-metrics-browser.mjs",

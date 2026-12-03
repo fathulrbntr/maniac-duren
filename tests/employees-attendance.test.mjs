@@ -298,6 +298,7 @@ globalThis.fetch = async (url, options) => {
           linked,
           active: true,
         });
+  if (url.endsWith("/pos_read")) return response({ me: { userId }, dataEpoch: null });
   if (url.includes("/admin/users")) return response({ id: userId });
   if (url.endsWith("/pos_mutate")) return response({});
   throw Error("Unexpected fetch");
