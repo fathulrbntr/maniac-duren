@@ -321,6 +321,7 @@ const actionLabels = {
   opening: "Stok awal",
   opening_stock_create: "Stok awal",
   opening_stock_void: "Pembatalan stok awal",
+  opening_stock_supplier: "Koreksi supplier stok awal",
   movement: "Transfer",
   unit_transfer: "Transfer",
   sale: "Terjual",

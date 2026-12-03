@@ -11,6 +11,7 @@ const payloadRoutes = new Map([
 ]);
 const actionRoutes = new Map([
   ...[...openingStockActions].map((action) => [action, "pos_opening_stock_mutate"]),
+  ["opening_stock_supplier", "pos_opening_supplier_mutate"],
   ...[...stockOpnameActions].map((action) => [action, "pos_stock_opname_mutate"]),
   ["petty_request", "pos_petty_mutate"],
   ["petty_pay", "pos_petty_mutate"],

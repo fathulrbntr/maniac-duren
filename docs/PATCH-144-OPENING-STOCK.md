@@ -34,7 +34,7 @@ tetap tersimpan agar pengguna dapat membaca kembali asal perhitungannya.
 
 ## Riwayat, pembatalan dan laporan
 
-Pencatatan yang sudah tersimpan tidak dapat diedit. Kesalahan pada batch yang belum
+Sejak patch 145, owner/admin dapat mengubah supplier melalui **Back Office → Inventory → Stok awal → pilih batch → Edit supplier**. Koreksi berlaku pada stok batch dan turunannya. Riwayat menyimpan supplier sebelum dan sesudah koreksi. Dokumen transaksi menyimpan supplier pada waktu transaksi. Barcode buah stok awal dapat dijual meski supplier belum diketahui. Kesalahan pada batch yang belum
 dipakai dapat dibatalkan dengan alasan, lalu dicatat ulang. Pembatalan menjaga
 dokumen, jumlah awal, modal, dan barcode historis; saldo fisik menjadi nol dan jurnal
 stok mencatat pembalikannya. Tidak ada penghapusan riwayat atau penggunaan ulang

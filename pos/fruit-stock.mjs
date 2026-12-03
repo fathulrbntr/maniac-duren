@@ -3,9 +3,10 @@ import { parseTrackingBarcode, trackedFruit } from "./scale-label.mjs";
 
 export const fruitLot = (state, lotId) => (state.lots || []).find((l) => l.id === lotId);
 export function fruitSaleLine(state, store, { code, product, scale }) {
-  let lot;
+  let lot, openingStockId;
   if (scale.tracking) {
     const unit = trackedFruit(state, code, store);
+    openingStockId = unit.openingStockId;
     lot = fruitLot(state, unit.lotId);
     if (!lot || lot.storeId !== store || lot.productId !== product.id)
       throw Error("Batch asal buah tidak sesuai dengan stok cabang.");
@@ -29,11 +30,12 @@ export function fruitSaleLine(state, store, { code, product, scale }) {
       );
     [lot] = candidates;
   }
-  if (!lot.supplierId) throw Error("Supplier batch buah belum tercatat.");
+  if (!lot.supplierId && !(scale.tracking && (lot.openingStockId || openingStockId)))
+    throw Error("Supplier batch buah belum tercatat.");
   return {
     productId: product.id,
     lotId: lot.id,
-    supplierId: lot.supplierId,
+    supplierId: lot.supplierId ?? null,
     unit: "KG",
     kg: scale.kg,
     pieces: 1,

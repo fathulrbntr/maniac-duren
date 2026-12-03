@@ -112,6 +112,8 @@ const table = (heads, rows) =>
   `<div class="table-wrap"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${heads.length}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`;
 const header = (name, description, buttons = "") =>
   `<div class="intro"><div><h2>${name}</h2><p class="muted">${description}</p></div><div class="toolbar">${buttons}<button id="ops-refresh">Perbarui</button></div></div>`;
+const fruitSupplier = (s, supplierId) =>
+  supplierId ? nm(s, "suppliers", supplierId) : "Stok awal tanpa supplier";
 const nm = (s, key, value) =>
   s[key]?.find((x) => x.id === value)?.name ||
   (key === "employees" ? s.people?.find((x) => x.id === value)?.name : null) ||
@@ -216,7 +218,7 @@ function cartLines(s) {
         const unit = fruit ? (x.unit === "KG" ? "kg" : "butir") : p?.stockUnit || "pcs";
         const name = nm(s, "products", x.productId),
           photo = productPhoto(p);
-        return `<article class="order-cart-line"><div class="order-cart-photo">${photo ? `<img src="${e(photo)}" alt="" loading="lazy" decoding="async">` : uiIcon("bag")}</div><div class="order-cart-copy"><strong>${e(name)}</strong><span>${num(x.qty)} ${e(unit)} × ${money(x.price)}</span><div class="order-cart-actions"><b>${money(x.qty * x.price)}</b>${!fruit ? `<div class="order-qty"><button type="button" data-draft-qty="${i}" data-delta="-1" aria-label="Kurangi jumlah ${e(name)}">−</button><span aria-label="Jumlah ${e(name)}">${num(x.qty)}</span><button type="button" data-draft-qty="${i}" data-delta="1" aria-label="Tambah jumlah ${e(name)}">+</button></div>` : ""}<button type="button" class="order-remove" data-remove-line="${i}" aria-label="Hapus ${e(name)}" title="Hapus item">${uiIcon("remove")}</button></div>${fruit ? `<details class="order-item-trace"><summary>Detail label buah</summary><small>${num(x.kg)} kg aktual · ${x.pieces} butir<br>${e(nm(s, "suppliers", x.supplierId))} · ${e((x.lotId || "").slice(0, 8))}${x.barcode ? `<br>${e(x.barcode)}` : ""}</small></details>` : ""}</div></article>`;
+        return `<article class="order-cart-line"><div class="order-cart-photo">${photo ? `<img src="${e(photo)}" alt="" loading="lazy" decoding="async">` : uiIcon("bag")}</div><div class="order-cart-copy"><strong>${e(name)}</strong><span>${num(x.qty)} ${e(unit)} × ${money(x.price)}</span><div class="order-cart-actions"><b>${money(x.qty * x.price)}</b>${!fruit ? `<div class="order-qty"><button type="button" data-draft-qty="${i}" data-delta="-1" aria-label="Kurangi jumlah ${e(name)}">−</button><span aria-label="Jumlah ${e(name)}">${num(x.qty)}</span><button type="button" data-draft-qty="${i}" data-delta="1" aria-label="Tambah jumlah ${e(name)}">+</button></div>` : ""}<button type="button" class="order-remove" data-remove-line="${i}" aria-label="Hapus ${e(name)}" title="Hapus item">${uiIcon("remove")}</button></div>${fruit ? `<details class="order-item-trace"><summary>Detail label buah</summary><small>${num(x.kg)} kg aktual · ${x.pieces} butir<br>${e(fruitSupplier(s, x.supplierId))} · ${e((x.lotId || "").slice(0, 8))}${x.barcode ? `<br>${e(x.barcode)}` : ""}</small></details>` : ""}</div></article>`;
       })
       .join("") || emptyCart
   );
@@ -431,7 +433,7 @@ export function bindOps(view, s, store, ctx) {
       const line = fruitSaleLine(s, store, scan);
       const stock = addDraftLine(line);
       if (!stock.ok) throw Error(stock.reason);
-      scanStatus.textContent = `Ditambahkan: ${scan.product.name} · ${num(line.kg)} kg · 1 butir · ${nm(s, "suppliers", line.supplierId)}.`;
+      scanStatus.textContent = `Ditambahkan: ${scan.product.name} · ${num(line.kg)} kg · 1 butir · ${fruitSupplier(s, line.supplierId)}.`;
     };
     const openFruit = (name, products) => {
       if (fruitDialog?.hasAttribute("open")) return false;

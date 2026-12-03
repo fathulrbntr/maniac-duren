@@ -61,7 +61,10 @@ try {
         const result = await queue(async () => {
           await fixture.as(user || fixture.owner);
           if (rpc === "pos_read") return fixture.read();
-          if (rpc === "pos_opening_stock_mutate") {
+          if (
+            rpc === "pos_opening_stock_mutate" ||
+            rpc === "pos_opening_supplier_mutate"
+          ) {
             calls.push({ action: body.action, payload: body.payload });
             return fixture.opening(body.action, body.payload);
           }
@@ -162,6 +165,15 @@ try {
     "opening stock does not fabricate a supplier invoice",
   );
   assert.equal(calls.filter((call) => call.action === "opening_stock_create").length, 1);
+  await detail().getByRole("button", { name: "Edit supplier" }).click();
+  const edit = page.getByRole("dialog").filter({ hasText: "Edit supplier stok awal" });
+  await edit.locator('[name="supplierId"]').selectOption(fixture.supplier);
+  await edit.locator('[type="submit"]').click();
+  await detail().getByText("Riwayat perubahan supplier (1)").waitFor();
+  assert.equal(
+    (await ownerRead()).unitLots.find((lot) => lot.id === unit.lotId).supplierId,
+    fixture.supplier,
+  );
   await page.screenshot({ path: `${screenshots}/unit-desktop.png`, fullPage: true });
 
   await page.reload();

@@ -147,7 +147,20 @@ export function openOpeningStockDetail(s, openingId, ctx) {
     ${row.note ? `<p>${e(row.note)}</p>` : ""}
     ${row.barcodes?.length ? `<details class="opening-stock-labels"><summary>Barcode buah (${row.barcodes.length})</summary><div>${row.barcodes.map((code) => `<p><code>${e(code)}</code><span>${num(parseTrackingBarcode(code)?.kg || 0)} kg</span></p>`).join("")}</div></details>` : ""}
     ${row.status === "voided" ? `<p class="notice">Dibatalkan pada ${e(createdAt(row.voidedAt))}. ${e(row.voidReason)}</p>` : '<p class="muted">Stok dan modal sudah tercatat. Nilai ini tetap mengikuti batch saat barang dijual atau dipindahkan.</p>'}
-    <div class="opening-stock-actions"><button type="button" data-opening-history-open>Riwayat stok awal</button>${row.status === "posted" && row.canVoid ? '<button type="button" class="danger" data-opening-void>Batalkan stok awal</button>' : ""}</div>
+    ${
+      row.supplierEdits?.length
+        ? `<details><summary>Riwayat perubahan supplier (${row.supplierEdits.length})</summary>${row.supplierEdits
+            .slice()
+            .reverse()
+            .map((edit) => {
+              const label = (key) =>
+                s.suppliers?.find((entry) => entry.id === key)?.name || "Tanpa supplier";
+              return `<p>${e(createdAt(edit.at))} · ${e(label(edit.previousSupplierId))} → ${e(label(edit.supplierId))}</p>`;
+            })
+            .join("")}</details>`
+        : ""
+    }
+    <div class="opening-stock-actions">${row.status === "posted" && Array.isArray(row.supplierEdits) ? '<button type="button" data-opening-supplier>Edit supplier</button>' : ""}<button type="button" data-opening-history-open>Riwayat stok awal</button>${row.status === "posted" && row.canVoid ? '<button type="button" class="danger" data-opening-void>Batalkan stok awal</button>' : ""}</div>
     ${row.status === "posted" && !row.canVoid ? '<p class="muted">Batch ini sudah digunakan atau berubah. Pencatatan awal tetap disimpan untuk riwayat.</p>' : ""}`,
   );
   dialog.classList.add("opening-stock-dialog");
@@ -155,6 +168,9 @@ export function openOpeningStockDetail(s, openingId, ctx) {
     dialog.close();
     openOpeningStocks(ctx.getState(), row.storeId, ctx);
   };
+  dialog
+    .querySelector("[data-opening-supplier]")
+    ?.addEventListener("click", () => editOpeningSupplier(row, ctx, dialog));
   const button = dialog.querySelector("[data-opening-void]");
   if (button) {
     let working = false,
@@ -195,6 +211,58 @@ export function openOpeningStockDetail(s, openingId, ctx) {
     };
   }
   return dialog;
+}
+
+function editOpeningSupplier(row, ctx, detail) {
+  const s = ctx.getState();
+  if (!writable(s, ctx)) return;
+  const editor = ctx.modal(
+    "Edit supplier stok awal",
+    `<p>${e(openingStockReference(row))} · ${e(productFor(s, row.productId)?.name)} · ${e(locationName(s, row.storeId))}</p>
+     ${field("Supplier batch", `<select name="supplierId"><option value="">Tanpa supplier</option>${options(s.suppliers || [], row.supplierId)}</select>`)}
+     <p class="muted">Perubahan berlaku pada batch ini dan stok turunannya. Dokumen transaksi sebelumnya menyimpan supplier saat transaksi.</p>`,
+  );
+  const select = editor.querySelector('[name="supplierId"]'),
+    submit = editor.querySelector('[type="submit"]');
+  let payload,
+    working = false;
+  editor.querySelector("form").onsubmit = async (event) => {
+    event.preventDefault();
+    if (working) return;
+    const supplierId = select.value || null;
+    if (!payload && supplierId === row.supplierId) {
+      editor.querySelector("#form-error").textContent = "Pilih supplier yang berbeda.";
+      return;
+    }
+    payload ??= {
+      id: id(),
+      openingId: row.id,
+      supplierId,
+      expectedSupplierRevision: row.supplierEdits.length,
+    };
+    working = true;
+    select.disabled = submit.disabled = true;
+    try {
+      await ctx.mutate("opening_stock_supplier", payload, { throwOnError: true });
+      if (!openingStockAcknowledged(ctx.getState(), "opening_stock_supplier", payload))
+        throw Error("Koreksi supplier belum terkonfirmasi. Coba lagi.");
+      editor.dataset.dirty = "false";
+      editor.close();
+      detail.close();
+      ctx.render();
+      ctx.toast?.("Supplier batch diperbarui.");
+      openOpeningStockDetail(ctx.getState(), row.id, ctx);
+    } catch (err) {
+      editor.querySelector("#form-error").textContent = err.message;
+      if (err.definitive) {
+        payload = null;
+        select.disabled = false;
+      }
+    } finally {
+      working = false;
+      submit.disabled = false;
+    }
+  };
 }
 
 export function openNewOpeningStock(s, storeId, ctx) {

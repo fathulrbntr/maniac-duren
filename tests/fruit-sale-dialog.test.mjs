@@ -136,6 +136,23 @@ d = open([other, f.fruit]);
 field(d).value = b;
 await submit(d);
 assert.equal(cart[1].barcode, b);
+cart.length = 0;
+batch.supplierId = null;
+d = open();
+await rejects(d, a, /Supplier batch/);
+batch.openingStockId = batch.id;
+field(d).value = a;
+await submit(d);
+assert.equal(cart[0].supplierId, null);
+assert.equal(cart[0].lotId, batch.id);
+// A receiving cashier may only see the transferred lot, not its source store.
+delete batch.openingStockId;
+s.fruitUnits[1].openingStockId = "opening-at-another-store";
+d = open();
+field(d).value = b;
+await submit(d);
+assert.equal(cart[1].supplierId, null);
+batch.supplierId = "supplier-two";
 s.warehouseVersion = null;
 const legacy = barcodeProduct(s, "2100010030320");
 assert.throws(
