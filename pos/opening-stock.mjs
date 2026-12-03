@@ -5,6 +5,7 @@ import { parseTrackingBarcode } from "./scale-label.mjs";
 export const openingStockActions = new Set([
   "opening_stock_create",
   "opening_stock_void",
+  "opening_stock_supplier",
 ]);
 
 export function openingStockAcknowledged(state, action, payload) {
@@ -23,6 +24,14 @@ export function openingStockAcknowledged(state, action, payload) {
         ["posted", "voided"].includes(record.status) &&
         Number.isInteger(record.revision) &&
         record.revision >= 1,
+    );
+  if (action === "opening_stock_supplier")
+    return state.openingStocks.some(
+      (record) =>
+        record.id === payload.openingId &&
+        record.supplierEdits?.some(
+          (edit) => edit.id === payload.id && edit.supplierId === payload.supplierId,
+        ),
     );
   if (action === "opening_stock_void")
     return state.openingStocks.some(

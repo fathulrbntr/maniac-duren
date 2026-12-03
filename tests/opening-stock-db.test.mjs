@@ -4,6 +4,11 @@ import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { openingStockDatabase } from "./helpers/opening-stock-db.mjs";
 
+import { barcodeProduct } from "../pos/barcode-scanner.mjs";
+import { fruitSaleLine } from "../pos/fruit-stock.mjs";
+import { pricesForBranch } from "../pos/branch-prices.mjs";
+import { openingStockAcknowledged } from "../pos/opening-stock.mjs";
+
 const migration = fs.readFileSync("database/opening-stock-144.sql", "utf8");
 const dateFor = async (f) =>
   (await f.one("select (now() at time zone 'Asia/Jakarta')::date::text as local_date"))
@@ -813,6 +818,116 @@ test("opening batches with an unknown supplier support sale, refund, transfer, r
     );
     assert.equal((await read()).openingStocks.length, 2);
     await as(owner);
+    const current = await read();
+    const scan = barcodeProduct(pricesForBranch(current, destination), barcodes[1]);
+    assert.equal(fruitSaleLine(current, destination, scan).lotId, targetFruit.id);
+    for (const openingId of [fruitPayload.id, unitPayload.id])
+      state = await opening("opening_stock_supplier", {
+        id: id(),
+        openingId,
+        expectedSupplierRevision: 0,
+        supplierId: f.supplier,
+      });
+    for (const lotId of [targetFruit.id, rejectLot])
+      assert.equal(state.lots.find((x) => x.id === lotId).supplierId, f.supplier);
+    assert.equal(
+      state.unitLots.find((x) => x.id === targetUnit.id).supplierId,
+      f.supplier,
+    );
+    assert.equal(
+      state.transfers.find((x) => x.id === transferId).lines[0].supplierId,
+      null,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("cashier checkout and audited opening supplier corrections use the same existing batch", async () => {
+  const f = await openingStockDatabase();
+  const { db, as, one, read, opening, owner, store, fruit, barcodes, cashier, supplier } =
+    f;
+  try {
+    const day = await dateFor(f),
+      batchId = id(),
+      action = "opening_stock_supplier";
+    await db.query("update md_pos_products set price_kg=100000 where id=$1", [fruit]);
+    await opening("opening_stock_create", {
+      id: batchId,
+      storeId: store,
+      productId: fruit,
+      date: day,
+      supplierId: null,
+      barcodes,
+      costUnit: "kg",
+      unitCost: 50000,
+    });
+    const edit = {
+      id: id(),
+      openingId: batchId,
+      supplierId: supplier,
+      expectedSupplierRevision: 0,
+    };
+    await as(cashier);
+    await assert.rejects(opening(action, edit), /akses/i);
+    await mutate(
+      f,
+      "cashier_shift_open",
+      { id: id(), storeId: store, openingCash: 0 },
+      "pos_cashier_shift_mutate",
+    );
+    const sell = async (code) => {
+      const state = pricesForBranch(await read(), store);
+      const line = fruitSaleLine(state, store, barcodeProduct(state, code));
+      const sale = {
+        id: id(),
+        storeId: store,
+        date: day,
+        payment: "Tunai",
+        paid: line.kg * line.price,
+        lines: [line],
+      };
+      const result = await mutate(f, "order_create", sale);
+      assert.equal(result.fruitUnits.find((x) => x.barcode === code).status, "sold");
+      const order = result.orders.find((x) => x.id === sale.id);
+      assert.equal(order.lines[0].barcode, code);
+      assert.equal(order.total, sale.paid);
+      return sale.id;
+    };
+    const sale = await sell(barcodes[0]);
+    await as(owner);
+    await assert.rejects(
+      opening(action, { ...edit, supplierId: id() }),
+      /Supplier tidak ditemukan/,
+    );
+    let state = await opening(action, edit);
+    assert.equal(openingStockAcknowledged(state, action, edit), true);
+    assert.equal(state.lots.find((l) => l.id === batchId).supplierId, supplier);
+    assert.equal(state.lots.find((l) => l.id === batchId).unitCost, 50000);
+    assert.equal(state.lots.find((l) => l.id === batchId).kg, 3);
+    await assert.rejects(
+      opening(action, { ...edit, id: id(), supplierId: null }),
+      /sudah berubah/,
+    );
+    await assert.rejects(opening(action, { ...edit, supplierId: null }), /isi berbeda/);
+    const second = { ...edit, id: id(), supplierId: null, expectedSupplierRevision: 1 };
+    await opening(action, second);
+    state = await opening(action, edit);
+    assert.equal(openingStockAcknowledged(state, action, edit), true);
+    assert.equal(state.openingStocks[0].supplierEdits.length, 2);
+    await opening(action, { ...edit, id: id(), expectedSupplierRevision: 2 });
+    await as(cashier);
+    assert.deepEqual((await read()).openingStocks, []);
+    const next = await sell(barcodes[1]);
+    const eventSupplier = async (eventId) =>
+      (
+        await one(
+          "select supplier_id from public.md_pos_stock_journal where event_id=$1 and lot_id=$2",
+          [eventId, batchId],
+        )
+      ).supplier_id;
+    assert.equal(await eventSupplier(sale), null);
+    assert.equal(await eventSupplier(next), supplier);
   } finally {
     await db.close();
   }

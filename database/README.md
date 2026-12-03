@@ -245,3 +245,10 @@ Pembatalan hanya berlaku bagi batch yang masih utuh dan belum dipakai atau
 direservasi. Pengaman asal nota supplier 122 dan generasi data 142 tetap berlaku.
 Pemasangan tidak membuat nota supplier, utang, arus kas, penjualan, atau reset.
 Lihat [kontrak dan pengujian stok awal](../docs/PATCH-144-OPENING-STOCK.md).
+
+### Koreksi supplier stok awal (145)
+
+Pasang `opening-stock-supplier-145.sql` setelah 144. Owner/admin Back Office dapat
+memilih supplier pada batch stok awal yang sudah tercatat. Koreksi dicatat per
+operasi dan diteruskan ke batch turunan. POS cabang mengenali barcode buah stok
+awal meskipun supplier belum diketahui, termasuk setelah transfer antarcabang.

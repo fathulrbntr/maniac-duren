@@ -11,17 +11,19 @@ export async function openingStockDatabase({ seed = false, install = true } = {}
     for (const name of [
       "operation-epoch-142",
       "payment-transfer-debit-143",
-      ...(install ? ["opening-stock-144"] : []),
+      ...(install ? ["opening-stock-144", "opening-stock-supplier-145"] : []),
     ])
       await fixture.db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
     return {
       ...fixture,
       opening: async (action, payload) =>
         (
-          await fixture.one("select public.pos_opening_stock_mutate($1,$2::jsonb) s", [
-            action,
-            JSON.stringify(payload),
-          ])
+          await fixture.one(
+            action === "opening_stock_supplier"
+              ? "select public.pos_opening_supplier_mutate($1,$2::jsonb) s"
+              : "select public.pos_opening_stock_mutate($1,$2::jsonb) s",
+            [action, JSON.stringify(payload)],
+          )
         ).s,
     };
   } catch (error) {
