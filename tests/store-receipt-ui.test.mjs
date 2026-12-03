@@ -205,7 +205,7 @@ try {
   assert.match(printed.text, /Jl. Transaksi 123/);
   assert.match(printed.text, /080001234/);
   assert(!printed.text.includes("OUTLET AKTIF YANG BERBEDA"));
-  assert.match(printed.css, /max-height: 28mm/);
+  assert.match(printed.css, /max-height: 11mm/);
   assert.equal(reads, 1, "Reuse already-loaded logo");
   // Logo errors stop incomplete printing and allow a clean retry.
   const imageRoot = { querySelectorAll: () => [{ complete: true, naturalWidth: 0 }] };

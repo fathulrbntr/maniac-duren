@@ -1,6 +1,6 @@
 export const deviceSettingsKey = "maniac-pos-devices-v1";
 export const defaultDeviceSettings = () => ({
-  printer: { paperWidth: 80, fontSize: 11, padding: 3, autoPrint: true, footer: "" },
+  printer: { paperWidth: 80, fontSize: 16, padding: 3, autoPrint: true, footer: "" },
   scanner: { enabled: true, terminator: "Enter", prefix: "", suffix: "" },
 });
 export const canConfigureDevices = (s) =>
@@ -14,8 +14,11 @@ export function validateDeviceSettings(value) {
   printer.fontSize = Number(printer.fontSize);
   printer.padding = Number(printer.padding);
   if (![58, 80].includes(printer.paperWidth)) throw Error("Pilih kertas 58 atau 80 mm.");
-  if (![10, 11, 12, 13, 14].includes(printer.fontSize))
-    throw Error("Ukuran teks harus 10–14 px.");
+  // Lift small settings saved on existing tills without resetting their scanner or paper.
+  if ([10, 11, 12, 13].includes(printer.fontSize))
+    printer.fontSize = defaults.printer.fontSize;
+  if (![14, 16, 18].includes(printer.fontSize))
+    throw Error("Pilih ukuran teks 14, 16, atau 18 px.");
   if (![2, 3, 4].includes(printer.padding)) throw Error("Margin isi harus 2–4 mm.");
   if (typeof printer.autoPrint !== "boolean" || typeof scanner.enabled !== "boolean")
     throw Error("Pilihan perangkat tidak valid.");

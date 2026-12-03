@@ -3,7 +3,6 @@ import {
   netSubtotal,
   lineNet,
   productDiscountAmount,
-  displayedUnitPrice,
   discountRateLabel,
 } from "./line-discounts.mjs";
 import { showWirelessDisplay } from "./customer-display-wireless-host.mjs";
@@ -28,6 +27,7 @@ import {
   validPayment,
 } from "./cashier.mjs";
 import { checkOrder } from "./order-stock.mjs";
+import { saleReceiptTable } from "./receipt-layout.mjs";
 import { printReceipt } from "./receipt-printer.mjs";
 import { receiptHeader, fillReceiptLogo } from "./store-profile.mjs";
 import { readDeviceSettings } from "./device-settings.mjs";
@@ -91,7 +91,7 @@ export function showReceipt(ctx, orderId, autoPrint = false, result) {
     logoContext = { ...ctx, demo: !!s.stockDemo };
   const d = ctx.modal(
     result?.title || "Detail / struk",
-    `${result ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p>${e(o.business_date)}<br>#${e(o.id)}<br>Kasir: ${e(cashierName(o))}<br><b>${e(tableLabel(o.table_no))}</b><br>${e(o.note)}</p>${memberReceipt(o)}<table><thead><tr><th>Produk</th><th>Jumlah</th><th>Subtotal</th></tr></thead><tbody>${o.lines.map((l) => `<tr><td>${e(l.name)}${l.lineDiscount ? `<small> · ${e(l.lineDiscount.name)}${l.lineDiscount.kind === "per_kg" ? " · " + discountRateLabel(l.lineDiscount) : ""} −${money(productDiscountAmount(l))}</small>` : ""}</td><td>${num(l.qty)} ${e(l.unit)}${l.lineDiscount?.kind === "per_kg" ? ` × ${money(displayedUnitPrice(l))}/kg` : ""}</td><td>${money(lineNet(l))}</td></tr>`).join("")}</tbody></table><p>Subtotal: ${money(o.subtotal ?? o.total)}${o.lines.some((l) => l.lineDiscount) ? `<br>Diskon produk: −${money((o.subtotal ?? grossSubtotal(o.lines)) - netSubtotal(o.lines))}` : ""}${o.discount ? `<br>Diskon ${e(o.discount.name)}: −${money(o.discount.amount)}<br>Disetujui: ${e(o.discount.approvedName)}` : ""}<br><b>Total: ${money(o.total)}</b><br>${e(o.payment)} · Diterima ${money(o.paid)}<br>Kembalian: ${money(Number(o.paid) - o.total)}</p>${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div><p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p><button id="print-order" type="button">Cetak struk</button>`,
+    `${result ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p class="receipt-meta">${e(o.business_date)}<br>#${e(o.id)}<br>Kasir: ${e(cashierName(o))}${o.table_no ? ` · ${e(tableLabel(o.table_no))}` : ""}${o.note ? `<br>${e(o.note)}` : ""}</p>${memberReceipt(o)}${saleReceiptTable(o)}${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div><p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p><button id="print-order" type="button">Cetak struk</button>`,
     "Selesai",
   );
   // The POS print stylesheet hides every body child except a receipt dialog.

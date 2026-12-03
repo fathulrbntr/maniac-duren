@@ -908,18 +908,65 @@
   color: var(--muted);
   margin-top: 4px;
 }
-.receipt-print table {
+.receipt-dialog .receipt-bill {
   width: 100%;
-  font-size: 12px;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: inherit;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
-.receipt-print th,
-.receipt-print td {
-  padding: 6px 3px;
+.receipt-bill td,
+.receipt-bill th {
+  padding: 0.22em 0;
+  vertical-align: top;
   text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
-.receipt-print th:last-child,
-.receipt-print td:last-child {
+.receipt-bill thead {
+  border-block: 1px solid;
+}
+.receipt-bill thead th:first-child {
+  width: 56%;
+}
+.receipt-bill th:last-child:not([colspan]),
+.receipt-bill td:last-child:not([colspan]) {
   text-align: right;
+}
+.receipt-item-detail {
+  display: block;
+}
+.receipt-totals {
+  border-top: 1px dashed;
+  break-inside: avoid;
+}
+.receipt-totals th {
+  font-weight: normal;
+}
+.receipt-grand-total > * {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+.receipt-dialog .receipt-print {
+  font:
+    16px/1.25 Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  max-width: 80mm;
+  margin-inline: auto;
+}
+.receipt-dialog .receipt-store-logo {
+  max-height: 11mm;
+  margin-bottom: 3px;
+}
+.receipt-dialog .receipt-store-header {
+  margin-bottom: 5px;
+}
+.receipt-dialog .receipt-meta {
+  margin-block: 4px;
+  font-size: 14px;
 }
 @media (max-width: 600px) {
   .approval-card {
@@ -976,49 +1023,29 @@
   dialog.cashier-receipt-dialog > form > :not(.receipt-print) {
     display: none !important;
   }
-  dialog.cashier-receipt-dialog .receipt-print {
-    display: block !important;
+  @page pos-receipt {
     margin: 0;
-    padding: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    font-size: 12px;
-    line-height: 1.4;
+  }
+  html:has(dialog.receipt-dialog[open]),
+  body:has(> dialog.receipt-dialog[open]) {
+    page: pos-receipt;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  dialog.receipt-dialog[open] .receipt-print {
+    padding: 1mm 3mm 1.5mm;
+    margin: 0;
+    width: 100%;
     color: #000;
     background: #fff;
   }
-  dialog.cashier-receipt-dialog .receipt-print h3 {
-    margin: 0 0 8px;
-    font-size: 14px;
-  }
-  dialog.cashier-receipt-dialog .receipt-print p {
-    margin: 8px 0;
-  }
-  dialog.cashier-receipt-dialog .receipt-print table {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-  }
-  dialog.cashier-receipt-dialog .receipt-print th:first-child {
-    width: 48%;
-  }
-  dialog.cashier-receipt-dialog .receipt-print th:nth-child(2) {
-    width: 18%;
-  }
-  dialog.cashier-receipt-dialog .receipt-print th:last-child {
-    width: 34%;
-  }
-  dialog.cashier-receipt-dialog .receipt-print thead {
-    display: table-header-group;
-  }
-  dialog.cashier-receipt-dialog .receipt-print tr {
+  .receipt-bill tr {
     break-inside: avoid;
   }
-  dialog.cashier-receipt-dialog .receipt-print td,
-  dialog.cashier-receipt-dialog .receipt-print th {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    color: #000;
+  .receipt-bill thead {
+    display: table-header-group;
   }
 }
 

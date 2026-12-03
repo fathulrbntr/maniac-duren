@@ -29,7 +29,13 @@ import {
 import { spacesFor, spaceTitles, defaultSpace, storePageTitles } from "./workspaces.mjs";
 import { resetCustomerDisplay } from "./customer-display-channel.mjs";
 import { openFruitTransfer } from "./fruit-transfer-ui.mjs";
-import { crmPage, bindCrm, memberFields, bindMemberPicker } from "./crm-ui.mjs";
+import {
+  crmPage,
+  bindCrm,
+  memberFields,
+  bindMemberPicker,
+  memberReceipt,
+} from "./crm-ui.mjs";
 import { paymentsPage, bindPayments, paymentOptions } from "./payment-methods-ui.mjs";
 import { availablePayments, requireEnabledPayment } from "./payment-methods.mjs";
 import { validPayment } from "./cashier.mjs";
@@ -65,6 +71,7 @@ import {
   clearOrderDraft,
   hasOrderDraft,
 } from "./operations-ui.mjs";
+import { saleReceiptTable } from "./receipt-layout.mjs";
 import { printReceipt } from "./receipt-printer.mjs";
 import {
   storesPage,
@@ -1969,30 +1976,18 @@ function receipt(saleId) {
   if (!s) return;
   const d = document.createElement("dialog");
   d.className = "modal receipt-dialog";
-  const lines = [
-    "#" + short(s.id) + " · " + s.date,
-    "Kasir: " + cashierName(s),
-    ...(s.customer
-      ? [
-          "Member: " + s.customer.name,
-          (s.pointsReversed ? "Poin dibatalkan: " : "Poin diperoleh: ") +
-            (s.pointsEarned || 0),
-        ]
-      : []),
-    "--------------------------------",
-    ...s.lines.flatMap((l) => [
-      name("products", l.productId),
-      `${num(l.kg)} kg / ${l.pieces} butir · per ${l.unit}`,
-      `${money(l.price)} × ${num(l.unit === "KG" ? l.kg : l.pieces)} = ${money(l.total)}`,
-    ]),
-    "--------------------------------",
-    "TOTAL       " + money(s.total),
-    "PEMBAYARAN  " + s.payment,
-    "DITERIMA    " + money(s.paid),
-    "KEMBALIAN   " + money(s.change),
-    ...(s.voided ? ["DIBATALKAN: " + s.voidReason] : []),
-  ];
-  d.innerHTML = `<div class="modal-head"><h2>Struk transaksi</h2><button id="close-receipt" aria-label="Tutup">${uiIcon("close")}</button></div><div class="receipt-print">${receiptHeader(state.stores.find((x) => x.id === s.storeId))}<div class="receipt-plain">${e(lines.join("\n"))}</div></div><div class="modal-actions">${!s.voided ? '<button class="danger" id="void-sale">Batalkan transaksi</button>' : ""}<button class="primary" id="print">Cetak</button></div>`;
+  const bill = saleReceiptTable({
+    ...s,
+    subtotal: s.total,
+    lines: s.lines.map((line) => ({
+      ...line,
+      name: name("products", line.productId),
+      qty: line.unit === "KG" ? line.kg : line.pieces,
+      physical: line.unit === "KG" ? num(line.pieces) + " butir" : num(line.kg) + " kg",
+      receiptAmount: line.total,
+    })),
+  });
+  d.innerHTML = `<div class="modal-head"><h2>Struk transaksi</h2><button id="close-receipt" aria-label="Tutup">${uiIcon("close")}</button></div><div class="receipt-print">${receiptHeader(state.stores.find((x) => x.id === s.storeId))}<p class="receipt-meta">#${e(short(s.id))} · ${e(s.date)}<br>Kasir: ${e(cashierName(s))}</p>${memberReceipt(s)}${bill}${s.voided ? `<p>DIBATALKAN: ${e(s.voidReason)}</p>` : ""}</div><div class="modal-actions">${!s.voided ? '<button class="danger" id="void-sale">Batalkan transaksi</button>' : ""}<button class="primary" id="print">Cetak</button></div>`;
   document.body.append(d);
   d.oncancel = (ev) => {
     if (busy) ev.preventDefault();

@@ -192,7 +192,11 @@ try {
   render();
   assert(root.querySelector("#device-settings"));
   field("paperWidth").value = "58";
-  field("fontSize").value = "12";
+  assert.equal(
+    validateDeviceSettings({ printer: { fontSize: 11 } }).printer.fontSize,
+    16,
+  );
+  field("fontSize").value = "18";
   field("padding").value = "2";
   field("footer").value = "Terima kasih <b>bukan HTML</b>";
   field("autoPrint").checked = false;
@@ -235,8 +239,8 @@ try {
     0,
   );
   assert.match(printed.css, /size: 58mm 128mm/);
-  assert.match(printed.css, /font: 12px/);
-  assert.match(printed.css, /padding: 2mm 2mm 2mm/);
+  assert.match(printed.css, /font: 18px/);
+  assert.match(printed.css, /padding: 1mm 2mm 1.5mm/);
   assert.equal(JSON.stringify(state), snapshot);
   assert.equal(actions.length, 0);
   assert(!hasOrderDraft());
