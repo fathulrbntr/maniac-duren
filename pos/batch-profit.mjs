@@ -70,10 +70,16 @@ export function batchProfit(s, r) {
     : sum([amount(r.fruitRevenue), amount(r.allocatedRevenue)]);
   const cogs = amount(r.cogs),
     loss = amount(r.lossCost),
+    adjustment =
+      r.adjustmentCost === undefined
+        ? 0
+        : known(r.adjustmentCost)
+          ? Number(r.adjustmentCost)
+          : null,
     capital = amount(r.remainingCost);
-  if ([revenue, cogs, loss, capital].some((v) => v == null))
+  if ([revenue, cogs, loss, adjustment, capital].some((v) => v == null))
     issues.push("Penjualan atau modal batch belum lengkap.");
-  const realized = issues.length ? null : clean(revenue - cogs - loss);
+  const realized = issues.length ? null : clean(revenue - cogs - loss - adjustment);
   const stocks = r.stock.map((stock) => stockProjection(s, r, stock));
   const missingPrices = stocks.filter((row) => row.revenue == null).length;
   const stockRevenue = sum(stocks.map((row) => row.revenue));
@@ -92,6 +98,7 @@ export function batchProfit(s, r) {
     revenue,
     cogs,
     loss,
+    adjustment,
     capital,
     realized,
     rejectCapital,
@@ -108,7 +115,7 @@ export function batchProfit(s, r) {
 export function batchProfitTotals(s, reports) {
   const values = reports.map((r) => batchProfit(s, r));
   return Object.fromEntries(
-    ["realized", "loss", "capital", "projected"]
+    ["realized", "loss", "adjustment", "capital", "projected"]
       .map((key) => [key, sum(values.map((v) => v[key]))])
       .concat([
         ["incomplete", values.filter((v) => v.realized == null).length],

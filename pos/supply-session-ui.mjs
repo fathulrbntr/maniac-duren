@@ -93,9 +93,12 @@ export function bindRecovery(d, ctx, key, reopen) {
       clearWorkflowPending(s, key);
     const saved = loadWorkflowPending(s, key);
     box.hidden = !saved;
-    box.innerHTML = saved
-      ? '<p>Penyimpanan sebelumnya belum dikonfirmasi. Data dan ID operasi tetap disimpan di perangkat ini.</p><button type="button" data-session-refresh>Perbarui status</button><button type="button" data-session-retry>Kirim ulang</button>'
-      : "";
+    const beforeReset = saved && s.dataEpoch && saved.payload?.dataEpoch !== s.dataEpoch;
+    box.innerHTML = beforeReset
+      ? "<p>Catatan sebelum reset tetap tersimpan di perangkat dan tidak dapat dikirim ulang. Tutup dokumen lama dan gunakan data terbaru.</p>"
+      : saved
+        ? '<p>Penyimpanan sebelumnya belum dikonfirmasi. Data dan ID operasi tetap disimpan di perangkat ini.</p><button type="button" data-session-refresh>Perbarui status</button><button type="button" data-session-retry>Kirim ulang</button>'
+        : "";
     box.querySelector("[data-session-refresh]")?.addEventListener("click", async () => {
       try {
         await ctx.refresh();

@@ -2,6 +2,7 @@ import { historyPage, bindHistory } from "./history-ui.mjs";
 import { uiIcon } from "./ui-icons.mjs";
 import { accountProfile } from "./account-profile.mjs";
 import { officeInventoryPage, bindOfficeInventory } from "./office-inventory-ui.mjs";
+import { stockOpnamePage, bindStockOpname } from "./stock-opname-ui.mjs";
 import { outboundPage } from "./outbound-ui.mjs";
 import { confirmAction, requestReason } from "../shared/confirmation.mjs";
 import { pricesForBranch } from "./branch-prices.mjs";
@@ -86,6 +87,8 @@ import {
   prepareRetry,
   settleRetry,
   reconcileRetry,
+  archiveResetRetry,
+  resetRetryArchive,
   pendingRetry,
   setRetryScope,
   retryStatus,
@@ -114,6 +117,7 @@ let officePage = "",
 function workspaceAccess() {
   return {
     ...state.access,
+    stockOpname: state.stockOpnameVersion >= 141 && !state.stockDemo,
     branchNotes: state.branchNoteVersion >= 135 && !state.stockDemo,
     branchStock: state.branchStockVersion >= 132 && !state.stockDemo,
     legacyOutbound: !!state.outboundOrders?.length,
@@ -273,6 +277,8 @@ function updateConnectionBanner() {
     checking: connectionChecking,
     busy,
     pending: status.pending,
+    archivedCount: status.archivedCount,
+    reviewArchive: showResetRetryArchive,
     storageError: status.error,
     recover: recoverPendingOperation,
     check: checkConnection,
@@ -307,10 +313,21 @@ async function reconcilePendingOperation() {
         mode !== "live" ||
         snapshot !== state ||
         current.scope !== original.scope ||
-        pending?.id !== original.pending.id ||
-        !reconcileRetry(snapshot, { scope: original.scope })
+        pending?.id !== original.pending.id
       )
         return false;
+      if (archiveResetRetry(snapshot, { scope: original.scope })) {
+        // The full submitted payload remains in the device archive. Clear the
+        // old checkout view so it cannot be mistaken for a new payment.
+        if (pending.action === "sale") cart = [];
+        if (pending.action === "order_create") clearOrderDraft();
+        toast(
+          "Data operasional direset. Pengiriman lama diarsipkan di perangkat; tidak dikirim kembali.",
+        );
+        updateConnectionBanner();
+        return true;
+      }
+      if (!reconcileRetry(snapshot, { scope: original.scope })) return false;
       if (pending.action === "sale") cart = [];
       if (pending.action === "order_create") clearOrderDraft();
       document.dispatchEvent(
@@ -361,6 +378,29 @@ async function checkConnection() {
   })();
   connectionCheck = operation;
   return operation;
+}
+function showResetRetryArchive() {
+  const records = resetRetryArchive();
+  if (!records.length) return;
+  const d = modal(
+    "Catatan sebelum reset",
+    `<p>Pengiriman di bawah ini berasal dari data operasional sebelum reset. Data aslinya tetap tersimpan di perangkat dan tidak dikirim kembali. Status pembayaran sebelumnya perlu diperiksa oleh Back Office.</p><div class="table-wrap"><table><thead><tr><th>Waktu pencatatan</th><th>Referensi</th></tr></thead><tbody>${records.map((record) => `<tr><td>${e(record.createdAt ? new Date(record.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "—")}</td><td>${e(record.id)}</td></tr>`).join("")}</tbody></table></div><button type="button" data-download-reset-archive>Unduh catatan</button>`,
+    "Tutup",
+  );
+  d.querySelector("form").onsubmit = (event) => {
+    event.preventDefault();
+    d.close();
+  };
+  d.querySelector("[data-download-reset-archive]").onclick = () => {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(records, null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "catatan-sebelum-reset.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 }
 async function recoverPendingOperation() {
   if (busy || connectionChecking) return;
@@ -883,7 +923,10 @@ async function mutate(action, payload, { throwOnError = false } = {}) {
       state = engine.applyStockDemoAction(state, action, payload);
     } else {
       if (navigator.onLine === false) throw disconnected();
-      Object.assign(payload, prepareRetry(action, payload));
+      Object.assign(
+        payload,
+        prepareRetry(action, payload, { dataEpoch: state.dataEpoch }),
+      );
       prepared = true;
       updateConnectionBanner();
       const fresh = await commitMutation(state, action, payload, request);
@@ -910,6 +953,9 @@ async function mutate(action, payload, { throwOnError = false } = {}) {
     } catch (error) {
       // Keep error settlement under the same cross-tab lock as dispatch.
       if (mutationMode === "live" && prepared) {
+        // A reset rejection must preserve the submitted data until a fresh read
+        // can move it into the explicit pre-reset archive.
+        if (error.code === "P0142") error.definitive = false;
         settleRetry(action, !error.definitive, payload.id, scope);
         const status = retryStatus();
         // A later rejection cannot disprove an earlier ambiguous request.
@@ -1342,6 +1388,7 @@ function render() {
     receiving: () => transfersPage(state, pageStore, true),
     legacyTransfers: () => outboundPage(state, pageStore, workspace),
     officeInventory: () => officeInventoryPage(state, workspace),
+    stockOpname: () => stockOpnamePage(state, pageStore, workspace),
     pricing: () => pricingPage(state, pageStore, workspace),
     supplierNotes: () => supplierNotesPage(state, pageStore, workspace),
     service: () =>
@@ -1583,6 +1630,7 @@ function render() {
       expenseDialog(state, pageStore, adminContext, true);
   }
   if (view === "officeInventory") bindOfficeInventory(state, adminContext, pageStore);
+  if (view === "stockOpname") bindStockOpname(state, pageStore, adminContext);
   if (view === "reports") bindReports(state, pageStore, adminContext);
   if (view === "history") bindHistory(state, pageStore, workspace, adminContext);
   if (view === "documents") bindDocuments(state, pageStore, adminContext);

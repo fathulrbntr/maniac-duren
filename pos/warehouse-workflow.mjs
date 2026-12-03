@@ -270,6 +270,18 @@ export async function saveWorkflow(
   storage = globalThis.localStorage,
 ) {
   const previous = loadWorkflowPending(s, key, storage);
+  if (typeof s.dataEpoch === "string" && s.dataEpoch) {
+    if (
+      (previous && previous.payload?.dataEpoch !== s.dataEpoch) ||
+      (Object.hasOwn(payload, "dataEpoch") && payload.dataEpoch !== s.dataEpoch)
+    )
+      throw Error(
+        "Catatan ini berasal dari sebelum reset dan tetap disimpan di perangkat. Buat dokumen baru; catatan lama tidak boleh dikirim ulang.",
+      );
+    // This secondary journal is written before ctx.mutate, so it must carry the
+    // same epoch as the central immutable operation journal from the start.
+    payload = { ...payload, dataEpoch: s.dataEpoch };
+  }
   const signature = (p) => JSON.stringify({ ...p, id: undefined });
   if (
     previous &&

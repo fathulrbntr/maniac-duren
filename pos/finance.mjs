@@ -93,16 +93,30 @@ export function financialSummary(s, f, tx) {
     (x) => !events.get(x.event_id)?.business_date,
   ).length;
   const losses = lossRows.filter((x) => inRange(events.get(x.event_id)?.business_date));
+  // An approved physical count changes inventory value without adding sales or
+  // reject/waste. Positive cost is a shortage; negative cost restores found stock.
+  const adjustmentRows = (s.money || []).filter(
+    (x) => x.category === "adjustment" && scope(x.store_id),
+  );
+  const undatedAdjustment = adjustmentRows.filter(
+    (x) => !events.get(x.event_id)?.business_date,
+  ).length;
+  const adjustments = adjustmentRows.filter((x) =>
+    inRange(events.get(x.event_id)?.business_date),
+  );
   const expenses = (s.expenses || []).filter(
     (x) => !x.voided && scope(x.store_id) && inRange(x.date),
   );
   const cogs = complete(costs),
     loss = undatedLoss ? null : complete(losses.map((x) => amount(x.cost))),
+    adjustment = undatedAdjustment
+      ? null
+      : complete(adjustments.map((x) => amount(x.cost))),
     operating = complete(expenses.map((x) => cost(x.amount)));
   const gross = cogs === null ? null : total - cogs,
-    result = [cogs, loss, operating].some((x) => x === null)
+    result = [cogs, loss, adjustment, operating].some((x) => x === null)
       ? null
-      : total - cogs - loss - operating;
+      : total - cogs - loss - adjustment - operating;
   return {
     lines,
     totals: {
@@ -113,6 +127,11 @@ export function financialSummary(s, f, tx) {
       knownLoss: sum(losses.map((x) => amount(x.cost))),
       unknownLoss: undatedLoss + losses.filter((x) => !finite(x.cost)).length,
       losses,
+      adjustment,
+      knownAdjustment: sum(adjustments.map((x) => amount(x.cost))),
+      unknownAdjustment:
+        undatedAdjustment + adjustments.filter((x) => !finite(x.cost)).length,
+      adjustments,
       operating,
       expenses,
       gross,

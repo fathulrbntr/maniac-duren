@@ -218,6 +218,39 @@ test("profit reconciles sale snapshots, discount, signed waste and operating cos
     "Only legacy sale falls back to lot cost; order snapshot remains authoritative",
   );
 });
+
+test("dashboard and print expose stock opname separately and retain the recovery sign", () => {
+  const state = fixture();
+  state.events.push(
+    { id: "short-opname", business_date: date },
+    { id: "found-opname", business_date: date },
+  );
+  state.money.push(
+    { event_id: "short-opname", store_id: "a", category: "adjustment", cost: 5000 },
+    { event_id: "found-opname", store_id: "a", category: "adjustment", cost: -2000 },
+  );
+  let report = dashboardReport(state, filter);
+  assert.equal(report.financial.loss, 15000);
+  assert.equal(report.financial.adjustment, 3000);
+  assert.equal(report.financial.result, 110000);
+  let printed = dashboardPrintHTML(state, report);
+  assert.match(printed, /F\. Stock opname \(\+kurang \/ −lebih\)/);
+  assert.match(printed, /C − D − E − F/);
+  assert.match(printed, /nilai negatif menambah hasil/);
+  resetDashboard();
+  assert.match(dashboardPage(state, "a"), /Stock opname \(\+kurang \/ −lebih\)/);
+  state.money = state.money.filter((row) => row.event_id !== "short-opname");
+  report = dashboardReport(state, filter);
+  assert.equal(report.financial.adjustment, -2000);
+  assert.equal(report.financial.result, 115000);
+  printed = dashboardPrintHTML(state, report);
+  assert.match(printed, /Rp -2\.000,00/);
+  state.money.find((row) => row.event_id === "found-opname").cost = null;
+  report = dashboardReport(state, filter);
+  assert.equal(report.financial.result, null);
+  assert.match(dashboardPrintHTML(state, report), /1 catatan stock opname belum lengkap/);
+  resetDashboard();
+});
 test("assets count every physical lot once, do not double kg and pieces, and value mixed finished goods at their full unit cost", () => {
   const s = fixture(),
     a = inventoryAssets(s, "a");

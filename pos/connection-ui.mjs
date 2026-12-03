@@ -7,6 +7,8 @@ export function updateConnectionStatus({
   checking,
   busy,
   pending,
+  archivedCount = 0,
+  reviewArchive,
   storageError,
   recover,
   check,
@@ -47,7 +49,9 @@ export function updateConnectionStatus({
           ? "pending"
           : failed
             ? "offline"
-            : "online";
+            : archivedCount
+              ? "reset-archive"
+              : "online";
   const copy = {
     "storage-error": [
       "Penyimpanan perangkat perlu diperiksa",
@@ -66,6 +70,10 @@ export function updateConnectionStatus({
         ? "Tunggu jawaban server."
         : "Data pengiriman tersimpan di perangkat ini. Periksa status sebelum membuat transaksi lain; jangan menagih pelanggan lagi.",
     ],
+    "reset-archive": [
+      "Catatan sebelum reset tersimpan",
+      `${archivedCount} pengiriman lama diarsipkan di perangkat dan tidak dikirim kembali. Periksa catatan bersama Back Office.`,
+    ],
     online: ["Terhubung", ""],
   }[status];
   box.dataset.connectionStatus = status;
@@ -75,8 +83,17 @@ export function updateConnectionStatus({
   if (title.textContent !== copy[0]) title.textContent = copy[0];
   if (message.textContent !== copy[1]) message.textContent = copy[1];
   const button = box.querySelector("button");
-  button.id = pending ? "recover-pending" : "check-connection";
-  button.textContent = pending ? "Periksa transaksi" : "Coba sambungkan";
-  button.disabled = offline || busy || checking || !!storageError;
-  button.onclick = pending ? recover : check;
+  const archived = status === "reset-archive";
+  button.id = pending
+    ? "recover-pending"
+    : archived
+      ? "review-reset-archive"
+      : "check-connection";
+  button.textContent = pending
+    ? "Periksa transaksi"
+    : archived
+      ? "Lihat catatan"
+      : "Coba sambungkan";
+  button.disabled = (!archived && offline) || busy || checking || !!storageError;
+  button.onclick = pending ? recover : archived ? reviewArchive : check;
 }

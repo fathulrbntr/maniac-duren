@@ -319,8 +319,9 @@ test("dashboard, margin and export agree on incomplete and subsequently reconcil
   function check(expected) {
     assert.equal(marginReport(state, f).result, expected);
     assert.equal(dashboardReport(state, f).financial.result, expected);
+    const sheet = reportSheets(state, f, "margin")[0];
     assert.equal(
-      reportSheets(state, f, "margin")[0].rows[0][4],
+      sheet.rows[0][sheet.headers.indexOf("Hasil setelah biaya")],
       expected ?? "Belum lengkap",
     );
   }
@@ -329,4 +330,51 @@ test("dashboard, margin and export agree on incomplete and subsequently reconcil
   check(null);
   state.events.push({ id: "w", business_date: f.from });
   check(33);
+});
+
+test("margin and exported stock opname preserve signed adjustments, scope and incomplete costs", () => {
+  const state = {
+    ...structuredClone(basic),
+    orders: [],
+    sales: [],
+    events: [
+      { id: "short", business_date: f.from },
+      { id: "found", business_date: f.from },
+      { id: "foreign", business_date: f.from },
+      { id: "later", business_date: "2026-11-01" },
+    ],
+    money: [
+      { event_id: "short", store_id: "a", category: "adjustment", cost: 20 },
+      { event_id: "found", store_id: "a", category: "adjustment", cost: -5 },
+      { event_id: "foreign", store_id: "b", category: "adjustment", cost: 100 },
+      { event_id: "later", store_id: "a", category: "adjustment", cost: 100 },
+    ],
+  };
+  const filter = { ...f, store: "a" };
+  const result = marginReport(state, filter);
+  assert.equal(result.revenue, 0);
+  assert.equal(result.loss, 0, "stock opname does not become reject or waste");
+  assert.equal(result.adjustment, 15);
+  assert.equal(result.knownAdjustment, 15);
+  assert.equal(result.unknownAdjustment, 0);
+  assert.equal(result.adjustments.length, 2);
+  assert.equal(result.result, -15);
+  const values = () => {
+    const sheet = reportSheets(state, filter, "margin").find(
+      (entry) => entry.name === "HPP dan hasil",
+    );
+    return Object.fromEntries(
+      sheet.headers.map((header, index) => [header, sheet.rows[0][index]]),
+    );
+  };
+  assert.equal(values()["Stock opname (+kurang / −lebih)"], 15);
+  assert.equal(values()["Hasil setelah biaya"], -15);
+  state.money[0].cost = null;
+  const incomplete = marginReport(state, filter);
+  assert.equal(incomplete.unknown, 1);
+  assert.equal(incomplete.unknownAdjustment, 1);
+  assert.equal(incomplete.knownAdjustment, -5);
+  assert.equal(incomplete.result, null);
+  assert.equal(values()["Stock opname (+kurang / −lebih)"], "Belum lengkap");
+  assert.equal(values()["Hasil setelah biaya"], "Belum lengkap");
 });

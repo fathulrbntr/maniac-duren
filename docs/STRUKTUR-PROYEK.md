@@ -20,6 +20,7 @@ Mulai dari tabel berikut ketika mencari kode. Modul fitur tetap menggunakan loka
 | Buka/tutup kasir, riwayat shift               | `pos/cashier-shifts*.mjs`, `pos/cashier-shifts.css`                                                                        |
 | Pengaturan metode pembayaran                  | `pos/payment-methods*.mjs`, `pos/payment-methods.css`                                                                      |
 | Stok masuk dan produksi                       | `pos/inventory-ui.mjs`, `pos/core.mjs`, `pos/production*.mjs`, `pos/inventory.css`                                         |
+| Stock opname per cabang dan batch             | `pos/stock-opname.mjs`, `pos/stock-opname-ui.mjs`, `pos/stock-opname.css`, `database/stock-opname-141.sql`                 |
 | Reject, olahan, dan analisis batch            | `pos/reject*.mjs`, `pos/batch*.mjs`, `pos/reject-flow.css`                                                                 |
 | Dokumen admin dan laporan                     | `pos/documents*.mjs`, `pos/reports*.mjs`, `pos/reports-admin.css`                                                          |
 | CRM, member, aturan poin                      | `pos/crm*.mjs`, `pos/crm.css`                                                                                              |

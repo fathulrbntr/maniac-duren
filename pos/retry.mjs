@@ -22,6 +22,11 @@ const storageFailure = () =>
 
 const tracked = new Set([
   ...supplyActions,
+  "stock_opname_create",
+  "stock_opname_count",
+  "stock_opname_submit",
+  "stock_opname_approve",
+  "stock_opname_cancel",
   "cash_deposit_save",
   "cash_deposit_void",
   "crm_member_save",
@@ -94,6 +99,8 @@ function decode(raw) {
   if (value?.scope !== undefined && value.scope !== scope) throw storageFailure();
   if (value?.version === 2 && typeof value.settledId === "string")
     return { settledId: value.settledId };
+  if (value?.version === 2 && typeof value.archivedId === "string")
+    return { archivedId: value.archivedId };
   if (
     !value ||
     !tracked.has(value.action) ||
@@ -112,9 +119,9 @@ function syncPending({ restored = false } = {}) {
   try {
     const saved = decode(globalThis.localStorage.getItem(key));
     if (!saved && pending && !fromLegacy) throw storageFailure();
-    if (saved?.settledId) {
+    if (saved?.settledId || saved?.archivedId) {
       pending = null;
-      settledId = saved.settledId;
+      settledId = saved.settledId || saved.archivedId;
       fromLegacy = false;
     } else if (saved) {
       fromLegacy = false;
@@ -156,7 +163,7 @@ function inspectLegacy() {
   migrationError = null;
   try {
     legacyRecord = decode(globalThis.sessionStorage?.getItem(legacyKey) ?? null);
-    if (!legacyRecord || legacyRecord.settledId) {
+    if (!legacyRecord || legacyRecord.settledId || legacyRecord.archivedId) {
       if (fromLegacy && pending) throw storageFailure();
       migrationPending = false;
       blockingError = null;
@@ -226,14 +233,40 @@ export function setRetryScope(nextScope, { legacyScope = nextScope } = {}) {
   inspectLegacy();
 }
 
+export function resetRetryArchive() {
+  try {
+    const records = JSON.parse(
+      globalThis.localStorage.getItem(key + ":reset-archive") || "[]",
+    );
+    if (
+      !Array.isArray(records) ||
+      records.some(
+        (record) =>
+          record?.scope !== scope ||
+          !record?.payload ||
+          record.payload.id !== record.id ||
+          typeof record.archivedAt !== "string" ||
+          typeof record.resetEpoch !== "string",
+      )
+    )
+      throw storageFailure();
+    return records;
+  } catch {
+    blockingError = storageFailure();
+    return [];
+  }
+}
+
 export function retryStatus() {
   syncPending();
   inspectLegacy();
+  const archived = resetRetryArchive();
   return {
     scope,
     pending: pending ? structuredClone(pending) : null,
     error: blockingError,
     migrationNeeded: migrationPending && !!legacyRecord,
+    archivedCount: archived.length,
   };
 }
 
@@ -273,9 +306,21 @@ export async function withRetryLock(callback) {
   );
 }
 
-export function prepareRetry(action, payload) {
+export function prepareRetry(action, payload, { dataEpoch } = {}) {
   migrateLegacy();
   if (blockingError) throw blockingError;
+  if (typeof dataEpoch === "string" && dataEpoch) {
+    if (
+      (pending && pending.payload.dataEpoch !== dataEpoch) ||
+      (Object.hasOwn(payload, "dataEpoch") && payload.dataEpoch !== dataEpoch)
+    )
+      throw blocked(
+        "Data operasional sudah direset. Periksa catatan sebelum reset; jangan kirim ulang transaksi lama.",
+      );
+    // Bind the server generation before the immutable journal is written. Never
+    // replace an old generation when recovering an existing operation.
+    payload = { ...payload, dataEpoch };
+  }
   const operationKey = signature(action, payload);
   // Untracked settings writes must not bypass an unresolved financial operation.
   if (pending && pending.key !== operationKey)
@@ -335,10 +380,71 @@ export function settleRetry(
   return true;
 }
 
+// Called only after an authenticated fresh read, under the normal cross-tab lock.
+// Archive first, verify durability, then release the pending slot. This never
+// claims that the old transaction succeeded and never sends it to the new dataset.
+export function archiveResetRetry(state, { scope: expectedScope = scope } = {}) {
+  if (expectedScope !== scope) return false;
+  migrateLegacy();
+  if (blockingError) throw blockingError;
+  if (
+    !pending ||
+    typeof state?.dataEpoch !== "string" ||
+    !state.dataEpoch ||
+    pending.payload.dataEpoch === state.dataEpoch
+  )
+    return false;
+  if (!heldLocks.has(key))
+    throw blocked("Tunggu penguncian catatan transaksi sebelum mengarsipkan reset.");
+  const current = structuredClone(pending);
+  const records = resetRetryArchive();
+  if (blockingError) throw blockingError;
+  const existing = records.find((record) => record.id === current.id);
+  if (existing && signature(existing.action, existing.payload) !== current.key)
+    throw storageFailure();
+  if (!existing)
+    records.push({
+      ...current,
+      archivedAt: new Date().toISOString(),
+      resetEpoch: state.dataEpoch,
+      resetAt: state.dataResetAt || null,
+      archiveReason:
+        "Data operasional direset; status pengiriman lama tidak disimpulkan.",
+    });
+  const raw = JSON.stringify(records);
+  try {
+    globalThis.localStorage.setItem(key + ":reset-archive", raw);
+    if (globalThis.localStorage.getItem(key + ":reset-archive") !== raw)
+      throw storageFailure();
+  } catch {
+    blockingError = storageFailure();
+    throw blockingError;
+  }
+  if (
+    !write({
+      version: 2,
+      scope,
+      archivedId: current.id,
+      archivedAt: new Date().toISOString(),
+    })
+  )
+    throw blockingError;
+  pending = null;
+  settledId = current.id;
+  return true;
+}
+
 export function reconcileRetry(state, { scope: expectedScope = scope } = {}) {
   if (expectedScope !== scope) return false;
   retryStatus();
   if (!pending) return false;
+  // An ID from a different dataset can never confirm an old payment.
+  if (
+    typeof state?.dataEpoch === "string" &&
+    state.dataEpoch &&
+    pending.payload.dataEpoch !== state.dataEpoch
+  )
+    return false;
   if (
     pending.action === "receipt_batch" &&
     pending.payload.lines?.length &&

@@ -106,6 +106,7 @@ export function inventoryHistory(s, productId, storeId) {
             opening: "Stok awal",
             sort: "Sortir buah",
             stock_adjust: "Penyesuaian stok",
+            stock_opname_approve: "Penyesuaian stock opname",
             order_cancel: "Pembatalan pesanan",
             waste_void: "Pembatalan olahan",
           }[j.action] || j.label,

@@ -193,7 +193,8 @@ export function dashboardPrintHTML(s, r) {
       financialRow("D. Pengeluaran Operasional", m.operating, true) +
       expenseRows +
       financialRow("E. Kerugian stok / waste bersih", m.loss, true) +
-      financialRow("F. Profit / Rugi Bersih Tercatat (C − D − E)", m.result, true) +
+      financialRow("F. Stock opname (+kurang / −lebih)", m.adjustment, true) +
+      financialRow("G. Profit / Rugi Bersih Tercatat (C − D − E − F)", m.result, true) +
       financialRow("— Profit bersih", m.result === null ? null : Math.max(0, m.result)) +
       financialRow("— Rugi bersih", m.result === null ? null : Math.max(0, -m.result)) +
       "</tbody></table>";
@@ -202,10 +203,10 @@ export function dashboardPrintHTML(s, r) {
         section(
           "Laba / Rugi",
           pnl,
-          "Hasil berdasarkan biaya yang tercatat. Pembelian stok dan ongkir modal tidak dikurangkan lagi setelah masuk HPP. Pajak, biaya kirim pelanggan, deposit, dan penyusutan aset tetap belum dirinci dalam data transaksi.",
+          "Hasil berdasarkan biaya yang tercatat. Stock opname positif mengurangi hasil karena stok kurang; nilai negatif menambah hasil karena stok ditemukan kembali. Pembelian stok dan ongkir modal tidak dikurangkan lagi setelah masuk HPP. Pajak, biaya kirim pelanggan, deposit, dan penyusutan aset tetap belum dirinci dalam data transaksi.",
         ) +
-        (m.unknownCogs || m.unknownLoss || m.operating === null
-          ? `<p class="dr-warning">${text(`${m.unknownCogs} rincian transaksi belum memiliki HPP lengkap; ${m.unknownLoss} catatan waste belum lengkap. ${m.operating === null ? "Ada pengeluaran tanpa nominal. " : ""}Profit belum dapat dipastikan. HPP yang sudah tercatat: ${rupiah(m.knownCogs)}.`)}</p>`
+        (m.unknownCogs || m.unknownLoss || m.unknownAdjustment || m.operating === null
+          ? `<p class="dr-warning">${text(`${m.unknownCogs} rincian transaksi belum memiliki HPP lengkap; ${m.unknownLoss} catatan waste dan ${m.unknownAdjustment || 0} catatan stock opname belum lengkap. ${m.operating === null ? "Ada pengeluaran tanpa nominal. " : ""}Profit belum dapat dipastikan. HPP yang sudah tercatat: ${rupiah(m.knownCogs)}.`)}</p>`
           : "") +
         section(
           "Kerugian / Koreksi Waste",
