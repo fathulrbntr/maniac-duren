@@ -218,3 +218,15 @@ terbaru berada di `reset-operasional-current.sql`; file ini **bukan migrasi** da
 tidak dijalankan otomatis. Data sebelum reset tidak dapat dikirim ulang ke
 generasi baru. Jurnal perangkat tetap tersedia untuk pemeriksaan Back Office.
 Lihat [alur, pemasangan dan pengujian](../docs/PATCH-141-STOCK-OPNAME.md).
+
+### Transfer tunggal dan pilihan bank debit (143)
+
+Pasang `payment-transfer-debit-143.sql` setelah 142. Kategori Transfer Bank hanya
+menawarkan `Transfer`; pilihan bank menjadi `Debit BCA`, `Debit BRI`, `Debit BNI`,
+`Debit Mandiri`, `Debit CIMB Niaga`, `Debit Permata`, dan `Debit BSI` di kategori
+Kartu Debit / Kredit. Owner perlu mengaktifkan metode debit yang dipakai outlet.
+
+Patch mempertahankan label transaksi, konfigurasi tersimpan, audit, retry, refund,
+dan pengaman generasi data 142. Label transfer bank lama tetap ada sebagai referensi
+riwayat, tetapi tidak dapat dipilih untuk penjualan baru. Pemasangan tidak melakukan
+reset data. Lihat [kontrak dan pengujian 143](../docs/PATCH-143-PAYMENT-TRANSFER-DEBIT.md).

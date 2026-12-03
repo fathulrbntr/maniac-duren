@@ -15,6 +15,7 @@ import {
   savePaymentSettingsDemo,
   requireEnabledPayment,
   isPaymentLabel,
+  paymentCatalogVersion,
 } from "./payment-methods.mjs";
 import { mutateShiftDemo, recordShiftDemo } from "./cashier-shifts.mjs";
 import { receiveShipmentDemo } from "./receipt-shipment.mjs";
@@ -197,7 +198,7 @@ export function createStockDemo(source) {
   s.fruitStockVersion = 106;
   s.crmVersion = 85;
   s.pointRules ||= [];
-  s.paymentMethodsVersion = 84;
+  s.paymentMethodsVersion = paymentCatalogVersion;
   s.cashierShiftVersion = 83;
   s.receiptShipmentVersion = 82;
   s.storeProfileVersion = 64;

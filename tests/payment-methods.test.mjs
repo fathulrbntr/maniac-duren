@@ -23,15 +23,18 @@ assert.deepEqual(
 const config = defaultPaymentSettings();
 for (const g of paymentGroups) config.groups[g.id] = true;
 for (const m of paymentMethods) config.methods[m.id].enabled = true;
-config.methods.bca.accountNumber = "0012345678";
-config.methods.bca.accountName = "<Owner>";
+config.methods.debit_bca.accountNumber = "0012345678";
+config.methods.debit_bca.accountName = "<Owner>";
 const change = { id: id(), storeId: store, expectedRevision: 0, config };
 s = apply(s, "payment_settings_save", change);
 s = apply(s, "payment_settings_save", change);
 assert.equal(paymentSettingsFor(s, store).revision, 1);
 assert.equal(availablePayments(s, store).length, 25);
 assert.equal(availablePayments(s, f.otherStore).length, 3);
-assert.equal(paymentSettingsFor(s, store).config.methods.bca.accountNumber, "0012345678");
+assert.equal(
+  paymentSettingsFor(s, store).config.methods.debit_bca.accountNumber,
+  "0012345678",
+);
 assert.throws(
   () => apply(s, "payment_settings_save", { ...change, id: id() }),
   /Pengaturan berubah/,

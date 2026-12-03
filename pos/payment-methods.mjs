@@ -1,16 +1,17 @@
-// Shared by settings, checkout and demo. Labels are immutable transaction values.
+// Shared by settings, checkout and demo. Historical transaction labels stay unchanged.
+export const paymentCatalogVersion = 143;
 export const paymentGroups = [
   { id: "cash", name: "Tunai", hint: "Uang fisik yang masuk ke laci kasir." },
   { id: "qris", name: "QRIS", hint: "Catat pembayaran dari QRIS toko." },
   {
     id: "bank",
     name: "Transfer Bank",
-    hint: "Pilih rekening bank yang menerima pembayaran.",
+    hint: "Satu pilihan Transfer untuk pembayaran ke rekening toko.",
   },
   {
     id: "card",
     name: "Kartu Debit / Kredit",
-    hint: "Pembayaran melalui mesin EDC toko.",
+    hint: "Pilih bank kartu debit atau kartu kredit untuk pembayaran melalui EDC toko.",
   },
   {
     id: "ewallet",
@@ -32,14 +33,14 @@ const rows = [
   ["cash", "cash", "Tunai"],
   ["qris", "qris", "QRIS"],
   ["transfer", "bank", "Transfer"],
-  ["bca", "bank", "Transfer BCA"],
-  ["bri", "bank", "Transfer BRI"],
-  ["bni", "bank", "Transfer BNI"],
-  ["mandiri", "bank", "Transfer Mandiri"],
-  ["cimb", "bank", "Transfer CIMB Niaga"],
-  ["permata", "bank", "Transfer Permata"],
-  ["bsi", "bank", "Transfer BSI"],
   ["debit", "card", "Kartu Debit"],
+  ["debit_bca", "card", "Debit BCA"],
+  ["debit_bri", "card", "Debit BRI"],
+  ["debit_bni", "card", "Debit BNI"],
+  ["debit_mandiri", "card", "Debit Mandiri"],
+  ["debit_cimb", "card", "Debit CIMB Niaga"],
+  ["debit_permata", "card", "Debit Permata"],
+  ["debit_bsi", "card", "Debit BSI"],
   ["credit", "card", "Kartu Kredit"],
   ["gopay", "ewallet", "GoPay"],
   ["ovo", "ewallet", "OVO"],
@@ -56,7 +57,19 @@ const rows = [
   ["shopeefood", "delivery", "ShopeeFood"],
 ];
 export const paymentMethods = rows.map(([id, group, label]) => ({ id, group, label }));
-export const isPaymentLabel = (label) => paymentMethods.some((m) => m.label === label);
+const legacyBankIds = ["bca", "bri", "bni", "mandiri", "cimb", "permata", "bsi"];
+const legacyPaymentLabels = new Set([
+  "Transfer BCA",
+  "Transfer BRI",
+  "Transfer BNI",
+  "Transfer Mandiri",
+  "Transfer CIMB Niaga",
+  "Transfer Permata",
+  "Transfer BSI",
+]);
+// Known historical labels remain valid data; only availablePayments permits new sales.
+export const isPaymentLabel = (label) =>
+  paymentMethods.some((m) => m.label === label) || legacyPaymentLabels.has(label);
 export function defaultPaymentSettings() {
   return {
     groups: Object.fromEntries(
@@ -66,7 +79,7 @@ export function defaultPaymentSettings() {
       paymentMethods.map((m) => [
         m.id,
         {
-          enabled: m.group !== "bank" || m.id === "transfer",
+          enabled: !m.id.startsWith("debit_"),
           bank: "",
           accountName: "",
           accountNumber: "",
@@ -121,12 +134,35 @@ export function normalizePaymentSettings(input) {
     throw Error("Aktifkan minimal satu metode pembayaran");
   return result;
 }
-export const paymentSettingsFor = (s, storeId) =>
-  s.paymentSettings?.find((x) => x.storeId === storeId) || {
+export function paymentSettingsFor(s, storeId) {
+  const defaults = defaultPaymentSettings(),
+    entry = s.paymentSettings?.find((x) => x.storeId === storeId),
+    config = entry?.config;
+  // Old bank-transfer settings are not debit settings. Keep their stored history,
+  // but expose only current choices and leave new debit banks off by default.
+  const projected = {
     storeId,
     revision: 0,
-    config: defaultPaymentSettings(),
+    ...entry,
+    config: {
+      groups: Object.fromEntries(
+        paymentGroups.map((g) => [g.id, config?.groups?.[g.id] ?? defaults.groups[g.id]]),
+      ),
+      methods: Object.fromEntries(
+        paymentMethods.map((m) => [
+          m.id,
+          { ...defaults.methods[m.id], ...config?.methods?.[m.id] },
+        ]),
+      ),
+    },
   };
+  if (
+    s.paymentMethodsVersion >= paymentCatalogVersion &&
+    legacyBankIds.some((key) => config?.methods?.[key]?.enabled === true)
+  )
+    projected.config.methods.transfer.enabled = true;
+  return projected;
+}
 export function availablePayments(s, storeId) {
   const config = paymentSettingsFor(s, storeId).config;
   // Old databases continue to offer only their established methods until SQL 084 is installed.
@@ -134,6 +170,8 @@ export function availablePayments(s, storeId) {
     .filter(
       (m) =>
         (s.paymentMethodsVersion >= 84 || ["cash", "qris", "transfer"].includes(m.id)) &&
+        (s.paymentMethodsVersion >= paymentCatalogVersion ||
+          !m.id.startsWith("debit_")) &&
         config.groups[m.group] &&
         config.methods[m.id]?.enabled,
     )
