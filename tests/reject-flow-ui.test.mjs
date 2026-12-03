@@ -133,36 +133,41 @@ for (const lot of state.lots) {
       lastEvent: lot.id,
     });
 }
-async function scanBatch(d) {
-  const lot = d.querySelector('[name="sourceLotId"]').value;
-  await d.querySelector("[data-fruit-scan-open]").fire("click");
-  const scanDialog = document.body.children.at(-1);
+async function scanBatch(d, lot) {
   for (const unit of state.fruitUnits.filter(
     (u) => u.lotId === lot && ["available", "reject"].includes(u.status),
   )) {
-    scanDialog.querySelector("[data-fruit-scan]").value = unit.barcode;
-    await scanDialog.querySelector("form").fire("submit");
+    d.querySelector("[data-fruit-scan]").value = unit.barcode;
+    await d.querySelector("[data-fruit-scan-add]").fire("click");
   }
-  await scanDialog.querySelector("[data-fruit-scan-close]").fire("click");
 }
 const c = (d, name) => d.querySelector(`[name="${name}"]`),
   submit = (d) => d.querySelector("form").fire("submit");
 try {
   ctx.render();
   assert.match(root.textContent, /Reject & Waste/);
-  assert.equal(root.querySelectorAll("[data-reject-op]").length, 4);
+  assert.equal(root.querySelectorAll("[data-reject-op]").length, 3);
   const fruitLot = state.lots.find((l) => l.productId === fruit);
   fruitLot.unitCost = 32000;
-  await root.querySelector('[data-reject-op="mark"]').fire("click");
-  let d = m.latest;
-  c(d, "sourceLotId").value = fruitLot.id;
-  await d.querySelector("form").fire("change");
-  await scanBatch(d);
-  c(d, "cause").value = "taste";
-  c(d, "reason").value = "Rasa tidak enak";
-  await upload(d, "reject");
-  await submit(d);
-  assert(d.closed, d.querySelector("#form-error")?.textContent);
+  // Existing records from the previous two-stage workflow still continue safely.
+  state = applyStockDemoAction(state, "reject_mark", {
+    id: id(),
+    storeId: store,
+    sourceLotId: fruitLot.id,
+    rejectLotId: id(),
+    date: today(),
+    kg: 100,
+    pieces: 100,
+    cause: "taste",
+    reason: "Rasa tidak enak",
+    fruitStockMode: "barcode",
+    barcodes: state.fruitUnits
+      .filter((unit) => unit.lotId === fruitLot.id)
+      .map((unit) => unit.barcode),
+    evidence: { reject: "data:image/png;base64,iVBORw0KGgo=" },
+  });
+  ctx.render();
+  let d;
   const marked = state.rejectRecords[0];
   assert.equal(marked.kind, "mark");
   assert.equal(state.lots.find((l) => l.id === fruitLot.id).kg, 0);
@@ -173,14 +178,11 @@ try {
     "Reject cannot be selected in POS",
   );
   assert.match(root.textContent, /100 kg/);
-  const count = posted.length;
-  await submit(d);
-  assert.equal(posted.length, count, "Completed form cannot resubmit");
   await root
     .querySelector(`[data-reject-op="process"][data-lot="${marked.rejectLotId}"]`)
     .fire("click");
   d = m.latest;
-  await scanBatch(d);
+  await scanBatch(d, marked.rejectLotId);
   c(d, "durpas500_qty").value = "20";
   c(d, "durpas1000_qty").value = "20";
   c(d, "coral_qty").value = "10";
@@ -273,23 +275,29 @@ try {
   await submit(d);
   assert.equal(state.unitLots.find((l) => l.id === flesh.id).qty, 6.5);
   assert.equal(state.rejectRecords.find((r) => r.id === lost.id).voided, true);
-  // Changing the source clears both quantities and evidence; no cross-family submission.
+  // Clearing the scan draft clears output quantities and evidence with its source.
   await root.querySelector('[data-reject-op="mark"]').fire("click");
   d = m.latest;
-  c(d, "kg").value = "1";
-  c(d, "pieces").value = "1";
+  const nitrogenUnit = state.fruitUnits.find(
+    (unit) => unit.productId === nitrogen && unit.status === "available",
+  );
+  d.querySelector("[data-fruit-scan]").value = nitrogenUnit.barcode;
+  await d.querySelector("[data-fruit-scan-add]").fire("click");
+  c(d, "durpas500_qty").value = "1";
   await upload(d, "reject");
-  c(d, "processNow").checked = true;
-  await d.querySelector("form").fire("change");
   assert(!d.querySelector("[data-reject-outputs]").disabled);
   assert.match(d.querySelector('[data-output-name="coral"]').textContent, /Nitrogen/);
+  await d.querySelector("[data-remove-fruit]").fire("click");
+  assert.equal(c(d, "durpas500_qty").value, "0");
+  assert(d.querySelector('[data-proof-preview="reject"]').hidden);
+  assert(d.querySelector("[data-reject-outputs]").disabled);
   assert.deepEqual(
     originalState,
     before,
     "Live source remains untouched throughout demo",
   );
   console.log(
-    "PASS UI/demo: real forms mark/process/Coral/waste/undo, POS exclusion, actual mass and cost, complete batch detail, isolated filters, photo loading, one submission and original-state isolation.",
+    "PASS UI/demo: legacy continuation/process/Coral/waste/undo, POS exclusion, actual mass and cost, complete batch detail, isolated filters, photo loading, one submission and original-state isolation.",
   );
 } finally {
   Object.assign(globalThis, globalBefore);

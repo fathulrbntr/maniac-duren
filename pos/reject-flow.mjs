@@ -24,12 +24,35 @@ export const lossCauses = {
 };
 export const rejectKinds = {
   mark: "Catat reject",
-  direct: "Catat & langsung olah",
+  direct: "Proses reject",
   process: "Olah reject",
   coral: "Olah Coral",
   loss: "Waste / dibuang",
 };
 export const round = (n) => Math.round(n * 1e6) / 1e6;
+export function rejectOutputPreview(source, kg, outputs) {
+  const inputKg = Number(kg),
+    outputKg = round(
+      outputs.reduce((sum, output) => sum + Number(output.qty || 0) * output.weight, 0),
+    ),
+    knownCost =
+      source?.costFinalized !== false &&
+      source?.unitCost != null &&
+      Number.isFinite(Number(source.unitCost)),
+    inputCost = knownCost ? inputKg * Number(source.unitCost) : null;
+  return {
+    outputKg,
+    lossKg: round(inputKg - outputKg),
+    inputCost,
+    outputs: outputs.map((output) => ({
+      key: output.key,
+      unitCost:
+        inputCost !== null && outputKg > 0
+          ? (inputCost / outputKg) * output.weight
+          : null,
+    })),
+  };
+}
 const now = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 const date = (d) => {
   if (

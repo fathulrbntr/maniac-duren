@@ -25,6 +25,13 @@ export function bindEvidence(form, keys = ["reject", "processed"]) {
       return [key, form.querySelector(`[data-proof-status="${key}"]`).textContent];
     }),
   );
+  const showPreview = (key) => {
+    const preview = form.querySelector(`[data-proof-preview="${key}"]`);
+    if (!preview) return;
+    preview.hidden = !evidence[key];
+    if (evidence[key]) preview.setAttribute("src", evidence[key]);
+    else preview.removeAttribute("src");
+  };
   inputs.forEach(
     (input) =>
       (input.onchange = async (ev) => {
@@ -35,16 +42,24 @@ export function bindEvidence(form, keys = ["reject", "processed"]) {
           ticket = {};
         pending.add(ticket);
         const status = form.querySelector(`[data-proof-status="${key}"]`);
+        // A replacement must never silently submit the previous photograph.
+        evidence[key] = "";
+        showPreview(key);
+        status.dataset.error = "false";
         status.textContent = "Memproses foto…";
         try {
           const result = await preparePhoto(file, "evidence");
           if (version === versions[key]) {
             evidence[key] = result.photo;
+            showPreview(key);
             status.textContent =
               "Foto siap disimpan · " + Math.ceil(result.bytes / 1024) + " KB";
           }
         } catch (err) {
-          if (version === versions[key]) status.textContent = err.message;
+          if (version === versions[key]) {
+            status.textContent = err.message;
+            status.dataset.error = "true";
+          }
         } finally {
           pending.delete(ticket);
           if (version === versions[key]) ev.target.value = "";
@@ -58,12 +73,14 @@ export function bindEvidence(form, keys = ["reject", "processed"]) {
       for (const key of keys) {
         versions[key]++;
         evidence[key] = "";
+        showPreview(key);
       }
       for (const input of inputs) {
         input.value = "";
         const key = input.dataset.proofFile;
-        form.querySelector(`[data-proof-status="${key}"]`).textContent =
-          initialStatus[key];
+        const status = form.querySelector(`[data-proof-status="${key}"]`);
+        status.textContent = initialStatus[key];
+        status.dataset.error = "false";
       }
     },
   };

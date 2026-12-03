@@ -412,10 +412,41 @@ Di **Transfer Stok**, daftar surat jalan menampilkan asal dan tujuan. Saat membu
 | Transfer                 | Back Office meminta jumlah estimasi. Toko asal menyiapkan jumlah aktual. Back Office menyetujui aktual dan menerbitkan surat jalan. Toko asal mengonfirmasi keberangkatan. | Nota mencatat permintaan dan persetujuan. Laporan Pengiriman memasukkan satu baris per kiriman setelah barang berangkat.      |
 | Terima kiriman           | Toko tujuan memindai kembali setiap buah dan mencocokkan barang satuan per batch dengan surat jalan.                                                                       | Status diterima lengkap dan jurnal masuk tujuan. Filter cabang di Pengiriman mencakup asal maupun tujuan.                     |
 | Penjualan dan pelayanan  | Tukang potong memeriksa buah. Kasir memindai barang dan mencatat pembayaran. Menu resep yang lunas masuk dapur. Saat pesanan siap, petugas mencatat penyerahan.            | Log kasir, struk dan rincian harian pada Ringkasan penjualan. Void dan refund mengikuti transaksi asal.                       |
-| Reject dan olahan        | Petugas mencatat batch dan alasan. Kitchen mencatat hasil olah atau waste.                                                                                                 | Mutasi stok dan jejak Batch supplier memperlihatkan penandaan, pemakaian dan hasil olahan.                                    |
+| Reject dan olahan        | Petugas memindai buah, mengisi jumlah Durpas dan Coral, melampirkan foto, lalu menyelesaikan proses.                                                                       | Mutasi stok dan jejak batch mencatat barcode sumber, hasil olahan, bukti foto dan perpindahan modal.                          |
 | Kas dan biaya            | Kasir mencatat setoran dan pengeluaran petty cash. Back Office menangani pengisian dana dan biaya operasional PT.                                                          | Laporan Arus kas, Pengeluaran dan HPP & Hasil memakai sumber serta tanggal masing-masing.                                     |
 
 Di menu **Laporan**, pilih tanggal pada **Ringkasan** untuk melihat transaksi penyusun omzet hari itu. Pada **Pengiriman**, rentang tanggal mengikuti waktu keberangkatan dalam WIB dan status menunjukkan kondisi terakhir. Cari nomor nota, surat jalan atau nama cabang untuk rekonsiliasi. Pada **Batch supplier**, tanggal menyaring penerimaan, sedangkan hasil mencakup umur batch. Ekspor Ringkasan memuat laporan standar sesuai izin. Ekspor bagian lain mengikuti laporan dan filter aktif.
 
 Formulir Stok Awal menyimpan beberapa batch melalui RPC pada
 `database/opening-stock-batch-147.sql`.
+
+## Proses reject melalui barcode
+
+**Toko → Reject → Proses reject** membuka satu formulir: scan buah, isi hasil
+Durpas 500 gr dan 1 kg dalam pcs serta Coral dalam kg, tambahkan bukti foto,
+lalu pilih **Selesai**. Scan pertama menentukan batch, supplier, SKU dan berat
+secara otomatis. Proses berikutnya pada formulir yang sama harus berasal dari
+batch tersebut agar sumber modal dan hasil tetap dapat ditelusuri. Daftar scan
+tetap terbuka dan menampilkan buah terbaru di atas; jumlah butir dan kg tidak
+diisi manual.
+
+`pos/fruit-scan-selection.mjs` menyediakan pemilih barcode langsung untuk proses
+ini. `pos/waste-ui.mjs` menghubungkan formulir dengan aksi `reject_mark` dan
+`processNow: true` melalui `ctx.mutate`. Reject yang sudah tercatat sebelumnya
+tetap dilanjutkan dengan `reject_process`; buah asal tidak dikurangi ulang.
+Olah Coral menjadi daging dan pencatatan waste tetap tersedia sebagai tindakan
+lanjutan pada halaman Reject.
+
+Foto buah dan foto setiap hasil yang jumlahnya positif wajib tersedia sebelum
+penyimpanan. `pos/waste-evidence.mjs` memproses foto, menampilkan pratinjau dan
+mengabaikan hasil pemrosesan foto yang sudah diganti atau direset. Foto baru yang
+gagal diproses tidak boleh memakai bukti foto sebelumnya.
+
+SQL 063 dan pengaman barcode 105/106 menyelesaikan perpindahan stok dalam satu
+transaksi. Modal buah mengikuti batch asal, lalu dialokasikan menurut berat hasil
+olahan: jumlah Durpas 500 gr × 0,5 kg, Durpas 1 kg × 1 kg, dan kg Coral.
+Seluruh modal dipindahkan ke batch hasil bila ada hasil yang dapat disimpan;
+hasil nol seluruhnya memerlukan konfirmasi waste total dan membukukan kerugian.
+Harga jual tidak digunakan sebagai dasar alokasi modal. Nilai modal hanya
+ditampilkan pada akun yang mempunyai izin biaya. Pembaruan alur ini tidak
+memerlukan migrasi SQL baru atau reset data.
