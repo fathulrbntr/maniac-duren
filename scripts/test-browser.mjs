@@ -6,6 +6,8 @@ const files = [
   "opening-stock-browser.mjs",
   "stock-opname-browser.mjs",
   "connection-recovery-browser.mjs",
+  "checkout-outbox-browser.mjs",
+  "checkout-upgrade-browser.mjs",
   "operation-epoch-browser.mjs",
   "input-fields-browser.mjs",
   "reports-admin-sql.test.mjs",

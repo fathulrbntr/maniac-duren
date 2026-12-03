@@ -29,7 +29,7 @@ import {
 import { checkOrder } from "./order-stock.mjs";
 import { saleReceiptTable } from "./receipt-layout.mjs";
 import { printReceipt } from "./receipt-printer.mjs";
-import { receiptHeader, fillReceiptLogo } from "./store-profile.mjs";
+import { receiptHeader, fillReceiptLogo, cachedStoreLogo } from "./store-profile.mjs";
 import { readDeviceSettings } from "./device-settings.mjs";
 const statusName = {
   pending: "Menunggu owner",
@@ -76,7 +76,7 @@ export function resultPopup(ctx, { success, title, message, orderId, print = fal
       d.close();
       showReceipt(ctx, orderId);
     };
-  // Printing is opened after the successful server response, never before saving.
+  // Printing follows a confirmed durable save (local outbox or server).
   if (print && orderId) {
     d.close();
     showReceipt(ctx, orderId, true, { title, message });
@@ -85,9 +85,11 @@ export function resultPopup(ctx, { success, title, message, orderId, print = fal
 }
 export function showReceipt(ctx, orderId, autoPrint = false, result) {
   const s = ctx.getState(),
-    o = s.orders.find((x) => x.id === orderId);
+    o = s.orders.find((x) => x.id === orderId) || ctx.getLocalReceipt?.(orderId);
   if (!o) return ctx.toast("Pesanan tidak ditemukan");
-  const outlet = s.stores.find((x) => x.id === o.store_id),
+  const fastReceipt = s.checkoutVersion >= 149 && !s.stockDemo;
+  const profile = s.stores.find((x) => x.id === o.store_id);
+  const outlet = fastReceipt ? { ...profile, logo: cachedStoreLogo(profile) } : profile,
     logoContext = { ...ctx, demo: !!s.stockDemo };
   const d = ctx.modal(
     result?.title || "Detail / struk",
@@ -101,13 +103,14 @@ export function showReceipt(ctx, orderId, autoPrint = false, result) {
     d.close();
   };
   d.querySelectorAll(".modal-actions .close").forEach((b) => (b.textContent = "Tutup"));
-  fillReceiptLogo(d, outlet, logoContext).catch((error) => ctx.toast(error.message));
+  if (!fastReceipt)
+    fillReceiptLogo(d, outlet, logoContext).catch((error) => ctx.toast(error.message));
   const button = d.querySelector("#print-order");
   const print = async () => {
     if (button.disabled || !d.hasAttribute("open")) return;
     button.disabled = true;
     try {
-      await fillReceiptLogo(d, outlet, logoContext);
+      if (!fastReceipt) await fillReceiptLogo(d, outlet, logoContext);
       if (d.hasAttribute("open")) await printReceipt(d.querySelector(".receipt-print"));
     } catch (error) {
       ctx.toast("Pesanan tetap tersimpan. " + error.message);
@@ -410,6 +413,7 @@ function paymentDialog(ctx, p, t, onSaved) {
           : {}),
         payment: method.value,
         paid: amount.value,
+        paymentConfirmed: method.value === "Tunai" || received.checked,
       };
       requireEnabledPayment(ctx.getState(), p.storeId, method.value);
       if (method.value !== "Tunai" && !received.checked)
@@ -461,7 +465,9 @@ function confirmPayment(ctx, p, t, onSaved) {
     onSaved();
     d.close();
     ctx.render();
-    const current = ctx.getState().orders.find((o) => o.id === (p.orderId || p.id));
+    const current =
+      ctx.getState().orders.find((o) => o.id === (p.orderId || p.id)) ||
+      ctx.getLocalReceipt?.(p.orderId || p.id);
     const paid =
       current?.status !== "cancelled" &&
       (current?.payment_status === "paid" ||
@@ -471,7 +477,9 @@ function confirmPayment(ctx, p, t, onSaved) {
       success: true,
       title: paid ? "Pesanan berhasil" : "Transaksi sudah terkonfirmasi",
       message: paid
-        ? "Pembayaran tersimpan. Struk siap dicetak."
+        ? current.localSync && current.localSync !== "synced"
+          ? "Pembayaran tersimpan di kasir. Struk siap dicetak; data dikirim otomatis ke pusat."
+          : "Pembayaran tersimpan. Struk siap dicetak."
         : "Transaksi sudah tercatat. Periksa status terbarunya pada daftar transaksi.",
       orderId: current?.id,
       print: paid && autoPrint,

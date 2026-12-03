@@ -36,6 +36,16 @@ const originals = {
   document: globalThis.document,
   fetch: globalThis.fetch,
 };
+const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+const registrations = [];
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: {
+    serviceWorker: {
+      register: async (url, options) => registrations.push({ url, options }),
+    },
+  },
+});
 const control = () => {
   const button = { hidden: false, disabled: false };
   const status = { textContent: "", hidden: true };
@@ -85,6 +95,9 @@ try {
   assert.match(installButton(), /type="button"/);
   assert(startPWA());
   assert.equal(startPWA(), false);
+  assert.deepEqual(registrations, [
+    { url: "/pos/sw.js", options: { scope: "/pos/", updateViaCache: "none" } },
+  ]);
   assert.equal(win.beforeinstallprompt.length, 1);
   assert(controls[0].hidden);
   const first = freshOffer();
@@ -134,4 +147,7 @@ try {
   );
 } finally {
   Object.assign(globalThis, originals);
+  if (navigatorDescriptor)
+    Object.defineProperty(globalThis, "navigator", navigatorDescriptor);
+  else delete globalThis.navigator;
 }

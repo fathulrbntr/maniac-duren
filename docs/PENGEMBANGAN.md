@@ -135,3 +135,26 @@ posisi potong setelah baris pembayaran.
 `tests/thermal-receipt-browser.mjs` menjalankan jalur cetak kasir, menguji posisi
 nominal, serta membuat PDF sesuai panjang isi dan simulasi roll 327 mm. Bila
 `pdftotext` tersedia, tes juga memeriksa posisi teks tercetak dan header/footer.
+
+## Antrean pembayaran lokal 149
+
+Pembayaran baru disimpan atomik melalui modul checkout sebelum struk dibuka.
+Jangan memanggil fetch dari komponen, menunggu respons server pada alur cetak,
+mengganti ID saat retry, atau menganggap catatan lokal sebagai jurnal FIFO resmi.
+Konfirmasi server diperiksa terhadap akun, ID, aksi, epoch, dan nominal asal.
+Snapshot resmi dan proyeksi transaksi lokal harus tetap terpisah agar stok tidak
+dikurangi dua kali. Perubahan sesi atau epoch tidak boleh diselesaikan oleh
+respons jaringan lama. Pelepasan perangkat memerlukan antrean terselesaikan.
+
+Ambil token revisi snapshot sebelum membaca server atau mengirim mutasi online.
+Respons terlambat tidak boleh menimpa penutupan shift atau pelepasan perangkat dari
+tab lain. Mutasi yang sudah dikonfirmasi tetap diselesaikan dengan ID asal; bila
+snapshot hasilnya basi, validitas checkout dihentikan sampai pembacaan baru diterima.
+Gabungkan delta gudang hanya dengan snapshot resmi yang diambil bersama token,
+bukan proyeksi pembayaran lokal. Delta tidak memperbarui umur data checkout atau
+membuktikan bahwa pembayaran lokal sudah masuk dalam snapshot server.
+
+Setelah semua perubahan aset runtime, jalankan `node scripts/build-pos-shell.mjs`
+sebelum `npm run verify`. Tes browser `checkout-outbox-browser.mjs` memakai
+aplikasi asli dan database fixture; jalankan bersama seluruh suite browser.
+Alur operator dan batas offline tersedia di `POS-KONEKSI-TERPUTUS.md`.

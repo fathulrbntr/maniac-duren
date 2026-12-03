@@ -63,8 +63,8 @@
         document.getElementById('pending-detail').textContent=
           `${result.pending} antrean offline dan ${retry.count} catatan pengiriman yang perlu diperiksa tetap disimpan. `+
           (result.protectedAccounts?`${result.protectedAccounts} penyimpanan yang formatnya belum dikenali juga dipertahankan. `:'')+
-          'Catatan lokal belum membuktikan transaksi gagal atau belum masuk server. Unduh cadangan dan cocokkan nomor transaksinya. Patch 027 tidak menyinkronkan antrean PWA secara otomatis.';
-        backupButton.hidden=!count;
+          'Antrean kasir tetap berada di perangkat. Buka kembali POS dengan akun kasir yang sama untuk melanjutkan sinkronisasi. Pembersihan cache tidak menghapus transaksi. Cadangan di sini hanya mencakup catatan pengiriman lama.';
+        backupButton.hidden=!(result.pending-(result.checkoutPending||0)+retry.count);
       }
       backupButton.onclick=()=>{
         const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
