@@ -932,3 +932,86 @@ test("cashier checkout and audited opening supplier corrections use the same exi
     await db.close();
   }
 });
+
+test("multi-product opening is atomic across mixed lots, permissions, epoch and interrupted retries", async () => {
+  const f = await openingStockDatabase();
+  try {
+    const migration = fs.readFileSync("database/opening-stock-batch-147.sql", "utf8");
+    await f.db.exec(migration);
+    await f.db.query(
+      "update md_supply.operation_epoch set epoch=$1,reset_at=now() where singleton",
+      [id()],
+    );
+    const action = "opening_stock_create_many";
+    const unit = { productId: f.unit, costUnit: "pcs", unitCost: 2500.25, qty: 4 };
+    const fruit = {
+      productId: f.fruit,
+      supplierId: f.supplier,
+      costUnit: "butir",
+      unitCost: 80000,
+      barcodes: f.barcodes,
+    };
+    const payload = {
+      id: id(),
+      storeId: f.store,
+      date: await dateFor(f),
+      dataEpoch: (await f.read()).dataEpoch,
+      lines: [unit, fruit, { ...unit, unitCost: 3000 }],
+    };
+    const before = await snapshot(f);
+    await f.as(f.cashier);
+    await assert.rejects(f.opening(action, payload), /akses/i);
+    await f.as(f.owner);
+    await assert.rejects(
+      f.opening(action, { ...payload, dataEpoch: id() }),
+      (e) => e.code === "P0142",
+    );
+    for (const bad of [{ ...unit, qty: 0 }, fruit, { ...unit, storeId: f.warehouse }]) {
+      await assert.rejects(
+        f.opening(action, { ...payload, lines: [unit, fruit, bad] }),
+        /Produk 3/,
+      );
+      assert.deepEqual(await snapshot(f), before);
+    }
+    const saved = await f.opening(action, payload);
+    assert.equal(openingStockAcknowledged(saved, action, payload), true);
+    assert.equal(saved.openingStocks.length, 3);
+    const ids = saved.openingStocks.find((r) => r.id === payload.id).batchIds;
+    const records = ids.map((id) => saved.openingStocks.find((r) => r.id === id));
+    assert.deepEqual(
+      records.map((r) => r.totalCost),
+      [10001, 160000, 12000],
+    );
+    assert.deepEqual(
+      records.map((r) => r.supplierId),
+      [null, f.supplier, null],
+    );
+    assert.deepEqual(records[1].barcodes, f.barcodes);
+    assert.equal(saved.fruitUnits.length, 2);
+    assert.equal(saved.unitLots.length, 2);
+    assert.equal(
+      openingStockAcknowledged(
+        { ...saved, openingStocks: records.slice(0, 2) },
+        action,
+        payload,
+      ),
+      false,
+    );
+    const after = await snapshot(f);
+    await f.opening(action, payload);
+    assert.deepEqual(await snapshot(f), after);
+    await assert.rejects(
+      f.opening(action, { ...payload, lines: [unit, fruit, { ...unit, unitCost: 10 }] }),
+      /isi berbeda/,
+    );
+    await assert.rejects(
+      f.opening(action, { ...payload, lines: [unit, fruit] }),
+      /isi berbeda/,
+    );
+    await f.as(f.admin);
+    await assert.rejects(f.opening(action, payload), /isi berbeda/);
+    assert.deepEqual(await snapshot(f), after);
+  } finally {
+    await f.db.close();
+  }
+});

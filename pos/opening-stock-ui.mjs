@@ -5,6 +5,8 @@ import {
   readyBarcodeInput,
 } from "./barcode-scanner.mjs";
 import { escape as e, id, money, num, today } from "./core.mjs";
+import { sumProducts } from "./decimal-totals.mjs";
+import { bindSupplierSelect } from "./supplier-ui.mjs";
 import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { skuCardHeader, skuCardRows } from "./sku-card-ui.mjs";
 import { parseTrackingBarcode } from "./scale-label.mjs";
@@ -42,7 +44,7 @@ export function openOpeningStocks(s, storeId, ctx) {
   const dialog = sessionDialog(
     ctx,
     "Stok awal",
-    `<div class="opening-stock-heading"><p class="muted">Catat barang yang sudah ada beserta modalnya. Setiap pencatatan membuat satu batch.</p><button type="button" class="primary" data-opening-new>${uiIcon("add")}Input stok awal</button></div>
+    `<div class="opening-stock-heading"><p class="muted">Catat barang yang sudah ada beserta modalnya. Setiap baris produk menjadi satu batch.</p><button type="button" class="primary" data-opening-new>${uiIcon("add")}Input stok awal</button></div>
     <div class="filter-fields opening-stock-filters">${field("Lokasi", `<select data-opening-store><option value="">Semua lokasi</option>${options(s.stores || [], storeId)}</select>`)}${field("Cari stok awal", '<input type="search" data-opening-search placeholder="Nama barang, SKU, nomor, atau catatan">')}${field("Status", '<select data-opening-status><option value="">Semua status</option><option value="posted">Tercatat</option><option value="voided">Dibatalkan</option></select>')}</div>
     <div data-opening-history></div>`,
   );
@@ -275,30 +277,186 @@ export function openNewOpeningStock(s, storeId, ctx) {
     return;
   }
   const request = id(),
+    multi = s.openingStockBatchVersion >= 147,
     dialog = ctx.modal(
       "Input stok awal",
-      `<p class="muted">Catat satu SKU dalam satu batch. Gunakan batch terpisah bila harga modal berbeda.</p>
-      <fieldset data-opening-fields><div class="form-grid">${field("Lokasi stok", `<select name="storeId" required><option value="">Pilih lokasi</option>${options(s.stores, storeId)}</select>`)}${field("Tanggal stok awal", `<input type="date" name="date" value="${today()}" max="${today()}" required>`)}${field("Cari SKU", '<input type="search" data-opening-product-search placeholder="Nama atau SKU barang" autocomplete="off">')}${field("Barang / SKU", '<select name="productId" required><option value="">Pilih barang</option></select>')}</div>
-      <div data-opening-product-fields><p class="muted">Pilih barang untuk mengisi jumlah dan harga modal.</p></div>
-      <div class="form-grid">${field("Supplier (opsional)", `<select name="supplierId"><option value="">Tanpa supplier</option>${options(s.suppliers || [])}</select>`)}${field("Catatan (opsional)", '<textarea name="note" rows="2" maxlength="300" placeholder="Contoh: Persediaan saat mulai memakai POS"></textarea>')}</div></fieldset>
+      `<p class="muted">Setiap baris produk menjadi satu batch dengan harga modal sendiri.</p>
+      <fieldset data-opening-fields><div class="form-grid">${field("Lokasi stok", `<select name="storeId" required><option value="">Pilih lokasi</option>${options(s.stores, storeId)}</select>`)}${field("Tanggal stok awal", `<input type="date" name="date" value="${today()}" max="${today()}" required>`)}</div>
+      <div class="opening-stock-products" data-opening-products></div>
+      ${multi ? `<button type="button" data-opening-add>${uiIcon("add")}Tambah produk</button>` : ""}</fieldset>
       <div class="opening-stock-total" aria-live="polite"><span>Total nilai stok awal</span><strong data-opening-total>—</strong></div>
-      <p class="muted">Pencatatan menambah persediaan dan nilai modal. Pembayaran atau utang supplier dicatat melalui alur masing-masing.</p>`,
+      <p class="muted">Pembayaran atau utang supplier dicatat melalui alur masing-masing.</p>`,
       "Simpan stok awal",
     );
   dialog.classList.add("opening-stock-dialog");
   const form = dialog.querySelector("form"),
     c = (name) => form.elements.namedItem(name),
     fields = dialog.querySelector("[data-opening-fields]"),
-    productFields = dialog.querySelector("[data-opening-product-fields]"),
-    search = dialog.querySelector("[data-opening-product-search]"),
-    submit = dialog.querySelector('.modal-actions [type="submit"]');
+    list = dialog.querySelector("[data-opening-products]"),
+    total = dialog.querySelector("[data-opening-total]"),
+    submit = dialog.querySelector('.modal-actions [type="submit"]'),
+    rows = [];
+  let working = false,
+    pending = null,
+    action;
+  const shared = () => ({ storeId: c("storeId").value, date: c("date").value });
+  const locked = () => Boolean(working || pending);
+  function updateTotal() {
+    total.textContent =
+      rows.length && rows.every((r) => r.cost !== null)
+        ? money(sumProducts(rows.map((r) => [r.cost])))
+        : "—";
+  }
+  function layout() {
+    rows.forEach((r, index) => {
+      r.node.querySelector("[data-opening-position]").textContent = `Produk ${index + 1}`;
+      r.node.querySelector("[data-opening-delete]").hidden = rows.length === 1;
+    });
+    updateTotal();
+  }
+  function addProduct() {
+    if (locked()) return;
+    const row = document.createElement("details");
+    row.className = "opening-stock-product";
+    row.open = true;
+    list.append(row);
+    const previous = rows.at(-1);
+    if (previous?.cost != null) previous.node.open = false;
+    const editor = openingProductEditor({
+      row,
+      dialog,
+      ctx,
+      products,
+      shared,
+      locked,
+      updateTotal,
+      usedElsewhere: (code) => rows.some((r) => r.node !== row && r.hasBarcode(code)),
+    });
+    rows.push(editor);
+    row.querySelector("[data-opening-delete]").onclick = async () => {
+      if (locked() || rows.length < 2) return;
+      if (
+        editor.hasInput() &&
+        !(await confirmAction("Hapus baris produk ini dari formulir stok awal?"))
+      )
+        return;
+      rows.splice(rows.indexOf(editor), 1);
+      row.remove();
+      if (rows.length === 1) rows[0].node.open = true;
+      dialog.dataset.dirty = "true";
+      layout();
+    };
+    if (previous) {
+      dialog.dataset.dirty = "true";
+      row.querySelector("[data-opening-product-search]").focus();
+    }
+    layout();
+  }
+  c("storeId").onchange = c("date").onchange = () => rows.forEach((r) => r.preview());
+  const add = dialog.querySelector("[data-opening-add]");
+  if (add) add.onclick = addProduct;
+  addProduct();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (working || (!pending && !form.reportValidity())) return;
+    working = true;
+    submit.disabled = true;
+    const error = dialog.querySelector("#form-error");
+    error.textContent = "";
+    try {
+      if (!writable(ctx.getState(), ctx))
+        throw Error("Akses pencatatan stok awal diperlukan.");
+      if (!pending) {
+        const drafts = rows.map((r, index) => {
+          try {
+            return openingStockDraft(ctx.getState(), r.values());
+          } catch (err) {
+            r.node.open = true;
+            throw Error(
+              rows.length === 1 ? err.message : `Produk ${index + 1} · ${err.message}`,
+            );
+          }
+        });
+        const [draft] = drafts;
+        const many = drafts.length > 1;
+        if (
+          !(await confirmAction(
+            many
+              ? `Simpan ${drafts.length} batch produk di ${locationName(s, draft.payload.storeId)} dengan total nilai stok awal ${money(sumProducts(drafts.map((d) => [d.totalCost])))}?`
+              : `Tambahkan ${quantity(draft)} ${draft.product.name} ke ${locationName(s, draft.payload.storeId)}? Harga modal ${money(draft.payload.unitCost)} /${draft.payload.costUnit}; total nilai stok awal ${money(draft.totalCost)}. Pastikan jumlah ini belum tercatat sebelumnya.`,
+          ))
+        )
+          return;
+        action = many ? "opening_stock_create_many" : "opening_stock_create";
+        pending = many
+          ? {
+              id: request,
+              ...shared(),
+              lines: drafts.map(({ payload }) => {
+                const { storeId: _store, date: _date, ...line } = payload;
+                return line;
+              }),
+            }
+          : { id: request, ...draft.payload };
+      }
+      fields.disabled = true;
+      await ctx.mutate(action, pending, { throwOnError: true });
+      if (!openingStockAcknowledged(ctx.getState(), action, pending))
+        throw Error(
+          "Penyimpanan belum terkonfirmasi. Periksa status sebelum mencoba lagi.",
+        );
+      dialog.dataset.dirty = "false";
+      dialog.close();
+      ctx.render();
+      if (action === "opening_stock_create_many") {
+        ctx.toast?.(`${pending.lines.length} batch stok awal disimpan.`);
+        openOpeningStocks(ctx.getState(), pending.storeId, ctx);
+      } else {
+        ctx.toast?.("Stok awal dan harga modal disimpan.");
+        openOpeningStockDetail(ctx.getState(), pending.id, ctx);
+      }
+    } catch (err) {
+      if (err.definitive) {
+        pending = null;
+        fields.disabled = false;
+      }
+      error.textContent = err.message;
+      if (pending)
+        error.textContent +=
+          " Data pengiriman tetap tersimpan. Coba lagi dengan data yang sama atau periksa status koneksi.";
+    } finally {
+      working = false;
+      submit.disabled = false;
+      submit.textContent = pending ? "Coba lagi" : "Simpan stok awal";
+    }
+  };
+  return dialog;
+}
+
+function openingProductEditor({
+  row,
+  dialog,
+  ctx,
+  products,
+  shared,
+  locked,
+  updateTotal,
+  usedElsewhere,
+}) {
+  row.innerHTML = `<summary><span><small data-opening-position></small><strong data-opening-name>Pilih barang</strong></span><b data-opening-line-total></b></summary>
+    <div class="opening-stock-product-body"><div class="form-grid">${field("Cari SKU", '<input type="search" data-opening-product-search placeholder="Nama atau SKU barang" autocomplete="off">')}${field("Barang / SKU", '<select name="productId" required><option value="">Pilih barang</option></select>')}</div>
+    <div data-opening-product-fields><p class="muted">Pilih barang untuk mengisi jumlah dan harga modal.</p></div>
+    <div class="form-grid">${field("Supplier (opsional)", `<select name="supplierId"><option value="">Tanpa supplier</option>${options(ctx.getState().suppliers || [])}</select>`)}${field("Catatan (opsional)", '<textarea name="note" rows="2" maxlength="300" placeholder="Catatan batch"></textarea>')}</div>
+    <button type="button" data-opening-delete hidden>Hapus produk</button></div>`;
+  const c = (name) => row.querySelector(`[name="${name}"]`),
+    productFields = row.querySelector("[data-opening-product-fields]"),
+    search = row.querySelector("[data-opening-product-search]");
+  bindSupplierSelect(c("supplierId"), ctx);
   let scanned = [],
     chosen = "",
-    working = false,
-    pending = null;
+    cost = null;
   const values = () => ({
-    storeId: c("storeId").value,
-    date: c("date").value,
+    ...shared(),
     productId: c("productId").value,
     supplierId: c("supplierId").value,
     qty: c("qty")?.value,
@@ -307,19 +465,23 @@ export function openNewOpeningStock(s, storeId, ctx) {
     barcodes: scanned,
     note: c("note").value,
   });
-  const preview = () => {
+  function preview() {
+    const equivalent = row.querySelector("[data-opening-equivalent]");
     try {
       const draft = openingStockDraft(ctx.getState(), values());
-      dialog.querySelector("[data-opening-total]").textContent = money(draft.totalCost);
-      const equivalent = dialog.querySelector("[data-opening-equivalent]");
+      cost = draft.totalCost;
       if (equivalent)
         equivalent.textContent = `Setara ${money(draft.stockUnitCost)} /kg · rata-rata ${money(draft.totalCost / draft.pieces)} /butir.`;
     } catch {
-      dialog.querySelector("[data-opening-total]").textContent = "—";
-      const equivalent = dialog.querySelector("[data-opening-equivalent]");
+      cost = null;
       if (equivalent) equivalent.textContent = "";
     }
-  };
+    row.querySelector("[data-opening-name]").textContent =
+      products.find((p) => p.id === chosen)?.name || "Pilih barang";
+    row.querySelector("[data-opening-line-total]").textContent =
+      cost === null ? "" : money(cost);
+    updateTotal();
+  }
   function productChoices() {
     const query = search.value.trim().toLowerCase();
     c("productId").innerHTML =
@@ -344,9 +506,9 @@ export function openNewOpeningStock(s, storeId, ctx) {
       (total, code) => total + parseTrackingBarcode(code).grams,
       0,
     );
-    dialog.querySelector("[data-opening-physical]").textContent =
+    row.querySelector("[data-opening-physical]").textContent =
       `${num(grams / 1000)} kg · ${scanned.length} butir`;
-    dialog.querySelector("[data-opening-barcodes]").innerHTML = scanned.length
+    row.querySelector("[data-opening-barcodes]").innerHTML = scanned.length
       ? [...scanned]
           .reverse()
           .map(
@@ -355,14 +517,14 @@ export function openNewOpeningStock(s, storeId, ctx) {
           )
           .join("")
       : '<p class="muted">Belum ada barcode. Scan setiap buah yang benar-benar tersedia.</p>';
-    dialog.querySelectorAll("[data-opening-remove]").forEach((button) => {
+    row.querySelectorAll("[data-opening-remove]").forEach((button) => {
       button.onclick = () => {
-        if (pending || working) return;
+        if (locked()) return;
         scanned = scanned.filter((code) => code !== button.dataset.openingRemove);
         dialog.dataset.dirty = "true";
         barcodeRows();
         preview();
-        readyBarcodeInput(dialog.querySelector("[data-opening-code]"));
+        readyBarcodeInput(row.querySelector("[data-opening-code]"));
       };
     });
     preview();
@@ -381,17 +543,15 @@ export function openNewOpeningStock(s, storeId, ctx) {
     c("qty")?.addEventListener("input", preview);
     c("unitCost").oninput = c("costUnit").onchange = preview;
     if (fruit) {
-      const input = dialog.querySelector("[data-opening-code]"),
-        status = dialog.querySelector("[data-opening-scan-status]");
+      const input = row.querySelector("[data-opening-code]"),
+        status = row.querySelector("[data-opening-scan-status]");
       const scan = bindBarcodeInput(input, {
         onScan(raw, settings) {
-          if (pending || working) return;
-          scanned = addOpeningStockBarcode(
-            ctx.getState(),
-            chosen,
-            scanned,
-            normalizeBarcode(raw, settings),
-          );
+          if (locked()) return;
+          const code = normalizeBarcode(raw, settings);
+          if (usedElsewhere(code))
+            throw Error("Barcode buah sudah ditambahkan pada baris produk lain.");
+          scanned = addOpeningStockBarcode(ctx.getState(), chosen, scanned, code);
           dialog.dataset.dirty = "true";
           status.textContent = `Barcode ditambahkan · ${scanned.length} butir. Simpan stok awal setelah selesai.`;
           status.dataset.error = "false";
@@ -402,7 +562,7 @@ export function openNewOpeningStock(s, storeId, ctx) {
           status.dataset.error = "true";
         },
       });
-      dialog.querySelector("[data-opening-scan]").onclick = scan;
+      row.querySelector("[data-opening-scan]").onclick = scan;
       barcodeRows();
       readyBarcodeInput(input);
     } else c("qty").focus();
@@ -410,7 +570,7 @@ export function openNewOpeningStock(s, storeId, ctx) {
   }
   search.oninput = productChoices;
   c("productId").onchange = async () => {
-    if (pending || working) return;
+    if (locked()) return;
     if (
       scanned.length &&
       !(await confirmAction(
@@ -424,53 +584,16 @@ export function openNewOpeningStock(s, storeId, ctx) {
     scanned = [];
     productInputs();
   };
-  c("storeId").onchange = c("date").onchange = preview;
   productChoices();
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    if (working || (!pending && !form.reportValidity())) return;
-    working = true;
-    submit.disabled = true;
-    const error = dialog.querySelector("#form-error");
-    error.textContent = "";
-    try {
-      if (!writable(ctx.getState(), ctx))
-        throw Error("Akses pencatatan stok awal diperlukan.");
-      if (!pending) {
-        const draft = openingStockDraft(ctx.getState(), values());
-        if (
-          !(await confirmAction(
-            `Tambahkan ${quantity(draft)} ${draft.product.name} ke ${locationName(s, draft.payload.storeId)}? Harga modal ${money(draft.payload.unitCost)} /${draft.payload.costUnit}; total nilai stok awal ${money(draft.totalCost)}. Pastikan jumlah ini belum tercatat sebelumnya.`,
-          ))
-        )
-          return;
-        pending = { id: request, ...draft.payload };
-      }
-      fields.disabled = true;
-      await ctx.mutate("opening_stock_create", pending, { throwOnError: true });
-      if (!openingStockAcknowledged(ctx.getState(), "opening_stock_create", pending))
-        throw Error(
-          "Penyimpanan belum terkonfirmasi. Periksa status sebelum mencoba lagi.",
-        );
-      dialog.dataset.dirty = "false";
-      dialog.close();
-      ctx.render();
-      ctx.toast?.("Stok awal dan harga modal disimpan.");
-      openOpeningStockDetail(ctx.getState(), pending.id, ctx);
-    } catch (err) {
-      if (err.definitive) {
-        pending = null;
-        fields.disabled = false;
-      }
-      error.textContent = err.message;
-      if (pending)
-        error.textContent +=
-          " Data pengiriman tetap tersimpan. Coba lagi dengan data yang sama atau periksa status koneksi.";
-    } finally {
-      working = false;
-      submit.disabled = false;
-      submit.textContent = pending ? "Coba lagi" : "Simpan stok awal";
-    }
+  return {
+    node: row,
+    values,
+    preview,
+    get cost() {
+      return cost;
+    },
+    hasInput: () => Boolean(chosen || c("note").value || c("supplierId").value),
+    hasBarcode: (code) =>
+      scanned.some((existing) => existing.slice(0, 16) === code.slice(0, 16)),
   };
-  return dialog;
 }

@@ -48,10 +48,34 @@ const snapshot = (voided = false) => ({
   ],
 });
 
+const many = () => {
+  const { id, storeId, date, dataEpoch, ...first } = create();
+  return {
+    id,
+    storeId,
+    date,
+    dataEpoch,
+    lines: [first, { ...first, productId: "product-2" }],
+  };
+};
+const manySnapshot = () => {
+  const saved = snapshot();
+  const [first] = saved.openingStocks;
+  return {
+    ...saved,
+    openingStockBatchVersion: 147,
+    openingStocks: [
+      { ...first, batchIds: [first.id, "opening-2"] },
+      { ...first, id: "opening-2", productId: "product-2" },
+    ],
+  };
+};
+
 test("opening stock uses one mutation route and requires its saved record to acknowledge", async () => {
   for (const [action, payload, saved] of [
     ["opening_stock_create", create(), snapshot()],
     ["opening_stock_void", cancel(), snapshot(true)],
+    ["opening_stock_create_many", many(), manySnapshot()],
   ]) {
     const calls = [];
     const result = await commitMutation(
@@ -120,6 +144,7 @@ test("uncertain opening stock and void survive reload and reconcile only the mat
   for (const [action, payload, saved] of [
     ["opening_stock_create", create(), snapshot()],
     ["opening_stock_void", cancel(), snapshot(true)],
+    ["opening_stock_create_many", many(), manySnapshot()],
   ]) {
     globalThis.localStorage = storage();
     globalThis.sessionStorage = storage();

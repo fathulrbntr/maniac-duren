@@ -259,3 +259,15 @@ Pasang `line-discounts-146.sql` setelah 145. Kasir memilih satu diskon aktif per
 Diskon nominal berlaku sekali pada baris tersebut. Persen mengikuti nilai baris.
 Diskon pesanan yang disetujui owner dihitung setelah potongan produk. Transaksi
 menyimpan versi promo, nama, dan jumlah potongan pada setiap produk.
+
+### Stok awal beberapa produk (147)
+
+Pasang `opening-stock-batch-147.sql` setelah 146. Lokasi dan tanggal berlaku untuk seluruh
+formulir. Setiap baris membuat batch terpisah beserta harga modal, supplier, dan
+jurnal stoknya. SKU yang sama boleh digunakan kembali dengan modal berbeda.
+
+`pos_opening_stock_mutate('opening_stock_create_many', payload)` menerima
+`{id, dataEpoch, storeId, date, lines}`. Setiap baris berisi isian produk dari
+`opening_stock_create`. Satu transaksi menyimpan semua baris. Saat koneksi putus,
+kirim ulang ID dan isi yang sama. Record pertama memuat `batchIds` berurutan untuk
+mencocokkan seluruh hasil dengan permintaan awal.

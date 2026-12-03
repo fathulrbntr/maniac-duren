@@ -280,6 +280,55 @@ try {
   assert.equal(calls.filter((call) => call.action === "opening_stock_void").length, 1);
   await detail().locator('.modal-actions [type="submit"]').click();
 
+  await page.locator("[data-opening-create]").click();
+  await entry().locator('[name="storeId"]').selectOption(fixture.store);
+  const rows = entry().locator(".opening-stock-product");
+  const first = rows.nth(0),
+    second = rows.nth(1);
+  await first.locator('[name="productId"]').selectOption(fixture.fruit);
+  const newCode = "92010312260000030013002400";
+  await first.locator("[data-opening-code]").fill(newCode);
+  await first.locator("[data-opening-code]").press("Enter");
+  await first.locator('[name="unitCost"]').fill("50000");
+  await entry().getByRole("button", { name: "Tambah produk" }).click();
+  await second.locator('[name="productId"]').selectOption(fixture.fruit);
+  await second.locator("[data-opening-code]").fill(newCode);
+  await second.locator("[data-opening-code]").press("Enter");
+  await second
+    .locator("[data-opening-scan-status]")
+    .filter({ hasText: "baris produk lain" })
+    .waitFor();
+  await second.locator('[name="productId"]').selectOption(fixture.unit);
+  await second.locator('[name="qty"]').fill("4");
+  await second.locator('[name="unitCost"]').fill("3000");
+  await second.locator('[name="supplierId"]').selectOption(fixture.supplier);
+  await entry().getByRole("button", { name: "Tambah produk" }).click();
+  await rows.nth(2).getByRole("button", { name: "Hapus produk" }).click();
+  await first.locator("summary").click();
+  await first.locator('[name="unitCost"]').fill("55000");
+  await entry().locator("[data-opening-total]").filter({ hasText: "144.000" }).waitFor();
+  assert(
+    await entry().evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+    "mobile multi-product layout fits",
+  );
+  await entry().locator('.modal-actions [type="submit"]').click();
+  await page.locator("dialog[open] [data-opening-history]").waitFor();
+  const multiCall = calls.filter((call) => call.action === "opening_stock_create_many");
+  assert.equal(multiCall.length, 1);
+  const savedBatch = await ownerRead();
+  const group = savedBatch.openingStocks.find((r) => r.id === multiCall[0].payload.id);
+  const savedRows = group.batchIds.map((id) =>
+    savedBatch.openingStocks.find((r) => r.id === id),
+  );
+  assert.deepEqual(
+    savedRows.map((r) => [r.productId, r.qty, r.totalCost, r.supplierId]),
+    [
+      [fixture.fruit, 2.4, 132000, null],
+      [fixture.unit, 4, 12000, fixture.supplier],
+    ],
+  );
+  await page.locator("dialog[open] .modal-actions [type=submit]").click();
+
   await openSidebar(page);
   await page.locator("#logout").click();
   await login("worker");

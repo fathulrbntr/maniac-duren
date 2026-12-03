@@ -416,3 +416,6 @@ Di **Transfer Stok**, daftar surat jalan menampilkan asal dan tujuan. Saat membu
 | Kas dan biaya            | Kasir mencatat setoran dan pengeluaran petty cash. Back Office menangani pengisian dana dan biaya operasional PT.                                                          | Laporan Arus kas, Pengeluaran dan HPP & Hasil memakai sumber serta tanggal masing-masing.                                     |
 
 Di menu **Laporan**, pilih tanggal pada **Ringkasan** untuk melihat transaksi penyusun omzet hari itu. Pada **Pengiriman**, rentang tanggal mengikuti waktu keberangkatan dalam WIB dan status menunjukkan kondisi terakhir. Cari nomor nota, surat jalan atau nama cabang untuk rekonsiliasi. Pada **Batch supplier**, tanggal menyaring penerimaan, sedangkan hasil mencakup umur batch. Ekspor Ringkasan memuat laporan standar sesuai izin. Ekspor bagian lain mengikuti laporan dan filter aktif.
+
+Formulir Stok Awal menyimpan beberapa batch melalui RPC pada
+`database/opening-stock-batch-147.sql`.

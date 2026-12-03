@@ -11,7 +11,9 @@ export async function openingStockDatabase({ seed = false, install = true } = {}
     for (const name of [
       "operation-epoch-142",
       "payment-transfer-debit-143",
-      ...(install ? ["opening-stock-144", "opening-stock-supplier-145"] : []),
+      ...(install
+        ? ["opening-stock-144", "opening-stock-supplier-145", "opening-stock-batch-147"]
+        : []),
     ])
       await fixture.db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
     return {

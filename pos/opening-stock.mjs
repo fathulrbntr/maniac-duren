@@ -4,6 +4,7 @@ import { parseTrackingBarcode } from "./scale-label.mjs";
 
 export const openingStockActions = new Set([
   "opening_stock_create",
+  "opening_stock_create_many",
   "opening_stock_void",
   "opening_stock_supplier",
 ]);
@@ -15,6 +16,33 @@ export function openingStockAcknowledged(state, action, payload) {
     (payload.dataEpoch && state.dataEpoch !== payload.dataEpoch)
   )
     return false;
+  if (action === "opening_stock_create_many") {
+    if (
+      !(state.openingStockBatchVersion >= 147) ||
+      !Array.isArray(payload.lines) ||
+      payload.lines.length < 2
+    )
+      return false;
+    const byId = new Map(state.openingStocks.map((r) => [r.id, r]));
+    const ids = byId.get(payload.id)?.batchIds;
+    if (
+      !Array.isArray(ids) ||
+      ids[0] !== payload.id ||
+      new Set(ids).size !== ids.length ||
+      ids.length !== payload.lines.length
+    )
+      return false;
+    return ids.every((id, index) => {
+      const r = byId.get(id);
+      return (
+        r?.storeId === payload.storeId &&
+        r.productId === payload.lines[index].productId &&
+        ["posted", "voided"].includes(r.status) &&
+        Number.isInteger(r.revision) &&
+        r.revision >= 1
+      );
+    });
+  }
   if (action === "opening_stock_create")
     return state.openingStocks.some(
       (record) =>
