@@ -97,11 +97,15 @@ export function salesReport(s, f) {
     days = new Map(),
     suppliers = new Map(),
     payments = new Map();
-  const supplier = (key, amount, method) => {
-    const k = (key || "unknown") + "|" + method;
+  const supplier = (key, amount, method, openingStockId) => {
+    const k = (key || (openingStockId ? "opening" : "unknown")) + "|" + method;
     const r = suppliers.get(k) || {
       supplierId: key,
-      name: key ? label(s, "suppliers", key) : "Belum terpetakan",
+      name: key
+        ? label(s, "suppliers", key)
+        : openingStockId
+          ? "Stok awal"
+          : "Belum terpetakan",
       method,
       revenue: 0,
     };
@@ -146,7 +150,13 @@ export function salesReport(s, f) {
       products.set(key, r);
       const lot = s.lots?.find((x) => x.id === l.lotId);
       if (t.kind === "sale" || l.itemType === "fruit") {
-        supplier(l.supplierId || lot?.supplierId, l.revenue, "Langsung");
+        const ancestry = sources(s, l.lotId, n(l.kg));
+        supplier(
+          l.supplierId || lot?.supplierId,
+          l.revenue,
+          "Langsung",
+          ancestry.every((x) => x.openingStockId) ? ancestry[0]?.openingStockId : null,
+        );
         continue;
       }
       const consumption = (t.order?.consumption || []).filter(
@@ -157,9 +167,15 @@ export function salesReport(s, f) {
         supplier(null, l.revenue, "Belum terpetakan");
         continue;
       }
-      const ids = new Set(origins.map((x) => x.supplierId));
-      if (l.itemType !== "recipe" && ids.size === 1 && origins[0].supplierId) {
-        supplier(origins[0].supplierId, l.revenue, "Langsung");
+      const ids = new Set(
+        origins.map((x) => x.supplierId || (x.openingStockId ? "opening" : null)),
+      );
+      if (
+        l.itemType !== "recipe" &&
+        ids.size === 1 &&
+        (origins[0].supplierId || origins[0].openingStockId)
+      ) {
+        supplier(origins[0].supplierId, l.revenue, "Langsung", origins[0].openingStockId);
         continue;
       }
       const base = origins.reduce((a, x) => a + n(x.cost), 0);
@@ -174,7 +190,7 @@ export function salesReport(s, f) {
             ? l.revenue - part
             : Math.round(((l.revenue * n(x.cost)) / base) * 100) / 100;
         part += amount;
-        supplier(x.supplierId, amount, "Alokasi bahan");
+        supplier(x.supplierId, amount, "Alokasi bahan", x.openingStockId);
       });
     }
   }
@@ -259,6 +275,7 @@ export function expenseReport(s, f) {
   for (const l of [...(s.lots || []), ...(s.unitLots || [])]) {
     if (
       l.sourceLotId ||
+      l.kind === "opening" ||
       !scope(l.storeId, f) ||
       !within(l.date, f) ||
       (l.receivedQty !== undefined && l.kind !== "purchase")
@@ -301,6 +318,9 @@ const actionLabels = {
   transfer_cancel: "Pengiriman dibatalkan",
   receipt: "Barang datang",
   unit_receipt: "Barang datang",
+  opening: "Stok awal",
+  opening_stock_create: "Stok awal",
+  opening_stock_void: "Pembatalan stok awal",
   movement: "Transfer",
   unit_transfer: "Transfer",
   sale: "Terjual",
@@ -449,9 +469,11 @@ export function stockReport(s, f) {
         date,
         action: l.sourceLotId
           ? "movement"
-          : l.kg !== undefined || l.kind === "purchase"
-            ? "receipt"
-            : "opening",
+          : l.kind === "opening"
+            ? "opening"
+            : l.kg !== undefined || l.kind === "purchase"
+              ? "receipt"
+              : "opening",
       });
     }
   }
@@ -464,6 +486,10 @@ export function stockReport(s, f) {
       let bucket = "other";
       if (["receipt", "unit_receipt"].includes(j.action))
         bucket = q > 0 ? "incoming" : "other";
+      else if (
+        ["opening", "opening_stock_create", "opening_stock_void"].includes(j.action)
+      )
+        bucket = "incoming";
       else if (j.action === "transfer_dispatch" || j.action === "transfer_cancel")
         bucket = "transferOut";
       else if (j.action === "transfer_receive") bucket = "transferIn";
@@ -493,7 +519,11 @@ export function stockReport(s, f) {
         ...j,
         product: label(s, "products", j.product_id),
         store: label(s, "stores", j.store_id),
-        supplier: label(s, "suppliers", j.supplier_id),
+        supplier:
+          !j.supplier_id && lotById.get(j.lot_id)?.kind === "opening"
+            ? "Stok awal"
+            : label(s, "suppliers", j.supplier_id),
+        openingStockId: lotById.get(j.lot_id)?.openingStockId,
         label: reject.label,
       });
     }
@@ -829,7 +859,9 @@ export function batchReportSheets(s, f = {}) {
         r.root.id,
         r.root.date,
         label(s, "products", r.root.productId),
-        label(s, "suppliers", r.root.supplierId),
+        !r.root.supplierId && r.root.kind === "opening"
+          ? "Stok awal"
+          : label(s, "suppliers", r.root.supplierId),
         r.root.receivedKg,
         r.root.receivedPieces,
         r.readyKg,
@@ -839,12 +871,14 @@ export function batchReportSheets(s, f = {}) {
         r.soldPieces,
         r.remainingEquivalent,
         r.untraced,
-        {
-          scope: "Lintas akses toko",
-          review: "Perlu diperiksa",
-          active: "Aktif",
-          closed: "Selesai",
-        }[r.status],
+        r.openingVoided
+          ? "Stok awal dibatalkan"
+          : {
+              scope: "Lintas akses toko",
+              review: "Perlu diperiksa",
+              active: "Aktif",
+              closed: "Selesai",
+            }[r.status],
         ...(finance
           ? [
               r.fruitRevenue,

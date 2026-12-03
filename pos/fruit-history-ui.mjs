@@ -12,6 +12,8 @@ export async function openFruitHistory(s, code, ctx) {
     label_link: "Tautkan label ke stok batch",
     receipt: "Penerimaan",
     receipt_batch: "Penerimaan",
+    opening_stock_create: "Stok awal",
+    opening_stock_void: "Pembatalan stok awal",
     order_create: "Penjualan",
     sale: "Penjualan",
     order_void: "Pembatalan penjualan",

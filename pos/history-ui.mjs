@@ -82,6 +82,7 @@ export function historyRows(s, store, workspace) {
         tone: qty > 0 ? "success" : qty < 0 ? "danger" : "",
         details: [
           ["Batch", j.lot_id],
+          ["Dokumen stok awal", j.openingStockId],
           ["Supplier", j.supplier],
           ["Butir", j.pieces],
           ["Barcode", j.barcode || event?.payload?.barcode],

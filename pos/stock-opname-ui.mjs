@@ -9,6 +9,8 @@ import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { field, options, sessionDialog, workflowList } from "./supply-session-ui.mjs";
 import { skuCardHeader, skuCardRows } from "./sku-card-ui.mjs";
 import { uiIcon } from "./ui-icons.mjs";
+import { canOpeningStock } from "./opening-stock.mjs";
+import { openNewOpeningStock } from "./opening-stock-ui.mjs";
 import {
   addOpnameBarcode,
   canApproveStockOpname,
@@ -53,6 +55,10 @@ const batchLabel = (line) =>
     .filter(Boolean)
     .join(" · ");
 
+function emptyOpname(s, workspace) {
+  return `<div class="inv-empty"><strong>Belum ada stock opname untuk pilihan ini</strong><small>Buat sesi baru atau periksa filter. ${canOpeningStock(s, workspace) ? "Catat stok awal beserta modal sebelum menghitung persediaan yang belum tercatat." : "Stok awal beserta modal dicatat oleh Back Office. Pembelian baru tetap melalui penerimaan nota supplier."}</small>${canOpeningStock(s, workspace) ? '<button type="button" data-opening-create>Input stok awal</button>' : ""}</div>`;
+}
+
 function sessionRows(s, sessions) {
   return workflowList(
     sessions.map((session) => {
@@ -91,7 +97,7 @@ export function stockOpnamePage(s, storeId, workspace) {
         ${field("Cari opname", '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">')}
         <button type="button" data-opname-refresh>${uiIcon("reset")}Perbarui</button>
       </form>
-      <div data-opname-sessions>${sessions.length ? sessionRows(s, sessions) : '<div class="inv-empty"><strong>Belum ada stock opname</strong><small>Buat sesi saat barang di cabang siap dihitung. Stok awal tetap dicatat melalui penerimaan nota supplier.</small></div>'}</div>
+      <div data-opname-sessions>${sessions.length ? sessionRows(s, sessions) : emptyOpname(s, workspace)}</div>
     </section>
     <p class="inv-footnote">Buah dihitung melalui barcode. Barang satuan dihitung per batch. Stok berubah hanya setelah disetujui Back Office; bila ada mutasi selama penghitungan, buat sesi baru dengan stok terbaru.</p>
   </section>`;
@@ -133,7 +139,7 @@ export function openNewStockOpname(s, storeId, ctx) {
       `<p>Pilih cabang yang akan dihitung. Setiap cabang hanya dapat memiliki satu sesi aktif.</p>
       ${field("Cabang", `<select name="storeId" required>${options(stores, storeId)}</select>`)}
       ${field("Catatan", '<textarea name="note" rows="2" maxlength="300" placeholder="Contoh: Pemeriksaan stok sebelum buka toko"></textarea>')}
-      <p class="muted">Selesaikan penerimaan dan penyiapan kiriman terlebih dahulu. Saat stok kosong, catat penerimaan nota supplier sebelum memulai opname.</p>`,
+      <p class="muted">Selesaikan penerimaan dan penyiapan kiriman terlebih dahulu. Persediaan awal yang belum tercatat dimasukkan melalui Stok awal di Back Office sebelum memulai opname.</p>`,
       "Mulai hitung",
     );
   dialog.classList.add("opname-modal");
@@ -450,7 +456,12 @@ export function bindStockOpname(s, storeId, ctx) {
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     list.innerHTML = sessions.length
       ? sessionRows(current, sessions)
-      : '<div class="inv-empty"><strong>Tidak ada stock opname</strong><small>Buat sesi baru atau periksa filter. Stok awal dicatat melalui penerimaan nota supplier.</small></div>';
+      : emptyOpname(current, ctx.workspace);
+    list
+      .querySelector("[data-opening-create]")
+      ?.addEventListener("click", () =>
+        openNewOpeningStock(ctx.getState(), store.value || storeId, ctx),
+      );
     list.querySelectorAll("[data-opname-open]").forEach((button) => {
       button.onclick = () =>
         openStockOpname(ctx.getState(), button.dataset.opnameOpen, ctx);

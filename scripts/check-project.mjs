@@ -105,6 +105,7 @@ for (const folder of [
   if (!ignored.includes(folder)) failures.push("Missing deployment exclusion: " + folder);
 // These copies have existing CLI migration identities; never silently fork their SQL.
 for (const [source, migration] of [
+  ["opening-stock-144.sql", "20261203045544_opening_stock_144.sql"],
   ["stock-opname-141.sql", "20261203030130_stock_opname_141.sql"],
   ["operation-epoch-142.sql", "20261203030135_operation_epoch_142.sql"],
   ["payment-transfer-debit-143.sql", "20261203042135_payment_transfer_debit_143.sql"],

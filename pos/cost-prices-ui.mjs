@@ -15,10 +15,12 @@ function range(batches, key, unit) {
   return `${money(low)}${high === low ? "" : " – " + money(high)} /${e(unit)}`;
 }
 export function costPriceSummary(batches) {
-  const stocked = batches.filter((b) => b.remaining > 0);
-  const basis = stocked.length ? stocked : batches.slice(0, 1);
+  const active = batches.filter((b) => !b.cancelled);
+  const stocked = active.filter((b) => b.remaining > 0);
+  const basis = stocked.length ? stocked : active.slice(0, 1);
   let price = "Belum tersedia",
-    source = "Belum ada batch";
+    source =
+      batches.length && !active.length ? "Stok awal dibatalkan" : "Belum ada batch";
   if (basis.length) {
     const first = basis[0];
     price = range(basis, "price", first.unit);
