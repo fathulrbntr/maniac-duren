@@ -200,7 +200,7 @@ export function bindEmployees(view, s, store, ctx) {
       saved = false;
     f.onsubmit = async (ev) => {
       ev.preventDefault();
-      if (busy) return;
+      if (busy || !d.open) return;
       const error = d.querySelector("#form-error");
       if (error) error.textContent = "";
       if (!f.reportValidity()) return;
@@ -210,9 +210,11 @@ export function bindEmployees(view, s, store, ctx) {
       try {
         if (!saved) {
           const payload = await transform(f);
+          if (!d.open) return;
           if (!(await save(action, { id: requestId, ...payload }))) return;
           saved = true;
         }
+        if (!d.open) return;
         if (afterSave) {
           // Once the employee record is committed, retry only account creation.
           [...f.elements]
@@ -225,17 +227,19 @@ export function bindEmployees(view, s, store, ctx) {
             .forEach((el) => (el.disabled = true));
           await afterSave(f);
         }
+        if (!d.open) return;
         d.dataset.dirty = "false";
         d.close();
         ctx.render();
       } catch (err) {
+        if (!d.open || err.sessionChanged) return;
         const message = (saved ? "Data karyawan sudah tersimpan. " : "") + err.message;
         if (error) error.textContent = message;
         ctx.toast(message);
         if (saved && afterSave) button.textContent = "Coba lagi";
       } finally {
         busy = false;
-        button.disabled = false;
+        if (d.open) button.disabled = false;
       }
     };
   }
@@ -409,7 +413,9 @@ export function bindEmployees(view, s, store, ctx) {
           await ctx.createAccount(x.id, password);
           accountCreated = true;
         }
+        if (!d.open) return;
         await ctx.refresh();
+        if (!d.open) return;
         ctx.toast("Data karyawan dan akun login berhasil dibuat.");
       },
     );
@@ -479,6 +485,9 @@ export function bindEmployees(view, s, store, ctx) {
         d.querySelector("form").onsubmit = async (ev) => {
           ev.preventDefault();
           const q = d.querySelector("[type=submit]");
+          if (!d.open || q.disabled) return;
+          const error = d.querySelector("#form-error");
+          if (error) error.textContent = "";
           q.disabled = true;
           try {
             await ctx.createAccount(
@@ -486,12 +495,17 @@ export function bindEmployees(view, s, store, ctx) {
               new FormData(ev.target).get("password"),
               "reset",
             );
+            if (!d.open) return;
+            d.dataset.dirty = "false";
             d.close();
             ctx.toast("Password berhasil diubah");
           } catch (err) {
+            if (!d.open || err.sessionChanged) return;
+            if (error) error.textContent = err.message;
             ctx.toast(err.message);
+            q.textContent = "Coba lagi";
           } finally {
-            q.disabled = false;
+            if (d.open) q.disabled = false;
           }
         };
       }),
@@ -504,19 +518,32 @@ export function bindEmployees(view, s, store, ctx) {
             "Buat akun " + e(x.name),
             `<p>${e(x.email || "Isi email pada data karyawan terlebih dahulu.")}</p>${field("Password awal", '<input name="password" type="password" minlength="6" maxlength="128" autocomplete="new-password" required>')}`,
           );
+        let accountCreated = false;
         d.querySelector("form").onsubmit = async (ev) => {
           ev.preventDefault();
           const button = d.querySelector("[type=submit]");
+          if (!d.open || button.disabled) return;
+          const error = d.querySelector("#form-error");
+          if (error) error.textContent = "";
           button.disabled = true;
           try {
-            await ctx.createAccount(x.id, new FormData(ev.target).get("password"));
-            d.close();
+            if (!accountCreated) {
+              await ctx.createAccount(x.id, new FormData(ev.target).get("password"));
+              accountCreated = true;
+            }
+            if (!d.open) return;
             await ctx.refresh();
+            if (!d.open) return;
+            d.dataset.dirty = "false";
+            d.close();
             ctx.render();
           } catch (err) {
+            if (!d.open || err.sessionChanged) return;
+            if (error) error.textContent = err.message;
             ctx.toast(err.message);
+            button.textContent = "Coba lagi";
           } finally {
-            button.disabled = false;
+            if (d.open) button.disabled = false;
           }
         };
       }),

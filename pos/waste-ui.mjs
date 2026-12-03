@@ -370,8 +370,12 @@ export function openRejectDialog(kind, s, store, ctx, selected = "") {
           weightName: "qty",
           states: ["available", "reject"],
         });
-  f.addEventListener("input", preview);
-  f.addEventListener("change", preview);
+  const updatePreview = (event) => {
+    // The scanner confirms batch changes, then emits the committed quantity input.
+    if (!selection || event.target !== c("sourceLotId")) preview();
+  };
+  f.addEventListener("input", updatePreview);
+  f.addEventListener("change", updatePreview);
   f.onsubmit = async (ev) => {
     ev.preventDefault();
     if (saving || completed) return;

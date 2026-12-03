@@ -262,13 +262,13 @@ try {
   assert.equal(qty(state, f.water, f.store), 100);
   assert.match(m.latest.textContent, /Pesanan dibatalkan/);
   // Failed save stays in the confirmation dialog; uncertain result is never called cancelled.
+  delete state.stockDemo;
   clearOrderDraft();
   render();
   await pick(f.water);
   await root.querySelector("#save-order").fire("click");
   await submit(m.latest);
   d = m.latest;
-  delete state.stockDemo;
   failure = Object.assign(Error("Jaringan terputus"), { definitive: false });
   await submit(d);
   assert.match(d.querySelector("#form-error").textContent, /Jaringan terputus/);

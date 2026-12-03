@@ -328,6 +328,24 @@ export function payExistingOrder(ctx, store, orderId) {
     () => {},
   );
 }
+function paymentContext(ctx) {
+  const state = ctx.getState(),
+    employeeId = state.me?.id,
+    userId = state.me?.userId,
+    demo = !!state.stockDemo,
+    displayEpoch = getDisplayEpoch();
+  // The display is reset when the workspace or outlet changes. A durable save
+  // may still finish afterward, but its dialog must not affect the new cart.
+  return () => {
+    const current = ctx.getState();
+    return (
+      displayEpoch === getDisplayEpoch() &&
+      current.me?.id === employeeId &&
+      current.me?.userId === userId &&
+      !!current.stockDemo === demo
+    );
+  };
+}
 function paymentDialog(ctx, p, t, onSaved) {
   const s = ctx.getState();
   if (!availablePayments(s, p.storeId).length)
@@ -343,9 +361,9 @@ function paymentDialog(ctx, p, t, onSaved) {
     amount = f.elements.namedItem("paid");
   let advanced = false,
     cancelled = false;
-  const displayEpoch = getDisplayEpoch();
+  const isCurrent = paymentContext(ctx);
   const display = (phase = "payment", qr = null) => {
-    if (displayEpoch === getDisplayEpoch() && !(advanced && phase === "payment"))
+    if (isCurrent() && !(advanced && phase === "payment"))
       publishCustomer(
         customerSnapshot(ctx.getState(), { ...p, payment: method.value }, t, phase, qr),
       );
@@ -354,8 +372,11 @@ function paymentDialog(ctx, p, t, onSaved) {
     total: t.total,
     transactionId: p.id,
     demo: !!s.stockDemo,
-    onOpenDisplay: () => showWirelessDisplay(ctx, p.storeId),
+    onOpenDisplay: () => {
+      if (isCurrent()) showWirelessDisplay(ctx, p.storeId);
+    },
     onQR: (qr) => {
+      if (!isCurrent()) return;
       if (qr) {
         const fresh = p.orderId
           ? ctx.getState().orders.find((o) => o.id === p.orderId)
@@ -365,7 +386,9 @@ function paymentDialog(ctx, p, t, onSaved) {
       }
       display("payment", qr);
     },
-    onError: (error) => err(d, error),
+    onError: (error) => {
+      if (isCurrent()) err(d, error);
+    },
   });
   const update = () => {
     amount.readOnly = method.value !== "Tunai";
@@ -390,7 +413,7 @@ function paymentDialog(ctx, p, t, onSaved) {
   amount.oninput = update;
   methodChanged();
   const cancel = () => {
-    if (advanced || cancelled) return;
+    if (advanced || cancelled || !isCurrent()) return;
     cancelled = true;
     resultPopup(ctx, {
       success: false,
@@ -405,6 +428,7 @@ function paymentDialog(ctx, p, t, onSaved) {
   });
   f.onsubmit = (ev) => {
     ev.preventDefault();
+    if (!isCurrent()) return;
     try {
       const payment = {
         ...p,
@@ -438,18 +462,18 @@ function confirmPayment(ctx, p, t, onSaved) {
       `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)}${l.lineDiscount ? ` · ${e(l.lineDiscount.name)}${l.lineDiscount.kind === "per_kg" ? " · " + discountRateLabel(l.lineDiscount) : ""} (−${money(productDiscountAmount(l))})` : ""} <b>${money(lineNet(l))}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>−${money(t.discountAmount)}</b></p><p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
       autoPrint ? "Konfirmasi & cetak struk" : "Konfirmasi pembayaran",
     );
-  const displayEpoch = getDisplayEpoch();
+  const isCurrent = paymentContext(ctx);
   const display = (phase) => {
-    if (displayEpoch === getDisplayEpoch())
-      publishCustomer(customerSnapshot(ctx.getState(), p, t, phase));
+    if (isCurrent()) publishCustomer(customerSnapshot(ctx.getState(), p, t, phase));
   };
   let saving = false,
     done = false,
     cancelled = false,
     uncertain = false;
   const cancel = () => {
-    if (done || cancelled) return;
+    if (done || cancelled || !isCurrent()) return;
     cancelled = true;
+    uncertain ||= saving;
     display(uncertain ? "uncertain" : "cart");
     resultPopup(ctx, {
       success: false,
@@ -462,6 +486,7 @@ function confirmPayment(ctx, p, t, onSaved) {
   const finish = () => {
     if (done) return;
     done = true;
+    if (cancelled || !d.open || !isCurrent()) return;
     onSaved();
     d.close();
     ctx.render();
@@ -498,17 +523,31 @@ function confirmPayment(ctx, p, t, onSaved) {
     document.removeEventListener("pos-operation-confirmed", confirmed);
     cancel();
   });
+  // Local checkout commits without the app-wide busy flag. Keep the confirmation
+  // open until that commit settles; closing it is not a payment cancellation.
+  const closeButtons = [...d.querySelectorAll(".close")];
+  d.addEventListener(
+    "cancel",
+    (event) => {
+      if (saving && !done && isCurrent()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    { capture: true },
+  );
   d.querySelectorAll(".modal-actions .close").forEach((b) => (b.textContent = "Cancel"));
   d.querySelector("form").onsubmit = async (ev) => {
     ev.preventDefault();
-    if (saving || done) return;
+    if (saving || done || cancelled || !d.open || !isCurrent()) return;
     saving = true;
     submitted(d).disabled = true;
+    closeButtons.forEach((button) => (button.disabled = true));
     let sent = false;
     try {
       if (uncertain && !s.stockDemo) {
         await ctx.refresh?.();
-        if (done) return;
+        if (done || cancelled || !d.open || !isCurrent()) return;
         // Replay the original operation. The server checks its idempotency record
         // before current stock, shift and price rules, which may have changed.
       } else {
@@ -539,7 +578,9 @@ function confirmPayment(ctx, p, t, onSaved) {
       if (!ok) throw Error("Transaksi belum tersimpan");
       finish();
     } catch (error) {
+      if (done || !isCurrent()) return;
       uncertain = uncertain || (!s.stockDemo && sent && !error.definitive);
+      if (cancelled || !d.open) return;
       display(uncertain ? "uncertain" : "cart");
       err(d, error);
       d.querySelector("#confirmation-status").textContent = uncertain
@@ -547,7 +588,10 @@ function confirmPayment(ctx, p, t, onSaved) {
         : "";
     } finally {
       saving = false;
-      if (!done) submitted(d).disabled = false;
+      if (!done && !cancelled && d.open && isCurrent()) {
+        submitted(d).disabled = false;
+        closeButtons.forEach((button) => (button.disabled = false));
+      }
     }
   };
 }
