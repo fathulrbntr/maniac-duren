@@ -22,6 +22,7 @@ try {
     "cashier-shifts-083.sql",
     "payment-methods-084.sql",
     "payment-methods-084.sql",
+    "payment-transfer-debit-143.sql",
   ])
     await db.exec(fs.readFileSync("database/" + f, "utf8"));
   const owner = id(),
@@ -105,11 +106,11 @@ try {
   const config = defaultPaymentSettings();
   for (const g of paymentGroups) config.groups[g.id] = true;
   for (const m of paymentMethods) config.methods[m.id].enabled = true;
-  config.methods.bca.accountNumber = "0012345678";
+  config.methods.debit_bca.accountNumber = "0012345678";
   const p = { id: id(), storeId: store, expectedRevision: 0, config };
   let s = await settings(p);
-  assert.equal(s.paymentMethodsVersion, 84);
-  assert.equal(s.paymentSettings[0].config.methods.bca.accountNumber, "0012345678");
+  assert.equal(s.paymentMethodsVersion, 143);
+  assert.equal(s.paymentSettings[0].config.methods.debit_bca.accountNumber, "0012345678");
   await settings(p);
   await assert.rejects(settings({ ...p, id: id() }), /Pengaturan berubah/);
   await assert.rejects(settings({ ...p, config: defaultPaymentSettings() }), /ID sudah/);
@@ -234,12 +235,12 @@ try {
     id: id(),
     storeId: store,
     date,
-    payment: "Kartu Debit",
+    payment: "Debit BNI",
     paid: 100000,
     lines: [{ lotId: lot, kg: 2, pieces: 1, unit: "KG", price: 50000 }],
   };
   s = await mut("sale", legacy);
-  assert.equal(s.sales.find((x) => x.id === legacy.id).payment, "Kartu Debit");
+  assert.equal(s.sales.find((x) => x.id === legacy.id).payment, "Debit BNI");
   await assert.rejects(
     mut("sale", { ...legacy, id: id(), paid: 100001 }),
     /sesuai total/,
@@ -247,7 +248,7 @@ try {
   // Direct public RPC and discount still persist correct net amount.
   await mut(
     "order_create",
-    { ...cart, id: id(), payment: "Transfer BCA", paid: 20000 },
+    { ...cart, id: id(), payment: "Debit BCA", paid: 20000 },
     "pos_mutate",
   );
   const discount = id();
@@ -280,7 +281,7 @@ try {
   s = await mut("order_create", disc);
   assert.equal(s.orders.find((x) => x.id === disc.id).total, 18000);
   const old = await read();
-  await db.exec(fs.readFileSync("database/payment-methods-084.sql", "utf8"));
+  await db.exec(fs.readFileSync("database/payment-transfer-debit-143.sql", "utf8"));
   assert.deepEqual((await read()).paymentSettings, old.paymentSettings);
   assert.equal((await monitor({ shiftId: opening.id })).shift.summary.salesCount, 25);
   await as(cashier);

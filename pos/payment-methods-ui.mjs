@@ -5,6 +5,7 @@ import {
   paymentSettingsFor,
   availablePayments,
   normalizePaymentSettings,
+  paymentCatalogVersion,
 } from "./payment-methods.mjs";
 const field = (label, body) => `<label class="field">${label}${body}</label>`;
 const details = (m) => m.group !== "cash";
@@ -28,17 +29,26 @@ export function paymentInfo(s, store, label) {
 export function paymentsPage(s, store) {
   if (s.me?.role !== "owner")
     return '<section class="panel"><p>Pengaturan metode pembayaran hanya untuk owner.</p></section>';
-  const ready = s.paymentMethodsVersion >= 84,
+  const ready = s.paymentMethodsVersion >= paymentCatalogVersion,
     entry = paymentSettingsFor(s, store),
     config = entry.config;
-  return `<section class="payments-page"><div class="intro"><div><h2>Metode Pembayaran</h2><p class="muted">${e(s.stores.find((x) => x.id === store)?.name || "Pilih outlet")} · Atur metode yang ditampilkan di kasir.</p></div><span class="pill">Per outlet</span></div>${!ready ? '<p class="notice">Pengaturan belum tersedia. Pasang patch database pembayaran 084, lalu muat ulang POS.</p>' : ""}<form id="payment-settings-form"><fieldset ${ready ? "" : "disabled"} class="payment-settings-body">${paymentGroups
+  return `<section class="payments-page"><div class="intro"><div><h2>Metode Pembayaran</h2><p class="muted">${e(s.stores.find((x) => x.id === store)?.name || "Pilih outlet")} · Atur metode yang ditampilkan di kasir.</p></div><span class="pill">Per outlet</span></div>${!ready ? '<p class="notice">Pengaturan Debit bank belum tersedia. Muat ulang POS setelah pembaruan sistem selesai.</p>' : ""}<form id="payment-settings-form"><fieldset ${ready ? "" : "disabled"} class="payment-settings-body">${paymentGroups
     .map(
       (g) =>
         `<section class="payment-group" data-payment-group="${g.id}"><div class="payment-group-head"><div><h3>${e(g.name)}</h3><p class="muted">${e(g.hint)}</p></div><label class="payment-switch"><input type="checkbox" role="switch" data-group="${g.id}" aria-label="Aktifkan ${e(g.name)}" ${config.groups[g.id] ? "checked" : ""}><span aria-hidden="true"></span></label></div><div class="payment-method-list">${paymentMethods
           .filter((m) => m.group === g.id)
           .map(
             (m) =>
-              `<div class="payment-method" data-method-row="${m.id}"><label class="payment-method-choice"><span class="payment-mark" aria-hidden="true">${e(m.label === "Tunai" ? "Rp" : m.label === "QRIS" ? "QR" : m.label.replace("Transfer ", "").slice(0, 2).toUpperCase())}</span><span class="payment-method-text"><b>${e(m.label)}</b><small data-method-info="${m.id}">${e(info(config.methods[m.id]) || (m.group === "qris" ? "Rekening penerima QRIS dapat diisi melalui Ubah" : m.group === "bank" ? "Detail rekening belum diisi" : g.hint))}</small></span><input type="checkbox" data-method="${m.id}" aria-label="Pilih ${e(m.label)}" ${config.methods[m.id].enabled ? "checked" : ""}></label>${details(m) ? `<button type="button" class="small payment-edit" data-payment-edit="${m.id}">Ubah</button>` : ""}</div>`,
+              `<div class="payment-method" data-method-row="${m.id}"><label class="payment-method-choice"><span class="payment-mark" aria-hidden="true">${e(
+                m.label === "Tunai"
+                  ? "Rp"
+                  : m.label === "QRIS"
+                    ? "QR"
+                    : m.label
+                        .replace(/^Debit /, "")
+                        .slice(0, 2)
+                        .toUpperCase(),
+              )}</span><span class="payment-method-text"><b>${e(m.label)}</b><small data-method-info="${m.id}">${e(info(config.methods[m.id]) || (m.group === "qris" ? "Rekening penerima QRIS dapat diisi melalui Ubah" : m.group === "bank" ? "Detail rekening belum diisi" : g.hint))}</small></span><input type="checkbox" data-method="${m.id}" aria-label="Pilih ${e(m.label)}" ${config.methods[m.id].enabled ? "checked" : ""}></label>${details(m) ? `<button type="button" class="small payment-edit" data-payment-edit="${m.id}">Ubah</button>` : ""}</div>`,
           )
           .join("")}</div></section>`,
     )
@@ -49,7 +59,12 @@ export function paymentsPage(s, store) {
 export function bindPayments(ctx, store) {
   const s = ctx.getState(),
     form = document.querySelector("#payment-settings-form");
-  if (!form || s.me?.role !== "owner") return;
+  if (
+    !form ||
+    s.me?.role !== "owner" ||
+    !(s.paymentMethodsVersion >= paymentCatalogVersion)
+  )
+    return;
   const current = paymentSettingsFor(s, store),
     config = structuredClone(current.config);
   let saving = false;
