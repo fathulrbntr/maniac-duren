@@ -154,6 +154,12 @@ mengubah password akun yang sudah ada, termasuk saat beberapa percobaan berjalan
 bersamaan.
 Password dan token tidak boleh masuk payload event atau jurnal perangkat.
 
+Permintaan akun di `pos/app.js` terikat pada sesi saat formulir dikirim, termasuk
+sesudah pemeriksaan target dan pembacaan respons. Batas waktu endpoint akun
+adalah 45 detik. Timeout menyatakan status belum terkonfirmasi dan tidak memicu
+pengiriman ulang otomatis. Dialog yang sudah ditutup saat berganti sesi tidak
+boleh memulai refresh, menampilkan pesan, atau merender halaman akun berikutnya.
+
 `tests/employee-account-recovery.test.mjs` memeriksa penolakan akses, kegagalan
 respons, retry dan pengaman epoch. `tests/employee-account-recovery-browser.mjs`
 menguji formulir asli, endpoint akun/login, serta database fixture sampai patch
@@ -170,6 +176,14 @@ Snapshot resmi dan proyeksi transaksi lokal harus tetap terpisah agar stok tidak
 dikurangi dua kali. Perubahan sesi atau epoch tidak boleh diselesaikan oleh
 respons jaringan lama. Pelepasan perangkat memerlukan antrean terselesaikan.
 
+Hasil penyimpanan lokal tetap dipertahankan jika sesi berubah saat commit.
+Callback dialog pembayaran yang lama tidak boleh mengosongkan keranjang,
+mencetak, atau menampilkan konfirmasi pada sesi berikutnya. Kegagalan inisialisasi
+jurnal dari sesi lama juga tidak boleh menonaktifkan controller sesi baru.
+Selama penyimpanan, tombol tutup dan aksi cancel ditahan. Penutupan paksa tidak
+menandakan transaksi batal; status tetap perlu diperiksa, dan respons yang datang
+setelah dialog ditutup tidak boleh menghapus keranjang berikutnya.
+
 Ambil token revisi snapshot sebelum membaca server atau mengirim mutasi online.
 Respons terlambat tidak boleh menimpa penutupan shift atau pelepasan perangkat dari
 tab lain. Mutasi yang sudah dikonfirmasi tetap diselesaikan dengan ID asal; bila
@@ -182,3 +196,11 @@ Setelah semua perubahan aset runtime, jalankan `node scripts/build-pos-shell.mjs
 sebelum `npm run verify`. Tes browser `checkout-outbox-browser.mjs` memakai
 aplikasi asli dan database fixture; jalankan bersama seluruh suite browser.
 Alur operator dan batas offline tersedia di `POS-KONEKSI-TERPUTUS.md`.
+
+## Konfirmasi pergantian batch waste
+
+Scanner menyelesaikan konfirmasi pergantian batch sebelum formulir memperbarui
+preview sumber dan menghapus bukti lama. Event `input`/`change` dari dropdown
+tidak menandakan persetujuan pengguna. Memilih **Batal** harus mempertahankan
+batch, barcode, berat, jumlah butir, dan foto; persetujuan mengganti batch
+mengosongkan scan dan bukti yang terkait sumber sebelumnya.

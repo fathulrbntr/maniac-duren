@@ -246,7 +246,6 @@ const seenKitchen = new Map();
 let state = emptyState(),
   mode = "",
   config = {},
-  token = "",
   view = "home",
   store = "",
   cart = [],
@@ -351,18 +350,23 @@ function updateConnectionBanner() {
 }
 
 async function initializeCheckout(saved) {
+  const sessionId = saved?.sessionId;
+  const isCurrent = () =>
+    !!sessionId &&
+    mode === "live" &&
+    activeSessionId === sessionId &&
+    sessions.read()?.sessionId === sessionId;
+  // A previous startup can resume after another account is already using POS.
+  // It must not close that account's controller or clear its storage failure.
+  if (!isCurrent()) return false;
   checkoutSync?.close();
   checkoutSync = null;
   checkoutInitError = null;
   checkoutAutoClaim = "";
-  const sessionId = saved.sessionId;
   const controller = createCheckoutSync({
     scope: config.url + ":" + saved.userId,
     userId: saved.userId,
-    isCurrent: () =>
-      mode === "live" &&
-      activeSessionId === sessionId &&
-      sessions.read()?.sessionId === sessionId,
+    isCurrent,
     canSend: () => navigator.onLine !== false && !busy && !pendingRetry(),
     send: (action, payload, base) =>
       commitMutation(base, action, payload, (path, body) =>
@@ -382,9 +386,14 @@ async function initializeCheckout(saved) {
   });
   checkoutSync = controller;
   try {
-    return await controller.ready();
+    const restored = await controller.ready();
+    if (!isCurrent() || checkoutSync !== controller) {
+      controller.close();
+      return false;
+    }
+    return restored;
   } catch (error) {
-    checkoutInitError = error;
+    if (isCurrent() && checkoutSync === controller) checkoutInitError = error;
     controller.close();
     return false;
   }
@@ -811,7 +820,6 @@ async function request(path, body, auth = true, allowDemoRead = false, timeout =
   try {
     if (navigator.onLine === false) throw disconnected();
     let requestToken = auth ? await sessions.accessToken(sessionId) : "";
-    if (auth) token = requestToken;
     assertDemoRequest(path, allowDemoRead);
     const send = () => {
       if (
@@ -840,7 +848,6 @@ async function request(path, body, auth = true, allowDemoRead = false, timeout =
         force: true,
         rejectedToken: requestToken,
       });
-      token = requestToken;
       assertDemoRequest(path, allowDemoRead);
       response = await send();
     }
@@ -907,6 +914,54 @@ async function request(path, body, auth = true, allowDemoRead = false, timeout =
     throw error;
   }
 }
+async function createAccount(sessionId, employeeId, password, action = "create") {
+  if (mode !== "live") throw Error("Akun hanya dapat dibuat saat login database.");
+  const assertCurrent = () => {
+    if (
+      mode !== "live" ||
+      sessionId !== activeSessionId ||
+      sessions.read()?.sessionId !== sessionId
+    )
+      throw Object.assign(Error("Sesi berubah. Silakan masuk kembali."), {
+        sessionChanged: true,
+      });
+  };
+  assertCurrent();
+  try {
+    await request("/rest/v1/rpc/pos_account_target", {
+      employee_id: employeeId,
+    });
+    assertCurrent();
+    const requestToken = await sessions.accessToken(sessionId);
+    assertCurrent();
+    const response = await fetch("/api/pos-employee", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + requestToken,
+      },
+      body: JSON.stringify({ employeeId, password, action }),
+      signal: AbortSignal.timeout(45000),
+    });
+    assertCurrent();
+    const data = await response.json().catch((error) => {
+      if (["TimeoutError", "AbortError"].includes(error.name)) throw error;
+      throw Error(
+        "Respons akun tidak dapat dibaca. Periksa data karyawan lalu coba lagi.",
+      );
+    });
+    assertCurrent();
+    if (!response.ok) throw Error(data?.error || "Gagal membuat akun");
+    return data;
+  } catch (error) {
+    assertCurrent();
+    if (["TimeoutError", "AbortError"].includes(error.name))
+      throw Error(
+        "Permintaan akun terlalu lama. Status akun belum terkonfirmasi; periksa data karyawan sebelum mencoba lagi.",
+      );
+    throw error;
+  }
+}
 function resetWorkspace(forget = false) {
   document.querySelector("dialog.lookup-dialog[open]")?.close();
   backNavigation.stop();
@@ -924,7 +979,6 @@ function resetWorkspace(forget = false) {
   loginAttempt++;
   authBusy = false;
   activeSessionId = "";
-  token = "";
   mode = "";
   demoSource = null;
   lastSale = null;
@@ -1279,7 +1333,6 @@ function login(message = "") {
       if (!response.ok) throw Error(data.error || "Login gagal. Coba lagi.");
       const saved = sessions.save(data);
       activeSessionId = saved.sessionId;
-      token = saved.accessToken;
       mode = "live";
       demoSource = null;
       setRetryScope(config.url + ":" + saved.userId);
@@ -1309,7 +1362,6 @@ function login(message = "") {
           message,
         );
       } else {
-        token = "";
         mode = "";
         document.querySelector("#login-error").textContent = message;
       }
@@ -1855,24 +1907,7 @@ function render() {
         request("/rest/v1/rpc/pos_employee_document", {
           employee_id: employeeId,
         }),
-      createAccount: async (employeeId, password, action = "create") => {
-        if (mode !== "live") throw Error("Akun hanya dapat dibuat saat login database.");
-        await request("/rest/v1/rpc/pos_account_target", {
-          employee_id: employeeId,
-        });
-        if (mode !== "live") throw Error("Akun hanya dapat dibuat saat login database.");
-        const res = await fetch("/api/pos-employee", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + token,
-          },
-          body: JSON.stringify({ employeeId, password, action }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw Error(data.error || "Gagal membuat akun");
-        return data;
-      },
+      createAccount: createAccount.bind(null, activeSessionId),
     });
   bindKitchenSound();
   observeKitchen();
