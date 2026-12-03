@@ -2,7 +2,7 @@
 export function sources(state, lotId, qty, seen = new Set()) {
   if (seen.has(lotId)) return [{ supplierId: null, cost: null, recovered: false }];
   const next = new Set(seen).add(lotId),
-    lot = [...state.lots, ...state.unitLots].find((x) => x.id === lotId);
+    lot = [...(state.lots || []), ...(state.unitLots || [])].find((x) => x.id === lotId);
   if (!lot) return [{ supplierId: null, cost: null, recovered: false }];
   const origin = state.origins?.find((x) => x.lot_id === lotId);
   if (origin) {
@@ -17,6 +17,7 @@ export function sources(state, lotId, qty, seen = new Set()) {
       supplierId: lot.supplierId || null,
       cost: lot.unitCost == null ? null : qty * lot.unitCost,
       recovered: lot.kind === "waste",
+      ...(lot.kind === "opening" ? { openingStockId: lot.openingStockId || lot.id } : {}),
     },
   ];
 }

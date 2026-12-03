@@ -43,7 +43,7 @@ export const fruitStatus = {
   reject: "Reject",
   processed: "Diolah",
   waste: "Waste",
-  void: "Dibatalkan saat koreksi penerimaan",
+  void: "Dibatalkan",
 };
 
 export function trackedFruit(state, barcode, store, states = ["available"]) {

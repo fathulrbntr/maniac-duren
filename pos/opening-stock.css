@@ -1,0 +1,128 @@
+.opening-stock-dialog {
+  width: min(64rem, calc(100vw - 2rem));
+}
+.opening-stock-dialog [data-opening-fields] {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.opening-stock-heading,
+.opening-stock-actions,
+.opening-stock-count,
+.opening-stock-total,
+.opening-stock-scan,
+.opening-stock-barcode,
+.opening-stock-labels p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.opening-stock-heading,
+.opening-stock-actions {
+  flex-wrap: wrap;
+  margin-block: 0.5rem 1rem;
+}
+.opening-stock-heading > p {
+  flex: 1 1 20rem;
+  margin: 0;
+}
+.opening-stock-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: 1rem;
+}
+.opening-stock-number {
+  display: grid;
+  gap: 0.2rem;
+  text-align: right;
+}
+.opening-stock-number small,
+.opening-stock-barcode small {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.opening-stock-record .inv-card {
+  margin-block: 1rem;
+}
+.opening-stock-scan {
+  align-items: end;
+}
+.opening-stock-scan .field {
+  flex: 1;
+  min-width: 0;
+}
+.opening-stock-dialog [data-opening-scan-status] {
+  min-height: 1.4em;
+  font-size: 0.875rem;
+  color: var(--success);
+}
+.opening-stock-dialog [data-opening-scan-status][data-error="true"] {
+  color: var(--danger);
+}
+.opening-stock-count,
+.opening-stock-total {
+  padding-block: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.opening-stock-total {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+}
+.opening-stock-total strong {
+  font-size: 1.25rem;
+  text-align: right;
+}
+.opening-stock-barcode-list,
+.opening-stock-labels > div {
+  max-height: 16rem;
+  overflow-y: auto;
+  margin-bottom: 1rem;
+}
+.opening-stock-barcode,
+.opening-stock-labels p {
+  padding-block: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.opening-stock-barcode > span {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.opening-stock-dialog code {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.opening-stock-barcode button {
+  flex-shrink: 0;
+}
+.opening-stock-labels summary {
+  padding-block: 0.75rem;
+  cursor: pointer;
+}
+.opening-stock-dialog .inv-empty small {
+  display: block;
+  margin-top: 0.5rem;
+}
+.opening-stock-entry {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.8rem;
+}
+.stock-opname-workspace .inv-empty [data-opening-create] {
+  margin-top: 1rem;
+}
+@media (max-width: 600px) {
+  .opening-stock-dialog {
+    width: calc(100vw - 1rem);
+  }
+  .opening-stock-filters {
+    grid-template-columns: 1fr;
+  }
+  .opening-stock-actions > button {
+    flex: 1 1 auto;
+  }
+  .opening-stock-total {
+    align-items: flex-start;
+  }
+}

@@ -1,4 +1,4 @@
--- RESET DATA OPERASIONAL MANIAC DUREN (current through 142)
+-- RESET DATA OPERASIONAL MANIAC DUREN (current through 144)
 -- DESTRUKTIF: stok, transaksi, supplier, member, absensi, dan log dikosongkan.
 -- Master barang beserta konfigurasi, karyawan/akses, outlet/gudang tetap utuh.
 -- Jalankan hanya setelah reset seluruh operasional diizinkan pemilik.
@@ -98,7 +98,8 @@ insert into md_reset_current_manifest(schema_name,table_name,preserve) values
  ('md_supply','receipt_scans',false),
  ('md_supply','receipt_sessions',false),
  ('md_supply','supplier_note_proofs',false),
- ('md_supply','stock_opnames',false);
+ ('md_supply','stock_opnames',false),
+ ('md_supply','opening_stocks',false);
 
 do $$
 declare
@@ -130,6 +131,7 @@ begin
   ('pos_petty_mutate','text,jsonb',true),
   ('pos_warehouse_mutate','text,jsonb',true),
   ('pos_stock_opname_mutate','text,jsonb',true),
+  ('pos_opening_stock_mutate','text,jsonb',false),
   ('pos_menu_category_save','jsonb',true),
   ('pos_payment_settings_save','jsonb',true),
   ('pos_product_variants_save','jsonb',true),

@@ -3,6 +3,7 @@ import { runBrowserSuites } from "./lib/browser-suite.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 // The first SQL suite supplies the document fixture required by the next two.
 const files = [
+  "opening-stock-browser.mjs",
   "stock-opname-browser.mjs",
   "connection-recovery-browser.mjs",
   "operation-epoch-browser.mjs",

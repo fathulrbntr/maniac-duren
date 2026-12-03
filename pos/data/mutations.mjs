@@ -1,5 +1,6 @@
 import { applySupplyResponse, supplyActions } from "../warehouse-flow.mjs";
 import { stockOpnameActions } from "../stock-opname.mjs";
+import { openingStockActions, openingStockAcknowledged } from "../opening-stock.mjs";
 
 // One route per mutation. Database authorization and retry IDs remain authoritative.
 const payloadRoutes = new Map([
@@ -9,6 +10,7 @@ const payloadRoutes = new Map([
   ["receipt_batch", "pos_receive_shipment"],
 ]);
 const actionRoutes = new Map([
+  ...[...openingStockActions].map((action) => [action, "pos_opening_stock_mutate"]),
   ...[...stockOpnameActions].map((action) => [action, "pos_stock_opname_mutate"]),
   ["petty_request", "pos_petty_mutate"],
   ["petty_pay", "pos_petty_mutate"],
@@ -114,6 +116,11 @@ function validateResponse(state, action, payload, response, supply) {
     ["lots", "orders", "unitLots"].some(
       (key) => Array.isArray(state[key]) && !Array.isArray(response[key]),
     )
+  )
+    throw incompleteResponse();
+  if (
+    openingStockActions.has(action) &&
+    !openingStockAcknowledged(response, action, payload)
   )
     throw incompleteResponse();
 }

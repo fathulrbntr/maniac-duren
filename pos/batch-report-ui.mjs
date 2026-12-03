@@ -14,6 +14,11 @@ const states = {
   review: "Perlu pemeriksaan",
   scope: "Perlu cek outlet tujuan",
 };
+const sourceName = (s, lot) =>
+  lot.kind === "opening" && !lot.supplierId
+    ? "Stok awal"
+    : name(s, "suppliers", lot.supplierId);
+const stateLabel = (r) => (r.openingVoided ? "Stok awal dibatalkan" : states[r.status]);
 const table = (heads, rows) =>
   `<div class="table-wrap"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${heads.length}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`;
 function locationTable(s, lot) {
@@ -140,7 +145,7 @@ export function bindBatchReport(s, store, ctx) {
         .slice(page * 25, page * 25 + 25)
         .map(
           (r) =>
-            `<tr><td><b>${e(name(s, "products", r.root.productId))}</b><small>${e(r.root.date)} · ${e(r.root.id.slice(0, 8))}</small></td><td>${e(name(s, "suppliers", r.root.supplierId))}<small>${e(r.root.note || "—")}</small></td><td>${num(r.readyKg)} kg siap<small>${num(r.transitKg || 0)} kg dalam perjalanan · ${num(r.rejectKg)} kg reject · ${r.stock.filter((x) => x.lot.qty !== undefined).length} lot olahan tersisa</small></td>${finance ? `<td>${resultValue(batchProfit(s, r).realized)}</td>` : ""}<td><span class="batch-state">${states[r.status]}</span></td><td><button type="button" data-batch-detail="${e(r.root.id)}">Telusuri</button></td></tr>`,
+            `<tr><td><b>${e(name(s, "products", r.root.productId))}</b><small>${e(r.root.date)} · ${e(r.root.id.slice(0, 8))}</small></td><td>${e(sourceName(s, r.root))}<small>${e(r.root.note || "—")}</small></td><td>${num(r.readyKg)} kg siap<small>${num(r.transitKg || 0)} kg dalam perjalanan · ${num(r.rejectKg)} kg reject · ${r.stock.filter((x) => x.lot.qty !== undefined).length} lot olahan tersisa</small></td>${finance ? `<td>${resultValue(batchProfit(s, r).realized)}</td>` : ""}<td><span class="batch-state">${stateLabel(r)}</span></td><td><button type="button" data-batch-detail="${e(r.root.id)}">Telusuri</button></td></tr>`,
         ),
     );
     // Label each existing cell for the responsive record layout, preserving action handlers.
@@ -180,6 +185,9 @@ export function bindBatchReport(s, store, ctx) {
   };
   function detailBody(r) {
     const l = r.root;
+    const openingNotice = r.openingVoided
+      ? '<p class="muted">Stok awal dibatalkan. Jumlah input dan barcode tetap tersimpan pada riwayat; stok dan modal aktif dari input ini sudah nol.</p>'
+      : '<p class="muted">Stok awal tercatat sebagai modal barang. Dokumen ini tidak menambah pembelian atau utang supplier.</p>';
     const received = `${num(l.receivedKg)} kg / ${l.receivedPieces} butir`,
       recordRows = r.records
         .slice()
@@ -188,12 +196,17 @@ export function bindBatchReport(s, store, ctx) {
           (x) =>
             `<tr><td>${e(x.date)}</td><td>${e(rejectKinds[x.kind] || "Olahan lama")}${x.voided ? "<small>Dibatalkan</small>" : ""}</td><td>${num(x.kg ?? x.qty)} ${e(x.unit || "kg")}</td><td>${x.outputKg != null ? num(x.outputKg) + " kg" : "—"}</td><td>${x.lossKg != null ? num(x.lossKg) + " kg" : "—"}</td><td>${e(x.reason)}</td></tr>`,
         );
-    return `<div class="batch-detail"><p><b>${e(name(s, "products", l.productId))}</b> · ${e(name(s, "suppliers", l.supplierId))}<br>Masuk ${e(l.date)} · ${e(name(s, "stores", l.storeId))}<br>Nota / catatan: ${e(l.note || "—")}</p><span class="batch-state">${states[r.status]}</span>${finance ? profitHTML(s, r) : ""}<p>Aktual penerimaan: <b>${received}</b><br>Buah terjual: ${num(r.soldKg)} kg / ${num(r.soldPieces)} butir<br>Reject dicatat: ${num(r.markedKg)} kg / ${num(r.markedPieces)} butir<br>Buah diolah: ${num(r.processedKg)} kg · kulit dan sisa proses ${num(r.firstLossKg)} kg<br>Coral diolah: ${num(r.coralKg)} kg → daging ${num(r.fleshKg)} kg · biji dan sisa ${num(r.secondLossKg)} kg<br>Pesanan belum diserahkan: ${r.pendingOrders.size}</p>${locationTable(s, l)}${fruitTable(s, l)}${batchRatioHTML(r)}${l.expectedKg != null || l.expectedPieces != null ? `<p>Nota: ${l.expectedKg != null ? num(l.expectedKg) + " kg" : "—"} / ${l.expectedPieces ?? "—"} butir<br>Selisih nota − aktual: ${l.expectedKg != null ? num(l.expectedKg - l.receivedKg) + " kg" : "—"} / ${l.expectedPieces != null ? l.expectedPieces - l.receivedPieces : "—"} butir</p>` : '<p class="muted">Jumlah kg / butir menurut nota belum tersedia pada penerimaan ini. Selisih nota tidak diasumsikan nol.</p>'}${r.status === "scope" ? '<p class="notice">Ada asal atau tujuan batch di luar akses akun. Status selesai perlu diperiksa oleh owner.</p>' : ""}${Math.abs(r.untraced) > 1e-5 ? '<p class="notice">Ada pergerakan yang belum dapat direkonsiliasi dari riwayat yang tersedia. Batch belum dinyatakan selesai.</p>' : ""}<h3>Stok fisik yang masih terhubung</h3><p class="muted">Jumlah mengikuti satuan barang. Produk campuran ditampilkan sebagai stok yang mengandung bahan batch ini; jumlahnya tidak boleh dijumlahkan antar laporan batch.</p>${finance ? '<p class="muted">Modal satuan adalah biaya seluruh produk per kg/pcs sesuai satuannya. Untuk produk campuran, biaya ini mencakup semua bahan; modal bagian batch hanya kontribusi batch asal. Modal olahan sudah menyerap kulit/susut proses, belum termasuk biaya operasional.</p>' : ""}${batchStockTable(s, r, finance)}${
+    return `<div class="batch-detail"><p><b>${e(name(s, "products", l.productId))}</b> · ${e(sourceName(s, l))}<br>Masuk ${e(l.date)} · ${e(name(s, "stores", l.storeId))}<br>Nota / catatan: ${e(l.note || "—")}</p><span class="batch-state">${stateLabel(r)}</span>${finance ? profitHTML(s, r) : ""}<p>${l.kind === "opening" ? "Input stok awal" : "Aktual penerimaan"}: <b>${received}</b><br>Buah terjual: ${num(r.soldKg)} kg / ${num(r.soldPieces)} butir<br>Reject dicatat: ${num(r.markedKg)} kg / ${num(r.markedPieces)} butir<br>Buah diolah: ${num(r.processedKg)} kg · kulit dan sisa proses ${num(r.firstLossKg)} kg<br>Coral diolah: ${num(r.coralKg)} kg → daging ${num(r.fleshKg)} kg · biji dan sisa ${num(r.secondLossKg)} kg<br>Pesanan belum diserahkan: ${r.pendingOrders.size}</p>${locationTable(s, l)}${fruitTable(s, l)}${batchRatioHTML(r)}${l.kind === "opening" ? openingNotice : l.expectedKg != null || l.expectedPieces != null ? `<p>Nota: ${l.expectedKg != null ? num(l.expectedKg) + " kg" : "—"} / ${l.expectedPieces ?? "—"} butir<br>Selisih nota − aktual: ${l.expectedKg != null ? num(l.expectedKg - l.receivedKg) + " kg" : "—"} / ${l.expectedPieces != null ? l.expectedPieces - l.receivedPieces : "—"} butir</p>` : '<p class="muted">Jumlah kg / butir menurut nota belum tersedia pada penerimaan ini. Selisih nota tidak diasumsikan nol.</p>'}${r.status === "scope" ? '<p class="notice">Ada asal atau tujuan batch di luar akses akun. Status selesai perlu diperiksa oleh owner.</p>' : ""}${Math.abs(r.untraced) > 1e-5 ? '<p class="notice">Ada pergerakan yang belum dapat direkonsiliasi dari riwayat yang tersedia. Batch belum dinyatakan selesai.</p>' : ""}<h3>Stok fisik yang masih terhubung</h3><p class="muted">Jumlah mengikuti satuan barang. Produk campuran ditampilkan sebagai stok yang mengandung bahan batch ini; jumlahnya tidak boleh dijumlahkan antar laporan batch.</p>${finance ? '<p class="muted">Modal satuan adalah biaya seluruh produk per kg/pcs sesuai satuannya. Untuk produk campuran, biaya ini mencakup semua bahan; modal bagian batch hanya kontribusi batch asal. Modal olahan sudah menyerap kulit/susut proses, belum termasuk biaya operasional.</p>' : ""}${batchStockTable(s, r, finance)}${
       finance
         ? `<h3>Modal dan penjualan</h3>${table(
             ["Keterangan", "Nilai"],
             [
-              ["Harga barang masuk", l.purchaseCost],
+              [
+                l.kind === "opening"
+                  ? "Modal saat input stok awal"
+                  : "Harga barang masuk",
+                l.purchaseCost,
+              ],
               ["Ongkir", l.shippingCost],
               ["Total modal batch", r.totalCost],
               ["Penjualan buah langsung", r.fruitRevenue],
@@ -213,7 +226,7 @@ export function bindBatchReport(s, store, ctx) {
       ["Tanggal", "Kegiatan", "Produk / lot", "Perubahan"],
       r.journal.map((j) => {
         const event = s.events?.find((v) => v.id === j.event_id);
-        return `<tr><td>${e(event?.business_date || "—")}</td><td>${e({ reject_mark: "Catat reject", reject_process: "Olah reject", reject_coral: "Olah Coral", reject_loss: "Waste", reject_void: "Pembatalan", receipt: "Penerimaan", produce: "Produksi", stock_opname_approve: "Stock opname", order_create: "Penjualan", order_start: "Pemakaian kitchen", order_void: "Void", movement: "Transfer / pemakaian" }[event?.action] || event?.action || "—")}</td><td>${e(name(s, "products", j.product_id))}<small>${e(j.lot_id.slice(0, 8))}</small></td><td>${j.qty > 0 ? "+" : ""}${num(j.qty)} ${e(j.unit)}${j.pieces ? " / " + j.pieces + " butir" : ""}</td></tr>`;
+        return `<tr><td>${e(event?.business_date || "—")}</td><td>${e({ reject_mark: "Catat reject", reject_process: "Olah reject", reject_coral: "Olah Coral", reject_loss: "Waste", reject_void: "Pembatalan", receipt: "Penerimaan", opening_stock_create: "Stok awal", opening_stock_void: "Pembatalan stok awal", produce: "Produksi", stock_opname_approve: "Stock opname", order_create: "Penjualan", order_start: "Pemakaian kitchen", order_void: "Void", movement: "Transfer / pemakaian" }[event?.action] || event?.action || "—")}</td><td>${e(name(s, "products", j.product_id))}<small>${e(j.lot_id.slice(0, 8))}</small></td><td>${j.qty > 0 ? "+" : ""}${num(j.qty)} ${e(j.unit)}${j.pieces ? " / " + j.pieces + " butir" : ""}</td></tr>`;
       }),
     )}</div>`;
   }

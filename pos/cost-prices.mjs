@@ -28,19 +28,23 @@ export function costCatalog(state, storeId) {
     const note = notes.get(root.shipmentId);
     const fruit = lot.kg != null;
     const costs = fruit ? fruitBatchCosts(lot) : null;
+    const cancelled = root.kind === "opening" && root.openingStatus === "voided";
     row.batches.push({
       lot,
+      cancelled,
       noteId: note?.id,
       invoice: note?.invoiceNo || root.invoiceNo || lot.invoiceNo,
       supplier: (suppliers.get(lot.supplierId) || suppliers.get(root.supplierId))?.name,
-      source: note
-        ? "Nota supplier"
-        : {
-            production: "Produksi",
-            waste: "Olahan reject",
-            purchase: "Pembelian",
-            opening: "Stok awal",
-          }[root.kind] || "Batch stok",
+      source: cancelled
+        ? "Stok awal · dibatalkan"
+        : note
+          ? "Nota supplier"
+          : {
+              production: "Produksi",
+              waste: "Olahan reject",
+              purchase: "Pembelian",
+              opening: "Stok awal",
+            }[root.kind] || "Batch stok",
       price: fruit ? costs.perKg : lot.unitCost,
       perPiece: costs?.perPiece,
       unit: fruit ? "kg" : lot.unit,

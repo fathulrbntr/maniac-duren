@@ -73,6 +73,7 @@ export function batchReports(s, store = "") {
         root.id,
         {
           root,
+          openingVoided: root.kind === "opening" && root.openingStatus === "voided",
           relatedStores: new Set([root.storeId]),
           transitKg: 0,
           stock: [],
@@ -266,7 +267,7 @@ export function batchReports(s, store = "") {
   return [...reports.values()]
     .map((r) => {
       const untraced =
-        r.root.receivedKg +
+        (r.openingVoided ? 0 : r.root.receivedKg) +
         r.adjustedEquivalent -
         r.remainingEquivalent -
         r.soldEquivalent -
@@ -279,8 +280,9 @@ export function batchReports(s, store = "") {
         cogs: known ? r.soldEquivalent * r.root.unitCost : null,
         lossCost: known ? r.lostEquivalent * r.root.unitCost : null,
         adjustmentCost: known ? -r.adjustedEquivalent * r.root.unitCost : null,
-        totalCost:
-          r.root.totalCost ?? (known ? r.root.receivedKg * r.root.unitCost : null),
+        totalCost: r.openingVoided
+          ? 0
+          : (r.root.totalCost ?? (known ? r.root.receivedKg * r.root.unitCost : null)),
         status: r.scopeIncomplete
           ? "scope"
           : Math.abs(untraced) > 1e-5

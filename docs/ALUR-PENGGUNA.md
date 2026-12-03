@@ -43,7 +43,8 @@ Di beranda toko atau halaman penerimaan, buka **Catat atau olah reject** sesuai 
 
 ## Menjaga pencatatan tetap konsisten
 
-- Jangan memasukkan stok awal yang sama melalui produk dan penerimaan sekaligus.
+- Barang yang sudah tersedia saat mulai memakai POS dicatat melalui **Back Office → Inventory → Stok awal**. Pilih cabang dan SKU, masukkan jumlah serta modal per satuan, lalu periksa total sebelum menyimpan. Buah dipindai per barcode; berat dan butir mengikuti label. Setiap pencatatan menjadi batch tersendiri, tanpa tagihan supplier atau pengeluaran baru. Jangan mencatat barang yang sama lagi sebagai penerimaan pembelian.
+- Stok awal yang belum pernah dipakai dapat dibatalkan dengan alasan dari riwayatnya. Setelah barang digunakan, koreksi mengikuti transaksi asal atau stock opname sesuai kebutuhan; modal batch yang sudah dibukukan tetap tersimpan.
 - Invoice dari penjualan mengambil transaksi yang sudah ada, bukan membuat penjualan baru. Dokumen pembelian baru dapat menambah stok; salinan penerimaan lama tidak boleh menambah stok lagi.
 - Pembatalan penjualan mengikuti persetujuan, alasan, dan konfirmasi refund. Pembalikan poin dan stok mengikuti transaksi asal; periksa hasilnya sebelum mencoba ulang.
 - Koreksi produksi/reject hanya boleh dilakukan sesuai saldo yang masih tersedia. Penyesuaian fisik bukan pengganti pembatalan transaksi asal.

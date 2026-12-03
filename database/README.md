@@ -230,3 +230,18 @@ Patch mempertahankan label transaksi, konfigurasi tersimpan, audit, retry, refun
 dan pengaman generasi data 142. Label transfer bank lama tetap ada sebagai referensi
 riwayat, tetapi tidak dapat dipilih untuk penjualan baru. Pemasangan tidak melakukan
 reset data. Lihat [kontrak dan pengujian 143](../docs/PATCH-143-PAYMENT-TRANSFER-DEBIT.md).
+
+### Input stok awal dengan harga modal (144)
+
+Pasang `opening-stock-144.sql` setelah 143. Owner/admin dapat memasukkan saldo fisik
+awal per SKU, lokasi, tanggal, dan modal melalui Back Office → Inventory. Satu
+penyimpanan menghasilkan satu batch sumber yang diaudit. Buah mengikuti barcode
+tracking per butir; barang satuan mengikuti satuan stok SKU. Supplier boleh kosong
+apabila asal stok lama tidak diketahui.
+
+`md_supply.opening_stocks` menyimpan asal, jumlah dan modal awal secara tetap.
+Sumber tersebut dapat dijual, dipindahkan, direject, dan dihitung dalam stock opname.
+Pembatalan hanya berlaku bagi batch yang masih utuh dan belum dipakai atau
+direservasi. Pengaman asal nota supplier 122 dan generasi data 142 tetap berlaku.
+Pemasangan tidak membuat nota supplier, utang, arus kas, penjualan, atau reset.
+Lihat [kontrak dan pengujian stok awal](../docs/PATCH-144-OPENING-STOCK.md).

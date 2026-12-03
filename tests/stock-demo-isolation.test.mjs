@@ -88,7 +88,7 @@ function harness(options = {}) {
     document: {
       querySelector: (q) =>
         q === "dialog[open]" ? ui.dialog : q === "#kitchen-sync" ? status : null,
-      querySelectorAll: () => [control],
+      querySelectorAll: (q) => (q === "dialog[open]" ? [] : [control]),
     },
     fetch: fetcher,
     toast: (message) => messages.push(message),
@@ -138,6 +138,15 @@ assert.equal(qty(h.getState(), h.f.small, h.f.store), 100);
 assert(!h.ui.draft);
 assert.equal(h.requests.length, 0);
 assert.equal(h.retry.length, 0);
+const beforeOpening = structuredClone(h.getState());
+for (const action of ["opening_stock_create", "opening_stock_void"])
+  await assert.rejects(
+    h.mutate(action, { id: crypto.randomUUID() }, { throwOnError: true }),
+    /belum tersedia dalam demo/,
+  );
+assert.deepEqual(h.getState(), beforeOpening);
+assert.equal(h.requests.length, 0);
+assert.equal(h.retry.length, 0);
 await h.mutate(
   "cashier_shift_open",
   { id: crypto.randomUUID(), storeId: h.f.store, openingCash: 0 },
@@ -157,6 +166,7 @@ await h.mutate(
 assert.equal(h.getState().products.find((p) => p.id === h.f.water.id).salePrice, 150000);
 for (const path of [
   "/rest/v1/rpc/pos_mutate_027",
+  "/rest/v1/rpc/pos_opening_stock_mutate",
   "/rest/v1/rpc/pos_menu_category_save",
   "/rest/v1/rpc/pos_product_variants_save",
   "/rest/v1/rpc/pos_account_target",

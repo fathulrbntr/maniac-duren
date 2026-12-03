@@ -9,6 +9,8 @@ import {
 import { inTransitLots } from "./warehouse-flow.mjs";
 import { openFruitHistory } from "./fruit-history-ui.mjs";
 import { uiIcon as icon } from "./ui-icons.mjs";
+import { canOpeningStock } from "./opening-stock.mjs";
+import { openOpeningStocks } from "./opening-stock-ui.mjs";
 import { itemTypes, productDefaults } from "./catalog.mjs";
 import { inPosCategory, posCategories, posCategoryName } from "./pos-categories.mjs";
 import { skuCardHeader, skuCardRows, bindSkuCardActivation } from "./sku-card-ui.mjs";
@@ -184,6 +186,7 @@ export function officeInventoryPage(s, workspace) {
   if (!allowed(s, workspace)) return "";
   return `<section class="inventory-workspace sku-workspace" data-office-inventory data-inventory-mode="office" data-filters-open="false">
     <h2 class="sr-only">Inventory</h2>
+    ${canOpeningStock(s, workspace) ? `<div class="opening-stock-entry"><button type="button" data-opening-stocks>${icon("add")}Stok awal</button></div>` : ""}
     ${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}
     <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label><button type="button" class="inv-filter-toggle" aria-controls="office-inventory-options" aria-expanded="false">${icon("settings")}Filter</button></div>
     <div class="inv-layout"><div class="inv-filters" id="office-inventory-options">
@@ -293,6 +296,11 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     draw();
   }
   load(s, initialPlace);
+  root
+    .querySelector("[data-opening-stocks]")
+    ?.addEventListener("click", () =>
+      openOpeningStocks(ctx.getState(), place.value, ctx),
+    );
   place.onchange = draw;
   search.oninput = drawList;
   form.onsubmit = (ev) => {

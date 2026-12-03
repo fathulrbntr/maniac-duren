@@ -21,6 +21,7 @@ Mulai dari tabel berikut ketika mencari kode. Modul fitur tetap menggunakan loka
 | Pengaturan metode pembayaran                  | `pos/payment-methods*.mjs`, `pos/payment-methods.css`                                                                      |
 | Stok masuk dan produksi                       | `pos/inventory-ui.mjs`, `pos/core.mjs`, `pos/production*.mjs`, `pos/inventory.css`                                         |
 | Stock opname per cabang dan batch             | `pos/stock-opname.mjs`, `pos/stock-opname-ui.mjs`, `pos/stock-opname.css`, `database/stock-opname-141.sql`                 |
+| Stok awal dan modal per batch                 | `pos/opening-stock.mjs`, `pos/opening-stock-ui.mjs`, `pos/opening-stock.css`, `database/opening-stock-144.sql`             |
 | Reject, olahan, dan analisis batch            | `pos/reject*.mjs`, `pos/batch*.mjs`, `pos/reject-flow.css`                                                                 |
 | Dokumen admin dan laporan                     | `pos/documents*.mjs`, `pos/reports*.mjs`, `pos/reports-admin.css`                                                          |
 | CRM, member, aturan poin                      | `pos/crm*.mjs`, `pos/crm.css`                                                                                              |
