@@ -124,3 +124,14 @@ Sertakan source, aset aplikasi, `package.json`, `package-lock.json`, `AGENTS.md`
 tes, script, dan dokumentasi. Kecualikan dependensi terpasang, direktori Git,
 file environment, laporan tes sementara, dan cadangan foto. Kirim revisi terbaru;
 jangan menggabungkan beberapa folder `final` atau ZIP patch lama ke source aktif.
+
+## Pengujian struk termal
+
+Gunakan **Printer & Scanner → Uji cetak struk** di komputer kasir. Pilih lebar roll
+58 atau 80 mm yang sama di POS dan driver. Ukuran huruf bawaan 16 px. Untuk printer
+dengan panjang kertas tetap, mode kontinu atau hemat kertas pada driver menentukan
+posisi potong setelah baris pembayaran.
+
+`tests/thermal-receipt-browser.mjs` menjalankan jalur cetak kasir, menguji posisi
+nominal, serta membuat PDF sesuai panjang isi dan simulasi roll 327 mm. Bila
+`pdftotext` tersedia, tes juga memeriksa posisi teks tercetak dan header/footer.

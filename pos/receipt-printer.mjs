@@ -16,28 +16,29 @@ export function receiptHeightMm(heightPx) {
 const receiptCss = ({ paperWidth, fontSize, padding }) => `
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
-  html, body { width: ${paperWidth}mm; height: auto; min-height: 0;
+  html, body { width: 100%; max-width: ${paperWidth}mm; height: auto; min-height: 0;
     margin: 0; padding: 0; overflow: visible; background: #fff; color: #000; }
-  .receipt-print { display: flow-root; width: 100%; height: auto; min-height: 0;
-    margin: 0; padding: ${padding}mm ${padding}mm 2mm; white-space: normal; overflow-wrap: anywhere;
-    font: ${fontSize}px/1.35 'Courier New', monospace; }
-  h3 { margin: 0 0 6px; font-size: ${fontSize + 2}px; line-height: 1.35; }
-  .receipt-plain { white-space: pre-wrap; }
-  .receipt-store-header { text-align: center; white-space: normal; margin-bottom: 12px; }
-  .receipt-store-header p { margin: 4px 0; }
-  .receipt-store-address { white-space: pre-line; }
+  .receipt-print { display: flow-root; width: 100%; margin: 0; padding: 1mm ${padding}mm 1.5mm;
+    white-space: normal; overflow-wrap: anywhere; font: ${fontSize}px/1.22 Arial, sans-serif;
+    font-variant-numeric: tabular-nums; }
+  h3 { margin: 0; font-size: 1.1em; }
+  p { margin: 0.7mm 0; }
+  .receipt-store-header { text-align: center; margin-bottom: 1.2mm; }
+  .receipt-store-header p, .receipt-meta { font-size: ${Math.max(14, fontSize - 2)}px; }
+  .receipt-store-address, .receipt-footer { white-space: pre-line; }
   .receipt-store-logo { display: block; width: auto; height: auto; max-width: 100%;
-    max-height: 28mm; object-fit: contain; margin: 0 auto 8px; }
-  .receipt-footer { white-space: pre-line; text-align: center; border-top: 1px dashed #777; padding-top: 6px; }
-  p { margin: 6px 0; }
+    max-height: 11mm; object-fit: contain; margin: 0 auto 0.7mm; }
+  .receipt-footer { text-align: center; border-top: 1px dashed; padding-top: 1mm; }
   .receipt-print > :last-child { margin-bottom: 0; }
   table { width: 100%; table-layout: fixed; border-collapse: collapse; font: inherit; }
-  th, td { padding: 4px 2px; text-align: left; vertical-align: top; }
-  th:first-child { width: 48%; }
-  th:nth-child(2) { width: 18%; }
-  th:last-child { width: 34%; }
-  th:last-child, td:last-child { text-align: right; }
-  thead { display: table-header-group; }
+  th, td { padding: 0.65mm 0; text-align: left; vertical-align: top; }
+  thead th:first-child { width: 56%; }
+  th:last-child:not([colspan]), td:last-child:not([colspan]) { text-align: right; }
+  thead { display: table-header-group; border-block: 1px solid; }
+  .receipt-item-detail { display: block; font-size: ${Math.max(14, fontSize - 1)}px; }
+  .receipt-totals { border-top: 1px dashed; break-inside: avoid; }
+  .receipt-totals th { font-weight: normal; }
+  .receipt-grand-total > * { font-size: 1.15em; font-weight: 700 !important; }
   tr { break-inside: avoid; }
 `;
 
@@ -115,7 +116,11 @@ export async function printReceipt(receipt, settings = readDeviceSettings()) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const height = receiptHeightMm(copy.getBoundingClientRect().height);
     const page = doc.createElement("style");
-    page.textContent = `@page { size: ${paperWidthMm}mm ${height}mm; margin: 0; }`;
+    // A taller preset roll centers a shorter custom sheet in Chromium and adds
+    // the browser title/URL in the resulting margins. Let the driver paginate
+    // its own roll from the top, also when an order spans multiple sheets.
+    page.textContent = `@page { size: ${paperWidthMm}mm ${height}mm; margin: 0; }
+      @media print and (max-width: 100mm) { @page { size: auto; margin: 0; } }`;
     doc.head.append(page);
     win.print();
     // Some browsers return/emit afterprint before their preview is finished.

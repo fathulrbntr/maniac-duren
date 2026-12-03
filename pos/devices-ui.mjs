@@ -8,6 +8,7 @@ import {
   canConfigureDevices,
 } from "./device-settings.mjs";
 import { barcodeProduct, bindBarcodeInput } from "./barcode-scanner.mjs";
+import { saleReceiptTable } from "./receipt-layout.mjs";
 import { printReceipt } from "./receipt-printer.mjs";
 import { receiptHeader, fillReceiptLogo } from "./store-profile.mjs";
 const choice = (values, current) =>
@@ -40,11 +41,9 @@ export function devicesPage(state) {
         "Ukuran teks",
         `<select name="fontSize">${choice(
           [
-            [10, "10 px · kecil"],
-            [11, "11 px"],
-            [12, "12 px"],
-            [13, "13 px"],
-            [14, "14 px · besar"],
+            [14, "14 px · ringkas"],
+            [16, "16 px · standar"],
+            [18, "18 px · besar"],
           ],
           p.fontSize,
         )}</select>`,
@@ -62,7 +61,7 @@ export function devicesPage(state) {
       <label class="device-check"><input name="autoPrint" type="checkbox" ${p.autoPrint ? "checked" : ""}><span><b>Cetak setelah pembayaran</b><small>Buka proses cetak setelah transaksi berhasil disimpan.</small></span></label>
       ${field("Pesan di bawah struk", `<textarea name="footer" rows="3" maxlength="200" placeholder="Contoh: Terima kasih sudah berbelanja di Maniac Duren">${e(p.footer)}</textarea>`)}
       <button type="button" id="device-print-test">Uji cetak struk</button><p id="device-print-status" class="device-status" role="status"></p>
-      <details class="device-help"><summary>Cetak langsung & pilihan printer</summary><p>Printer tujuan dipilih pada dialog cetak browser. Untuk cetak langsung tanpa menekan Print lagi, buka POS melalui pembuka khusus Windows dan tetapkan printer kasir sebagai default.</p><a class="button small" download="Maniac-Duren-Cetak-Otomatis.cmd" href="../scripts/windows/Maniac-Duren-Cetak-Otomatis.cmd">Unduh pembuka cetak otomatis</a><p class="muted">Browser biasa tidak dapat membaca daftar printer atau memastikan mode cetak langsung sudah aktif. Matikan header/footer pada dialog cetak bila masih muncul. Pengaturan ini perlu disimpan ulang jika memakai profil browser lain.</p></details>
+      <details class="device-help"><summary>Cetak langsung & pilihan printer</summary><p>Printer tujuan dipilih pada dialog cetak browser. Untuk cetak langsung tanpa menekan Print lagi, buka POS melalui pembuka khusus Windows dan tetapkan printer kasir sebagai default.</p><a class="button small" download="Maniac-Duren-Cetak-Otomatis.cmd" href="../scripts/windows/Maniac-Duren-Cetak-Otomatis.cmd">Unduh pembuka cetak otomatis</a><p class="muted">Browser biasa tidak dapat membaca daftar printer atau memastikan mode cetak langsung sudah aktif. Di dialog cetak, pilih lebar roll yang sesuai dan skala 100%. Jika printer masih mengeluarkan kertas kosong, pilih mode kertas kontinu atau hemat kertas pada driver dan nonaktifkan Header dan footer. Pengaturan ini perlu disimpan ulang jika memakai profil browser lain.</p></details>
     </section>
     <section class="panel device-card"><div class="device-heading"><span class="device-symbol" aria-hidden="true">${deviceIcon("scanner")}</span><div><h3>Barcode scanner</h3><p class="muted">USB / Bluetooth dengan mode keyboard.</p></div></div>
       <label class="device-check"><input name="scannerEnabled" type="checkbox" ${s.enabled ? "checked" : ""}><span><b>Aktifkan scanner di kasir</b><small>Scan barcode atau SKU pada kolom scan di POS.</small></span></label>
@@ -136,7 +135,7 @@ export function bindDevices(state, store, ctx) {
         receipt = document.createElement("div");
       receipt.className = "receipt-print";
       const outlet = (ctx.getState?.() || state).stores.find((s) => s.id === store);
-      receipt.innerHTML = `${receiptHeader(outlet)}<h3>UJI PRINTER · BUKAN TRANSAKSI</h3><p>${e(new Date().toLocaleString("id-ID"))}</p><table><thead><tr><th>Produk</th><th>Jumlah</th><th>Subtotal</th></tr></thead><tbody><tr><td>Durpas Bawor 500 gr</td><td>1 pcs</td><td>Rp 50.000</td></tr></tbody></table><p><b>Total uji: Rp 50.000</b><br>Tidak ada pembayaran atau stok yang berubah.</p>`;
+      receipt.innerHTML = `${receiptHeader(outlet)}<h3>UJI PRINTER · BUKAN TRANSAKSI</h3><p>${e(new Date().toLocaleString("id-ID"))}</p>${saleReceiptTable({ lines: [{ name: "Durpas Bawor 500 gr", qty: 1, unit: "pcs", price: 50000 }], total: 50000, payment: "Tunai", paid: 50000 })}`;
       await fillReceiptLogo(receipt, outlet, { ...ctx, demo: !!state.stockDemo });
       await printReceipt(receipt, settings);
       printStatus.textContent =
