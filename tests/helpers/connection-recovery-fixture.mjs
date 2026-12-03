@@ -44,6 +44,7 @@ export async function connectionRecoveryFixture({
       product = id(),
       plan = id();
     const barcode = "0000123456789";
+    const weightBarcode = "92010312260000989786003412";
     const day = (
       await db.query("select ((now() at time zone 'Asia/Jakarta')::date)::text d")
     ).rows[0].d;
@@ -113,6 +114,56 @@ export async function connectionRecoveryFixture({
     });
     if (lineDiscounts) {
       await db.exec(fs.readFileSync("database/line-discounts-146.sql", "utf8"));
+      await db.exec(fs.readFileSync("database/per-kg-discounts-148.sql", "utf8"));
+      await mutation("pos_mutate_027", "discount_save", {
+        id: id(),
+        storeId: store,
+        date: day,
+        discountId: id(),
+        name: "Wrap timbang",
+        kind: "per_kg",
+        value: 10000,
+        expectedVersion: 0,
+        active: true,
+      });
+      const fruit = (
+        await db.query(
+          "select id from md_pos_products where stock_unit='kg_butir' order by sku limit 1",
+        )
+      ).rows[0].id;
+      await db.query(
+        "update md_pos_products set barcode='9786',price_kg=135000 where id=$1",
+        [fruit],
+      );
+      const fruitPlan = id();
+      await mutation("pos_warehouse_mutate", "receipt_plan_save", {
+        id: fruitPlan,
+        storeId: store,
+        supplierId: supplier,
+        date: day,
+        invoiceNo: "WIFI-WEIGHT-001",
+        shippingCost: 0,
+        lines: [
+          {
+            productId: fruit,
+            expectedKg: 3.412,
+            expectedPieces: 1,
+            purchaseCost: 170600,
+          },
+        ],
+      });
+      await mutation("pos_warehouse_mutate", "receipt_scan", {
+        id: id(),
+        planId: fruitPlan,
+        expectedSessionRevision: 0,
+        barcode: weightBarcode,
+      });
+      await mutation("pos_warehouse_mutate", "receipt_finish", {
+        id: id(),
+        planId: fruitPlan,
+        expectedSessionRevision: 1,
+        confirmed: true,
+      });
       for (const [name, active] of [
         ["Promo kasir", true],
         ["Promo lama", false],
@@ -238,6 +289,7 @@ export async function connectionRecoveryFixture({
     return {
       origin,
       barcode,
+      weightBarcode,
       cashier,
       product,
       control,

@@ -173,8 +173,9 @@ try {
     ),
   );
   assert.deepEqual(after, { kg: 2, qty: 7, status: "missing" });
-  assert.equal(await page.locator("[data-opname-approve]").count(), 0);
-  assert.equal(await page.locator("[data-opname-submit]").count(), 0);
+  // Native dialog.close() removes the previous dialog on the next close event.
+  await page.locator("[data-opname-approve]").waitFor({ state: "detached" });
+  await page.locator("[data-opname-submit]").waitFor({ state: "detached" });
   fs.mkdirSync("test-results/stock-opname", { recursive: true });
   await page.screenshot({
     path: "test-results/stock-opname/completed-desktop.png",

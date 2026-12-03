@@ -1,11 +1,27 @@
+import { money, num } from "./core.mjs";
 import { sumProducts } from "./decimal-totals.mjs";
 
 export const lineGross = (line) => sumProducts([[line.qty ?? 0, line.price ?? 0]]);
 
-// A fixed promotion is applied once to this cart line, including a single fruit label.
+export const discountRateLabel = (d) =>
+  d.kind === "percent"
+    ? num(d.value) + "%"
+    : money(d.value) + (d.kind === "per_kg" ? "/kg" : "");
+
+export const soldByKg = (product, line) =>
+  product?.stockUnit === "kg" ||
+  (product?.stockUnit === "kg_butir" && line.unit === "KG");
+
+export const displayedUnitPrice = (line) =>
+  line.lineDiscount?.kind === "per_kg"
+    ? Math.max(0, sumProducts([[line.price], [-line.lineDiscount.value]]))
+    : Number(line.price);
+
 export function productDiscountAmount(line) {
   const d = line.lineDiscount;
   if (!d) return 0;
+  if (d.kind === "per_kg")
+    return sumProducts([[line.qty, Math.min(line.price, d.value)]]);
   const gross = lineGross(line);
   return Math.min(
     gross,
@@ -26,6 +42,17 @@ export function activeLineDiscount(state, line) {
   );
   if (!d || !(state.stockDemo || state.lineDiscountVersion >= 146))
     throw Error("Diskon produk berubah atau tidak aktif. Pilih ulang diskon.");
+  if (d.kind === "per_kg") {
+    if (
+      !soldByKg(
+        state.products.find((p) => p.id === line.productId),
+        line,
+      )
+    )
+      throw Error("Diskon per kg hanya berlaku untuk produk yang dijual per kg.");
+    if (!(state.stockDemo || state.lineDiscountVersion >= 148) || chosen.basis !== "kg")
+      throw Error("Muat ulang POS dan pilih kembali diskon per kg.");
+  }
   return {
     id: d.id,
     version: d.version,

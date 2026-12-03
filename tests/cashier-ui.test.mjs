@@ -125,6 +125,16 @@ try {
   await submit(d);
   assert.equal(state.discounts.length, 1);
   const policy = state.discounts[0];
+  await root.querySelector("#new-discount").fire("click");
+  d = m.latest;
+  assert(field(d, "kind").querySelector('[value="per_kg"]'));
+  field(d, "name").value = "Potongan timbang";
+  field(d, "kind").value = "per_kg";
+  field(d, "value").value = "10000";
+  await submit(d);
+  const kgPolicy = state.discounts.find((p) => p.kind === "per_kg");
+  assert.equal(kgPolicy.value, 10000);
+  assert.match(discountsPage(state), /10\.000\/kg/);
   state.me = cashier;
   state = apply(state, "cashier_shift_open", {
     id: id(),

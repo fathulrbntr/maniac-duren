@@ -271,3 +271,11 @@ jurnal stoknya. SKU yang sama boleh digunakan kembali dengan modal berbeda.
 `opening_stock_create`. Satu transaksi menyimpan semua baris. Saat koneksi putus,
 kirim ulang ID dan isi yang sama. Record pertama memuat `batchIds` berurutan untuk
 mencocokkan seluruh hasil dengan permintaan awal.
+
+### Diskon per kilogram (148)
+
+Pasang `per-kg-discounts-148.sql` setelah 147. Owner dapat memilih jenis
+**Nominal per kg (Rp/kg)** di pengaturan diskon. Kasir memilih promo aktif pada baris
+yang dijual dalam kg. Harga cabang dikurangi nominal per kg hingga minimum nol,
+kemudian dikalikan dengan berat penjualan. POS menyimpan versi promo dan total potongan
+di baris transaksi. Promo nominal tetap dan persentase memakai perhitungan sebelumnya.
