@@ -8,6 +8,110 @@ import {
   checkFruitStockSelection,
 } from "./fruit-stock.mjs";
 
+// Reject processing starts with a label, so the registered fruit chooses its batch.
+// This inline scanner is separate from the batch picker used by other stock forms.
+export function attachRejectFruitScanSelection(
+  dialog,
+  { state, store, lotIds, states = ["available"], sourceLotId = "", onChange },
+) {
+  const box = dialog.querySelector("[data-reject-scan]");
+  box.innerHTML = `<label class="field">Scan barcode buah<div class="reject-scan-controls"><input data-fruit-scan type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode buah"><button type="button" data-fruit-scan-add>Tambah</button></div></label><p data-fruit-scan-status role="status" aria-live="polite">Scan buah satu per satu. Batch dan berat mengikuti barcode.</p><div class="reject-scan-summary"><strong data-fruit-scan-total aria-live="polite"></strong><p data-fruit-batch-info class="muted"></p></div><div data-fruit-scan-list class="reject-scan-list"></div>`;
+  const input = box.querySelector("[data-fruit-scan]"),
+    status = box.querySelector("[data-fruit-scan-status]"),
+    add = box.querySelector("[data-fruit-scan-add]");
+  let chosen = sourceLotId,
+    units = [],
+    sequence = 0,
+    locked = false;
+  const label = (key, value) => state[key]?.find((x) => x.id === value)?.name || "—";
+  const snapshot = () => ({
+    sourceLotId: chosen,
+    productId: fruitLot(state, chosen)?.productId || "",
+    kg: units.reduce((n, unit) => n + unit.grams, 0) / 1000,
+    pieces: units.length,
+    barcodes: units.map((unit) => unit.barcode),
+  });
+  const message = (text, error = false) => {
+    status.textContent = text;
+    status.dataset.error = String(error);
+  };
+  function draw() {
+    const current = snapshot(),
+      lot = fruitLot(state, chosen);
+    box.querySelector("[data-fruit-scan-total]").textContent =
+      `${current.pieces} butir · ${num(current.kg)} kg`;
+    box.querySelector("[data-fruit-batch-info]").textContent = lot
+      ? `${label("products", lot.productId)} · ${label("suppliers", lot.supplierId)} · ${lot.date} · batch ${lot.id.slice(0, 8)}`
+      : "Buah dan batch terpilih otomatis dari scan pertama.";
+    box.querySelector("[data-fruit-scan-list]").innerHTML = units.length
+      ? [...units]
+          .reverse()
+          .map(
+            (unit) =>
+              `<div class="reject-scan-row"><div><strong>Buah ${unit.scanNo}</strong><code>${e(unit.barcode)}</code></div><b>${num(unit.grams / 1000)} kg</b><button type="button" data-remove-fruit="${e(unit.barcode)}" aria-label="Hapus barcode ${e(unit.barcode)}" ${locked ? "disabled" : ""}>Hapus</button></div>`,
+          )
+          .join("")
+      : '<p class="empty">Belum ada buah yang discan.</p>';
+    box.querySelectorAll("[data-remove-fruit]").forEach(
+      (button) =>
+        (button.onclick = () => {
+          if (locked) return;
+          units = units.filter((unit) => unit.barcode !== button.dataset.removeFruit);
+          if (!units.length) chosen = sourceLotId;
+          draw();
+          message("Barcode dihapus. Siap scan berikutnya.");
+          input.focus();
+        }),
+    );
+    onChange?.(current);
+  }
+  const scan = bindBarcodeInput(input, {
+    onScan: (raw, settings) => {
+      if (locked) return false;
+      const code = normalizeBarcode(raw, settings),
+        known = state.fruitUnits?.find((unit) => unit.barcode === code),
+        unit = stockScanCandidate(state, code, store, known?.lotId || "", states);
+      if (!lotIds.includes(unit.lotId))
+        throw Error("Batch buah ini tidak tersedia untuk proses reject di outlet ini.");
+      if (chosen && unit.lotId !== chosen)
+        throw Error(
+          "Buah berasal dari batch berbeda. Selesaikan batch ini dahulu; daftar scan tetap tersimpan.",
+        );
+      if (units.some((item) => item.barcode.slice(0, 16) === code.slice(0, 16)))
+        throw Error("Barcode ini sudah dicatat; jumlah tidak ditambahkan lagi.");
+      checkFruitStockSelection(state, unit.lotId, [...units, unit]);
+      chosen = unit.lotId;
+      units.push({ ...unit, scanNo: ++sequence });
+      draw();
+      message(`Buah ${sequence} tercatat. Siap scan berikutnya.`);
+    },
+    onError: (text) => message(text, true),
+  });
+  add.onclick = scan;
+  draw();
+  return {
+    focus: () => input.focus(),
+    lock: (value) => {
+      locked = value;
+      input.disabled = value;
+      add.disabled = value;
+      box.querySelectorAll("[data-remove-fruit]").forEach((button) => {
+        button.disabled = value;
+      });
+    },
+    payload: () => {
+      if (input.value.trim())
+        throw Error(
+          "Barcode di kolom scan belum ditambahkan. Klik Tambah atau kosongkan kolom terlebih dahulu.",
+        );
+      units.forEach((unit) =>
+        stockScanCandidate(state, unit.barcode, store, chosen, states),
+      );
+      return { ...snapshot(), ...checkFruitStockSelection(state, chosen, units) };
+    },
+  };
+}
+
 // Draft scan log mirrors receipt weighing. Only the parent form commits stock.
 export function attachFruitScanSelection(
   dialog,

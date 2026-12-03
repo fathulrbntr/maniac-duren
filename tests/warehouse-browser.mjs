@@ -399,20 +399,24 @@ try {
   await page.locator('.home-shortcuts [data-view="waste"]').click();
   await page.locator('[data-reject-op="mark"]').click();
   const reject = page.locator("dialog.reject-modal[open]");
-  await reject.locator("[data-fruit-scan-open]").click();
-  await page.locator("[data-fruit-scan]").fill(code(2));
-  await page.locator("[data-fruit-scan]").press("Enter");
-  await page
+  await reject.locator("[data-fruit-scan]").fill(code(2));
+  await reject.locator("[data-fruit-scan]").press("Enter");
+  await reject
     .locator("[data-fruit-scan-list]")
     .getByText(code(2), { exact: true })
     .waitFor();
-  await page
-    .getByRole("button", { name: "Tutup pencatatan barcode", exact: true })
-    .click();
+  await reject.locator(".reject-notes > summary").click();
   await reject.locator('[name="reason"]').fill("Kulit pecah saat diperiksa di toko");
-  await reject.locator('[data-proof-file="reject"]').setInputFiles("assets/logo.png");
-  await reject.getByText(/Foto siap disimpan/).waitFor();
-  await reject.locator('[type="submit"]').click();
+  await reject.locator('[name="durpas500_qty"]').fill("1");
+  await reject.locator('[name="coral_qty"]').fill("0,5");
+  for (const key of ["reject", "durpas500", "coral"]) {
+    await reject.locator(`[data-proof-file="${key}"]`).setInputFiles("assets/logo.png");
+    await reject
+      .locator(`[data-proof-status="${key}"]`)
+      .filter({ hasText: /Foto siap disimpan/ })
+      .waitFor();
+  }
+  await reject.locator('.modal-actions [type="submit"]').click();
   await reject.waitFor({ state: "hidden" });
   const statuses = (
     await db.query(
@@ -422,8 +426,19 @@ try {
   ).rows;
   assert.deepEqual(statuses, [
     { barcode: code(1), status: "available" },
-    { barcode: code(2), status: "reject" },
+    { barcode: code(2), status: "processed" },
   ]);
+  const processed = (
+    await db.query(
+      "select kind,doc->>'kg' kg,doc->>'outputKg' output_kg,doc->'outputs' outputs from public.md_pos_reject_records where store_id=$1",
+      [store],
+    )
+  ).rows;
+  assert.equal(processed.length, 1);
+  assert.equal(processed[0].kind, "direct");
+  assert.equal(Number(processed[0].kg), 2);
+  assert.equal(Number(processed[0].output_kg), 1);
+  assert.equal(processed[0].outputs.length, 2);
   assert.deepEqual(errors, []);
   console.log(
     "PASS browser + real SQL: admin note → warehouse scan → dispatch → documents → partial scan/reload → full receive → role workspaces, split supplier payments, owner correction, persisted history, price form and responsive widths.",
