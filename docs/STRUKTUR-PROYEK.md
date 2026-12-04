@@ -116,6 +116,10 @@ untuk fitur baru yang memerlukan beberapa file, bukan tempat menyalin modul lama
   koreksi stok serta invoice wholesale; dipasang setelah 112 tanpa reset.
 - `tests/warehouse-workflow-{db,ui}.test.mjs` menguji aturan server/model/handler.
   `tests/warehouse-workflow-browser.mjs` menguji aplikasi asli dengan SQL fixture.
+- `database/receipt-finish-performance-151.sql` menunda state lengkap yang dibuang
+  oleh mutasi internal penerimaan. RPC tetap memberikan satu state lengkap setelah
+  pembukuan. `tests/receipt-finish-performance-db.test.mjs` menguji 1.086 barcode,
+  modal, rollback, hak akses, dan pengiriman ulang tanpa stok ganda.
 - Baca `docs/PATCH-114-PENERIMAAN-WHOLESALE.md` untuk alur dan pemasangan PowerShell.
 
 ## Tabel dan ringkasan invoice 115

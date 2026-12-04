@@ -261,6 +261,51 @@ const ctx = {
   assert.equal(dialog.querySelector("#form-error").textContent, "");
   dialog.close();
 }
+// A finish retry keeps the original operation and removes obsolete recovery actions.
+{
+  let receiptState = structuredClone(s);
+  const originalScans = structuredClone(receiptState.receiptPlans[0].receiving.scans);
+  const finishCalls = [];
+  const finishCtx = {
+    ...ctx,
+    getState: () => receiptState,
+    mutate: async (action, payload) => {
+      assert.equal(action, "receipt_finish");
+      finishCalls.push(structuredClone(payload));
+      if (finishCalls.length === 1)
+        throw Object.assign(Error("canceling statement due to statement timeout"), {
+          definitive: false,
+        });
+      receiptState = applySupplyResponse(receiptState, {
+        supplyDelta: true,
+        planId: p.id,
+        receiving: {
+          ...receiptState.receiptPlans[0].receiving,
+          status: "completed",
+          revision: receiptState.receiptPlans[0].receiving.revision + 1,
+        },
+        event: { id: payload.id, action },
+      });
+    },
+  };
+  const dialog = openReceivingSession(receiptState, p.id, finishCtx);
+  await dialog.querySelector("[data-session-finish]").fire("click");
+  const recovery = dialog.querySelector("[data-workflow-recovery]");
+  assert.equal(receiptState.receiptPlans[0].receiving.status, "open");
+  assert.deepEqual(receiptState.receiptPlans[0].receiving.scans, originalScans);
+  assert.equal(recovery.hidden, false);
+  assert.ok(recovery.querySelector("[data-session-retry]"));
+  assert.equal(loadWorkflowPending(receiptState, p.id).payload.id, finishCalls[0].id);
+  await dialog.querySelector("[data-session-finish]").fire("click");
+  assert.deepEqual(finishCalls[1], finishCalls[0]);
+  assert.equal(receiptState.receiptPlans[0].receiving.status, "completed");
+  assert.deepEqual(receiptState.receiptPlans[0].receiving.scans, originalScans);
+  assert.equal(loadWorkflowPending(receiptState, p.id), null);
+  assert.equal(recovery.hidden, true);
+  assert.equal(recovery.querySelector("[data-session-retry]"), null);
+  assert.equal(dialog.querySelector("[data-session-finish]"), null);
+  dialog.close();
+}
 // Use the normal modal handlers to switch costs, build two rates and restore a legacy draft.
 {
   const lots = ["A", "B", "reserved"].map((id, i) => ({
