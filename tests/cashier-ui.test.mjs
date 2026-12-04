@@ -239,7 +239,7 @@ try {
   assert.match(m.latest.textContent, /Meja 7/);
   assert.match(m.latest.textContent, /Diskon Diskon uji/);
   assert.equal(orderMargins(state, [o])[0].revenue, 4500);
-  // Cashier requests void, owner approves, cashier confirms refund; direct stock returns once.
+  // Cashier requests; only the owner's decision finalizes void and the refund.
   d = voidDialog(ctx, f.store, o.id);
   field(d, "reason").value = "Salah input";
   field(d, "returnStock").value = "true";
@@ -247,20 +247,41 @@ try {
   assert.match(m.latest.textContent, /Permintaan void terkirim/);
   assert.equal(state.orders[0].status, "paid");
   a = state.cashierApprovals.at(-1);
-  state = apply({ ...state, me: owner }, "cashier_approval_decide", {
-    id: id(),
-    approvalId: a.id,
-    decision: "approved",
-  });
-  state.me = cashier;
+  assert.equal(a.status, "pending");
   d = voidDialog(ctx, f.store, o.id);
+  assert.match(d.textContent, /Menunggu owner/);
+  assert.equal(field(d, "refundConfirmed"), null);
+  const requestCount = posted.length;
+  await submit(d);
+  assert.equal(posted.length, requestCount, "cashier status form cannot finalize void");
+  assert.throws(
+    () =>
+      apply(state, "order_void", {
+        id: id(),
+        storeId: f.store,
+        orderId: o.id,
+        approvalId: a.id,
+        refundConfirmed: true,
+      }),
+    /hanya untuk owner/,
+  );
+  state.me = owner;
+  view = "discounts";
+  render();
+  await root.querySelector(`[data-review-approval="${a.id}"]`).fire("click");
+  d = m.latest;
   await submit(d);
   assert.match(d.querySelector("#form-error").textContent, /pengembalian pembayaran/);
   field(d, "refundConfirmed").checked = true;
   await submit(d);
   assert.equal(state.orders[0].status, "cancelled");
   assert.equal(qty(state, f.water, f.store), 100);
+  assert.equal(state.orders[0].void_meta.by, owner.id);
+  assert.equal(state.orders[0].void_meta.requestedBy, cashier.id);
+  assert.equal(state.cashierShiftEntries.at(-1).cashierId, cashier.id);
   assert.match(m.latest.textContent, /Pesanan dibatalkan/);
+  state.me = cashier;
+  view = "orders";
   // Failed save stays in the confirmation dialog; uncertain result is never called cancelled.
   delete state.stockDemo;
   clearOrderDraft();

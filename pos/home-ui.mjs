@@ -114,6 +114,18 @@ export function homePage(s, store, access, titles, locations, hidden) {
     locations.find((row) => row.id === scopeStore)?.name ||
     (!scopeStore && (central || !space) ? "Semua cabang" : "Lokasi belum tersedia");
   const queues = pendingWorkItems(s, store, space).filter(([view]) => has(view));
+  if (s.me?.role === "owner" && has("discounts"))
+    queues.unshift([
+      "discounts",
+      "Permintaan void",
+      (s.cashierApprovals || []).filter(
+        (row) =>
+          row.kind === "void" &&
+          ["pending", "approved"].includes(row.status) &&
+          new Date(row.expires_at) > new Date() &&
+          scopedLocations.some((location) => location.id === row.store_id),
+      ).length,
+    ]);
   const orders = serviceOrders(s, store);
   if (has("kitchen"))
     queues.push([

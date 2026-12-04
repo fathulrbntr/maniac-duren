@@ -595,90 +595,257 @@ function confirmPayment(ctx, p, t, onSaved) {
     }
   };
 }
-export function voidDialog(ctx, store, orderId) {
-  const s = ctx.getState();
-  try {
-    ready(s);
-  } catch (error) {
-    return ctx.toast(error.message);
-  }
-  const o = s.orders.find((o) => o.id === orderId);
-  if (!o || o.status === "cancelled")
-    return ctx.toast("Pesanan sudah void atau tidak ditemukan");
-  const approval = (s.cashierApprovals || [])
+const voidReady = (s) => {
+  ready(s);
+  if (!s.stockDemo && !(s.voidApprovalVersion >= 150))
+    throw Error(
+      "Pembaruan persetujuan void belum tersedia. Muat ulang POS atau hubungi owner.",
+    );
+};
+function activeVoidApproval(s, orderId) {
+  const order = (s.orders || []).find((row) => row.id === orderId);
+  return (s.cashierApprovals || [])
     .filter(
       (a) =>
         a.kind === "void" &&
-        a.requested_by === s.me.id &&
+        (isOwner(s) || a.requested_by === s.me.id) &&
         a.details.orderId === orderId &&
-        a.status !== "used" &&
-        new Date(a.expires_at) > new Date(),
+        ["pending", "approved"].includes(a.status) &&
+        new Date(a.expires_at) > new Date() &&
+        (isOwner(s) ||
+          !order ||
+          !a.details.paymentStatus ||
+          a.details.paymentStatus === order.payment_status) &&
+        (isOwner(s) ||
+          !a.details.refundShiftId ||
+          !activeShift(s, a.store_id) ||
+          activeShift(s, a.store_id).id === a.details.refundShiftId),
     )
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-  const approved = approval?.status === "approved";
-  const d = ctx.modal(
-    approved ? "Konfirmasi void" : "Void pesanan",
-    `<p>#${e(receiptCode(o.id))} · ${e(tableLabel(o.table_no))}<br>Total pengembalian: <b>${money(o.total)}</b></p>${approved ? `<p>Disetujui ${e(approval.decided_name)}<br>Alasan: ${e(approval.details.reason)}<br>${approval.details.returnStock ? "Barang siap jual yang layak dikembalikan ke stok." : "Barang yang telah keluar tidak dikembalikan ke stok."}</p>${o.payment_status === "paid" ? `<label><input type="checkbox" name="refundConfirmed" required> ${s.stockDemo ? "Konfirmasi simulasi refund" : "Saya sudah mengembalikan pembayaran kepada pelanggan"}</label><p class="muted">Refund dicatat sebagai ${e(o.payment)} pada shift kasir yang memproses pengembalian.</p>` : ""}` : `<label class="field">Alasan void<input name="reason" minlength="3" maxlength="300" required></label><label class="field">Barang siap jual<select name="returnStock"><option value="false">Tidak kembali / tidak layak jual</option><option value="true">Kembali dan masih layak jual</option></select></label>${approval ? `<p>${e(statusName[approval.status])}</p>` : ""}`}<p class="muted">Bahan menu yang sudah dibuat kitchen tidak kembali menjadi stok. Bahan yang belum dipakai dilepas dari cadangan.</p>`,
-    approved
-      ? "Konfirmasi void"
-      : isOwner(s)
-        ? "Setujui void"
-        : "Minta persetujuan owner",
-  );
-  if (approval?.status === "pending") {
-    submitted(d).disabled = true;
+    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0];
+}
+export function voidActionLabel(s, orderId) {
+  return activeVoidApproval(s, orderId)
+    ? isOwner(s)
+      ? "Periksa void"
+      : "Menunggu owner"
+    : isOwner(s)
+      ? "Void"
+      : "Ajukan void";
+}
+export function voidDialog(ctx, store, orderId) {
+  const s = ctx.getState();
+  try {
+    voidReady(s);
+  } catch (error) {
+    return ctx.toast(error.message);
+  }
+  const o = s.orders.find((o) => o.id === orderId && o.store_id === store);
+  if (!o || o.status === "cancelled")
+    return ctx.toast("Pesanan sudah void atau tidak ditemukan");
+  const approval = activeVoidApproval(s, orderId);
+  if (approval && isOwner(s)) return approvalDialog(ctx, approval);
+  if (approval) {
+    const d = ctx.modal(
+      "Menunggu owner",
+      `<p>#${e(receiptCode(o.id))} · ${e(tableLabel(o.table_no))}<br>Total transaksi: <b>${money(o.total)}</b></p><p>Alasan: ${e(approval.details.reason)}</p><p role="status">${approval.status === "approved" ? "Permintaan telah disetujui dan menunggu penyelesaian dari akun owner." : "Permintaan void sedang menunggu persetujuan owner."}</p><p class="muted">Pesanan belum dibatalkan. Hanya akun owner yang dapat menyelesaikan void.</p>`,
+      "Tutup",
+    );
+    d.querySelectorAll(".modal-actions .close").forEach(
+      (button) => (button.hidden = true),
+    );
+    d.querySelector("form").onsubmit = (ev) => {
+      ev.preventDefault();
+      d.close();
+    };
     return d;
   }
-  let saving = false,
+  const d = ctx.modal(
+    "Ajukan void",
+    `<p>#${e(receiptCode(o.id))} · ${e(tableLabel(o.table_no))}<br>Total transaksi: <b>${money(o.total)}</b></p><label class="field">Alasan void<input name="reason" minlength="3" maxlength="300" required></label><label class="field">Barang siap jual<select name="returnStock"><option value="false">Tidak kembali / tidak layak jual</option><option value="true">Kembali dan masih layak jual</option></select></label><p class="muted">Permintaan ini belum membatalkan transaksi. Persetujuan dan penyelesaian void dilakukan dari akun owner.</p><p class="muted">Bahan menu yang sudah dibuat kitchen tidak kembali menjadi stok. Bahan yang belum dipakai dilepas dari cadangan.</p><p data-void-send-status role="status"></p>`,
+    isOwner(s) ? "Lanjut periksa void" : "Ajukan void",
+  );
+  const isCurrent = paymentContext(ctx),
     requestId = id();
+  let saving = false,
+    sentPayload;
   d.querySelector("form").onsubmit = async (ev) => {
     ev.preventDefault();
-    if (saving) return;
+    if (saving || !d.open || !isCurrent()) return;
     saving = true;
+    submitted(d).disabled = true;
     try {
       const f = ev.currentTarget;
-      let payload = { id: requestId, storeId: store, date: today(), orderId };
-      if (approved) {
-        if (o.payment_status === "paid") requireShift(ctx.getState(), store);
-        payload = {
-          ...payload,
-          approvalId: approval.id,
-          refundConfirmed: !!f.elements.namedItem("refundConfirmed")?.checked,
+      if (!sentPayload) {
+        const reason = f.elements.namedItem("reason").value.trim();
+        if (reason.length < 3 || reason.length > 300)
+          throw Object.assign(Error("Alasan void wajib, 3–300 karakter"), {
+            definitive: true,
+          });
+        sentPayload = {
+          id: requestId,
+          storeId: store,
+          date: today(),
+          orderId,
+          kind: "void",
+          reason,
+          returnStock: f.elements.namedItem("returnStock").value === "true",
         };
-        await ctx.mutate("order_void", payload, { throwOnError: true });
-        d.close();
-        ctx.render();
+      }
+      const ok = await ctx.mutate("cashier_approval_request", sentPayload, {
+        throwOnError: true,
+      });
+      if (!ok)
+        throw Error(
+          "Permintaan belum terkonfirmasi. Periksa status sebelum mengajukan ulang.",
+        );
+      if (!d.open || !isCurrent()) return;
+      d.close();
+      ctx.render();
+      if (isOwner(s)) voidDialog(ctx, store, orderId);
+      else
         resultPopup(ctx, {
           success: true,
-          title: "Pesanan dibatalkan",
-          message: "Void tersimpan beserta alasan dan persetujuan owner.",
-          orderId,
+          title: "Permintaan void terkirim",
+          message: "Menunggu persetujuan owner. Pesanan belum dibatalkan.",
         });
-      } else {
-        await ctx.mutate(
-          "cashier_approval_request",
-          {
-            ...payload,
-            kind: "void",
-            reason: f.elements.namedItem("reason").value,
-            returnStock: f.elements.namedItem("returnStock").value === "true",
-          },
-          { throwOnError: true },
-        );
-        d.close();
-        ctx.render();
-        if (isOwner(s)) voidDialog(ctx, store, orderId);
-        else
-          resultPopup(ctx, {
-            success: true,
-            title: "Permintaan void terkirim",
-            message: "Menunggu persetujuan owner. Pesanan belum dibatalkan.",
-          });
-      }
     } catch (error) {
-      err(d, error);
+      if (error.definitive || s.stockDemo) sentPayload = undefined;
+      if (d.open && isCurrent()) {
+        err(d, error);
+        if (sentPayload) {
+          d.querySelectorAll("input, select, textarea").forEach(
+            (field) => (field.disabled = true),
+          );
+          d.querySelector("[data-void-send-status]").textContent =
+            "Status belum terkonfirmasi. Coba lagi dengan permintaan yang sama atau periksa status terbaru.";
+          submitted(d).textContent = "Coba lagi";
+        } else {
+          d.querySelectorAll("input, select, textarea").forEach(
+            (field) => (field.disabled = false),
+          );
+          d.querySelector("[data-void-send-status]").textContent = "";
+          submitted(d).textContent = isOwner(s) ? "Lanjut periksa void" : "Ajukan void";
+        }
+      }
     } finally {
       saving = false;
+      if (d.open && isCurrent()) submitted(d).disabled = false;
+    }
+  };
+  return d;
+}
+function approvalDialog(ctx, approval) {
+  const s = ctx.getState();
+  if (!isOwner(s)) return ctx.toast("Persetujuan hanya untuk owner");
+  const a = (s.cashierApprovals || []).find((row) => row.id === approval.id);
+  if (!a) return ctx.toast("Permintaan tidak ditemukan. Perbarui data.");
+  const voidRequest = a.kind === "void";
+  if (voidRequest) {
+    try {
+      voidReady(s);
+    } catch (error) {
+      return ctx.toast(error.message);
+    }
+  }
+  const order = voidRequest ? s.orders.find((o) => o.id === a.details.orderId) : null;
+  const refundRequired =
+    voidRequest &&
+    (order?.payment_status || a.details.paymentStatus || "paid") === "paid";
+  const d = ctx.modal(
+    voidRequest ? "Persetujuan void owner" : "Persetujuan owner",
+    `${voidRequest ? `<p><b>#${e(receiptCode(a.details.orderId))}</b> · ${e(s.stores.find((x) => x.id === a.store_id)?.name || "Cabang transaksi")}<br>Pengaju: ${e(a.requested_name)}<br>Total transaksi: <b>${money(a.details.total)}</b></p><p>Alasan: ${e(a.details.reason)}</p><p>${a.details.returnStock ? "Barang siap jual yang layak dikembalikan ke stok." : "Barang yang telah keluar tidak dikembalikan ke stok."}</p><p class="muted">Menyetujui permintaan sekaligus menyelesaikan void. Kasir tidak perlu mengonfirmasi lagi.</p>` : `<p>${e(a.requested_name)} meminta diskon ${e(a.details.name)} sebesar ${money(a.details.amount)}</p><p>${e(tableLabel(a.details.quote.tableNo))} · ${e(a.details.quote.note)}</p>`}<label class="field">Keputusan<select name="decision"><option value="approved">${voidRequest ? "Setujui & selesaikan void" : "Setujui"}</option><option value="rejected">Tolak</option></select></label>${refundRequired ? `<label class="cashier-void-refund" data-void-refund><input type="checkbox" name="refundConfirmed" required><span>${s.stockDemo ? "Konfirmasi simulasi refund" : "Saya memastikan pembayaran telah dikembalikan kepada pelanggan"}</span></label><p class="muted" data-void-refund-note>Refund mengikuti metode pembayaran ${e(order?.payment || a.details.payment || "transaksi")} dan dicatat pada shift kasir pengaju yang masih terbuka.</p>` : ""}<label class="field">Catatan owner<input name="note" maxlength="300"></label><p data-void-send-status role="status"></p>`,
+    voidRequest ? "Setujui & selesaikan void" : "Konfirmasi keputusan",
+  );
+  const isCurrent = paymentContext(ctx),
+    requestId = id();
+  const decision = d.querySelector('[name="decision"]'),
+    refund = d.querySelector('[name="refundConfirmed"]');
+  const updateDecision = () => {
+    const approve = decision.value === "approved";
+    if (refund) {
+      refund.required = approve;
+      refund.disabled = !approve;
+      d.querySelector("[data-void-refund]").hidden = !approve;
+      d.querySelector("[data-void-refund-note]").hidden = !approve;
+    }
+    submitted(d).textContent = voidRequest
+      ? approve
+        ? "Setujui & selesaikan void"
+        : "Tolak permintaan"
+      : "Konfirmasi keputusan";
+  };
+  decision.onchange = updateDecision;
+  updateDecision();
+  let saving = false,
+    sentPayload;
+  d.querySelector("form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (saving || !d.open || !isCurrent() || !isOwner(ctx.getState())) return;
+    saving = true;
+    submitted(d).disabled = true;
+    try {
+      const f = ev.currentTarget;
+      if (!sentPayload) {
+        if (decision.value === "approved" && refundRequired && !refund.checked)
+          throw Object.assign(
+            Error("Konfirmasi pengembalian pembayaran terlebih dahulu"),
+            { definitive: true },
+          );
+        sentPayload = {
+          id: requestId,
+          approvalId: a.id,
+          decision: decision.value,
+          note: f.elements.namedItem("note").value,
+          ...(voidRequest
+            ? { refundConfirmed: decision.value === "approved" && !!refund?.checked }
+            : {}),
+        };
+      }
+      const ok = await ctx.mutate("cashier_approval_decide", sentPayload, {
+        throwOnError: true,
+      });
+      if (!ok)
+        throw Error(
+          "Keputusan belum terkonfirmasi. Periksa status sebelum mencoba lagi.",
+        );
+      if (!d.open || !isCurrent()) return;
+      d.close();
+      ctx.render();
+      if (voidRequest)
+        resultPopup(ctx, {
+          success: true,
+          title:
+            sentPayload.decision === "approved"
+              ? "Pesanan dibatalkan"
+              : "Permintaan void ditolak",
+          message:
+            sentPayload.decision === "approved"
+              ? "Void selesai dari akun owner. Alasan, refund, dan keputusan tersimpan."
+              : "Pesanan tetap aktif dan tidak dibatalkan.",
+          ...(sentPayload.decision === "approved" ? { orderId: a.details.orderId } : {}),
+        });
+    } catch (error) {
+      if (error.definitive || s.stockDemo) sentPayload = undefined;
+      if (d.open && isCurrent()) {
+        err(d, error);
+        if (sentPayload) {
+          d.querySelectorAll("input, select, textarea").forEach(
+            (field) => (field.disabled = true),
+          );
+          d.querySelector("[data-void-send-status]").textContent =
+            "Status belum terkonfirmasi. Coba lagi dengan permintaan yang sama atau periksa status terbaru.";
+          submitted(d).textContent = "Coba lagi";
+        } else {
+          d.querySelectorAll("input, select, textarea").forEach(
+            (field) => (field.disabled = false),
+          );
+          d.querySelector("[data-void-send-status]").textContent = "";
+          updateDecision();
+        }
+      }
+    } finally {
+      saving = false;
+      if (d.open && isCurrent()) submitted(d).disabled = false;
     }
   };
   return d;
@@ -687,7 +854,9 @@ export function discountsPage(s) {
   if (!isOwner(s))
     return '<p class="error">Pengaturan dan persetujuan hanya untuk owner.</p>';
   const approvals = (s.cashierApprovals || []).filter(
-    (a) => a.status === "pending" && new Date(a.expires_at) > new Date(),
+    (a) =>
+      (a.status === "pending" || (a.kind === "void" && a.status === "approved")) &&
+      new Date(a.expires_at) > new Date(),
   );
   return `<div class="header-row"><div><h2>Diskon & Persetujuan</h2><p class="muted">Owner mengatur diskon dan menyetujui diskon / void per pesanan.</p></div><button id="new-discount" class="primary">+ Tambah diskon</button></div>${s.cashierVersion >= 54 ? "" : '<p class="error">Jalankan database/pos-cashier-controls.sql terlebih dahulu.</p>'}<section class="panel"><h3>Permintaan menunggu (${approvals.length})</h3><div class="approval-list">${approvals.map((a) => `<article class="approval-card"><div><b>${a.kind === "discount" ? "Diskon " + e(a.details.name) : "Void #" + e(receiptCode(a.details.orderId))}</b><p>${e(a.requested_name)} · ${e(s.stores.find((x) => x.id === a.store_id)?.name)}</p>${a.kind === "discount" ? `<p>${e(tableLabel(a.details.quote.tableNo))} · subtotal ${money(a.details.quote.subtotal)}<br>Potongan ${money(a.details.amount)}<br>${a.details.quote.lines.map((l) => e(s.products.find((x) => x.id === l.productId)?.name) + " × " + num(l.qty)).join(", ")}<br>${e(a.details.quote.note)}</p>` : `<p>${e(a.details.reason)} · refund ${money(a.details.total)}<br>${a.details.returnStock ? "Barang siap jual kembali ke stok" : "Stok tidak kembali"}</p>`}</div><button data-review-approval="${e(a.id)}">Periksa permintaan</button></article>`).join("") || '<p class="muted">Belum ada permintaan menunggu.</p>'}</div></section><section class="panel"><h3>Daftar diskon</h3>${(s.discounts || []).map((d) => `<div class="discount-row"><div><b>${e(policyLabel(d))}</b><small>${d.active ? "Aktif" : "Nonaktif"}</small></div><button data-edit-discount="${e(d.id)}">Ubah</button></div>`).join("") || '<p class="muted">Tambahkan diskon agar kasir dapat memilihnya.</p>'}</section>`;
 }
@@ -740,43 +909,12 @@ export function bindDiscounts(ctx) {
   document
     .querySelectorAll("[data-edit-discount]")
     .forEach((b) => (b.onclick = () => edit(b.dataset.editDiscount)));
-  document.querySelectorAll("[data-review-approval]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const a = ctx
-          .getState()
-          .cashierApprovals.find((a) => a.id === b.dataset.reviewApproval);
-        const d = ctx.modal(
-          "Persetujuan owner",
-          `<p>${e(a.requested_name)} meminta ${a.kind === "discount" ? "diskon " + e(a.details.name) + " sebesar " + money(a.details.amount) : "void " + money(a.details.total)}</p><p>${a.kind === "discount" ? e(tableLabel(a.details.quote.tableNo)) + " · " + e(a.details.quote.note) : e(a.details.reason)}</p><label class="field">Keputusan<select name="decision"><option value="approved">Setujui</option><option value="rejected">Tolak</option></select></label><label class="field">Catatan owner<input name="note" maxlength="300"></label>`,
-          "Konfirmasi keputusan",
-        );
-        const requestId = id();
-        let saving = false;
-        d.querySelector("form").onsubmit = async (ev) => {
-          ev.preventDefault();
-          if (saving) return;
-          saving = true;
-          try {
-            const f = ev.currentTarget;
-            await ctx.mutate(
-              "cashier_approval_decide",
-              {
-                id: requestId,
-                approvalId: a.id,
-                decision: f.elements.namedItem("decision").value,
-                note: f.elements.namedItem("note").value,
-              },
-              { throwOnError: true },
-            );
-            d.close();
-            ctx.render();
-          } catch (error) {
-            err(d, error);
-          } finally {
-            saving = false;
-          }
-        };
-      }),
-  );
+  document.querySelectorAll("[data-review-approval]").forEach((b) => {
+    b.onclick = () => {
+      const a = ctx
+        .getState()
+        .cashierApprovals.find((a) => a.id === b.dataset.reviewApproval);
+      if (a) approvalDialog(ctx, a);
+    };
+  });
 }

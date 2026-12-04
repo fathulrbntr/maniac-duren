@@ -111,13 +111,18 @@ try {
   await page.locator('dialog[open] [name="storeId"]').selectOption(fixture.store);
   await page.locator('dialog[open] [name="note"]').fill("Uji hitungan nyata per batch");
   await page.locator('dialog[open] button[type="submit"]').click();
-  await page.locator("[data-opname-submit]").waitFor();
-  assert.equal(await page.locator("[data-opname-submit]").isDisabled(), true);
+  // Saving a line closes and replaces the summary before the old dialog's
+  // queued close event removes it. Actions must target the open session view.
+  const sessionDialog = page
+    .locator("dialog.opname-modal[open]")
+    .filter({ has: page.locator(".opname-summary") });
+  await sessionDialog.locator("[data-opname-submit]").waitFor();
+  assert.equal(await sessionDialog.locator("[data-opname-submit]").isDisabled(), true);
   const session = (await queue(() => fixture.read())).stockOpnames[0];
   const fruitIndex = session.lines.findIndex((line) => line.kind === "fruit"),
     unitIndex = session.lines.findIndex((line) => line.kind === "unit");
   assert(fruitIndex >= 0 && unitIndex >= 0);
-  await page.locator(`[data-opname-line="${fruitIndex}"]`).click();
+  await sessionDialog.locator(`[data-opname-line="${fruitIndex}"]`).click();
   const input = page.locator("[data-opname-code]");
   assert.equal(await input.evaluate((node) => node === document.activeElement), true);
   await input.fill(fixture.barcodes[0]);
@@ -139,7 +144,7 @@ try {
   await countDialog.locator('[name="reason"]').fill("Satu buah tidak ditemukan");
   await countDialog.locator('button[type="submit"]').click();
   await input.waitFor({ state: "hidden" });
-  await page.locator(`dialog[open] [data-opname-line="${unitIndex}"]`).click();
+  await sessionDialog.locator(`[data-opname-line="${unitIndex}"]`).click();
   const unitDialog = page
     .locator("dialog[open]")
     .filter({ has: page.locator("[data-opname-qty]") });
@@ -158,9 +163,12 @@ try {
     { kg: 5, qty: 10 },
     "Counting alone must not change inventory",
   );
-  await page.locator("[data-opname-submit]").click();
-  await page.locator("[data-opname-approve]").waitFor({ state: "visible" });
-  await page.locator("[data-opname-approve]").click();
+  await sessionDialog
+    .locator("[data-opname-submit]:enabled")
+    .waitFor({ state: "visible" });
+  await sessionDialog.locator("[data-opname-submit]").click();
+  await sessionDialog.locator("[data-opname-approve]").waitFor({ state: "visible" });
+  await sessionDialog.locator("[data-opname-approve]").click();
   await page
     .getByText(
       "Stok sudah disesuaikan. Hasil ini terkunci dan tersimpan di riwayat mutasi.",

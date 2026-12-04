@@ -107,6 +107,7 @@ const req = {
 };
 s = apply(s, "cashier_approval_request", req);
 const voidp = {
+  decision: "approved",
   id: id(),
   storeId: f.store,
   date: today(),
@@ -114,8 +115,8 @@ const voidp = {
   approvalId: req.id,
   refundConfirmed: true,
 };
-s = apply(s, "order_void", voidp);
-s = apply(s, "order_void", voidp);
+s = apply(s, "cashier_approval_decide", voidp);
+s = apply(s, "cashier_approval_decide", voidp);
 assert.equal(s.pointLedger.length, 2);
 assert.equal(readCrmDemo(s, { payload: { memberId } }).members[0].balance, 0);
 s = apply(s, "crm_member_save", { ...mp, id: id(), expectedRevision: 1, waOptIn: false });

@@ -47,19 +47,36 @@ export function historyRows(s, store, workspace) {
         !(a.reports || (s.me?.id && t.cashierId === s.me.id))
       )
         continue;
-      const time = t.voidedAt || t.cancelled_at || "";
+      const meta = t.void_meta;
+      const time =
+        t.voidedAt ||
+        t.cancelled_at ||
+        (s.events || []).find((event) => event.id === meta?.eventId)?.created_at ||
+        "";
       add({
         type: "Transaksi",
         title: "Pembatalan transaksi",
-        date: time ? time.slice(0, 10) : t.business_date || t.date,
+        date: meta?.date || (time ? time.slice(0, 10) : t.business_date || t.date),
         time,
         storeId: t.store_id || t.storeId,
         ref: t.id,
         receipt: "#" + receiptCode(t.id),
-        sub: t.voidReason || "Dibatalkan",
+        sub: meta?.reason || t.voidReason || "Dibatalkan",
         value: "",
         tone: "danger",
-        details: [],
+        details: [
+          ["Diajukan oleh", meta?.requestedName],
+          ["Disetujui oleh", meta?.approvedName],
+          ["Diselesaikan oleh", meta?.byName],
+          [
+            "Pengembalian stok",
+            meta
+              ? meta.returnStock
+                ? "Barang layak jual dikembalikan"
+                : "Tidak dikembalikan"
+              : null,
+          ],
+        ].filter(([, value]) => value != null && value !== ""),
       });
     }
   }

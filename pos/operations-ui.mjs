@@ -18,6 +18,7 @@ import {
   discountsPage,
   bindDiscounts,
   voidDialog,
+  voidActionLabel,
   showReceipt,
   payExistingOrder,
 } from "./cashier-ui.mjs";
@@ -159,7 +160,7 @@ function orderQueue(s, store) {
     orders
       .map(
         (o) =>
-          `<div class="order-transaction" data-progress="${orderProgress(o)}"><button type="button" class="order-transaction-open" data-op="order_receipt" data-id="${e(o.id)}" aria-label="Buka detail dan struk pesanan ${e(receiptCode(o.id))}"><span class="order-transaction-copy"><strong>#${e(receiptCode(o.id))}<span>${e(tableLabel(o.table_no))}</span></strong><span class="order-transaction-meta">${e(o.business_date)} · ${e(paymentLabel(o))}${o.payment ? " · " + e(o.payment) : ""}<span>Kasir: ${e(cashierName(o))}</span></span></span><span class="order-transaction-value"><strong>${money(o.total)}</strong>${progressBadge(orderProgress(o), orderLabel(o))}</span></button>${allowed(s, "sell") && o.status !== "cancelled" ? `<div class="order-transaction-actions">${isPaid(o) && !needsKitchen(o) && ["queued", "preparing", "ready"].includes(o.status) ? button("Selesai", "order_direct", o.id, "primary") : ""}${!isPaid(o) ? button("Bayar sekarang", "pay", o.id, "primary") : ""}${isPaid(o) && needsKitchen(o) && o.status === "ready" ? button("Selesai", "order_complete", o.id, "primary") : ""}${button("Void", "cashier_void", o.id, "danger")}</div>` : ""}</div>`,
+          `<div class="order-transaction" data-progress="${orderProgress(o)}"><button type="button" class="order-transaction-open" data-op="order_receipt" data-id="${e(o.id)}" aria-label="Buka detail dan struk pesanan ${e(receiptCode(o.id))}"><span class="order-transaction-copy"><strong>#${e(receiptCode(o.id))}<span>${e(tableLabel(o.table_no))}</span></strong><span class="order-transaction-meta">${e(o.business_date)} · ${e(paymentLabel(o))}${o.payment ? " · " + e(o.payment) : ""}<span>Kasir: ${e(cashierName(o))}</span></span></span><span class="order-transaction-value"><strong>${money(o.total)}</strong>${progressBadge(orderProgress(o), orderLabel(o))}</span></button>${allowed(s, "sell") && o.status !== "cancelled" ? `<div class="order-transaction-actions">${isPaid(o) && !needsKitchen(o) && ["queued", "preparing", "ready"].includes(o.status) ? button("Selesai", "order_direct", o.id, "primary") : ""}${!isPaid(o) ? button("Bayar sekarang", "pay", o.id, "primary") : ""}${isPaid(o) && needsKitchen(o) && o.status === "ready" ? button("Selesai", "order_complete", o.id, "primary") : ""}${button(voidActionLabel(s, o.id), "cashier_void", o.id, "danger")}</div>` : ""}</div>`,
       )
       .join("") || '<p class="empty">Belum ada transaksi di cabang ini.</p>'
   }</div></section>`;

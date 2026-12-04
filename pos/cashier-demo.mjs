@@ -1,4 +1,5 @@
 import { id, today } from "./core.mjs";
+import { requireShift } from "./cashier-shifts.mjs";
 import {
   isOwner,
   cashierQuote,
@@ -66,9 +67,45 @@ export function cashierDemo(s, action, p, createOrder) {
         throw Error("Pesanan tidak ditemukan atau sudah void");
       if (String(p.reason || "").trim().length < 3 || p.reason.length > 300)
         throw Error("Alasan void wajib, 3–300 karakter");
+      const shift = o.payment_status === "paid" ? requireShift(s, p.storeId) : null;
+      const existing = s.cashierApprovals.find(
+        (a) =>
+          a.kind === "void" &&
+          a.details.orderId === o.id &&
+          ["pending", "approved"].includes(a.status) &&
+          new Date(a.expires_at) > new Date() &&
+          (!a.details.paymentStatus || a.details.paymentStatus === o.payment_status) &&
+          (!a.details.refundShiftId ||
+            s.cashierShifts.some(
+              (sh) => sh.id === a.details.refundShiftId && !sh.closedAt,
+            )),
+      );
+      if (existing)
+        throw Error("Pesanan masih memiliki permintaan void yang menunggu owner");
+      for (const prior of s.cashierApprovals) {
+        if (
+          prior.kind === "void" &&
+          prior.details.orderId === o.id &&
+          ["pending", "approved"].includes(prior.status) &&
+          new Date(prior.expires_at) > new Date() &&
+          ((prior.details.paymentStatus &&
+            prior.details.paymentStatus !== o.payment_status) ||
+            (prior.details.refundShiftId &&
+              !s.cashierShifts.some(
+                (sh) => sh.id === prior.details.refundShiftId && !sh.closedAt,
+              )))
+        ) {
+          prior.expires_at = now;
+          prior.details = { ...prior.details, supersededBy: p.id };
+        }
+      }
       details = {
         orderId: o.id,
         total: o.total,
+        paymentStatus: o.payment_status,
+        payment: o.payment,
+        refundRequired: o.payment_status === "paid",
+        refundShiftId: shift?.id || null,
         reason: p.reason.trim(),
         returnStock: !!p.returnStock,
       };
@@ -81,15 +118,19 @@ export function cashierDemo(s, action, p, createOrder) {
       requested_name: me.name,
       created_at: now,
       expires_at: new Date(Date.now() + 30 * 60000).toISOString(),
-      status: isOwner(s) ? "approved" : "pending",
+      status: isOwner(s) && p.kind === "discount" ? "approved" : "pending",
       details,
-      decided_by: isOwner(s) ? me.id : null,
-      decided_name: isOwner(s) ? me.name : null,
+      decided_by: isOwner(s) && p.kind === "discount" ? me.id : null,
+      decided_name: isOwner(s) && p.kind === "discount" ? me.name : null,
     });
   } else if (action === "cashier_approval_decide") {
     owner(s);
     const a = s.cashierApprovals.find((a) => a.id === p.approvalId);
-    if (!a || a.status !== "pending" || new Date(a.expires_at) <= new Date())
+    if (
+      !a ||
+      !(a.status === "pending" || (a.kind === "void" && a.status === "approved")) ||
+      new Date(a.expires_at) <= new Date()
+    )
       throw Error("Permintaan sudah diproses atau kedaluwarsa");
     if (!["approved", "rejected"].includes(p.decision))
       throw Error("Keputusan tidak valid");
@@ -109,6 +150,19 @@ export function cashierDemo(s, action, p, createOrder) {
       decided_at: now,
       decision_note: p.note || "",
     });
+    if (a.kind === "void") a.details = { ...a.details, decisionEventId: p.id };
+    if (a.kind === "void" && p.decision === "approved") {
+      const voidPayload = {
+        id: p.id,
+        approvalId: a.id,
+        orderId: a.details.orderId,
+        storeId: a.store_id,
+        date: today(),
+        refundConfirmed: !!p.refundConfirmed,
+      };
+      cashierDemo(s, "order_void", voidPayload, createOrder);
+      return { action: "order_void", payload: voidPayload };
+    }
   } else if (action === "order_create") {
     const t = checkoutTotals(s, p),
       paid = validPayment(p, t.total);
@@ -131,6 +185,7 @@ export function cashierDemo(s, action, p, createOrder) {
         { status: "used", used_by: p.id, used_at: now },
       );
   } else if (["order_void", "order_cancel"].includes(action)) {
+    if (!isOwner(s)) throw Error("Penyelesaian void hanya untuk owner");
     if (s.access && !s.access.sell) throw Error("Hak akses sell diperlukan");
     const o = s.orders.find((o) => o.id === p.orderId && o.store_id === p.storeId),
       a = s.cashierApprovals.find((a) => a.id === p.approvalId);
@@ -141,7 +196,6 @@ export function cashierDemo(s, action, p, createOrder) {
       a.kind !== "void" ||
       a.status !== "approved" ||
       new Date(a.expires_at) <= new Date() ||
-      a.requested_by !== me.id ||
       a.store_id !== p.storeId ||
       a.details.orderId !== o.id ||
       a.details.total !== o.total
@@ -150,6 +204,18 @@ export function cashierDemo(s, action, p, createOrder) {
     if (p.date < o.business_date || p.date > today()) throw Error("Tanggal tidak valid");
     if (o.payment_status === "paid" && !p.refundConfirmed)
       throw Error("Konfirmasi pengembalian pembayaran terlebih dahulu");
+    const refundShift =
+      o.payment_status === "paid"
+        ? s.cashierShifts.find(
+            (sh) =>
+              !sh.closedAt &&
+              sh.storeId === p.storeId &&
+              sh.cashierId === a.requested_by &&
+              (!a.details.refundShiftId || sh.id === a.details.refundShiftId),
+          )
+        : null;
+    if (o.payment_status === "paid" && !refundShift)
+      throw Error("Shift pengaju void sudah ditutup. Buka shift kasir dan ajukan ulang.");
     const returned = [];
     if (a.details.returnStock)
       for (const c of o.consumption) {
@@ -191,6 +257,11 @@ export function cashierDemo(s, action, p, createOrder) {
         byName: me.name,
         approvedBy: a.decided_by,
         approvedName: a.decided_name,
+        requestedBy: a.requested_by,
+        requestedName: a.requested_name,
+        approvalId: a.id,
+        refundShiftId: refundShift?.id || null,
+        decisionEventId: a.details.decisionEventId,
         reason: a.details.reason,
         returnStock: a.details.returnStock,
         returned,

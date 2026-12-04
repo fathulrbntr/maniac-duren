@@ -135,7 +135,8 @@ test("refund after deposit shows a negative balance instead of hiding a reconcil
     returnStock: true,
   };
   s = apply(s, "cashier_approval_request", request);
-  s = apply(s, "order_void", {
+  s = apply(s, "cashier_approval_decide", {
+    decision: "approved",
     id: id(),
     storeId: store,
     date: today(),
