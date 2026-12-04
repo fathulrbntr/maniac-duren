@@ -1287,7 +1287,10 @@ async function mutate(
     if (!prepared) error.definitive = !originalRetry.pending && !originalRetry.error;
     if (mutationMode === "live" && prepared && !error.definitive)
       error.message +=
-        " · Status simpan belum terkonfirmasi. Data tersimpan di perangkat; periksa transaksi sebelum membayar lagi.";
+        " · Status simpan belum terkonfirmasi. Data tersimpan di perangkat; " +
+        (action.startsWith("receipt_")
+          ? "periksa penerimaan atau kirim ulang proses yang sama."
+          : "periksa transaksi sebelum membayar lagi.");
     if (sessionId === activeSessionId) {
       const formError = [...document.querySelectorAll("dialog[open]")]
         .at(-1)

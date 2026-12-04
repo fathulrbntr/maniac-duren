@@ -383,3 +383,26 @@ ID deterministik dari ID keputusan, sementara `details.decisionEventId` dan
 dan rekonsiliasi perangkat baru mengakui persetujuan setelah permintaan digunakan
 dan pesanan benar-benar dibatalkan oleh owner yang sama. Baca
 [kontrak, operasional, dan pengujian 150](../docs/PATCH-150-VOID-OWNER.md).
+
+### Penyelesaian penerimaan besar tanpa pembacaan berulang (151)
+
+Pasang `receipt-finish-performance-151.sql` setelah 150. Salinan CLI mengikuti
+versi migrasi terpasang:
+`supabase/migrations/20261204160549_receipt_finish_performance_151.sql`.
+Pemasangan tidak menyelesaikan nota, menambah stok, atau mengubah hasil scan.
+
+Mesin penerimaan lama membangun state POS lengkap pada beberapa lapisan mutasi
+untuk setiap produk. `md_supply.finish_receipt` membuang hasil antara tersebut.
+Patch 151 menunda pembacaan itu selama pembukuan penerimaan, dengan lingkup
+transaksi yang harus cocok dengan nota, aktor, dan `receipt_commit` yang aktif.
+Setelah seluruh barcode, batch, modal, dan jurnal tersimpan, RPC tetap memberikan
+satu state lengkap. Validasi izin, generasi data, revisi, dan ID operasi tetap
+melewati mesin yang sama. Kesalahan tetap membatalkan seluruh pembukuan, dengan
+hasil scan terdahulu tetap tersimpan. Pembacaan POS biasa tetap lengkap.
+
+`tests/receipt-finish-performance-db.test.mjs` mereproduksi 4 produk dengan
+1.086 barcode dan berat 2.908,709 kg. Tes membandingkan 28 pembacaan lengkap pada
+jalur lama dengan satu pembacaan setelah patch, memeriksa kesesuaian stok/modal,
+pengiriman ulang tanpa duplikasi, rollback, hak akses, dan pemulihan lingkup.
+UI mempertahankan payload/ID asli saat timeout serta menghapus tombol pemulihan
+setelah pengiriman ulang berhasil.

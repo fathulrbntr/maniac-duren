@@ -136,6 +136,19 @@ for (const failure of [
   assert.equal(h.requests[0].path, "/rest/v1/rpc/pos_menu_category_save");
   assert.equal(h.requests[0].body.payload.mode, "remove");
 }
+const receiptTimeout = harness(
+  serverError("canceling statement due to statement timeout", "57014", false),
+);
+await assert.rejects(
+  receiptTimeout.mutate(
+    "receipt_finish",
+    { id: id(), planId: id(), confirmed: true },
+    { throwOnError: true },
+  ),
+  /Status simpan belum terkonfirmasi.*periksa penerimaan atau kirim ulang proses yang sama/,
+);
+assert(receiptTimeout.messages.every((message) => !message.includes("membayar lagi")));
+
 const blocked = harness(null, {
   prepareRetry() {
     throw Error(

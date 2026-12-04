@@ -377,6 +377,7 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
       }
       d.dataset.dirty = "false";
       draw();
+      recovery();
       feedback.className = scanning ? "positive" : "error";
       feedback.textContent = scanning ? `Barcode ${extra.barcode} sudah tersimpan.` : "";
     } catch (err) {
