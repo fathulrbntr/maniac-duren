@@ -84,7 +84,8 @@ const req = {
   returnStock: true,
 };
 s = apply(s, "cashier_approval_request", req);
-s = apply(s, "order_void", {
+s = apply(s, "cashier_approval_decide", {
+  decision: "approved",
   id: id(),
   storeId: f.store,
   date: today(),

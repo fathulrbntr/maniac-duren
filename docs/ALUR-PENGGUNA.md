@@ -10,7 +10,21 @@ Pilih toko aktif dan pastikan akun memiliki hak akses yang sesuai. Menu yang ter
 4. **Buka kasir:** buka shift untuk akun dan toko aktif, isi modal awal. Penjualan memerlukan shift aktif. Tombol contoh dokumen demo juga meminta shift demo dibuka terlebih dahulu.
 5. **Penjualan:** pilih barang/varian dan jumlah; untuk buah pilih cara jual kg/butir serta berat aktual. Pilih member bila ada. Periksa harga, diskon yang disetujui, metode bayar, dan nominal sebelum menyimpan. Pembayaran nontunai mengikuti konfirmasi yang diminta layar.
 6. **Struk/dapur:** cetak atau buka kembali struk transaksi yang berhasil. Pesanan yang membutuhkan dapur mengikuti antrean dapur. Kegagalan cetak tidak berarti penjualan perlu dibuat ulang.
-7. **Tutup kasir:** periksa transaksi, pengembalian, kas aktual, dan selisih shift. Laporan memuat aktivitas sesuai filter toko/periode dan akses akun.
+7. **Void:** kasir memilih **Ajukan void**, mengisi alasan dan kondisi barang. Transaksi tetap berlaku selama **Menunggu owner**. Owner membuka **Beranda → Permintaan void** atau **Diskon & Persetujuan**, lalu memilih **Setujui & selesaikan void** atau **Tolak permintaan**. Kasir tidak dapat menyelesaikan void sendiri, termasuk setelah persetujuan lama.
+8. **Tutup kasir:** periksa transaksi, pengembalian, kas aktual, dan selisih shift. Laporan memuat aktivitas sesuai filter toko/periode dan akses akun.
+
+Untuk transaksi yang sudah dibayar, owner memastikan pembayaran benar-benar sudah
+dikembalikan sebelum menyetujui void. POS mencatat pengembalian sesuai metode
+pembayaran transaksi dan shift kasir pengaju yang tersimpan saat permintaan dibuat.
+Owner tidak perlu membuka shift sendiri untuk meninjau permintaan kasir. Jika shift
+pengaju sudah ditutup, kasir membuka shift baru dan mengajukan ulang. Pengajuan lama
+tidak dapat membebankan refund ke shift baru tanpa permintaan pengganti.
+
+Persetujuan owner menyelesaikan pembatalan, catatan refund, pengembalian stok yang
+layak, dan pembalikan poin dalam satu proses. Penolakan mempertahankan transaksi.
+Jika koneksi terputus saat pengiriman, gunakan **Coba lagi** dengan permintaan yang
+sama atau perbarui status. Riwayat void menyimpan alasan, pengaju, owner, dan tanggal
+keputusan. Lihat [alur dan pengaman void](PATCH-150-VOID-OWNER.md).
 
 ## Reject setelah penerimaan
 

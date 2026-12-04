@@ -4,6 +4,33 @@ import { isPaymentLabel } from "./payment-methods.mjs";
 import { today } from "./core.mjs";
 import { sumProducts } from "./decimal-totals.mjs";
 export const isOwner = (s) => s.me?.role === "owner";
+// A decision is acknowledged only when the same owner operation has committed.
+// An approved flag alone is not proof that the transaction was voided.
+export function voidDecisionAcknowledged(s, payload) {
+  const approval = (s.cashierApprovals || []).find(
+    (row) => row.id === payload.approvalId && row.kind === "void",
+  );
+  if (
+    !isOwner(s) ||
+    !approval ||
+    approval.decided_by !== s.me.id ||
+    approval.details?.decisionEventId !== payload.id
+  )
+    return false;
+  if (payload.decision === "rejected") return approval.status === "rejected";
+  if (payload.decision !== "approved" || approval.status !== "used") return false;
+  const order = (s.orders || []).find((row) => row.id === approval.details.orderId);
+  const meta = order?.void_meta;
+  return !!(
+    order?.status === "cancelled" &&
+    order.payment_status !== "paid" &&
+    meta?.approvalId === approval.id &&
+    meta.decisionEventId === payload.id &&
+    meta.by === s.me.id &&
+    meta.eventId &&
+    meta.eventId === approval.used_by
+  );
+}
 export const tableLabel = (value) => (value ? "Meja " + value : "Tanpa meja / takeaway");
 export const stable = (value) =>
   JSON.stringify(value, (_, v) =>

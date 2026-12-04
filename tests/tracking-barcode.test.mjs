@@ -135,7 +135,8 @@ const vr = {
   returnStock: true,
 };
 s = applyStockDemoAction(s, "cashier_approval_request", vr);
-s = applyStockDemoAction(s, "order_void", {
+s = applyStockDemoAction(s, "cashier_approval_decide", {
+  decision: "approved",
   id: id(),
   storeId: f.store,
   date: day,

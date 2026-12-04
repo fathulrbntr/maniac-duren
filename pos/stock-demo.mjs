@@ -204,6 +204,7 @@ export function createStockDemo(source) {
   s.storeProfileVersion = 64;
   s.rejectFlowVersion = 63;
   s.cashierVersion = 54;
+  s.voidApprovalVersion = 150;
   s.reportsAdminVersion = 74;
   s.discounts ||= [];
   seedMissingStock(s);
@@ -440,6 +441,11 @@ function updateOrder(s, action, p) {
 export function applyStockDemoAction(source, action, payload) {
   if (!source.stockDemo?.sessionId) throw Error("Sesi demo belum aktif");
   const p = clone(payload);
+  if (
+    ["void", "order_void", "order_cancel", "cashier_approval_decide"].includes(action) &&
+    source.me?.role !== "owner"
+  )
+    throw Error("Penyelesaian void hanya untuk owner");
   if (!p.id) throw Error("ID wajib");
   const prior = !localMaster.has(action) && source.events.find((x) => x.id === p.id);
   if (prior) {
@@ -447,7 +453,8 @@ export function applyStockDemoAction(source, action, payload) {
       throw Error("ID pengiriman sudah digunakan untuk data lain");
     return source;
   }
-  let s = clone(source);
+  let s = clone(source),
+    effect;
   validateFruitDemo(s, action, p);
   if (depositActions.has(action)) mutateDepositDemo(s, action, p);
   else if (action === "crm_member_save" || action === "crm_rule_save")
@@ -491,7 +498,7 @@ export function applyStockDemoAction(source, action, payload) {
     action === "order_create" ||
     (action === "order_cancel" && source.cashierVersion >= 54)
   )
-    cashierDemo(s, action, p, createOrder);
+    effect = cashierDemo(s, action, p, createOrder);
   else if (action.startsWith("order_")) updateOrder(s, action, p);
   else if (action === "pos_category_save") {
     requireAccess(s, "master");
@@ -512,9 +519,9 @@ export function applyStockDemoAction(source, action, payload) {
     throw Error(
       "Mode demo mendukung uji kasir, kitchen, dokumen, serta pengaturan produk, kategori dan resep. Aksi ini belum tersedia dalam demo.",
     );
-  recordFruitDemo(s, source, action, p);
-  recordShiftDemo(s, source, action, p);
-  recordCrmDemo(s, action, p);
+  recordFruitDemo(s, source, effect?.action || action, effect?.payload || p);
+  recordShiftDemo(s, source, effect?.action || action, effect?.payload || p);
+  recordCrmDemo(s, effect?.action || action, effect?.payload || p);
   event(s, action, p);
   refreshDepositDemo(s);
   return s;

@@ -93,6 +93,8 @@ const action = (actionName, orderId, extra = {}) => {
       returnStock: false,
     });
     extra.approvalId = requestId;
+    extra.decision = "approved";
+    actionName = "cashier_approval_decide";
   }
   s = apply(s, actionName, { id: id(), storeId: store, date: day, orderId, ...extra });
 };

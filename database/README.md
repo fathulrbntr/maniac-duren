@@ -356,3 +356,30 @@ dikurangi lagi. Foto awal dapat diwarisi dari pencatatan reject terdahulu.
 `tests/reject-scan-results-db.test.mjs` menjalankan kontrak ini melalui
 `pos_mutate_027` pada rantai sampai 149, mencakup konsistensi modal, bukti foto,
 barcode, akses, atomic rollback, pengiriman ulang, pembatalan, dan stok awal.
+
+### Void hanya diselesaikan owner (150)
+
+Pasang `void-owner-approval-150.sql` setelah 149, sebelum frontend dengan
+`voidApprovalVersion: 150`. Salinan CLI adalah
+`supabase/migrations/20261204065742_void_owner_approval_150.sql`.
+Pemasangan mempertahankan transaksi dan permintaan lama; tidak menjalankan void.
+
+`cashier_approval_request` dengan `kind: void` hanya menyimpan permintaan pending.
+`cashier_approval_decide` untuk permintaan void mewajibkan akun owner aktif;
+`decision: approved` sekaligus memfinalisasi void melalui rantai mutasi yang sudah
+menangani stok, barcode, CRM, dan keuangan. Transaksi berbayar memerlukan
+`refundConfirmed: true`. Penolakan hanya mencatat keputusan. Persetujuan lama yang
+belum digunakan dan belum kedaluwarsa dapat diselesaikan melalui keputusan owner.
+
+Shift refund terikat pada pengaju saat permintaan dibuat. Jika shift itu sudah
+ditutup, keputusan approve ditolak atomik; kasir perlu membuka shift baru dan
+mengajukan pengganti. Aktor event persetujuan dan pembalikan tetap akun owner.
+Jalur `void`, `order_void`, `order_cancel`, serta perubahan row menjadi cancelled,
+refunded, atau voided memiliki pemeriksaan owner di server.
+
+ID keputusan dan payload yang sama dapat dikirim ulang. Child event void memakai
+ID deterministik dari ID keputusan, sementara `details.decisionEventId` dan
+`void_meta.decisionEventId` menghubungkan keputusan dengan hasilnya. Dispatcher
+dan rekonsiliasi perangkat baru mengakui persetujuan setelah permintaan digunakan
+dan pesanan benar-benar dibatalkan oleh owner yang sama. Baca
+[kontrak, operasional, dan pengujian 150](../docs/PATCH-150-VOID-OWNER.md).

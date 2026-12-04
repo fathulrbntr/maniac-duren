@@ -17,6 +17,7 @@ Mulai dari tabel berikut ketika mencari kode. Modul fitur tetap menggunakan loka
 | Produk, kartu SKU, varian                     | `pos/sku-card-ui.mjs`, `pos/inventory-ui.mjs`, `pos/catalog.mjs`, `pos/product-dialog.mjs`, `pos/product-variants.mjs`     |
 | Harga jual cabang dan modal batch             | `pos/branch-prices-ui.mjs`, `pos/branch-prices.mjs`, `pos/cost-prices-ui.mjs`, `pos/cost-prices.mjs`                       |
 | Kasir, keranjang, pembayaran transaksi        | `pos/operations-ui.mjs`, `pos/cashier*.mjs`, `pos/cashier.css`                                                             |
+| Pengajuan void dan keputusan owner            | `pos/cashier-ui.mjs`, `pos/cashier.mjs`, `database/void-owner-approval-150.sql`                                            |
 | Buka/tutup kasir, riwayat shift               | `pos/cashier-shifts*.mjs`, `pos/cashier-shifts.css`                                                                        |
 | Pengaturan metode pembayaran                  | `pos/payment-methods*.mjs`, `pos/payment-methods.css`                                                                      |
 | Stok masuk dan produksi                       | `pos/inventory-ui.mjs`, `pos/core.mjs`, `pos/production*.mjs`, `pos/inventory.css`                                         |

@@ -116,7 +116,17 @@ export function recordShiftDemo(s, source, action, p) {
     sale = order.payment_status === "paid" && before?.payment_status !== "paid",
     refund = order.payment_status === "refunded" && before?.payment_status === "paid";
   if (!sale && !refund) return;
-  const sh = requireShift(s, order.store_id);
+  const sh =
+    refund && order.void_meta?.refundShiftId
+      ? s.cashierShifts.find(
+          (x) =>
+            x.id === order.void_meta.refundShiftId &&
+            !x.closedAt &&
+            x.storeId === order.store_id,
+        )
+      : requireShift(s, order.store_id);
+  if (!sh)
+    throw Error("Shift pengaju void sudah ditutup. Buka shift kasir dan ajukan ulang.");
   if (sale)
     Object.assign(order, {
       cashierId: s.me.id,
@@ -133,8 +143,9 @@ export function recordShiftDemo(s, source, action, p) {
     kind: refund ? "refund" : "sale",
     payment: refund ? before.payment : order.payment,
     amount: refund ? before.total : order.total,
-    cashierId: s.me.id,
-    cashierName: s.me.name,
+    cashierId: sh.cashierId,
+    cashierName: sh.cashierName,
+    ...(refund ? { approvedBy: s.me.id, approvedName: s.me.name } : {}),
     createdAt: new Date().toISOString(),
   });
   sh.revision++;
