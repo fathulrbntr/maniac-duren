@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { bindSupply } from "../pos/warehouse-ui.mjs";
 import { openReceivingSession, varianceTable } from "../pos/receiving-session-ui.mjs";
+import { scanQueueLocks } from "./helpers/scan-queue-fixture.mjs";
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: { locks: scanQueueLocks() },
+});
 const body = new Node("body");
 body.innerHTML = "<button data-note-new></button>";
 Node.prototype.prepend = function (n) {
@@ -15,7 +20,7 @@ globalThis.document = {
 };
 const cache = new Map();
 globalThis.localStorage = {
-  getItem: (k) => cache.get(k),
+  getItem: (k) => cache.get(k) ?? null,
   setItem: (k, v) => cache.set(k, v),
   removeItem: (k) => cache.delete(k),
 };
@@ -67,6 +72,8 @@ assert(note.querySelectorAll("[data-note-line]")[1].querySelector("[data-note-pi
 const session = openReceivingSession(state, plan.id, ctx);
 assert(!session.querySelector("[data-session-code]"));
 const entry = session.querySelector("[data-session-quantity]");
+assert.equal(session.dataset.scanQueuePending, "false");
+assert.equal(entry.disabled, false, "unit receiving stays editable with no queued scans");
 assert.equal(entry.textContent, "Isi jumlah diterima");
 assert(entry.closest("tr").textContent.includes("Susu"));
 assert(session.querySelector("[data-session-finish]").disabled);

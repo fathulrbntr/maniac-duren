@@ -322,7 +322,8 @@ export function bindHomeLiveData(root, state, { content, bindActions }) {
     tasks(next.querySelector(".home-work-grid").innerHTML);
     visibility();
   });
-  grid.addEventListener("focusout", () => {
+  grid.addEventListener("focusout", (event) => {
+    if (grid.contains(event.relatedTarget)) return;
     queueMicrotask(() => {
       if (pendingTasks !== null && root.isConnected) tasks(pendingTasks);
     });

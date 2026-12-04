@@ -3,7 +3,7 @@
 ### Koreksi kondisi barang setelah void (152)
 
 Pasang `void-stock-correction-152.sql` setelah 151. Salinan CLI adalah
-`supabase/migrations/20261204190848_void_stock_correction_152.sql`.
+`supabase/migrations/20261204194214_void_stock_correction_152.sql`.
 Versi lama tetap dapat memproses transaksi selama pemasangan; field versi baru
 menampilkan kontrol koreksi hanya setelah server siap. Pemasangan tidak
 mengubah stok, menjalankan void, mengulang refund, atau mereset operasional.

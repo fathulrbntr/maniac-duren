@@ -189,13 +189,18 @@ try {
     ),
     true,
   );
-  await page.locator("#dash-store").focus();
+  // A queued task refresh must not consume a click moving focus within the
+  // expanded group. The actual bound supplier action still opens its review.
+  await transferTasks.locator('[data-branch-note="live-note-0"]').click();
+  const noteReview = page.locator("dialog.clean-detail-dialog[open]");
+  await noteReview.waitFor({ state: "visible" });
   await newVoid.waitFor({ state: "visible" });
   assert.notEqual(await transferTasks.getAttribute("open"), null);
   assert.deepEqual(await page.locator(".home-deposits dt").allTextContents(), [
     homeNames.first,
   ]);
   assert.match(await page.locator(".home-deposits dd").textContent(), /17\.000/);
+  await noteReview.locator(".modal-head .close").click();
   await newVoid.click();
   await page.locator('[data-page="discounts"]').waitFor({ state: "visible" });
   assert.match(await page.locator(".approval-list").textContent(), /Uji permintaan baru/);
@@ -229,7 +234,11 @@ try {
     ),
     true,
   );
-  await search.focus();
+  // Moving from the focused summary to its edit button must not flush a pending
+  // live redraw between pointer-down and click and silently discard the click.
+  await card.locator(`[data-edit-product="${fixture.product}"]`).click();
+  const name = page.locator('dialog[open] input[name="name"]');
+  await name.waitFor({ state: "visible" });
   await page.waitForFunction(
     (productId) =>
       document
@@ -238,8 +247,6 @@ try {
     fixture.product,
   );
   assert.notEqual(await card.locator("details").getAttribute("open"), null);
-  await card.locator(`[data-edit-product="${fixture.product}"]`).click();
-  const name = page.locator('dialog[open] input[name="name"]');
   await name.fill("Draf produk jangan hilang");
   await page.evaluate(() => {
     window.liveForm = document.querySelector('dialog[open] input[name="name"]');

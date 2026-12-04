@@ -451,7 +451,10 @@ export function bindInventory(state, store, filter, mode, ctx) {
     rows = entries(state, store, mode);
     drawLive();
   });
-  results.addEventListener("focusout", () => {
+  results.addEventListener("focusout", (event) => {
+    // Native focus can temporarily be on body between focusout and focusin.
+    // Keep the clicked control intact when focus moves within the same list.
+    if (results.contains(event.relatedTarget)) return;
     queueMicrotask(() => {
       if (pendingLiveDraw && root.isConnected) drawLive();
     });

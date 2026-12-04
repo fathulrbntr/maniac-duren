@@ -23,7 +23,7 @@ const submit = (d) => d.querySelector("[type=submit]");
 const field = (label, html) => `<label class="field">${label}${html}</label>`;
 const settlementButton = (s, store) =>
   canReadSettlement(s, store)
-    ? `<button type="button" data-settlement-store="${e(store)}">Settlement hari ini</button>`
+    ? `<button type="button" data-settlement-store="${e(store)}">Rekap hari ini</button>`
     : "";
 const cashInput = (name, value = "") =>
   `<input name="${name}" type="number" min="0" max="9000000000000000" step="any" value="${e(value)}" required inputmode="decimal">`;

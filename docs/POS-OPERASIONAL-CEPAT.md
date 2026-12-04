@@ -54,7 +54,7 @@ pilihan satu atau dua salinan. Cetak ulang menggunakan transaksi yang sama dan
 tidak menulis pembayaran atau stok baru. Logo yang belum siap setelah batas
 singkat dilewati pada salinan cetak; rincian transaksi tetap dicetak.
 
-**Settlement hari ini** di area kasir menampilkan rekap cabang menurut tanggal
+**Rekap hari ini** di area kasir menampilkan rekap cabang menurut tanggal
 WIB, rincian produk, jumlah per satuan, kg/butir buah, metode pembayaran, diskon
 dan penjualan bersih. Hak akses menentukan semua kasir atau kasir sendiri.
 Struk berjudul **Rekap penjualan kasir** dan menyebut sumber yang dapat dibaca

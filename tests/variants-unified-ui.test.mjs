@@ -73,33 +73,28 @@ const stock = inventoryPanel(state, "A", {}, "stock");
 assert(!stock.includes("inv-catalog-card"));
 assert(!stock.includes("data-add-product-variant"));
 assert.equal((stock.match(/class="inv-card"/g) || []).length, 3);
-// Real click delegation: adding from a single product reaches the correct ID.
-const root = new Node();
-root.innerHTML =
-  '<form></form><button data-add-product-variant="' +
-  source.id +
-  '">Tambah varian</button>';
+// Bind the real inventory markup, including its live result region and filters.
+// Clicking either variant action must delegate the correct product/group ID.
+const root = cards.querySelector(".inventory-workspace");
 const previousDocument = globalThis.document;
-globalThis.document = { querySelector: () => root };
+globalThis.document = { querySelector: (selector) => cards.querySelector(selector) };
 let clicked;
 bindInventory(state, "A", {}, "products", {
   addProductVariant: (key) => (clicked = key),
+  addVariant: (key) => (clicked = key),
 });
 let prevented = false;
 await root.listeners.click[0]({
-  target: root.querySelector("button"),
+  target: root.querySelector("[data-add-product-variant]"),
   preventDefault() {
     prevented = true;
   },
 });
 assert.equal(clicked, source.id);
 assert(prevented);
-root.innerHTML =
-  '<form></form><button data-add-variant="' + groupId + '">Tambah Variant</button>';
-bindInventory(state, "A", {}, "products", { addVariant: (key) => (clicked = key) });
 prevented = false;
-await root.listeners.click.at(-1)({
-  target: root.querySelector("button"),
+await root.listeners.click[0]({
+  target: root.querySelector("[data-add-variant]"),
   preventDefault() {
     prevented = true;
   },

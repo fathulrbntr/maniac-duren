@@ -543,7 +543,10 @@ async function assertAlignedActions(group, { shift = false } = {}) {
     }
   }
   if (shift) {
-    assert.equal(buttons.length, 3);
+    assert.equal(buttons.length, 4);
+    const recap = group.locator("[data-settlement-store]");
+    assert(await recap.isVisible(), "Missing daily cashier recap action");
+    assert.equal(await recap.textContent(), "Rekap hari ini");
     assert(first.height <= 48, "Oversized shift actions");
   }
 }

@@ -254,10 +254,16 @@ try {
   assert.equal(await dialog.locator("[data-batch-ratio]").count(), 6);
   await dialog.locator("[type=submit]").click();
   await page.locator("#report-picker").selectOption("summary");
-  const stopped = reads;
+  const beforeSummaryReads = reads;
+  const summaryResponse = page.waitForResponse((r) => r.url().endsWith("/pos_read"));
   await page.clock.runFor(5100);
-  assert.equal(reads, stopped, "batch polling stops after leaving its tab");
+  await (await summaryResponse).finished();
+  await page.clock.runFor(100);
+  assert(reads > beforeSummaryReads, "live polling continues for the summary report");
+  assert.equal(await page.locator("[data-batch-profit]").count(), 0);
   await page.locator("#logout").click();
+  await page.locator("#login-form").waitFor();
+  const stopped = reads;
   await page.clock.runFor(5100);
   assert.equal(reads, stopped, "polling stops after logout");
   assert.deepEqual(errors, []);

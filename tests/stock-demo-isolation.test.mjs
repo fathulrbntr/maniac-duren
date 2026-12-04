@@ -3,6 +3,7 @@ import { applySupplyResponse, supplyActions } from "../pos/warehouse-flow.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createSessionManager } from "../pos/session.mjs";
+import { liveDataViews } from "../pos/live-data.mjs";
 import * as engine from "../pos/stock-demo.mjs";
 import { fixture, order, qty } from "./stock-demo-fixture.mjs";
 const line = (p, qty = 1) => ({ productId: p.id, qty, price: 150000 });
@@ -33,7 +34,7 @@ const serverStateSource = app.slice(
 );
 const build = new Function(
   "env",
-  `let {commitMutation,applySupplyResponse,supplyActions,state,mode='live',busy=false,checkoutSync=null,checkoutInitError=null,document,fetch,config,token='token',refreshToken='',expires=Infinity,store,toast,render,pendingRetry,prepareRetry,settleRetry,reconcileRetry,retryStatus,withRetryLock,updateConnectionBanner,navigator,confirmAction,hasUnsavedForm,confirmLeave,hasOrderDraft,clearOrderDraft}=env;
+  `let {commitMutation,applySupplyResponse,supplyActions,liveDataViews,state,mode='live',busy=false,checkoutSync=null,checkoutInitError=null,document,fetch,config,token='token',refreshToken='',expires=Infinity,store,toast,render,pendingRetry,prepareRetry,settleRetry,reconcileRetry,retryStatus,withRetryLock,updateConnectionBanner,navigator,confirmAction,hasUnsavedForm,confirmLeave,hasOrderDraft,clearOrderDraft}=env;
 let sessions=env.sessions,activeSessionId=sessions.read().sessionId;let connectionFailed=false,reportRefreshPending=false,reportRefreshRevision=0;let stateRevision=0,cart=[],lastSale=null,seenKitchen=new Map(),polling=false,view='kitchen';const observeKitchen=()=>{};let poll;const setInterval=fn=>{poll=fn};
 ${serverStateSource}\n${reconcileSource}\n${source}\n${pollSource}\nreturn {switchStockDemo,request,refresh,mutate,adminRpc,poll,getState:()=>state,getMode:()=>mode,isBusy:()=>busy};`,
 );
@@ -84,6 +85,7 @@ function harness(options = {}) {
     commitMutation,
     applySupplyResponse,
     supplyActions,
+    liveDataViews,
     engine,
     sessions,
     state: f.state,

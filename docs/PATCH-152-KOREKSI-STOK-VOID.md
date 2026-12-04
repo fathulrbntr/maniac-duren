@@ -36,7 +36,7 @@ halaman pengguna berikutnya.
 ## Pemasangan
 
 Pasang `database/void-stock-correction-152.sql` setelah patch 151, atau gunakan
-salinan CLI `supabase/migrations/20261204190848_void_stock_correction_152.sql`
+salinan CLI `supabase/migrations/20261204194214_void_stock_correction_152.sql`
 melalui riwayat migrasi proyek. Gunakan satu jalur. Migrasi tidak mereset data,
 menjalankan koreksi transaksi lama, atau mengubah jumlah stok.
 

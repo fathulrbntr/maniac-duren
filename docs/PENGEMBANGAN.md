@@ -147,7 +147,7 @@ biasa tetap memakai dialog cetak; pembuka khusus Windows mengaktifkan mode kiosk
 untuk komputer kasir. Posisi potong dan keluaran fisik tetap perlu diuji pada
 printer yang dipakai toko.
 
-**Settlement hari ini** di panel kasir menampilkan rekap tanggal WIB dan cabang
+**Rekap hari ini** di panel kasir menampilkan rekap tanggal WIB dan cabang
 yang dipilih: jumlah transaksi lunas, produk per SKU/satuan, berat/butir buah,
 diskon, penjualan bersih, dan metode pembayaran. Akun kasir hanya melihat
 penjualannya sendiri; pengelola laporan/keuangan melihat seluruh kasir cabang.
