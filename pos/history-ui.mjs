@@ -1,4 +1,5 @@
 import { escape as e, money, num, today, receiptCode } from "./core.mjs";
+import { bindLiveData } from "./live-data.mjs";
 import {
   transactions,
   cashierTransactions,
@@ -78,6 +79,27 @@ export function historyRows(s, store, workspace) {
           ],
         ].filter(([, value]) => value != null && value !== ""),
       });
+      for (const correction of meta?.stockCorrections || [])
+        add({
+          type: "Transaksi",
+          title: "Koreksi stok void",
+          date: correction.date,
+          time:
+            (s.events || []).find((event) => event.id === correction.eventId)
+              ?.created_at || "",
+          storeId: t.store_id || t.storeId,
+          ref: correction.eventId,
+          receipt: "#" + receiptCode(t.id),
+          sub: correction.reason,
+          value: "",
+          tone: correction.returnStock ? "success" : "danger",
+          details: [
+            ["Dikoreksi oleh", correction.byName],
+            ["Sebelum", correction.previousReturnStock ? "Kembali ke stok" : "Waste"],
+            ["Sesudah", correction.returnStock ? "Kembali ke stok" : "Waste"],
+            ["Pembayaran", "Refund tidak diulang"],
+          ],
+        });
     }
   }
   if (a.trace || a.viewStock || a.stock || a.receive || a.produce || a.waste) {
@@ -228,10 +250,15 @@ export function historyPage(s, store, workspace) {
 export function bindHistory(s, store, workspace, ctx) {
   const root = document.querySelector(".activity-history");
   if (!root) return;
-  const rows = historyRows(s, store, workspace);
+  let rows = historyRows(s, store, workspace);
   let limit = 50,
     visible = [];
   const get = (id) => root.querySelector("#history-" + id);
+  bindLiveData(root, s, (fresh) => {
+    s = fresh;
+    rows = historyRows(s, store, workspace);
+    draw();
+  });
   function draw() {
     const q = filters.query.toLowerCase();
     visible = rows.filter(

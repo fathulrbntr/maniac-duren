@@ -173,17 +173,17 @@ try {
     stores: [{ id: id(), name: "OUTLET AKTIF YANG BERBEDA" }, outlet],
     orders: [order],
   };
-  let decoded = 0,
-    releaseLogo;
+  let decoded = 0;
+  const releaseLogos = [];
   const printing = printDocument({
     decodeImage: async () => {
       await new Promise((resolve) => {
-        releaseLogo = resolve;
+        releaseLogos.push(resolve);
       });
       decoded++;
     },
     height: (root) => {
-      assert.equal(decoded, 1, "Measure only after the image finishes decoding");
+      assert.equal(decoded, 2, "Measure only after both copies finish decoding");
       assert(root.querySelector("img"));
       return 420;
     },
@@ -195,10 +195,10 @@ try {
   const receiptContext = { ...ctx, ...loader };
   d = showReceipt(receiptContext, order.id);
   const pending = d.querySelector("#print-order").fire("click");
-  for (let i = 0; i < 20 && !releaseLogo; i++) await Promise.resolve();
-  assert(releaseLogo);
+  for (let i = 0; i < 20 && releaseLogos.length < 2; i++) await Promise.resolve();
+  assert.equal(releaseLogos.length, 2);
   assert.equal(printing.printed.length, 0);
-  releaseLogo();
+  releaseLogos.forEach((release) => release());
   await pending;
   const printed = printing.printed[0];
   assert.match(printed.text, /TOKO TRANSAKSI/);

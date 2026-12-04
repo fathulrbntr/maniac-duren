@@ -1,7 +1,10 @@
 import { applySupplyResponse, supplyActions } from "../warehouse-flow.mjs";
 import { stockOpnameActions } from "../stock-opname.mjs";
 import { openingStockActions, openingStockAcknowledged } from "../opening-stock.mjs";
-import { voidDecisionAcknowledged } from "../cashier.mjs";
+import {
+  voidDecisionAcknowledged,
+  voidStockCorrectionAcknowledged,
+} from "../cashier.mjs";
 
 // One route per mutation. Database authorization and retry IDs remain authoritative.
 const payloadRoutes = new Map([
@@ -11,6 +14,7 @@ const payloadRoutes = new Map([
   ["receipt_batch", "pos_receive_shipment"],
 ]);
 const actionRoutes = new Map([
+  ["order_void_stock_correct", "pos_void_stock_mutate"],
   ...[...openingStockActions].map((action) => [action, "pos_opening_stock_mutate"]),
   ["opening_stock_supplier", "pos_opening_supplier_mutate"],
   ...[...stockOpnameActions].map((action) => [action, "pos_stock_opname_mutate"]),
@@ -172,6 +176,11 @@ function validateResponse(state, action, payload, response, supply) {
   if (
     openingStockActions.has(action) &&
     !openingStockAcknowledged(response, action, payload)
+  )
+    throw incompleteResponse();
+  if (
+    action === "order_void_stock_correct" &&
+    !voidStockCorrectionAcknowledged(response, payload)
   )
     throw incompleteResponse();
   if (

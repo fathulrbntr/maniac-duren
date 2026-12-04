@@ -5,6 +5,7 @@ import { randomUUID as id } from "node:crypto";
 import { chromium } from "playwright";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { warehouseDatabase } from "./helpers/warehouse-db.mjs";
+import { deferred } from "./helpers/scan-queue-fixture.mjs";
 const db = await warehouseDatabase(),
   root = process.cwd();
 await db.exec(fs.readFileSync("database/supplier-notes-112.sql", "utf8"));
@@ -95,6 +96,10 @@ try {
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const users = { owner, warehouse: warehouseUser, cashier, waitress, cutter };
+  const firstScanSent = deferred(),
+    releaseFirstScan = deferred();
+  let holdFirstScan = true;
+  const receiptScanRequests = [];
   await page.route("**/*", async (r) => {
     const u = new URL(r.request().url()),
       json = (x) => r.fulfill({ json: x });
@@ -118,9 +123,17 @@ try {
         let result;
         if (rpc === "pos_read")
           result = (await db.query("select public.pos_read() s")).rows[0].s;
-        else if (rpc === "pos_warehouse_mutate")
+        else if (rpc === "pos_warehouse_mutate") {
           result = await invoke(p.action, p.payload);
-        else if (rpc === "pos_receive_shipment")
+          if (p.action === "receipt_scan" && p.payload.planId === plan.id) {
+            receiptScanRequests.push(p.payload);
+            if (holdFirstScan) {
+              holdFirstScan = false;
+              firstScanSent.resolve();
+              await releaseFirstScan.promise;
+            }
+          }
+        } else if (rpc === "pos_receive_shipment")
           result = (
             await db.query("select public.pos_receive_shipment($1::jsonb) s", [
               JSON.stringify(p.payload),
@@ -219,8 +232,35 @@ try {
   assert(messageBox.y >= scanBox.y + scanBox.height);
   assert(messageBox.y + messageBox.height <= helpBox.y + 1);
   assert.equal(await savedCodes.count(), 0);
-  const newestFirst = [];
-  for (const n of [2, 3, 1]) {
+  // The server has committed the first scan, but its acknowledgement is held.
+  // Capture another label and a duplicate without disabling or replacing input.
+  await scanner.fill(code(2));
+  await scanner.press("Enter");
+  await firstScanSent.promise;
+  assert.equal(await scanner.isEnabled(), true);
+  await scanner.fill(code(3));
+  await scanner.press("Enter");
+  await page
+    .locator("[data-scan-queue]")
+    .filter({ hasText: "2 scan menunggu" })
+    .waitFor();
+  await scanner.fill(code(3));
+  await scanner.press("Enter");
+  await feedback.filter({ hasText: "sudah ada dalam antrean" }).waitFor();
+  assert.equal(await page.locator("[data-session-finish]").isDisabled(), true);
+  await scanner.fill("9201");
+  releaseFirstScan.resolve();
+  await feedback.filter({ hasText: `Barcode ${code(3)} sudah tersimpan.` }).waitFor();
+  assert.equal(await scanner.inputValue(), "9201");
+  assert.equal(await scanner.evaluate((el) => document.activeElement === el), true);
+  assert.equal(
+    receiptScanRequests.length,
+    2,
+    "duplicate capture never creates another server operation",
+  );
+  const newestFirst = [code(3), code(2)];
+  assert.deepEqual(await savedCodes.allTextContents(), newestFirst);
+  for (const n of [1]) {
     await scanner.fill(code(n));
     if (n === 3) await page.locator("[data-session-scan]").click();
     else await scanner.press("Enter");

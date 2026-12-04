@@ -150,6 +150,7 @@ test("large supplier receipts build one final snapshot and preserve atomic stock
     );
     await f.db.exec(migration);
     await f.db.exec(migration);
+    await f.db.exec(fs.readFileSync("database/void-stock-correction-152.sql", "utf8"));
     assert.deepEqual(await counts(), empty, "installing twice changes no stock");
 
     await t.test(

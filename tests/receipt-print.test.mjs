@@ -116,6 +116,14 @@ try {
   await flush(automatic);
   assert.equal(printDom.printed.length, 1);
   const first = printDom.printed[0];
+  assert.equal(
+    first.frame.contentDocument.body.querySelectorAll(".receipt-print").length,
+    2,
+  );
+  assert.equal((first.text.match(/SALINAN PELANGGAN/g) || []).length, 1);
+  assert.equal((first.text.match(/ARSIP KASIR/g) || []).length, 1);
+  assert.equal((first.text.match(/#048af3b3/g) || []).length, 2);
+  assert.match(first.css, /break-before: page/);
   assert.match(first.text, /#048af3b3/);
   assert(!first.text.includes(order.id));
   assert.match(first.text, /Durpas Bawor/);
@@ -184,6 +192,15 @@ try {
     pending = printReceipt(receipt);
   await assert.rejects(printReceipt(receipt), /sedang disiapkan/);
   await flush(pending);
+  const single = await flush(printReceipt(receipt, { printer: { copies: 1 } }));
+  assert.equal(single.copies, 1);
+  assert.equal(
+    printDom.printed.at(-1).frame.contentDocument.body.querySelectorAll(".receipt-print")
+      .length,
+    1,
+  );
+  assert(!printDom.printed.at(-1).text.includes("ARSIP KASIR"));
+  assert.equal(JSON.stringify(state), beforeFailure);
   await assert.rejects(printReceipt(new Node("div")), /kosong/);
   console.log(
     "PASS receipt printing: content-sized 80 mm page, isolated document, auto/manual/reprint, saved totals/table/discount, demo/void, 100 items, stale/duplicate requests, zero-height and printer errors; no transaction/network writes. DOM measurement is simulated, not a physical/browser print test.",

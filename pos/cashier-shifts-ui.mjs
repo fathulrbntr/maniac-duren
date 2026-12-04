@@ -3,6 +3,8 @@ import { depositButtons, bindDeposits } from "./cash-deposits-ui.mjs";
 import { id, today, money, escape as e, receiptCode } from "./core.mjs";
 import { activeShift } from "./cashier-shifts.mjs";
 import { showReceipt } from "./cashier-ui.mjs";
+import { canReadSettlement } from "./settlement.mjs";
+import { showDailySettlement } from "./settlement-ui.mjs";
 const time = (v) =>
   v
     ? new Date(v).toLocaleString("id-ID", {
@@ -19,6 +21,10 @@ const error = (d, x) => {
 };
 const submit = (d) => d.querySelector("[type=submit]");
 const field = (label, html) => `<label class="field">${label}${html}</label>`;
+const settlementButton = (s, store) =>
+  canReadSettlement(s, store)
+    ? `<button type="button" data-settlement-store="${e(store)}">Settlement hari ini</button>`
+    : "";
 const cashInput = (name, value = "") =>
   `<input name="${name}" type="number" min="0" max="9000000000000000" step="any" value="${e(value)}" required inputmode="decimal">`;
 const noteInput = () =>
@@ -38,10 +44,16 @@ export function shiftBanner(s, store) {
     return '<aside class="shift-banner"><div><b>Shift kasir belum tersedia</b><p>Pasang database/cashier-shifts-083.sql lalu muat ulang POS.</p></div></aside>';
   const sh = activeShift(s),
     here = sh?.storeId === store;
-  return `<aside class="shift-banner" data-progress="${sh ? "active" : "pending"}"><div><b>${sh ? `<span class="shift-dot"></span> Kasir buka · ${e(sh.cashierName)}` : "Kasir belum dibuka"}</b><p>${sh ? `${e(outlet(s, sh.storeId))} · sejak ${e(time(sh.openedAt))}${here ? "" : " · tutup shift ini sebelum membuka di outlet lain."}` : "Isi uang awal sebelum menerima pembayaran."}</p></div><div class="shift-banner-actions">${depositButtons(s, store)}<button type="button" ${sh ? `data-shift-close="${e(sh.id)}"` : "data-shift-open"} class="${sh ? "" : "primary"}">${sh ? "Tutup kasir" : "Buka kasir"}</button></div></aside>`;
+  return `<aside class="shift-banner" data-progress="${sh ? "active" : "pending"}"><div><b>${sh ? `<span class="shift-dot"></span> Kasir buka · ${e(sh.cashierName)}` : "Kasir belum dibuka"}</b><p>${sh ? `${e(outlet(s, sh.storeId))} · sejak ${e(time(sh.openedAt))}${here ? "" : " · tutup shift ini sebelum membuka di outlet lain."}` : "Isi uang awal sebelum menerima pembayaran."}</p></div><div class="shift-banner-actions">${settlementButton(s, store)}${depositButtons(s, store)}<button type="button" ${sh ? `data-shift-close="${e(sh.id)}"` : "data-shift-open"} class="${sh ? "" : "primary"}">${sh ? "Tutup kasir" : "Buka kasir"}</button></div></aside>`;
 }
 export function bindShiftBanner(ctx, store, root = document) {
   bindDeposits(ctx, root);
+  root
+    .querySelectorAll("[data-settlement-store]")
+    .forEach(
+      (button) =>
+        (button.onclick = () => showDailySettlement(ctx, button.dataset.settlementStore)),
+    );
   root
     .querySelectorAll("[data-shift-open]")
     .forEach((b) => (b.onclick = () => openShiftDialog(ctx, store)));
@@ -183,7 +195,7 @@ const entryTable = (rows) =>
 const pager = (key, offset, more) =>
   `<div class="shift-pager"><button type="button" class="small" data-${key}-prev ${offset ? "" : "disabled"}>Sebelumnya</button><span>Halaman ${Math.floor(offset / 20) + 1}</span><button type="button" class="small" data-${key}-next ${more ? "" : "disabled"}>Berikutnya</button></div>`;
 export function shiftsPage(s, store) {
-  return `<section class="shifts-page"><div class="intro"><div><h2>Shift Kasir</h2><p class="muted">Pantau kasir aktif, rekap uang, dan transaksi setiap shift.</p></div><button type="button" data-shifts-refresh>Perbarui</button></div><div data-shift-banner>${shiftBanner(s, store)}${s.access && !s.access.sell ? depositButtons(s, store) : ""}</div><p class="muted">Aktif berarti shift sudah dibuka dan belum ditutup. Status ini tetap terbuka saat logout.</p>${s.access?.reports || s.access?.finance || s.me?.role === "owner" ? "" : '<p class="muted">Akun kasir hanya menampilkan shift dan log miliknya sendiri.</p>'}<form data-shift-filters class="shift-filters filter-fields">${field("Dari tanggal", `<input name="from" type="date" value="${today()}" required>`)}${field("Sampai tanggal", `<input name="to" type="date" value="${today()}" required>`)}${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form><p data-shifts-status role="status">Memuat data shift…</p><div data-shifts-data></div></section>`;
+  return `<section class="shifts-page"><div class="intro"><div><h2>Shift Kasir</h2><p class="muted">Pantau kasir aktif, rekap uang, dan transaksi setiap shift.</p></div><div class="toolbar">${s.access && !s.access.sell ? settlementButton(s, store) : ""}<button type="button" data-shifts-refresh>Perbarui</button></div></div><div data-shift-banner>${shiftBanner(s, store)}${s.access && !s.access.sell ? depositButtons(s, store) : ""}</div><p class="muted">Aktif berarti shift sudah dibuka dan belum ditutup. Status ini tetap terbuka saat logout.</p>${s.access?.reports || s.access?.finance || s.me?.role === "owner" ? "" : '<p class="muted">Akun kasir hanya menampilkan shift dan log miliknya sendiri.</p>'}<form data-shift-filters class="shift-filters filter-fields">${field("Dari tanggal", `<input name="from" type="date" value="${today()}" required>`)}${field("Sampai tanggal", `<input name="to" type="date" value="${today()}" required>`)}${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form><p data-shifts-status role="status">Memuat data shift…</p><div data-shifts-data></div></section>`;
 }
 export function bindShiftsPage(ctx, store) {
   const root = document.querySelector(".shifts-page");

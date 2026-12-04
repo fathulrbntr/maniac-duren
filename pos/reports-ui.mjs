@@ -238,6 +238,10 @@ export function bindReports(s, store, ctx) {
   };
   result.addEventListener("report-sync", (event) => {
     if (tab === "batches") applyBatchState(event.detail);
+    else if (event.detail.state) {
+      s = event.detail.state;
+      if (!["cashflow"].includes(tab) && !result.contains(document.activeElement)) draw();
+    }
   });
   let requestNumber = 0,
     flowSheets = null;

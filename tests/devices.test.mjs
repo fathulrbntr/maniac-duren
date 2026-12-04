@@ -164,6 +164,8 @@ try {
     { scanner: { terminator: "Escape" } },
     { scanner: { prefix: "\n" } },
     { printer: { autoPrint: "false" } },
+    { printer: { copies: 0 } },
+    { printer: { copies: 3 } },
   ])
     assert.throws(() => validateDeviceSettings(value));
   assert.equal(normalizeBarcode("0012345\r\n"), "0012345");
@@ -191,6 +193,8 @@ try {
   );
   render();
   assert(root.querySelector("#device-settings"));
+  assert.equal(field("copies").value, "2");
+  assert.equal(validateDeviceSettings({ printer: { paperWidth: 58 } }).printer.copies, 2);
   field("paperWidth").value = "58";
   assert.equal(
     validateDeviceSettings({ printer: { fontSize: 11 } }).printer.fontSize,
@@ -200,6 +204,7 @@ try {
   field("padding").value = "2";
   field("footer").value = "Terima kasih <b>bukan HTML</b>";
   field("autoPrint").checked = false;
+  field("copies").value = "1";
   field("prefix").value = "MD:";
   field("suffix").value = "#";
   field("terminator").value = "Tab";
@@ -207,6 +212,7 @@ try {
   await root.querySelector("#device-settings").fire("submit");
   assert.equal(readDeviceSettings().printer.paperWidth, 58);
   assert.equal(readDeviceSettings().printer.autoPrint, false);
+  assert.equal(readDeviceSettings().printer.copies, 1);
   assert.equal(root.querySelector("#device-settings").dataset.dirty, "false");
   const saved = data.get(deviceSettingsKey);
   storageFails = true;
@@ -246,6 +252,7 @@ try {
   assert(!hasOrderDraft());
   await root.querySelector("#device-reset").fire("click");
   assert.equal(field("paperWidth").value, "80");
+  assert.equal(field("copies").value, "2");
   assert.equal(readDeviceSettings().printer.paperWidth, 58, "Reset requires save");
   assert.equal(root.querySelector("#device-settings").dataset.dirty, "true");
   // Keep printer settings but clear the scanner framing for live POS integration.

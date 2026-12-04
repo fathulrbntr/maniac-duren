@@ -1,6 +1,12 @@
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
 import assert from "node:assert/strict";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
+import { scanQueueLocks, scanQueueStorage } from "./helpers/scan-queue-fixture.mjs";
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: { locks: scanQueueLocks() },
+});
+globalThis.localStorage = scanQueueStorage();
 import {
   supplyHome,
   openDispatch,

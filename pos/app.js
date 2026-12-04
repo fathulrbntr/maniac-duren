@@ -8,10 +8,11 @@ import { confirmAction, requestReason } from "../shared/confirmation.mjs";
 import { pricesForBranch } from "./branch-prices.mjs";
 import { prepareBarcodeInput } from "./barcode-scanner.mjs";
 import { createBackNavigation } from "./back-navigation.mjs";
-import { homePage, bindHome } from "./home-ui.mjs";
+import { homePage, bindHome, bindHomeLiveData } from "./home-ui.mjs";
 import { supplierDialog, bindSupplierSelect } from "./supplier-ui.mjs";
 import { commitMutation } from "./data/mutations.mjs";
 import { updateConnectionStatus } from "./connection-ui.mjs";
+import { dispatchLiveData, liveDataViews } from "./live-data.mjs";
 import { createCheckoutSync } from "./checkout-sync.mjs";
 import { localCheckoutActions } from "./checkout-local.mjs";
 import { updateCheckoutStatus, showCheckoutQueue } from "./checkout-sync-ui.mjs";
@@ -493,6 +494,7 @@ function refreshVisibleData() {
   document
     .querySelector("#order-products")
     ?.dispatchEvent(new CustomEvent("stock-refresh", { detail: state }));
+  dispatchLiveData(state);
   updateConnectionBanner();
 }
 async function checkConnection() {
@@ -508,7 +510,7 @@ async function checkConnection() {
   updateConnectionBanner();
   const operation = (async () => {
     try {
-      await refresh();
+      if (!(await refresh())) return;
       if (sessionId !== activeSessionId || mode !== "live") return;
       connectionFailed = false;
       refreshVisibleData();
@@ -603,7 +605,14 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && (connectionFailed || pendingRetry())) void checkConnection();
 });
 window.addEventListener("beforeunload", (event) => {
-  if (mode !== "live" || (!busy && !pendingRetry() && !hasOrderDraft() && !cart.length))
+  if (
+    mode !== "live" ||
+    (!busy &&
+      !pendingRetry() &&
+      !hasOrderDraft() &&
+      !cart.length &&
+      !document.querySelector('dialog[open][data-scan-queue-pending="true"]'))
+  )
     return;
   event.preventDefault();
   event.returnValue = "";
@@ -1080,7 +1089,7 @@ async function restoreSession() {
 }
 async function refresh() {
   if (busy) throw Error("Tunggu proses simpan selesai.");
-  if (mode === "stock-demo") return;
+  if (mode === "stock-demo") return true;
   if (mode === "live") {
     const revision = stateRevision,
       sessionId = activeSessionId;
@@ -1092,15 +1101,16 @@ async function refresh() {
       revision !== stateRevision ||
       sessionId !== activeSessionId
     )
-      return;
+      return false;
     if (!fresh?.me?.id || !Array.isArray(fresh.products) || !Array.isArray(fresh.stores))
       throw Error("Data server belum lengkap. Periksa koneksi lalu coba lagi.");
-    await acceptServerState(fresh, read);
+    if (!(await acceptServerState(fresh, read))) return false;
     if (!store || !state.stores.some((x) => x.id === store))
       store = state.stores[0]?.id || "";
   } else if (!store) store = state.stores[0]?.id || "";
   await reconcilePendingOperation();
   updateConnectionBanner();
+  return true;
 }
 async function mutate(
   action,
@@ -1190,9 +1200,15 @@ async function mutate(
   }
   stateRevision++;
   busy = true;
-  const controls = [...document.querySelectorAll("button,input,select,textarea")].map(
-    (node) => ({ node, disabled: node.disabled }),
-  );
+  const queuedScan = ["receipt_scan", "transfer_scan"].includes(action);
+  const controls = [...document.querySelectorAll("button,input,select,textarea")]
+    .filter(
+      (node) =>
+        !queuedScan ||
+        (!node.hasAttribute("data-scan-queue-input") &&
+          !node.hasAttribute("data-scan-queue-add")),
+    )
+    .map((node) => ({ node, disabled: node.disabled }));
   controls.forEach(({ node }) => (node.disabled = true));
   const performCommit = async () => {
     if (mutationMode !== mode || sessionId !== activeSessionId)
@@ -1792,14 +1808,15 @@ function render() {
       return data;
     },
   };
-  bindSupply(state, pageStore, view, {
+  const supplyContext = {
     readSupplierNoteProof: (planId) =>
       adminRpc("pos_supplier_note_proof", { plan_id: planId }),
     ...shiftContext,
     getState: () => state,
     refresh,
     workspace,
-  });
+  };
+  bindSupply(state, pageStore, view, supplyContext);
   document.querySelectorAll("[data-workspace]").forEach(
     (b) =>
       (b.onclick = async () => {
@@ -1863,6 +1880,25 @@ function render() {
       changeStore: central ? changeOfficeBranch : changeStore,
       isBusy: () => busy,
     });
+
+  if (view === "home") {
+    const home = document.querySelector(".home-page");
+    bindHomeLiveData(home, state, {
+      content: (fresh) =>
+        homePage(
+          fresh,
+          pageStore,
+          workspaceAccess(),
+          titles,
+          workspaceLocations(),
+          hideHomeTotal,
+        ),
+      bindActions: (fresh) => {
+        bindPageNavigation(home.querySelector(".home-work"));
+        bindSupply(fresh, pageStore, view, supplyContext);
+      },
+    });
+  }
 
   document.querySelector("#logout").onclick = async () => {
     if (mode === "live" && state.checkoutVersion >= 149 && checkoutInitError)
@@ -2118,6 +2154,12 @@ function modal(title, body, submitLabel = "Simpan") {
   document.body.append(d);
   const requestClose = async () => {
     if (busy) return;
+    if (d.dataset.scanQueuePending === "true") {
+      toast(
+        "Antrean scan belum selesai. Gunakan Tutup, simpan antrean untuk melanjutkan nanti.",
+      );
+      return;
+    }
     if (
       d.dataset.dirty === "true" &&
       !(await confirmAction("Isian belum disimpan. Tutup form ini?"))
@@ -2515,7 +2557,8 @@ setInterval(async () => {
     navigator.onLine === false ||
     busy ||
     polling ||
-    (!["orders", "kitchen", "discounts"].includes(view) && !liveBatch)
+    document.hidden ||
+    (!liveDataViews.has(view) && !liveBatch)
   )
     return;
   if (liveBatch && (document.hidden || reportRefreshPending)) return;
@@ -2536,7 +2579,8 @@ setInterval(async () => {
       return;
     if (!fresh?.me?.id || !Array.isArray(fresh.products) || !Array.isArray(fresh.stores))
       throw Error("Data server belum lengkap.");
-    await acceptServerState(fresh, read);
+    if (!(await acceptServerState(fresh, read))) return;
+    connectionFailed = false;
     await reconcilePendingOperation();
     if (mode !== "live" || busy || sessionId !== activeSessionId) return;
     observeKitchen();
@@ -2549,10 +2593,7 @@ setInterval(async () => {
       !document.querySelector("dialog[open]")
     )
       render();
-    else
-      document
-        .querySelector("#order-products")
-        ?.dispatchEvent(new CustomEvent("stock-refresh", { detail: state }));
+    else refreshVisibleData();
     const status = document.querySelector("#kitchen-sync");
     if (status)
       status.textContent =
@@ -2570,6 +2611,8 @@ setInterval(async () => {
       document
         .querySelector("#report-result")
         ?.dispatchEvent(new CustomEvent("report-sync", { detail: { error: true } }));
+    connectionFailed = true;
+    updateConnectionBanner();
     const status = document.querySelector("#kitchen-sync");
     if (status)
       status.textContent =

@@ -3,6 +3,11 @@ import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
 import { pricingPage } from "../pos/warehouse-ui.mjs";
 import assert from "node:assert/strict";
 import { Node, makeModal } from "./variant-dom.mjs";
+import { scanQueueLocks, deferred } from "./helpers/scan-queue-fixture.mjs";
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: { locks: scanQueueLocks() },
+});
 import {
   receiptVariance,
   receiptProgress,
@@ -13,7 +18,11 @@ import {
   loadWorkflowPending,
   clearWorkflowPending,
 } from "../pos/warehouse-workflow.mjs";
-import { receivingPage, openReceivingSession } from "../pos/receiving-session-ui.mjs";
+import {
+  receivingPage,
+  openReceivingSession,
+  bindReceivingLive,
+} from "../pos/receiving-session-ui.mjs";
 import { outboundPage, openOutbound, openOutboundForm } from "../pos/outbound-ui.mjs";
 import { applySupplyResponse, transferDocument } from "../pos/warehouse-flow.mjs";
 import { openSupplierNote } from "../pos/supplier-notes-ui.mjs";
@@ -260,6 +269,192 @@ const ctx = {
   assert.deepEqual(rows(), [third, second, first]);
   assert.equal(dialog.querySelector("#form-error").textContent, "");
   dialog.close();
+}
+// Burst capture survives a slow first save without replacing the scanner or
+// dropping a partially typed third label. Posting stays blocked until both ACKs.
+{
+  let receiptState = structuredClone(s);
+  const started = deferred(),
+    release = deferred(),
+    attempts = [];
+  const slowCtx = {
+    ...ctx,
+    getState: () => receiptState,
+    mutate: async (action, payload) => {
+      assert.equal(action, "receipt_scan");
+      attempts.push(structuredClone(payload));
+      if (attempts.length === 1) {
+        started.resolve();
+        await release.promise;
+      }
+      receiptState = applySupplyResponse(receiptState, {
+        supplyDelta: true,
+        planId: p.id,
+        receiving: {
+          status: "open",
+          revision: receiptState.receiptPlans[0].receiving.revision + 1,
+          scanChanges: [{ barcode: payload.barcode, productId: "fruit", grams: 2000 }],
+        },
+        event: { id: payload.id, action },
+      });
+    },
+  };
+  const dialog = openReceivingSession(receiptState, p.id, slowCtx);
+  const input = dialog.querySelector("[data-session-code]");
+  input.value = "92011611260000040001002000";
+  const first = dialog.querySelector("[data-session-scan]").fire("click");
+  await started.promise;
+  input.value = "92011611260000050001002000";
+  const second = dialog.querySelector("[data-session-scan]").fire("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(
+    input.value,
+    "",
+    "captured second scan is already durable before first ACK",
+  );
+  assert.equal(dialog.dataset.scanQueuePending, "true");
+  assert(dialog.querySelector("[data-session-finish]").disabled);
+  await dialog.querySelector("[data-session-finish]").fire("click");
+  await dialog.querySelector("[data-session-pause]").fire("click");
+  assert.equal(attempts.length, 1);
+  input.value = "9201";
+  release.resolve();
+  await Promise.all([first, second]);
+  assert.equal(dialog.querySelector("[data-session-code]"), input);
+  assert.equal(
+    input.value,
+    "9201",
+    "server acknowledgement keeps the next partial label",
+  );
+  assert.deepEqual(
+    attempts.map((row) => row.expectedSessionRevision),
+    [1, 2],
+  );
+  assert.equal(dialog.dataset.scanQueuePending, "false");
+  dialog.close();
+}
+// An operation retained by the previous UI must be recovered with its original
+// ID before the new scanner journal can accept a different operation.
+{
+  const legacyRequest = {
+    id: "legacy-scan-id",
+    planId: p.id,
+    barcode: "92011611260000060001002000",
+    expectedSessionRevision: 1,
+  };
+  map.set(
+    "maniac-warehouse-pending-v1:owner:plan",
+    JSON.stringify({ action: "receipt_scan", payload: legacyRequest }),
+  );
+  const dialog = openReceivingSession(s, p.id, {
+    ...ctx,
+    mutate: async () => assert.fail("legacy pending must not be replaced"),
+  });
+  dialog.querySelector("[data-session-code]").value = legacyRequest.barcode;
+  await dialog.querySelector("[data-session-scan]").fire("click");
+  assert.match(dialog.querySelector("#form-error").textContent, /penyimpanan sebelumnya/);
+  assert.equal(loadWorkflowPending(s, p.id).payload.id, "legacy-scan-id");
+  dialog.close();
+  clearWorkflowPending(s, p.id);
+}
+// Unknown journal contents block completion instead of treating pending scans
+// as absent. The explicit retained-close path remains available.
+{
+  const key =
+    "maniac-receiving-scan-queue-v1:" +
+    JSON.stringify(["owner", "legacy", "supplier", p.id]);
+  map.set(key, "unreadable");
+  const dialog = openReceivingSession(s, p.id, {
+    ...ctx,
+    mutate: async () => assert.fail("corrupt journal must block completion"),
+  });
+  assert.equal(dialog.dataset.scanQueuePending, "true");
+  assert(dialog.querySelector("[data-session-finish]").disabled);
+  assert(dialog.querySelector("[data-scan-queue-close]"));
+  await dialog.querySelector("[data-session-finish]").fire("click");
+  dialog.close();
+  map.delete(key);
+}
+// A rejected stale snapshot is refreshed before preparing another revision.
+{
+  let receiptState = structuredClone(s),
+    refreshes = 0;
+  const started = deferred(),
+    release = deferred(),
+    attempts = [];
+  const apply = (payload) => {
+    receiptState = applySupplyResponse(receiptState, {
+      supplyDelta: true,
+      planId: p.id,
+      receiving: {
+        status: "open",
+        revision: receiptState.receiptPlans[0].receiving.revision + 1,
+        scanChanges: [{ barcode: payload.barcode, productId: "fruit", grams: 2000 }],
+      },
+      event: { id: payload.id, action: "receipt_scan" },
+    });
+  };
+  const dialog = openReceivingSession(receiptState, p.id, {
+    ...ctx,
+    getState: () => receiptState,
+    mutate: async (_action, payload) => {
+      attempts.push(structuredClone(payload));
+      if (attempts.length === 1) {
+        started.resolve();
+        await release.promise;
+      } else apply(payload);
+    },
+    refresh: async () => {
+      refreshes++;
+      apply(attempts[0]);
+    },
+  });
+  dialog.querySelector("[data-session-code]").value = "92011611260000060001002000";
+  const first = dialog.querySelector("[data-session-scan]").fire("click");
+  await started.promise;
+  dialog.querySelector("[data-session-code]").value = "92011611260000070001002000";
+  const second = dialog.querySelector("[data-session-scan]").fire("click");
+  release.resolve();
+  await Promise.all([first, second]);
+  assert.equal(refreshes, 1);
+  assert.deepEqual(
+    attempts.map((payload) => payload.expectedSessionRevision),
+    [1, 2],
+  );
+  assert.equal(dialog.dataset.scanQueuePending, "false");
+  dialog.close();
+}
+// Live list updates retain an unfinished filter and the open receiving dialog.
+{
+  const page = new Node("main");
+  page.innerHTML = receivingPage(s, "wh", "backoffice");
+  body.append(page);
+  const filter = page.querySelector('[name="period"]');
+  filter.value = "yesterday";
+  const dialog = ctx.modal(
+    "Form tetap terbuka",
+    '<input name="draft" value="belum disimpan">',
+  );
+  const draft = dialog.querySelector('[name="draft"]');
+  let changed = 0;
+  bindReceivingLive(s, "wh", "backoffice", () => changed++);
+  const fresh = structuredClone(s);
+  fresh.receiptPlans.push({
+    ...structuredClone(p),
+    id: "live-plan",
+    invoiceNo: "SUP-LIVE",
+  });
+  page
+    .querySelector(".supply-workspace")
+    .listeners["pos-data-refresh"][0]({ detail: fresh });
+  assert.equal(changed, 1);
+  assert.equal(page.querySelector('[name="period"]'), filter);
+  assert.equal(filter.value, "yesterday");
+  assert.equal(dialog.querySelector('[name="draft"]'), draft);
+  assert.equal(draft.value, "belum disimpan");
+  assert(page.querySelector(".note-list-panel").textContent.includes("SUP-LIVE"));
+  dialog.close();
+  page.remove();
 }
 // A finish retry keeps the original operation and removes obsolete recovery actions.
 {

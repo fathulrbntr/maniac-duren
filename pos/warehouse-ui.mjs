@@ -12,12 +12,13 @@ import { dashboardPage } from "./dashboard-ui.mjs";
 import { branchPricingPage, bindBranchPricing } from "./branch-prices-ui.mjs";
 import { locationFruitStock } from "./dashboard-data.mjs";
 import {
-  bindBarcodeInput,
   normalizeBarcode,
   prepareBarcodeInput,
   readyBarcodeInput,
 } from "./barcode-scanner.mjs";
 import { progressBadge, progressButton } from "./progress-ui.mjs";
+import { bindScanQueue } from "./scan-queue-ui.mjs";
+import { bindLiveData } from "./live-data.mjs";
 import {
   workflowReady,
   backOffice,
@@ -29,6 +30,7 @@ import {
   openReceivingSession,
   officeNoteOverview,
   bindNoteSummary,
+  bindReceivingLive,
 } from "./receiving-session-ui.mjs";
 import { outboundPage, bindOutboundPage, openOutboundForm } from "./outbound-ui.mjs";
 import { escape as e, id, today, num, money } from "./core.mjs";
@@ -730,7 +732,7 @@ function openTransfer(s, t, ctx, receiving) {
           : `${num(l.qty)} ${e(l.unit)}`,
         ...(finance ? [`${money(l.price)} / ${e(l.unit)}`, money(l.total)] : []),
       ]),
-    )}${scanField ? `<div class="supply-step"><b>1</b><span>Scan ulang barang yang tiba</span></div><div class="supply-scan"><input data-receive-code autocomplete="off" spellcheck="false" placeholder="Scan barcode penerimaan" aria-label="Scan barcode penerimaan"><button type="button" data-receive-add>Simpan</button></div><p data-receive-message role="status"></p><p class="notice">Scan tersimpan di server. Seluruh kiriman tetap dalam perjalanan sampai barcode lengkap dan penerimaan dikonfirmasi.</p>` : ""}<div data-receive-list>${t.items.length ? receiptItems(t) : ""}</div>${
+    )}${scanField ? `<div class="supply-step"><b>1</b><span>Scan ulang barang yang tiba</span></div><div class="supply-scan"><input data-receive-code data-scan-queue-input autocomplete="off" spellcheck="false" placeholder="Scan barcode penerimaan" aria-label="Scan barcode penerimaan"><button type="button" data-receive-add data-scan-queue-add>Scan</button></div><p data-receive-message role="status"></p><p class="notice">Scan dapat dilanjutkan saat antrean dikirim. Seluruh kiriman tetap dalam perjalanan sampai barcode dikonfirmasi server dan penerimaan diselesaikan.</p>` : ""}<div data-receive-list>${t.items.length ? receiptItems(t) : ""}</div>${
       canReceive && t.lines.some((l) => l.kind === "unit")
         ? `<h3>Periksa jumlah barang satuan</h3>${t.lines
             .filter((l) => l.kind === "unit")
@@ -798,53 +800,100 @@ function openTransfer(s, t, ctx, receiving) {
   d.querySelector("[data-print-delivery]").onclick = () => print("delivery");
   const submit = d.querySelector('[type="submit"]');
   if (canReceive) submit.disabled = !allScanned();
-  let working = false;
+  let scanQueue;
   if (scanField) {
     const input = d.querySelector("[data-receive-code]"),
       msg = d.querySelector("[data-receive-message]");
-    let scanId, lastCode;
-    const add = bindBarcodeInput(input, {
-      async onScan(raw, settings) {
-        const code = scanForReceipt(t, normalizeBarcode(raw, settings));
-        if (lastCode !== code) {
-          scanId = id();
-          lastCode = code;
-        }
-        working = true;
-        try {
-          await ctx.mutate(
-            "transfer_scan",
-            { id: scanId, transferId: t.id, deliveryNo: t.deliveryNo, barcodes: [code] },
-            { throwOnError: true },
-          );
-          t = ctx.getState().transfers.find((x) => x.id === t.id);
-          lastCode = null;
-          msg.textContent = progress() + " barcode cocok";
-          msg.className = "positive";
-          d.querySelector("[data-transfer-stage]").innerHTML = transferBadge(
-            t,
-            receiving,
-          );
-          d.querySelector("[data-receive-list]").innerHTML = receiptItems(t);
-          d.querySelector("[data-receive-progress]").textContent = progress();
-          d.querySelector("[data-transfer-cancel]")?.remove();
-          submit.disabled = !allScanned();
-          d.dataset.dirty = String(
-            [...d.querySelectorAll("[data-receive-unit]")].some(
-              (input) => input.value !== "",
-            ) || d.querySelector('[name="confirmed"]').checked,
-          );
-        } finally {
-          working = false;
+    const tid = t.id;
+    scanQueue = bindScanQueue(d, ctx, {
+      kind: "transfer",
+      documentId: tid,
+      prepare: (entry) => {
+        const state = ctx.getState();
+        const current = state.transfers.find((row) => row.id === tid);
+        if (!current || current.status !== "in_transit")
+          throw Error("Kiriman tidak lagi dalam perjalanan. Periksa status penerimaan.");
+        return {
+          id: entry.id,
+          transferId: tid,
+          deliveryNo: current.deliveryNo,
+          barcodes: [entry.code],
+          ...(state.dataEpoch ? { dataEpoch: state.dataEpoch } : {}),
+        };
+      },
+      send: async (payload) => {
+        await ctx.mutate("transfer_scan", payload, { throwOnError: true });
+        const acknowledged = () =>
+          ctx
+            .getState()
+            .transfers.find((row) => row.id === tid)
+            ?.items.some((row) => row.barcode === payload.barcodes[0] && row.scannedAt);
+        if (!acknowledged()) {
+          await ctx.refresh();
+          if (!acknowledged())
+            throw Error(
+              "Scan sudah dikonfirmasi, tetapi data kiriman belum terbaru. Perbarui status lalu kirim ulang antrean yang sama.",
+            );
         }
       },
-      onError(message) {
-        msg.textContent = message;
+      saved: () => {
+        t = ctx.getState().transfers.find((row) => row.id === tid);
+        if (!t) return;
+        msg.textContent = progress() + " barcode cocok";
+        msg.className = "positive";
+        d.querySelector("[data-transfer-stage]").innerHTML = transferBadge(t, receiving);
+        const previousDetails = d.querySelector("[data-receive-list] details");
+        const expanded = previousDetails?.open;
+        d.querySelector("[data-receive-list]").innerHTML = receiptItems(t);
+        const nextDetails = d.querySelector("[data-receive-list] details");
+        if (nextDetails && expanded) nextDetails.open = true;
+        d.querySelector("[data-receive-progress]").textContent = progress();
+        d.querySelector("[data-transfer-cancel]")?.remove();
+        d.dataset.dirty = String(
+          [...d.querySelectorAll("[data-receive-unit]")].some(
+            (node) => node.value !== "",
+          ) || d.querySelector('[name="confirmed"]').checked,
+        );
+      },
+      changed: ({ pending }) => {
+        submit.disabled = pending || !allScanned();
+        d.querySelectorAll(
+          '[data-receive-unit],[name="confirmed"],[data-transfer-cancel]',
+        ).forEach((node) => {
+          node.disabled = pending;
+        });
+      },
+    });
+    prepareBarcodeInput(input);
+    const add = async () => {
+      const raw = input.value;
+      if (!raw.trim()) return;
+      try {
+        const current = ctx.getState().transfers.find((row) => row.id === tid) || t;
+        const code = scanForReceipt(current, normalizeBarcode(raw));
+        const captured = await scanQueue.enqueue(code);
+        if (input.value === raw) input.value = "";
+        if (!input.value) readyBarcodeInput(input);
+        msg.className = "muted";
+        msg.textContent = captured.duplicate
+          ? `Barcode ${code} sudah ada dalam antrean.`
+          : `Barcode ${code} masuk antrean.`;
+        await scanQueue.flush();
+      } catch (error) {
+        msg.textContent = error.message;
         msg.className = "error";
-      },
+        readyBarcodeInput(input);
+      }
+    };
+    input.addEventListener("keydown", (event) => {
+      if (["Enter", "Tab"].includes(event.key) && !event.repeat) {
+        event.preventDefault();
+        return add();
+      }
     });
     d.querySelector("[data-receive-add]").onclick = add;
     readyBarcodeInput(input);
+    void scanQueue.flush();
   }
   const request = id();
   savingForm(d, async (f) => {
@@ -852,7 +901,8 @@ function openTransfer(s, t, ctx, receiving) {
       d.close();
       return;
     }
-    if (working) throw Error("Tunggu pencatatan scan selesai.");
+    if (scanQueue?.status().pending)
+      throw Error("Tunggu seluruh antrean scan dikonfirmasi server.");
     if (!allScanned())
       throw Error("Masih ada barcode belum dipindai. Stok toko belum bertambah.");
     const units = [...d.querySelectorAll("[data-receive-unit]")].map((x) => ({
@@ -1117,13 +1167,15 @@ export function bindSupply(s, store, view, ctx) {
       win.document.close();
     },
   };
-  document
-    .querySelectorAll("[data-session-open]")
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
-          openReceivingSession(ctx.getState(), b.dataset.sessionOpen, ctx)),
-    );
+  const bindSessionButtons = () =>
+    document
+      .querySelectorAll("[data-session-open]")
+      .forEach(
+        (b) =>
+          (b.onclick = () =>
+            openReceivingSession(ctx.getState(), b.dataset.sessionOpen, ctx)),
+      );
+  bindSessionButtons();
   bindBranchNotes(s, store, ctx);
   bindOutboundPage(s, store, ctx);
   document
@@ -1185,6 +1237,10 @@ export function bindSupply(s, store, view, ctx) {
       draw();
     };
     draw();
+    bindLiveData(list, s, (fresh) => {
+      s = fresh;
+      draw();
+    });
   }
   document.querySelector(".supply-workspace")?.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-transfer]");
@@ -1290,26 +1346,34 @@ export function bindSupply(s, store, view, ctx) {
   document
     .querySelector("[data-note-new]")
     ?.addEventListener("click", () => noteDialog(s, ctx));
-  const noteList = document.querySelector(".note-list-panel");
-  if (noteList)
-    noteList.onclick = (event) => {
-      if (!event.target.closest("button"))
-        event.target.closest("tr")?.querySelector(".note-row-open")?.click();
-    };
-  document.querySelectorAll("[data-note-open]").forEach((b) => {
-    b.onclick = () => {
-      const current = ctx.getState?.() || s;
-      const plan =
-        current.receiptPlans.find((p) => p.id === b.dataset.noteOpen) ||
-        (backOffice(current, ctx.workspace) &&
-          current.cancelledReceiptPlans?.find((p) => p.id === b.dataset.noteOpen));
-      if (plan) {
-        if (workflowReady(current) && !backOffice(current, ctx.workspace))
-          openReceivingSession(current, plan.id, ctx);
-        else openSupplierNote(current, plan, ctx);
-      }
-    };
-  });
+  const bindNoteButtons = () => {
+    const noteList = document.querySelector(".note-list-panel");
+    if (noteList)
+      noteList.onclick = (event) => {
+        if (!event.target.closest("button"))
+          event.target.closest("tr")?.querySelector(".note-row-open")?.click();
+      };
+    document.querySelectorAll("[data-note-open]").forEach((b) => {
+      b.onclick = () => {
+        const current = ctx.getState?.() || s;
+        const plan =
+          current.receiptPlans.find((p) => p.id === b.dataset.noteOpen) ||
+          (backOffice(current, ctx.workspace) &&
+            current.cancelledReceiptPlans?.find((p) => p.id === b.dataset.noteOpen));
+        if (plan) {
+          if (workflowReady(current) && !backOffice(current, ctx.workspace))
+            openReceivingSession(current, plan.id, ctx);
+          else openSupplierNote(current, plan, ctx);
+        }
+      };
+    });
+  };
+  bindNoteButtons();
+  if (view === "supplierNotes" && workflowReady(s))
+    bindReceivingLive(s, store, ctx.workspace, () => {
+      bindSessionButtons();
+      bindNoteButtons();
+    });
   document.querySelectorAll("[data-note-receive]").forEach(
     (b) =>
       (b.onclick = () => {

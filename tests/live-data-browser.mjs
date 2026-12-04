@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { connectionRecoveryFixture } from "./helpers/connection-recovery-fixture.mjs";
+import { openSidebar } from "./helpers/browser-sidebar.mjs";
+import { acceptConfirmations } from "./helpers/browser-confirmation.mjs";
+
+const fixture = await connectionRecoveryFixture({
+  operationEpoch: true,
+  loginRole: "owner",
+});
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.BROWSER_EXECUTABLE || undefined,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.setDefaultTimeout(15000);
+  await acceptConfirmations(page);
+  let nextQuantity = null,
+    homePhase = 0,
+    otherBranch;
+  const homeNames = {};
+  await page.route("**/rest/v1/rpc/pos_read", async (route) => {
+    const response = await route.fetch();
+    const fresh = await response.json();
+    otherBranch ||= fresh.stores.find(
+      (store) => store.id !== fixture.store && store.locationType !== "warehouse",
+    ) || { id: "live-home-second", name: "Cabang Live Kedua", locationType: "store" };
+    if (!fresh.stores.some((store) => store.id === otherBranch.id))
+      fresh.stores.push(otherBranch);
+    homeNames.first = fresh.stores.find((store) => store.id === fixture.store).name;
+    homeNames.second = otherBranch.name;
+    fresh.retailBalance = 1000 + homePhase;
+    fresh.cashDepositSummary = fresh.stores.map((store) => {
+      const pending =
+        store.id === fixture.store
+          ? [0, 10000, 0, 17000][homePhase]
+          : store.id === otherBranch.id
+            ? [0, 23000, 41000, 0][homePhase]
+            : 0;
+      return {
+        storeId: store.id,
+        netCash: pending,
+        netSales: pending,
+        pending,
+        deposited: 0,
+        salesToday: 0,
+      };
+    });
+    fresh.receiptPlans = [];
+    fresh.pettyRequests = [];
+    fresh.transfers = [];
+    fresh.cashierApprovals =
+      homePhase === 1 || homePhase === 3
+        ? [
+            {
+              id: "live-void-request",
+              kind: "void",
+              status: "pending",
+              store_id: fixture.store,
+              requested_name: "Kasir Uji",
+              expires_at: new Date(Date.now() + 600000).toISOString(),
+              details: {
+                orderId: "live-order",
+                reason: "Uji permintaan baru",
+                total: 10000,
+                returnStock: true,
+              },
+            },
+          ]
+        : [];
+    fresh.branchNotes = homePhase
+      ? Array.from({ length: homePhase === 1 ? 2 : 3 }, (_, index) => ({
+          id: `live-note-${index}`,
+          number: `LIVE-${index}`,
+          status: "ready",
+          sourceId: otherBranch.id,
+          targetId: fixture.store,
+          origin: { name: otherBranch.name },
+          destination: { name: homeNames.first },
+          requested: [],
+          lines: [],
+          totals: { value: 0 },
+        }))
+      : [];
+    if (nextQuantity !== null)
+      for (const lot of fresh.unitLots || [])
+        if (lot.storeId === fixture.store && lot.productId === fixture.product)
+          lot.qty = nextQuantity;
+    await route.fulfill({ response, json: fresh });
+  });
+  await page.route("**/rest/v1/rpc/pos_cash_deposits_read", (route) =>
+    route.fulfill({ json: { rows: [], periodDeposited: 0 } }),
+  );
+  await page.goto(fixture.origin + "/pos/");
+  await page.locator("#login-form").waitFor({ state: "visible" });
+  await page.locator('[name="identifier"]').fill("owner");
+  await page.locator('[name="password"]').fill("fixture");
+  await page.locator('#login-form [type="submit"]').click();
+  await page.locator("#pos-main").waitFor({ state: "visible" });
+  assert.equal(await page.locator(".home-work").isVisible(), false);
+  await page.locator("[data-home-more]").click();
+  await page.locator("#dash-store").focus();
+  await page.evaluate(() => {
+    window.homePicker = document.querySelector("#dash-store");
+    window.homeMenu = document.querySelector("#home-extra");
+  });
+  homePhase = 1;
+  const newVoid = page.locator('.home-work [data-home-task-group="discounts"]');
+  await newVoid.waitFor({ state: "visible" });
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      picker: window.homePicker === document.querySelector("#dash-store"),
+      focus: document.activeElement === window.homePicker,
+      menu:
+        window.homeMenu === document.querySelector("#home-extra") &&
+        !window.homeMenu.hidden,
+    })),
+    { picker: true, focus: true, menu: true },
+  );
+  assert.match(
+    await page.locator(".home-deposits").textContent(),
+    /10\.000.*23\.000|23\.000.*10\.000/s,
+  );
+  const transferTasks = page.locator('details[data-home-task-group="transfers"]');
+  await transferTasks.locator("summary").click();
+  assert.equal(
+    await page
+      .locator('[data-branch-note="live-note-0"]')
+      .evaluate((node) => typeof node.onclick),
+    "function",
+  );
+  await page.locator("[data-deposit-history]").click();
+  const history = page.locator("dialog.cash-deposit-history[open]");
+  await history.locator("[data-deposit-from]").fill("2026-01-02");
+  await page.evaluate(() => {
+    window.homeDialog = document.querySelector("dialog.cash-deposit-history[open]");
+    window.homeInput = window.homeDialog.querySelector("[data-deposit-from]");
+  });
+  homePhase = 2;
+  await page.waitForFunction(() =>
+    document.querySelector(".home-deposits")?.textContent.includes("41.000"),
+  );
+  const balances = await page
+    .locator(".home-deposits dl > div")
+    .evaluateAll((rows) =>
+      rows.map((row) => [
+        row.querySelector("dt").textContent,
+        row.querySelector("dd").textContent,
+      ]),
+    );
+  assert.equal(balances.length, 1);
+  assert.equal(balances[0][0], homeNames.second);
+  assert.match(balances[0][1], /41\.000/);
+  assert.equal(await newVoid.count(), 0, "Resolved task disappears on the next read");
+  assert.notEqual(await transferTasks.getAttribute("open"), null);
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      dialog:
+        window.homeDialog === document.querySelector("dialog.cash-deposit-history[open]"),
+      input: window.homeInput === document.querySelector("[data-deposit-from]"),
+      focus: document.activeElement === window.homeInput,
+      picker: window.homePicker === document.querySelector("#dash-store"),
+      menu:
+        window.homeMenu === document.querySelector("#home-extra") &&
+        !window.homeMenu.hidden,
+    })),
+    { dialog: true, input: true, focus: true, picker: true, menu: true },
+  );
+  assert.equal(await history.locator("[data-deposit-from]").inputValue(), "2026-01-02");
+  await history.locator(".modal-head .close").click();
+  await transferTasks.locator("summary").focus();
+  await page.evaluate(() => {
+    window.homeTaskFocus = document.activeElement;
+  });
+  homePhase = 3;
+  await page.waitForFunction(() =>
+    document.querySelector(".home-value").textContent.includes("1.003"),
+  );
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.activeElement === window.homeTaskFocus &&
+        window.homeTaskFocus.isConnected,
+    ),
+    true,
+  );
+  await page.locator("#dash-store").focus();
+  await newVoid.waitFor({ state: "visible" });
+  assert.notEqual(await transferTasks.getAttribute("open"), null);
+  assert.deepEqual(await page.locator(".home-deposits dt").allTextContents(), [
+    homeNames.first,
+  ]);
+  assert.match(await page.locator(".home-deposits dd").textContent(), /17\.000/);
+  await newVoid.click();
+  await page.locator('[data-page="discounts"]').waitFor({ state: "visible" });
+  assert.match(await page.locator(".approval-list").textContent(), /Uji permintaan baru/);
+  await openSidebar(page);
+  const menu = page.locator('#pos-navigation [data-view="products"]');
+  const group = menu.locator("xpath=ancestor::details");
+  if ((await group.count()) && (await group.getAttribute("open")) === null)
+    await group.locator("summary").click();
+  await menu.click();
+  const search = page.locator(".inv-search input");
+  await search.fill("Air Uji Koneksi");
+  const card = page.locator(`[data-catalog-product="${fixture.product}"]`);
+  await card.locator("summary").click();
+  await page.evaluate(() => {
+    window.liveCardFocus = document.activeElement;
+    document.querySelector(".inventory-workspace").addEventListener(
+      "pos-data-refresh",
+      () => {
+        window.inventoryRefreshed = true;
+      },
+      { once: true },
+    );
+  });
+  nextQuantity = 55;
+  await page.waitForFunction(() => window.inventoryRefreshed);
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.activeElement === window.liveCardFocus &&
+        window.liveCardFocus.isConnected,
+    ),
+    true,
+  );
+  await search.focus();
+  await page.waitForFunction(
+    (productId) =>
+      document
+        .querySelector(`[data-catalog-product="${productId}"] [data-card-stock]`)
+        ?.textContent.includes("55"),
+    fixture.product,
+  );
+  assert.notEqual(await card.locator("details").getAttribute("open"), null);
+  await card.locator(`[data-edit-product="${fixture.product}"]`).click();
+  const name = page.locator('dialog[open] input[name="name"]');
+  await name.fill("Draf produk jangan hilang");
+  await page.evaluate(() => {
+    window.liveForm = document.querySelector('dialog[open] input[name="name"]');
+    window.liveDialog = document.querySelector("dialog[open]");
+    window.liveSearch = document.querySelector(".inv-search input");
+  });
+  const beforeMutations = fixture.calls.filter((call) => call.action).length;
+  nextQuantity = 77;
+  await page.waitForFunction((productId) => {
+    const card = document.querySelector(`[data-catalog-product="${productId}"]`);
+    return card?.querySelector("[data-card-stock]")?.textContent.includes("77");
+  }, fixture.product);
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      sameInput:
+        window.liveForm === document.querySelector('dialog[open] input[name="name"]'),
+      sameDialog: window.liveDialog === document.querySelector("dialog[open]"),
+      sameSearch: window.liveSearch === document.querySelector(".inv-search input"),
+      focused: document.activeElement === window.liveForm,
+    })),
+    { sameInput: true, sameDialog: true, sameSearch: true, focused: true },
+  );
+  assert.equal(await name.inputValue(), "Draf produk jangan hilang");
+  assert.equal(await search.inputValue(), "Air Uji Koneksi");
+  assert.notEqual(await card.locator("details").getAttribute("open"), null);
+  assert.equal(
+    fixture.calls.filter((call) => call.action).length,
+    beforeMutations,
+    "Automatic data refresh must never repeat a mutation",
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Live home tasks, branch balances and inventory updated without replacing pickers, expanded menus, dialogs or focused controls.",
+  );
+} finally {
+  await browser?.close();
+  await fixture.close();
+}

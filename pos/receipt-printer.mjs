@@ -30,6 +30,8 @@ const receiptCss = ({ paperWidth, fontSize, padding }) => `
     max-height: 11mm; object-fit: contain; margin: 0 auto 0.7mm; }
   .receipt-footer { text-align: center; border-top: 1px dashed; padding-top: 1mm; }
   .receipt-print > :last-child { margin-bottom: 0; }
+  .receipt-print + .receipt-print { break-before: page; page-break-before: always; }
+  .receipt-copy-label { text-align: center; font-size: 14px; font-weight: bold; margin: 1mm 0; }
   table { width: 100%; table-layout: fixed; border-collapse: collapse; font: inherit; }
   th, td { padding: 0.65mm 0; text-align: left; vertical-align: top; }
   thead th:first-child { width: 56%; }
@@ -42,29 +44,38 @@ const receiptCss = ({ paperWidth, fontSize, padding }) => `
   tr { break-inside: avoid; }
 `;
 
-export async function waitForReceiptImages(root) {
+export async function waitForReceiptImages(
+  root,
+  { optional = false, timeoutMs = 10000 } = {},
+) {
   await Promise.all(
     [...root.querySelectorAll("img")].map(
       (img) =>
         new Promise((resolve, reject) => {
           const error = () => Error("Logo struk belum siap dicetak. Coba cetak ulang.");
+          const failed = () => {
+            if (optional) {
+              img.remove();
+              resolve();
+            } else reject(error());
+          };
           if (img.complete) {
             if (img.naturalWidth > 0) resolve();
-            else reject(error());
+            else failed();
             return;
           }
           let settled = false;
-          const finish = (failed) => {
+          const finish = (hasFailed) => {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
             img.removeEventListener?.("load", loaded);
             img.removeEventListener?.("error", failedLoad);
-            failed ? reject(error()) : resolve();
+            hasFailed ? failed() : resolve();
           };
           const loaded = () => finish(!(img.naturalWidth > 0)),
             failedLoad = () => finish(true);
-          const timer = setTimeout(failedLoad, 10000);
+          const timer = setTimeout(failedLoad, timeoutMs);
           img.addEventListener("load", loaded, { once: true });
           img.addEventListener("error", failedLoad, { once: true });
           if (typeof img.decode === "function") img.decode().then(loaded, failedLoad);
@@ -102,19 +113,39 @@ export async function printReceipt(receipt, settings = readDeviceSettings()) {
     const style = doc.createElement("style");
     style.textContent = receiptCss(printer);
     doc.head.append(style);
-    // Clone the rendered, escaped receipt only, without form controls/messages.
-    const copy = doc.importNode(receipt, true);
-    if (printer.footer) {
-      const footer = doc.createElement("p");
-      footer.className = "receipt-footer";
-      footer.textContent = printer.footer;
-      copy.append(footer);
-    }
-    doc.body.append(copy);
-    await waitForReceiptImages(copy);
+    // One print job holds both copies. Reprinting never posts another payment,
+    // and a second window.print() cannot replace an open native print preview.
+    const copies = Array.from({ length: printer.copies }, (_, index) => {
+      const copy = doc.importNode(receipt, true);
+      if (printer.copies > 1) {
+        const label = doc.createElement("p");
+        label.className = "receipt-copy-label";
+        label.textContent = index === 0 ? "SALINAN PELANGGAN" : "ARSIP KASIR";
+        const header = copy.querySelector(".receipt-store-header");
+        if (header) header.append(label);
+        else copy.prepend(label);
+      }
+      if (printer.footer) {
+        const footer = doc.createElement("p");
+        footer.className = "receipt-footer";
+        footer.textContent = printer.footer;
+        copy.append(footer);
+      }
+      doc.body.append(copy);
+      return copy;
+    });
+    // A decorative logo must not hold up the next customer. Decode cached images
+    // briefly, then omit a failed/slow logo from this print clone only.
+    await Promise.all(
+      copies.map((copy) =>
+        waitForReceiptImages(copy, { optional: true, timeoutMs: 700 }),
+      ),
+    );
     await doc.fonts?.ready;
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    const height = receiptHeightMm(copy.getBoundingClientRect().height);
+    const height = Math.max(
+      ...copies.map((copy) => receiptHeightMm(copy.getBoundingClientRect().height)),
+    );
     const page = doc.createElement("style");
     // A taller preset roll centers a shorter custom sheet in Chromium and adds
     // the browser title/URL in the resulting margins. Let the driver paginate
@@ -127,7 +158,7 @@ export async function printReceipt(receipt, settings = readDeviceSettings()) {
     // Keep this single frame until the next print instead of removing it early
     // (which can cause a blank receipt). It is never accumulated or persisted.
     lastFrame = frame;
-    return { widthMm: paperWidthMm, heightMm: height };
+    return { widthMm: paperWidthMm, heightMm: height, copies: printer.copies };
   } catch (error) {
     frame?.remove();
     throw error;
