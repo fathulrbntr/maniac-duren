@@ -150,7 +150,18 @@ export function cashierDemo(s, action, p, createOrder) {
       decided_at: now,
       decision_note: p.note || "",
     });
-    if (a.kind === "void") a.details = { ...a.details, decisionEventId: p.id };
+    if (a.kind === "void") {
+      a.details = { ...a.details, decisionEventId: p.id };
+      if (p.decision === "approved" && Object.hasOwn(p, "returnStock")) {
+        if (typeof p.returnStock !== "boolean")
+          throw Error("Pilih kondisi barang setelah void");
+        a.details = {
+          ...a.details,
+          requestedReturnStock: a.details.requestedReturnStock ?? a.details.returnStock,
+          returnStock: p.returnStock,
+        };
+      }
+    }
     if (a.kind === "void" && p.decision === "approved") {
       const voidPayload = {
         id: p.id,

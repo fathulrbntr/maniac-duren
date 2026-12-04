@@ -28,7 +28,27 @@ export function voidDecisionAcknowledged(s, payload) {
     meta.decisionEventId === payload.id &&
     meta.by === s.me.id &&
     meta.eventId &&
-    meta.eventId === approval.used_by
+    meta.eventId === approval.used_by &&
+    (!Object.hasOwn(payload, "returnStock") ||
+      (meta.returnStock === payload.returnStock &&
+        approval.details.returnStock === payload.returnStock))
+  );
+}
+export function voidStockCorrectionAcknowledged(s, payload) {
+  if (!isOwner(s)) return false;
+  const order = (s.orders || []).find((row) => row.id === payload.orderId);
+  const candidates = [
+    s.voidStockCorrection,
+    ...(order?.void_meta?.stockCorrections || []),
+  ];
+  return candidates.some(
+    (entry) =>
+      entry?.eventId === payload.id &&
+      entry.orderId === payload.orderId &&
+      entry.voidEventId === payload.voidEventId &&
+      entry.by === s.me.id &&
+      entry.revision === payload.expectedRevision + 1 &&
+      entry.returnStock === payload.returnStock,
   );
 }
 export const tableLabel = (value) => (value ? "Meja " + value : "Tanpa meja / takeaway");

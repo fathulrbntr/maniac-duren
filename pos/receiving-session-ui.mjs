@@ -13,6 +13,7 @@ import {
   receiptTotals,
   receiptVariance,
   saveWorkflow,
+  loadWorkflowPending,
 } from "./warehouse-workflow.mjs";
 import {
   field,
@@ -26,6 +27,8 @@ import {
   pageActions,
 } from "./supply-session-ui.mjs";
 import { paymentStage, progressBadge, progressButton } from "./progress-ui.mjs";
+import { bindScanQueue } from "./scan-queue-ui.mjs";
+import { bindLiveData } from "./live-data.mjs";
 
 function receiptBadge(p) {
   const detail = { paused: "Dijeda", reopened: "Dibuka kembali" }[p.receiving?.status];
@@ -211,10 +214,10 @@ function supplierNoteSummaryPanel(plans, selectedBalance = "all") {
       <div><span>Dalam perjalanan</span><strong>${count(inTransit)}</strong><small>${amount(inTransit)}</small></div>
     </div>
     <small class="note-scope">Nilai barang di luar ongkir</small>
-    ${unclassified ? `<p class="notice">Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(unclassified)} nota lainnya.</p>` : ""}
+    <p class="notice" data-note-summary-warning ${unclassified ? "" : "hidden"}>Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(unclassified)} nota lainnya.</p>
   </section>`;
 }
-function officeNoteList(s, plans, extraAction) {
+function officeNoteRows(s, plans, extraAction) {
   const rows = plans.map((p) => {
     const invoice = supplierInvoiceBalance(p);
     const supplier = name(s, "suppliers", p.supplierId);
@@ -227,7 +230,10 @@ function officeNoteList(s, plans, extraAction) {
 
     </tr>`;
   });
-  return `<section class="panel note-list-panel"><h3>Daftar nota</h3>${table(["Supplier / nota", "Pembayaran nota"], rows)}</section>`;
+  return table(["Supplier / nota", "Pembayaran nota"], rows);
+}
+function officeNoteList(s, plans, extraAction) {
+  return `<section class="panel note-list-panel"><h3>Daftar nota</h3>${officeNoteRows(s, plans, extraAction)}</section>`;
 }
 export function officeNoteOverview(s, source, store, space, extraAction) {
   const filters = filtersFor(s, store, space);
@@ -247,11 +253,14 @@ export function receivingPage(s, store, space) {
     return `<section class="supply-workspace note-office">
       <header class="note-heading"><h2>${s.branchStockVersion >= 132 ? "Nota supplier" : "Nota barang masuk gudang"}</h2>
         ${pageActions('<button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>', '<button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button>', "Tindakan nota lainnya")}</header>
-      ${officeNoteOverview(s, s.receiptPlans || [], store, space)}${cancelledNotes(s)}
+      ${officeNoteOverview(s, s.receiptPlans || [], store, space)}<div data-note-cancelled>${cancelledNotes(s)}</div>
     </section>`;
   }
+  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button></div></div><section class="panel" data-supplier-receipts>${receivingRows(s, store)}</section></section>`;
+}
+function receivingRows(s, store) {
   const plans = (s.receiptPlans || []).filter((p) => p.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button></div></div><section class="panel">${workflowList(
+  return workflowList(
     plans.map((p) => {
       const progress = receiptProgress(p);
       return {
@@ -269,7 +278,54 @@ export function receivingPage(s, store, space) {
         ),
       };
     }),
-  )}</section></section>`;
+  );
+}
+export function bindReceivingLive(s, store, space, onRows) {
+  const root = document.querySelector(".supply-workspace");
+  if (!root) return;
+  bindLiveData(root, s, (fresh) => {
+    if (backOffice(fresh, space)) {
+      const filters = filtersFor(fresh, store, space);
+      const plans = scopedNotes(fresh.receiptPlans || [], filters);
+      const visible =
+        filters.payment === "all"
+          ? plans
+          : plans.filter((p) => invoiceGroup(p) === filters.payment);
+      const list = root.querySelector(".note-list-panel");
+      if (list) list.innerHTML = `<h3>Daftar nota</h3>${officeNoteRows(fresh, visible)}`;
+      const summary = supplierNoteSummary(plans);
+      const amount = (value) =>
+        value.amount == null ? "Nilai belum tersedia" : money(value.amount);
+      for (const [key, metric, suffix] of [
+        ["all", summary.total, "nota"],
+        ["payable", summary.payable, "nota dengan sisa tagihan"],
+        ["settled", summary.settled, "nota lunas"],
+      ]) {
+        const row = root.querySelector(`[data-balance="${key}"]`);
+        if (row) {
+          row.querySelector("strong").textContent = amount(metric);
+          row.querySelector("small").textContent = `${num(metric.count)} ${suffix}`;
+        }
+      }
+      const totals = root.querySelectorAll(".note-totals strong");
+      const amounts = root.querySelectorAll(".note-totals small");
+      [summary.total, summary.inTransit].forEach((metric, index) => {
+        if (totals[index]) totals[index].textContent = `${num(metric.count)} nota`;
+        if (amounts[index]) amounts[index].textContent = amount(metric);
+      });
+      const warning = root.querySelector("[data-note-summary-warning]");
+      if (warning) {
+        warning.hidden = !summary.unclassified;
+        warning.textContent = `Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(summary.unclassified)} nota lainnya.`;
+      }
+      const cancelled = root.querySelector("[data-note-cancelled]");
+      if (cancelled) cancelled.innerHTML = cancelledNotes(fresh);
+    } else {
+      const list = root.querySelector("[data-supplier-receipts]");
+      if (list) list.innerHTML = receivingRows(fresh, store);
+    }
+    onRows?.();
+  });
 }
 export function receiptOfficeControls(s, p, d, ctx) {
   if (!backOffice(s, ctx.workspace)) return;
@@ -353,11 +409,13 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
   const feedback = d.querySelector("#form-error");
   feedback.setAttribute("role", "status");
   body.insertBefore(feedback, detail);
-  let working = false;
+  let working = false,
+    queue;
+  const queuePending = () => queue?.status().pending;
   const reopen = () => openReceivingSession(ctx.getState(), pid, ctx, readOnly);
   const recovery = bindRecovery(d, ctx, pid, reopen);
   const perform = async (action, extra = {}) => {
-    if (working) return;
+    if (working || queuePending()) return;
     working = true;
     const scanning = action === "receipt_scan";
     feedback.className = scanning ? "muted" : "error";
@@ -395,8 +453,24 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
       totals = receiptTotals(p),
       unitLines = p.lines.filter((l) => p.expected?.[l.productId]?.unit),
       fruit = unitLines.length < p.lines.length;
-    header.innerHTML = `<div class="receipt-session-heading"><p class="muted">${e(name(s, "suppliers", p.supplierId))} · ${e(p.date)}</p><div class="receipt-session-status">${receiptBadge(p)}<span>${receivedSummary(p)}${unitLines.length ? "" : " tersimpan"}</span></div></div><section class="receipt-session-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section>${editable && fruit ? '<div class="supply-scan"><input data-session-code autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error"><button type="button" data-session-scan>Simpan</button></div>' : ""}`;
-    detail.innerHTML = `${editable && fruit ? '<p class="muted">Tunggu konfirmasi tersimpan sebelum scan buah berikutnya. Barcode menentukan produk dan berat; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="receipt-session-section" ${fruit ? "" : "hidden"} data-receiving-barcodes aria-label="Barcode tersimpan"><h3>Barcode tersimpan (${totals.pieces})</h3>${recordTable(
+    // Keep the scanner node and a partially typed next label intact when a
+    // previous scan is acknowledged. Only the summaries and saved rows change.
+    const previousScan = header.querySelector(".supply-scan");
+    let summary = header.querySelector("[data-session-summary]");
+    if (!summary) {
+      summary = document.createElement("div");
+      summary.dataset.sessionSummary = "";
+      header.prepend(summary);
+    }
+    summary.innerHTML = `<div class="receipt-session-heading"><p class="muted">${e(name(s, "suppliers", p.supplierId))} · ${e(p.date)}</p><div class="receipt-session-status">${receiptBadge(p)}<span>${receivedSummary(p)}${unitLines.length ? "" : " tersimpan"}</span></div></div><section class="receipt-session-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section>`;
+    if (editable && fruit) {
+      if (!previousScan)
+        header.insertAdjacentHTML(
+          "beforeend",
+          '<div class="supply-scan"><input data-session-code data-scan-queue-input autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error"><button type="button" data-session-scan data-scan-queue-add>Scan</button></div>',
+        );
+    } else previousScan?.remove();
+    detail.innerHTML = `${editable && fruit ? '<p class="muted">Scan berikutnya dapat langsung dilanjutkan. Barcode menunggu di antrean sampai dikonfirmasi server; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="receipt-session-section" ${fruit ? "" : "hidden"} data-receiving-barcodes aria-label="Barcode tersimpan"><h3>Barcode tersimpan (${totals.pieces})</h3>${recordTable(
       ["Barcode", "Produk", "Berat", ...(editable ? ["Aksi"] : [])],
       p.receiving.scans
         .slice()
@@ -414,7 +488,7 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
     )}</section>`;
     body.querySelectorAll("[data-session-quantity]").forEach((button) => {
       button.onclick = () => {
-        if (working) return;
+        if (working || queuePending()) return;
         const productId = button.dataset.sessionQuantity;
         const expected = p.expected[productId];
         const unit = expected.unit;
@@ -453,17 +527,46 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
     });
     const input = body.querySelector("[data-session-code]");
     prepareBarcodeInput(input);
-    const scan = () => {
-      if (input.value.trim())
-        return perform("receipt_scan", { barcode: input.value.trim() });
-    };
-    input?.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        scan();
-      }
-    });
-    body.querySelector("[data-session-scan]")?.addEventListener("click", scan);
+    if (input && !input.dataset.queueBound) {
+      input.dataset.queueBound = "true";
+      const scan = async () => {
+        const code = input.value.trim();
+        if (!code || working || !queue) return;
+        try {
+          if (!/^92\d{24}$/.test(code)) throw Error("Gunakan barcode tracking 26 digit");
+          const current = ctx.getState().receiptPlans.find((x) => x.id === pid);
+          const pending = loadWorkflowPending(ctx.getState(), pid);
+          if (
+            pending &&
+            !queue.status().rows.some((row) => row.id === pending.payload.id)
+          )
+            throw Error(
+              "Selesaikan Kirim ulang penyimpanan sebelumnya sebelum menambah scan baru.",
+            );
+          if (current?.receiving.scans.some((row) => row.barcode === code))
+            throw Error(`Barcode ${code} sudah tersimpan.`);
+          const captured = await queue.enqueue(code);
+          if (input.value.trim() === code) input.value = "";
+          if (!input.value) readyBarcodeInput(input);
+          feedback.className = "muted";
+          feedback.textContent = captured.duplicate
+            ? `Barcode ${code} sudah ada dalam antrean.`
+            : `Barcode ${code} masuk antrean.`;
+          await queue.flush();
+        } catch (err) {
+          feedback.className = "error";
+          feedback.textContent = err.message;
+          readyBarcodeInput(input);
+        }
+      };
+      input.addEventListener("keydown", (ev) => {
+        if (["Enter", "Tab"].includes(ev.key) && !ev.repeat) {
+          ev.preventDefault();
+          return scan();
+        }
+      });
+      body.querySelector("[data-session-scan]").addEventListener("click", scan);
+    }
     if (editable) {
       actions.innerHTML =
         '<button type="button" data-session-pause>Jeda</button><button type="button" class="primary" data-session-finish>Selesai</button>';
@@ -479,6 +582,7 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
       finish.onclick = async () => {
         if (
           !working &&
+          !queuePending() &&
           (await confirmAction(
             "Semua barang pada nota sudah diperiksa dan jumlah aktualnya sesuai? Selesaikan penerimaan untuk membukukan stok.",
           ))
@@ -497,12 +601,90 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
     body.querySelectorAll("[data-session-remove]").forEach(
       (b) =>
         (b.onclick = async () => {
-          if (await confirmAction("Hapus scan ini dari daftar penerimaan?"))
+          if (
+            !queuePending() &&
+            (await confirmAction("Hapus scan ini dari daftar penerimaan?"))
+          )
             perform("receipt_scan_remove", { barcode: b.dataset.sessionRemove });
         }),
     );
   };
   draw();
+  if (!readOnly) {
+    queue = bindScanQueue(d, ctx, {
+      kind: "supplier",
+      documentId: pid,
+      prepare: (entry) => {
+        const state = ctx.getState();
+        const plan = state.receiptPlans.find((x) => x.id === pid);
+        if (!plan || !["open", "reopened"].includes(plan.receiving.status))
+          throw Error(
+            "Penerimaan terkunci. Periksa dokumen sebelum melanjutkan antrean.",
+          );
+        return {
+          id: entry.id,
+          planId: pid,
+          barcode: entry.code,
+          expectedSessionRevision: plan.receiving.revision,
+          ...(state.dataEpoch ? { dataEpoch: state.dataEpoch } : {}),
+        };
+      },
+      send: async (payload) => {
+        const pending = loadWorkflowPending(ctx.getState(), pid);
+        if (pending && pending.payload.id !== payload.id)
+          throw Error(
+            "Selesaikan pemulihan penyimpanan sebelumnya sebelum melanjutkan antrean scan.",
+          );
+        await saveWorkflow(ctx.getState(), pid, ctx, "receipt_scan", payload);
+        const acknowledged = () => {
+          const current = ctx.getState().receiptPlans.find((row) => row.id === pid);
+          return (
+            current?.receiving.revision > payload.expectedSessionRevision &&
+            current.receiving.scans.some((row) => row.barcode === payload.barcode)
+          );
+        };
+        // An acknowledged mutation can deliberately reject a stale snapshot.
+        // Read only in that case, before preparing the next revision.
+        if (!acknowledged()) {
+          await ctx.refresh();
+          if (!acknowledged())
+            throw Error(
+              "Scan sudah dikonfirmasi, tetapi data sesi belum terbaru. Perbarui status lalu kirim ulang antrean yang sama.",
+            );
+        }
+      },
+      saved: (code) => {
+        p = ctx.getState().receiptPlans.find((x) => x.id === pid);
+        if (!p) return;
+        draw();
+        recovery();
+        feedback.className = "positive";
+        feedback.textContent = `Barcode ${code} sudah tersimpan.`;
+        d.dataset.dirty = String(!!body.querySelector("[data-session-code]")?.value);
+      },
+      changed: ({ pending }) => {
+        body
+          .querySelectorAll("[data-session-quantity],[data-session-remove]")
+          .forEach((node) => {
+            node.disabled = pending;
+          });
+        const finish = actions.querySelector("[data-session-finish]");
+        if (finish) {
+          const products = new Set(p.receiving.scans.map((row) => row.productId));
+          finish.disabled =
+            pending ||
+            p.lines.some(({ productId }) =>
+              p.expected?.[productId]?.unit
+                ? !(p.receiving.quantities?.[productId]?.qty > 0)
+                : !products.has(productId),
+            );
+        }
+        const pause = actions.querySelector("[data-session-pause]");
+        if (pause) pause.disabled = pending;
+      },
+    });
+    void queue.flush();
+  }
   d.addEventListener("close", () => ctx.render());
   readyBarcodeInput(body.querySelector("[data-session-code]"));
   return d;

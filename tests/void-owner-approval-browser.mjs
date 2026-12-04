@@ -7,7 +7,7 @@ import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
 import { voidOwnerApprovalFixture } from "./helpers/void-owner-approval-fixture.mjs";
 
-const f = await voidOwnerApprovalFixture();
+const f = await voidOwnerApprovalFixture({ stockCorrections: true });
 const screenshots = "test-results/void-owner-approval";
 const errors = [];
 fs.mkdirSync(screenshots, { recursive: true });
@@ -243,9 +243,34 @@ try {
   // cashier request or an owner-owned cash register shift.
   await closeDialogs(owner);
   await review(f.legacyApproval);
+  await owner.locator('dialog[open] [name="returnStock"]').selectOption("false");
   await owner.locator('dialog[open] [name="refundConfirmed"]').check();
   await owner.locator('dialog[open] [type="submit"]').click();
   await owner.locator("dialog[open]").filter({ hasText: "Pesanan dibatalkan" }).waitFor();
+  assert.equal((await f.snapshot()).quantity, 8);
+  state = await f.read();
+  assert.equal(
+    state.cashierApprovals.find((a) => a.id === f.legacyApproval).details
+      .requestedReturnStock,
+    true,
+  );
+  assert.equal(
+    state.orders.find((o) => o.id === f.orders[2]).void_meta.returnStock,
+    false,
+  );
+  // Owner fixes an already completed mistaken waste from its actual receipt.
+  await owner.locator("#result-receipt").click();
+  await owner.locator("#correct-void-stock").click();
+  await owner.locator('dialog[open] [name="returnStock"]').selectOption("true");
+  await owner
+    .locator('dialog[open] [name="reason"]')
+    .fill("Salah memilih waste, barang masih utuh");
+  await owner.locator('dialog[open] [name="physicalConfirmed"]').check();
+  await owner.locator('dialog[open] [type="submit"]').click();
+  await owner
+    .locator("dialog[open]")
+    .filter({ hasText: "Koreksi stok tersimpan" })
+    .waitFor();
   assert.deepEqual(await f.snapshot(), {
     quantity: 9,
     revenue: 10000,
@@ -254,6 +279,22 @@ try {
     owner_shifts: 0,
     cancelled: 2,
   });
+  const corrected = await f.snapshot();
+  const correctionCall = f.calls.findLast(
+    (call) => call.action === "order_void_stock_correct",
+  );
+  assert(correctionCall);
+  await f.mutation(
+    f.owner,
+    correctionCall.rpc,
+    correctionCall.action,
+    correctionCall.payload,
+  );
+  assert.deepEqual(
+    await f.snapshot(),
+    corrected,
+    "replayed correction must not duplicate stock or refund",
+  );
 
   await refresh(cashier, "orders");
   assert.equal(await voidButton(f.orders[0]).count(), 0);
@@ -268,6 +309,7 @@ try {
     await cashier.locator("dialog[open] .receipt-print").innerText(),
     /Pelaksana: owner/,
   );
+  assert.equal(await cashier.locator("#correct-void-stock").count(), 0);
   assert.equal(
     f.calls.filter((call) => call.user === f.cashier && call.action === "order_void")
       .length,
@@ -277,7 +319,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(f.errors, []);
   console.log(
-    "PASS void owner approval browser: cashier requests only, pending invariants, server denial, separate owner session, atomic approval/refund, requester shift, replay, rejection, legacy approvals and cashier receipt refresh",
+    "PASS void owner approval browser: cashier requests only, pending invariants, server denial, separate owner session, atomic approval/refund, requester shift, replay, rejection, legacy approvals, owner condition override, completed void correction without double stock/refund and cashier receipt refresh",
   );
 } catch (error) {
   for (const [name, page] of [

@@ -110,6 +110,7 @@ for (const [source, migration] of [
     "20261204160549_receipt_finish_performance_151.sql",
   ],
   ["void-owner-approval-150.sql", "20261204065742_void_owner_approval_150.sql"],
+  ["void-stock-correction-152.sql", "20261204194214_void_stock_correction_152.sql"],
   ["checkout-outbox-149.sql", "20261203123828_checkout_outbox_149.sql"],
   ["per-kg-discounts-148.sql", "20261203094803_per_kg_discounts_148.sql"],
   ["opening-stock-batch-147.sql", "20261203093036_opening_stock_batch_147.sql"],

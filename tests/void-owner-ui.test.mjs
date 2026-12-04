@@ -4,6 +4,7 @@ import { id, today } from "../pos/core.mjs";
 import {
   voidDialog,
   voidActionLabel,
+  voidStockCorrectionDialog,
   discountsPage,
   bindDiscounts,
 } from "../pos/cashier-ui.mjs";
@@ -118,6 +119,93 @@ function ui(t, { role = "cashier", status, mutate = async () => true } = {}) {
   };
 }
 
+test("void request requires an explicit goods choice instead of silently defaulting to waste", async (t) => {
+  const f = ui(t);
+  const d = voidDialog(f.ctx, "store", "order");
+  field(d, "reason").value = "Salah input produk";
+  assert.equal(field(d, "returnStock").value, "");
+  await submit(d);
+  assert.equal(f.posted.length, 0);
+  assert.match(d.querySelector("#form-error").textContent, /Pilih kondisi barang/);
+  field(d, "returnStock").value = "false";
+  await submit(d);
+  assert.equal(f.posted[0].payload.returnStock, false);
+});
+
+test("owner changes requested goods condition before final approval on the supporting server", async (t) => {
+  const f = ui(t, { role: "owner", status: "pending" });
+  f.state.voidStockVersion = 152;
+  const d = f.review();
+  assert.equal(field(d, "returnStock").value, "true");
+  field(d, "returnStock").value = "false";
+  field(d, "refundConfirmed").checked = true;
+  await submit(d);
+  assert.equal(f.posted[0].payload.returnStock, false);
+  assert.equal(f.posted[0].payload.refundConfirmed, true);
+});
+
+test("stock correction requires owner, physical confirmation and exact retry after an uncertain response", async (t) => {
+  let calls = 0;
+  const f = ui(t, {
+    role: "owner",
+    mutate: async () => {
+      if (!calls++) throw Error("Respons terputus");
+      return true;
+    },
+  });
+  f.state.voidStockVersion = 152;
+  Object.assign(f.state.orders[0], {
+    status: "cancelled",
+    payment_status: "refunded",
+    void_meta: { eventId: "void-event", returnStock: false, stockCorrectionRevision: 2 },
+  });
+  const d = voidStockCorrectionDialog(f.ctx, "order");
+  field(d, "returnStock").value = "true";
+  field(d, "reason").value = "Masih utuh dan layak jual";
+  await submit(d);
+  assert.equal(f.posted.length, 0);
+  field(d, "physicalConfirmed").checked = true;
+  await submit(d);
+  assert.equal(f.posted.length, 1);
+  assert.equal(f.posted[0].action, "order_void_stock_correct");
+  assert.equal(f.posted[0].payload.expectedRevision, 2);
+  assert.equal(field(d, "returnStock").disabled, true);
+  field(d, "returnStock").value = "false";
+  field(d, "reason").value = "Percobaan mengubah isi";
+  await submit(d);
+  assert.deepEqual(f.posted[1], f.posted[0]);
+  assert.match(f.dialogs.latest.textContent, /Koreksi stok tersimpan/);
+  f.state.me.role = "cashier";
+  voidStockCorrectionDialog(f.ctx, "order");
+  assert.match(f.toasts.at(-1), /hanya untuk owner/);
+});
+
+for (const boundary of ["account", "dialog"])
+  test(`stock correction does not affect a new ${boundary} after its save completes`, async (t) => {
+    const gate = deferred();
+    const f = ui(t, { role: "owner", mutate: () => gate.promise });
+    f.state.voidStockVersion = 152;
+    Object.assign(f.state.orders[0], {
+      status: "cancelled",
+      payment_status: "refunded",
+      void_meta: { eventId: "void-event", returnStock: false },
+    });
+    const d = voidStockCorrectionDialog(f.ctx, "order");
+    field(d, "returnStock").value = "true";
+    field(d, "reason").value = "Barang masih utuh";
+    field(d, "physicalConfirmed").checked = true;
+    const pending = submit(d);
+    await submit(d);
+    assert.equal(f.posted.length, 1);
+    if (boundary === "account")
+      f.state = { ...f.state, me: { id: "new", userId: "new", role: "owner" } };
+    else d.close();
+    gate.resolve(true);
+    await pending;
+    assert.equal(f.renders, 0);
+    assert.equal(f.dialogs.latest, d);
+  });
+
 test("cashier can only inspect pending and legacy approved void requests", async (t) => {
   const f = ui(t, { status: "pending" });
   for (const status of ["pending", "approved"]) {
@@ -172,8 +260,10 @@ for (const role of ["cashier", "owner"]) {
   test(`${role} void form ignores account changes before submit`, async (t) => {
     const f = ui(t, { role, status: role === "owner" ? "pending" : undefined });
     const d = voidDialog(f.ctx, "store", "order");
-    if (role === "cashier") field(d, "reason").value = "Salah input";
-    else field(d, "refundConfirmed").checked = true;
+    if (role === "cashier") {
+      field(d, "reason").value = "Salah input";
+      field(d, "returnStock").value = "true";
+    } else field(d, "refundConfirmed").checked = true;
     f.state = { ...f.state, me: { id: "another", userId: "another", role: "owner" } };
     await submit(d);
     assert.equal(f.posted.length, 0);
@@ -187,8 +277,10 @@ for (const role of ["cashier", "owner"]) {
         mutate: () => gate.promise,
       });
       const d = voidDialog(f.ctx, "store", "order");
-      if (role === "cashier") field(d, "reason").value = "Salah input";
-      else field(d, "refundConfirmed").checked = true;
+      if (role === "cashier") {
+        field(d, "reason").value = "Salah input";
+        field(d, "returnStock").value = "true";
+      } else field(d, "refundConfirmed").checked = true;
       const saving = submit(d);
       await submit(d);
       assert.equal(f.posted.length, 1, "double submit shares the one pending operation");

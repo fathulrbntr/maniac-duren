@@ -7,7 +7,7 @@ import { openingStockDatabase } from "./opening-stock-db.mjs";
 // Both browser sessions use the shipped RPCs and one isolated PostgreSQL database.
 // Auth identifiers are fixture-only tokens, with each request's actor serialized
 // alongside its SQL so concurrent owner/cashier pages cannot share identity.
-export async function voidOwnerApprovalFixture() {
+export async function voidOwnerApprovalFixture({ stockCorrections = false } = {}) {
   const f = await openingStockDatabase();
   const root = process.cwd();
   let server,
@@ -83,6 +83,9 @@ export async function voidOwnerApprovalFixture() {
       note: "Persetujuan versi sebelumnya",
     });
     await f.db.exec(fs.readFileSync("database/void-owner-approval-150.sql", "utf8"));
+    if (stockCorrections)
+      for (const patch of ["receipt-finish-performance-151", "void-stock-correction-152"])
+        await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
     const calls = [],
       errors = [];
     const identities = { owner: f.owner, cashier: f.cashier };
@@ -135,6 +138,7 @@ export async function voidOwnerApprovalFixture() {
                 "pos_cashier_shift_mutate",
                 "pos_checkout_terminal_mutate",
                 "pos_checkout_commit",
+                "pos_void_stock_mutate",
               ].includes(name)
             )
               return rpc(user, name, body.action, body.payload);

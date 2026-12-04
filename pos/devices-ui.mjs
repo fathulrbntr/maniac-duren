@@ -57,9 +57,19 @@ export function devicesPage(state) {
           ],
           p.padding,
         )}</select>`,
+      )}${field(
+        "Salinan setiap transaksi",
+        `<select name="copies">${choice(
+          [
+            [2, "2 · pelanggan dan arsip kasir"],
+            [1, "1 · pelanggan"],
+          ],
+          p.copies,
+        )}</select>`,
       )}</div>
       <label class="device-check"><input name="autoPrint" type="checkbox" ${p.autoPrint ? "checked" : ""}><span><b>Cetak setelah pembayaran</b><small>Buka proses cetak setelah transaksi berhasil disimpan.</small></span></label>
       ${field("Pesan di bawah struk", `<textarea name="footer" rows="3" maxlength="200" placeholder="Contoh: Terima kasih sudah berbelanja di Maniac Duren">${e(p.footer)}</textarea>`)}
+      <p class="muted">Dua salinan dikirim dalam satu proses cetak. Jumlah Copies pada dialog atau driver printer tetap 1 agar tidak tercetak empat kali.</p>
       <button type="button" id="device-print-test">Uji cetak struk</button><p id="device-print-status" class="device-status" role="status"></p>
       <details class="device-help"><summary>Cetak langsung & pilihan printer</summary><p>Printer tujuan dipilih pada dialog cetak browser. Untuk cetak langsung tanpa menekan Print lagi, buka POS melalui pembuka khusus Windows dan tetapkan printer kasir sebagai default.</p><a class="button small" download="Maniac-Duren-Cetak-Otomatis.cmd" href="../scripts/windows/Maniac-Duren-Cetak-Otomatis.cmd">Unduh pembuka cetak otomatis</a><p class="muted">Browser biasa tidak dapat membaca daftar printer atau memastikan mode cetak langsung sudah aktif. Di dialog cetak, pilih lebar roll yang sesuai dan skala 100%. Jika printer masih mengeluarkan kertas kosong, pilih mode kertas kontinu atau hemat kertas pada driver dan nonaktifkan Header dan footer. Pengaturan ini perlu disimpan ulang jika memakai profil browser lain.</p></details>
     </section>
@@ -93,6 +103,7 @@ export function bindDevices(state, store, ctx) {
         paperWidth: control("paperWidth").value,
         fontSize: control("fontSize").value,
         padding: control("padding").value,
+        copies: control("copies").value,
         autoPrint: control("autoPrint").checked,
         footer: control("footer").value,
       },
@@ -117,7 +128,7 @@ export function bindDevices(state, store, ctx) {
   };
   document.querySelector("#device-reset").onclick = () => {
     const { printer: p, scanner: s } = defaultDeviceSettings();
-    for (const key of ["paperWidth", "fontSize", "padding", "footer"])
+    for (const key of ["paperWidth", "fontSize", "padding", "copies", "footer"])
       control(key).value = p[key];
     control("autoPrint").checked = p.autoPrint;
     control("scannerEnabled").checked = s.enabled;

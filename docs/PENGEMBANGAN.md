@@ -136,6 +136,35 @@ posisi potong setelah baris pembayaran.
 nominal, serta membuat PDF sesuai panjang isi dan simulasi roll 327 mm. Bila
 `pdftotext` tersedia, tes juga memeriksa posisi teks tercetak dan header/footer.
 
+Pengaturan printer sekarang memakai dua salinan bawaan: **Salinan pelanggan**
+dan **Arsip kasir**. Keduanya berada dalam satu dokumen dan satu pemanggilan cetak,
+dengan pemisah halaman antarsalinan. Jumlah salinan pada dialog/driver tetap **1**;
+pilihan satu atau dua salinan dikelola di **Printer & Scanner**. Cetak ulang hanya
+membaca struk yang sudah tersimpan dan tidak mengirim transaksi baru. Browser
+menunggu logo di dokumen cetak maksimal 700 ms; logo rusak atau belum siap
+dilewati pada salinan cetak agar nominal dan rincian tetap dapat dicetak. Browser
+biasa tetap memakai dialog cetak; pembuka khusus Windows mengaktifkan mode kiosk
+untuk komputer kasir. Posisi potong dan keluaran fisik tetap perlu diuji pada
+printer yang dipakai toko.
+
+**Rekap hari ini** di panel kasir menampilkan rekap tanggal WIB dan cabang
+yang dipilih: jumlah transaksi lunas, produk per SKU/satuan, berat/butir buah,
+diskon, penjualan bersih, dan metode pembayaran. Akun kasir hanya melihat
+penjualannya sendiri; pengelola laporan/keuangan melihat seluruh kasir cabang.
+Sumber tercetak sebagai **Transaksi kasir**; pemilik/akun dengan izin laporan
+juga mencakup **penjualan langsung** lama yang boleh dibaca dari server. Semua
+invoice grosir (lunas/sebagian/belum dibayar) dikecualikan dari rekap kasir ini.
+Penjualan langsung dengan status eksplisit belum lunas juga dikecualikan.
+Void dan pesanan belum dibayar tidak masuk penjualan bersih. Laporan ini tidak
+menutup shift atau mengubah settlement mesin EDC. Kas aktual dan selisih kas tetap
+dicatat melalui **Tutup kasir**.
+
+Laporan dicetak satu salinan dari snapshot yang sama, tanpa membaca server lagi
+saat cetak ulang. Data yang belum berhasil diperbarui atau masih memiliki
+pembayaran lokal tertunda ditandai **Sementara**. Respons baca dari akun/epoch
+lama tidak boleh mengganti atau mencetak laporan pada sesi yang baru. Uji cakupan,
+agregasi, snapshot, dan pengaman sesi ada di `tests/settlement.test.mjs`.
+
 ## Pembuatan akun karyawan setelah reset
 
 `api/pos-employee.js` memeriksa target akun melalui `pos_account_target`, lalu

@@ -10,6 +10,7 @@ import { depositButtons } from "./cash-deposits-ui.mjs";
 import { transactions, cashierTransactions } from "./reports.mjs";
 import { dashboardLocation, dashboardStorePicker } from "./dashboard-ui.mjs";
 import { pendingWorkItems } from "./warehouse-workflow.mjs";
+import { bindLiveData } from "./live-data.mjs";
 
 const preferred = {
   backoffice: [
@@ -75,12 +76,13 @@ function maskedAmount(amount, hidden) {
 }
 function taskCard([view, label, count, documents]) {
   const body = `${pageIcon(view)}<strong>${num(count)}</strong><span>${e(label)}</span>${arrow}`;
+  const group = `data-home-task-group="${e(view)}" data-home-task-key="${e(view + ":" + label)}"`;
   if (!documents)
-    return `<button type="button" data-view="${e(view)}" data-home-task class="home-work-card" data-progress="pending">${body}</button>`;
+    return `<button type="button" data-view="${e(view)}" data-home-task ${group} class="home-work-card" data-progress="pending">${body}</button>`;
   const action = view === "supplierNotes" ? "note-open" : "branch-note";
   if (documents.length === 1)
-    return `<button type="button" data-${action}="${e(documents[0].id)}" class="home-work-card" data-progress="pending">${body}</button>`;
-  return `<details class="home-work-documents"><summary class="home-work-card" data-progress="pending">${body}</summary><ul>${documents.map((doc) => `<li><button type="button" data-${action}="${e(doc.id)}">${e(doc.invoiceNo || doc.number)}<small>${e(doc.origin?.name || doc.date || "")}${doc.destination ? " → " + e(doc.destination.name) : ""}</small></button></li>`).join("")}</ul></details>`;
+    return `<button type="button" data-${action}="${e(documents[0].id)}" ${group} class="home-work-card" data-progress="pending">${body}</button>`;
+  return `<details class="home-work-documents" ${group}><summary class="home-work-card" data-progress="pending">${body}</summary><ul>${documents.map((doc) => `<li><button type="button" data-${action}="${e(doc.id)}">${e(doc.invoiceNo || doc.number)}<small>${e(doc.origin?.name || doc.date || "")}${doc.destination ? " → " + e(doc.destination.name) : ""}</small></button></li>`).join("")}</ul></details>`;
 }
 
 export function homePage(s, store, access, titles, locations, hidden) {
@@ -230,7 +232,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
               .join("")}</div>`
           : ""
       }</div>
-      ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan hari ini">${figures.map(([label, amount, target]) => `<div><dt>${target ? `<span class="home-figure-label" id="home-sales-label">${e(label)}${arrow}</span><button type="button" class="home-figure-link" data-home-sales data-view="${target}" data-open-report="summary" aria-labelledby="home-sales-label"></button>` : e(label)}</dt><dd>${maskedAmount(amount, hidden && showCash)}</dd></div>`).join("")}</dl>` : ""}
+      ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan hari ini">${figures.map(([label, amount, target]) => `<div data-home-figure="${e(label)}"><dt>${target ? `<span class="home-figure-label" id="home-sales-label">${e(label)}${arrow}</span><button type="button" class="home-figure-link" data-home-sales data-view="${target}" data-open-report="summary" aria-labelledby="home-sales-label"></button>` : e(label)}</dt><dd>${maskedAmount(amount, hidden && showCash)}</dd></div>`).join("")}</dl>` : ""}
 
     </section>
     <div class="home-body"><section class="home-panel home-shortcuts" aria-labelledby="home-shortcuts"><div class="home-shortcuts-head"><h2 id="home-shortcuts">Akses cepat</h2>${toggle}</div><div class="home-grid">${visible.map((id) => tile(id, label(id))).join("")}</div>${
@@ -241,16 +243,91 @@ export function homePage(s, store, access, titles, locations, hidden) {
         : ""
     }</section>
     <div class="home-scope">${locations.length ? dashboardStorePicker(s, store, space, locations) : ""}<button type="button" id="dash-refresh" data-supply-refresh aria-label="Perbarui Beranda">${uiIcon("reset")}</button></div>
-    ${
-      queueCards || depositRows
-        ? `<section class="home-work" aria-labelledby="home-work"><h2 id="home-work">Perlu ditindaklanjuti</h2>
-      ${queueCards ? `<div class="home-work-grid">${queueCards}</div>` : ""}
+    <section class="home-work" aria-labelledby="home-work" ${queueCards || depositRows ? "" : "hidden"}><h2 id="home-work">Perlu ditindaklanjuti</h2>
+      <div class="home-work-grid" ${queueCards ? "" : "hidden"}>${queueCards}</div>
       ${depositRows}
-    </section>`
-        : ""
-    }
+    </section>
     ${deposits}
     </div></div>`;
+}
+
+// Refresh only data-owned regions. A task being used with the keyboard keeps its
+// controls until focus leaves; new data never replaces a picker, menu or dialog.
+export function bindHomeLiveData(root, state, { content, bindActions }) {
+  if (!root) return;
+  const work = root.querySelector(".home-work"),
+    grid = work.querySelector(".home-work-grid");
+  let currentTasks = grid.innerHTML,
+    pendingTasks = null,
+    latest = state;
+  const visibility = () => {
+    grid.hidden = !grid.children.length;
+    work.hidden = grid.hidden && !work.querySelector(".home-deposits");
+  };
+  const tasks = (markup) => {
+    pendingTasks = null;
+    if (markup === currentTasks) return;
+    if (grid.contains(document.activeElement)) {
+      pendingTasks = markup;
+      return;
+    }
+    const expanded = new Set(
+      [...grid.querySelectorAll("details[data-home-task-key]")]
+        .filter((node) => node.open)
+        .map((node) => node.dataset.homeTaskKey),
+    );
+    grid.innerHTML = markup;
+    currentTasks = markup;
+    grid.querySelectorAll("details[data-home-task-key]").forEach((node) => {
+      node.open = expanded.has(node.dataset.homeTaskKey);
+    });
+    visibility();
+    bindActions(latest);
+  };
+  bindLiveData(root, state, (fresh) => {
+    latest = fresh;
+    const next = document.createElement("div");
+    next.innerHTML = content(fresh);
+    for (const selector of ["#home-headline", ".home-value", ".home-summary > p"])
+      root.querySelector(selector).textContent = next.querySelector(selector).textContent;
+    root
+      .querySelector(".home-hero-body")
+      .toggleAttribute(
+        "data-long-value",
+        next.querySelector(".home-hero-body").hasAttribute("data-long-value"),
+      );
+    const figures = new Map(
+      [...next.querySelectorAll("[data-home-figure]")].map((node) => [
+        node.dataset.homeFigure,
+        node.querySelector("[data-home-amount]").textContent,
+      ]),
+    );
+    root.querySelectorAll("[data-home-figure]").forEach((node) => {
+      if (figures.has(node.dataset.homeFigure))
+        node.querySelector("[data-home-amount]").textContent = figures.get(
+          node.dataset.homeFigure,
+        );
+    });
+    // Rebuild complete name/value pairs together, so removing a settled branch
+    // cannot attach another branch's balance to its old label.
+    const deposits = work.querySelector(".home-deposits"),
+      nextDeposits = next.querySelector(".home-deposits");
+    if (nextDeposits) {
+      if (deposits) deposits.replaceWith(nextDeposits);
+      else work.append(nextDeposits);
+    } else deposits?.remove();
+    const nextRoot = next.querySelector(".home-page");
+    for (const key of ["reportFrom", "reportTo", "reportPeriod"])
+      root.dataset[key] = nextRoot.dataset[key];
+    tasks(next.querySelector(".home-work-grid").innerHTML);
+    visibility();
+  });
+  grid.addEventListener("focusout", (event) => {
+    if (grid.contains(event.relatedTarget)) return;
+    queueMicrotask(() => {
+      if (pendingTasks !== null && root.isConnected) tasks(pendingTasks);
+    });
+  });
 }
 
 export function bindHome({ setHidden }) {

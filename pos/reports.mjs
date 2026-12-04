@@ -331,6 +331,7 @@ const actionLabels = {
   order_start: "Terjual / bahan pesanan",
   void: "Retur penjualan",
   order_void: "Retur / waste",
+  order_void_stock_correct: "Koreksi stok void",
   reject_mark: "Reject",
   reject_process: "Olah reject",
   reject_coral: "Olah Coral",

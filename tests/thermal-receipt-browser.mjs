@@ -26,18 +26,19 @@ try {
     });
   });
   await page.goto("https://receipt.test/pos/");
-  for (const [width, count] of [
-    [58, 1],
-    [80, 1],
-    [58, 100],
+  for (const [width, count, copies] of [
+    [58, 1, 1],
+    [80, 1, 1],
+    [58, 100, 1],
+    [80, 1, 2],
   ]) {
     const layout = await page.evaluate(
-      async ({ width, count }) => {
+      async ({ width, count, copies }) => {
         const { showReceipt } = await import("/pos/cashier-ui.mjs");
         const { deviceSettingsKey } = await import("/pos/device-settings.mjs");
         localStorage.setItem(
           deviceSettingsKey,
-          JSON.stringify({ printer: { paperWidth: width, autoPrint: false } }),
+          JSON.stringify({ printer: { paperWidth: width, copies, autoPrint: false } }),
         );
         const lines = Array.from({ length: count }, (_, i) => ({
           name: count === 1 ? "Durian Monthong" : `Durian produk panjang ${i + 1}`,
@@ -116,6 +117,8 @@ try {
         });
         const data = {
           html: doc.documentElement.outerHTML,
+          copies: doc.querySelectorAll(".receipt-print").length,
+          text: doc.body.textContent,
           edges,
           font: parseFloat(frame.contentWindow.getComputedStyle(table).fontSize),
           height:
@@ -126,8 +129,14 @@ try {
         dialog.remove();
         return data;
       },
-      { width, count },
+      { width, count, copies },
     );
+    assert.equal(layout.copies, copies);
+    if (copies === 2) {
+      assert.equal((layout.text.match(/SALINAN PELANGGAN/g) || []).length, 1);
+      assert.equal((layout.text.match(/ARSIP KASIR/g) || []).length, 1);
+      assert.equal((layout.text.match(/#8fa8cd8a/g) || []).length, 2);
+    }
     assert.equal(layout.font, 16);
     assert(
       layout.edges.slice(1).every((delta) => Math.abs(delta) < 1),
@@ -142,18 +151,18 @@ try {
       height: "327mm",
       displayHeaderFooter: true,
       preferCSSPageSize: false,
-      path: `${output}/roll-${width}-${count}.pdf`,
+      path: `${output}/roll-${width}-${count}-${copies}.pdf`,
     });
     const pages = driver.toString("latin1").match(/\/Type \/Page\b/g)?.length;
     assert(
-      count === 1 ? pages === 1 : pages > 1,
+      count === 1 ? pages === copies : pages > copies,
       "long receipts retain their items at full size",
     );
     // Poppler can check the actual ink location and browser-generated header/footer
     // in the PDF on hosts that have it. PDF geometry checks run on every host.
     const bounds = spawnSync(
       "pdftotext",
-      ["-bbox", `${output}/roll-${width}-${count}.pdf`, "-"],
+      ["-bbox", `${output}/roll-${width}-${count}-${copies}.pdf`, "-"],
       { encoding: "utf8" },
     );
     if (bounds.error?.code !== "ENOENT") {
@@ -178,7 +187,7 @@ try {
         format: "A4",
         preferCSSPageSize: true,
         displayHeaderFooter: true,
-        path: `${output}/content-${width}.pdf`,
+        path: `${output}/content-${width}-${copies}.pdf`,
       });
       const box = fit.toString("latin1").match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
       assert(box, "receipt PDF has a physical page size");
@@ -191,8 +200,166 @@ try {
     }
     await preview.close();
   }
+  const settlement = await page.evaluate(async () => {
+    const { showDailySettlement } = await import("/pos/settlement-ui.mjs");
+    const { today } = await import("/pos/core.mjs");
+    const field = document.createElement("input");
+    field.value = "Input kasir tetap tersimpan";
+    document.body.append(field);
+    const state = {
+      me: { id: "owner", role: "owner", name: "Owner" },
+      access: { reports: true },
+      dataEpoch: "settlement-test",
+      stores: [{ id: "j", name: "JABABEKA" }],
+      products: [],
+      orders: [
+        {
+          id: "one",
+          store_id: "j",
+          business_date: today(),
+          status: "paid",
+          payment_status: "paid",
+          payment: "Tunai",
+          total: 300000,
+          subtotal: 300000,
+          lines: [
+            {
+              productId: "fruit",
+              name: "Monthong",
+              qty: 3,
+              kg: 3,
+              pieces: 1,
+              unit: "KG",
+              price: 100000,
+            },
+          ],
+        },
+        {
+          id: "two",
+          store_id: "j",
+          business_date: today(),
+          status: "paid",
+          payment_status: "paid",
+          payment: "QRIS",
+          total: 90000,
+          subtotal: 100000,
+          localSync: "pending",
+          lines: [
+            {
+              productId: "durpas",
+              name: "Durpas 500 gr",
+              qty: 2,
+              unit: "pcs",
+              price: 50000,
+            },
+          ],
+        },
+        {
+          id: "void",
+          store_id: "j",
+          business_date: today(),
+          status: "cancelled",
+          payment_status: "refunded",
+          payment: "Tunai",
+          total: 50000,
+          subtotal: 50000,
+          lines: [
+            {
+              productId: "void-item",
+              name: "PRODUK VOID",
+              qty: 1,
+              unit: "pcs",
+              price: 50000,
+            },
+          ],
+        },
+      ],
+      sales: [],
+    };
+    let done,
+      fail,
+      calls = 0;
+    const printed = new Promise((resolve, reject) => {
+      done = resolve;
+      fail = reject;
+    });
+    const observer = new MutationObserver(() => {
+      for (const frame of document.querySelectorAll("iframe")) {
+        if (frame.dataset.printWatched) continue;
+        frame.dataset.printWatched = "true";
+        frame.contentWindow.print = () => {
+          calls++;
+          done(frame);
+        };
+      }
+    });
+    observer.observe(document.body, { childList: true });
+    const dialog = showDailySettlement(
+      {
+        getState: () => state,
+        refresh: async () => true,
+        mutate: () => {
+          throw Error("Settlement must never mutate a transaction");
+        },
+        render: () => {
+          throw Error("Settlement must preserve the active workspace");
+        },
+        toast: (message) => fail(Error(message)),
+        modal: (title, body) => {
+          const d = document.createElement("dialog");
+          d.innerHTML = `<h2>${title}</h2><form>${body}<button type="submit">Tutup</button></form>`;
+          document.body.append(d);
+          d.showModal();
+          return d;
+        },
+      },
+      "j",
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    dialog.querySelector("[data-settlement-print]").click();
+    const timeout = setTimeout(() => fail(Error("Settlement print timeout")), 3000);
+    try {
+      const frame = await printed;
+      return {
+        html: frame.contentDocument.documentElement.outerHTML,
+        text: frame.contentDocument.body.textContent,
+        copies: frame.contentDocument.querySelectorAll(".receipt-print").length,
+        input: field.value,
+        calls,
+      };
+    } finally {
+      clearTimeout(timeout);
+      observer.disconnect();
+      dialog.close();
+      dialog.remove();
+    }
+  });
+  assert.equal(settlement.calls, 1);
+  assert.equal(settlement.copies, 1, "Settlement overrides two customer/cashier copies");
+  assert.equal(settlement.input, "Input kasir tetap tersimpan");
+  assert.match(settlement.text, /REKAP PENJUALAN KASIR · SEMENTARA/);
+  assert.match(settlement.text, /390.000/);
+  assert.match(settlement.text, /1 butir · 3 kg/);
+  assert.match(settlement.text, /Void dari transaksi tanggal ini: 1/);
+  assert(!settlement.text.includes("PRODUK VOID"));
+  const settlementPreview = await browser.newPage({
+    viewport: { width: 380, height: 1000 },
+  });
+  await settlementPreview.setContent(settlement.html);
+  await settlementPreview.screenshot({
+    path: `${output}/settlement.png`,
+    fullPage: true,
+  });
+  const settlementPDF = await settlementPreview.pdf({
+    preferCSSPageSize: true,
+    displayHeaderFooter: false,
+    path: `${output}/settlement.pdf`,
+  });
+  assert.equal(settlementPDF.toString("latin1").match(/\/Type \/Page\b/g)?.length, 1);
+  await settlementPreview.close();
   console.log(
-    "PASS thermal print: right-aligned sale and summary, 16 px type, 58/80 mm PDF and long continuous roll pagination.",
+    "PASS thermal print: right-aligned sale and summary, 16 px type, 58/80 mm PDF, two labeled copies in one job, long roll pagination, one-copy settlement with product/unit/payment totals and pending-sync warning; active input preserved.",
   );
 } finally {
   await browser.close();

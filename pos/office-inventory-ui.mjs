@@ -1,4 +1,5 @@
 import { escape as e, num } from "./core.mjs";
+import { bindLiveData } from "./live-data.mjs";
 import { field, options, sessionDialog, table } from "./supply-session-ui.mjs";
 import {
   balanceAt,
@@ -296,6 +297,12 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     draw();
   }
   load(s, initialPlace);
+  bindLiveData(root, s, (fresh) => {
+    if (!allowed(fresh, ctx.workspace)) return;
+    s = fresh;
+    rows = inventorySnapshot(s);
+    draw();
+  });
   root
     .querySelector("[data-opening-stocks]")
     ?.addEventListener("click", () =>

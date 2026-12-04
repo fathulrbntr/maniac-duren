@@ -117,13 +117,15 @@ try {
   assert.match(await page.locator(".receipt-print").innerText(), /Kasir: Siti <Kasir>/);
   assert.equal(await page.locator(".receipt-print kasir").count(), 0);
   await page.locator("#print-order").click();
-  assert.match(
-    await page
-      .frameLocator('iframe[title="Cetak struk"]')
-      .locator(".receipt-print")
-      .innerText(),
-    /Kasir: Siti <Kasir>/,
-  );
+  const printedReceipts = page
+    .frameLocator('iframe[title="Cetak struk"]')
+    .locator(".receipt-print");
+  await printedReceipts.first().waitFor();
+  const printedText = await printedReceipts.allTextContents();
+  assert.equal(printedText.length, 2);
+  for (const text of printedText) assert.match(text, /Kasir: Siti <Kasir>/);
+  assert.match(printedText[0], /SALINAN PELANGGAN/);
+  assert.match(printedText[1], /ARSIP KASIR/);
   await page.locator("dialog[open] [type=submit]").click();
   await selectOrderTab(page, "transactions");
   assert.match(await page.locator(".order-queue").innerText(), /Kasir: Siti <Kasir>/);

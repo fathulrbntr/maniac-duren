@@ -1,5 +1,24 @@
 # Struktur dan urutan SQL Maniac Duren
 
+### Koreksi kondisi barang setelah void (152)
+
+Pasang `void-stock-correction-152.sql` setelah 151. Salinan CLI adalah
+`supabase/migrations/20261204194214_void_stock_correction_152.sql`.
+Versi lama tetap dapat memproses transaksi selama pemasangan; field versi baru
+menampilkan kontrol koreksi hanya setelah server siap. Pemasangan tidak
+mengubah stok, menjalankan void, mengulang refund, atau mereset operasional.
+
+Owner dapat memperbaiki pilihan kembali ke stok/waste saat menyetujui void dan
+melalui koreksi terpisah setelah void selesai. RPC memeriksa identitas akun,
+cabang, ID void, revisi, kondisi fisik, jejak barcode dan mutasi batch. Koreksi
+memakai modal asal, menulis jurnal stok dan biaya waste, serta mempertahankan
+refund, kas dan poin pelanggan. Retry memakai ID dan payload asli. Barang yang
+telah dipakai atau disesuaikan setelah void harus diperiksa sebelum koreksi;
+server menolak pembalikan yang dapat menggandakan stok.
+
+Lihat [kontrak koreksi 152](../docs/PATCH-152-KOREKSI-STOK-VOID.md) dan
+[alur operasional cepat](../docs/POS-OPERASIONAL-CEPAT.md).
+
 **Audit 110 tidak menambah migrasi SQL dan tidak memerlukan reset database.** `pos.sql` adalah fondasi historis, bukan instalasi lengkap fitur POS terbaru. `npm run db:build` hanya membangun ulang fondasi dari bagian yang terdaftar dalam `scripts/build-database.mjs`; `npm run check` memastikan hasilnya tidak menyimpang.
 
 ## Database aktif

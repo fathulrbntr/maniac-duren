@@ -18,7 +18,11 @@ Mulai dari tabel berikut ketika mencari kode. Modul fitur tetap menggunakan loka
 | Harga jual cabang dan modal batch             | `pos/branch-prices-ui.mjs`, `pos/branch-prices.mjs`, `pos/cost-prices-ui.mjs`, `pos/cost-prices.mjs`                       |
 | Kasir, keranjang, pembayaran transaksi        | `pos/operations-ui.mjs`, `pos/cashier*.mjs`, `pos/cashier.css`                                                             |
 | Pengajuan void dan keputusan owner            | `pos/cashier-ui.mjs`, `pos/cashier.mjs`, `database/void-owner-approval-150.sql`                                            |
+| Koreksi kondisi barang setelah void           | `pos/cashier-ui.mjs`, `database/void-stock-correction-152.sql`                                                             |
+| Antrean scan penerimaan                       | `pos/scan-queue.mjs`, `pos/scan-queue-ui.mjs`, `pos/receiving-session-ui.mjs`, `pos/warehouse-ui.mjs`                      |
+| Pembaruan data tanpa mengganti formulir       | `pos/live-data.mjs`, `pos/app.js`, listener pada modul UI masing-masing                                                    |
 | Buka/tutup kasir, riwayat shift               | `pos/cashier-shifts*.mjs`, `pos/cashier-shifts.css`                                                                        |
+| Struk settlement penjualan harian             | `pos/settlement.mjs`, `pos/settlement-ui.mjs`, tombol pada `pos/cashier-shifts-ui.mjs`                                     |
 | Pengaturan metode pembayaran                  | `pos/payment-methods*.mjs`, `pos/payment-methods.css`                                                                      |
 | Stok masuk dan produksi                       | `pos/inventory-ui.mjs`, `pos/core.mjs`, `pos/production*.mjs`, `pos/inventory.css`                                         |
 | Stock opname per cabang dan batch             | `pos/stock-opname.mjs`, `pos/stock-opname-ui.mjs`, `pos/stock-opname.css`, `database/stock-opname-141.sql`                 |

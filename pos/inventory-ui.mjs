@@ -1,4 +1,5 @@
 import { uiIcon as icon } from "./ui-icons.mjs";
+import { bindLiveData } from "./live-data.mjs";
 import { pricesForBranch } from "./branch-prices.mjs";
 import { posCategories, inPosCategory, posCategoryName } from "./pos-categories.mjs";
 import { posCategoryManager, posCategoryDialog } from "./pos-categories-ui.mjs";
@@ -406,8 +407,8 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
 export function bindInventory(state, store, filter, mode, ctx) {
   const root = document.querySelector(".inventory-workspace");
   if (!root) return;
-  const rows = entries(state, store, mode),
-    form = root.querySelector("form");
+  let rows = entries(state, store, mode);
+  const form = root.querySelector("form");
   const draw = () => {
     const shown = filtered(rows, filter, state);
     root.querySelector(".inv-results").innerHTML = cards(shown, mode, state);
@@ -424,6 +425,40 @@ export function bindInventory(state, store, filter, mode, ctx) {
     Object.assign(filter, f, { expired: form.elements.expired.checked });
     draw();
   };
+  const results = root.querySelector(".inv-results");
+  let pendingLiveDraw = false;
+  const drawLive = () => {
+    if (results.contains(document.activeElement)) {
+      pendingLiveDraw = true;
+      return;
+    }
+    pendingLiveDraw = false;
+    const expanded = new Set(
+      [...root.querySelectorAll("[data-catalog-product]")]
+        .filter((node) => node.querySelector("details")?.open)
+        .map((node) => node.dataset.catalogProduct),
+    );
+    draw();
+    root.querySelectorAll("[data-catalog-product]").forEach((node) => {
+      if (expanded.has(node.dataset.catalogProduct)) {
+        const detail = node.querySelector("details");
+        if (detail) detail.open = true;
+      }
+    });
+  };
+  bindLiveData(root, state, (fresh) => {
+    state = fresh;
+    rows = entries(state, store, mode);
+    drawLive();
+  });
+  results.addEventListener("focusout", (event) => {
+    // Native focus can temporarily be on body between focusout and focusin.
+    // Keep the clicked control intact when focus moves within the same list.
+    if (results.contains(event.relatedTarget)) return;
+    queueMicrotask(() => {
+      if (pendingLiveDraw && root.isConnected) drawLive();
+    });
+  });
   const toggle = root.querySelector(".inv-filter-toggle");
   toggle?.addEventListener("click", () => {
     filter.filtersOpen = !filter.filtersOpen;

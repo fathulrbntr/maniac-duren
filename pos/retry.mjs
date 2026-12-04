@@ -1,6 +1,6 @@
 import { supplyActions } from "./warehouse-flow.mjs";
 import { openingStockActions, openingStockAcknowledged } from "./opening-stock.mjs";
-import { voidDecisionAcknowledged } from "./cashier.mjs";
+import { voidDecisionAcknowledged, voidStockCorrectionAcknowledged } from "./cashier.mjs";
 // The journal is durable before dispatch. Replays always retain the original ID.
 const PREFIX = "maniac-pos-pending-operation-v1";
 let scope = "",
@@ -55,6 +55,7 @@ const tracked = new Set([
   "reject_loss",
   "reject_void",
   "order_void",
+  "order_void_stock_correct",
   "discount_save",
   "cashier_approval_request",
   "cashier_approval_decide",
@@ -450,6 +451,11 @@ export function reconcileRetry(state, { scope: expectedScope = scope } = {}) {
     return false;
   if (openingStockActions.has(pending.action)) {
     return openingStockAcknowledged(state, pending.action, pending.payload)
+      ? settleRetry(pending.action, false, pending.id, scope, { confirmed: true })
+      : false;
+  }
+  if (pending.action === "order_void_stock_correct") {
+    return voidStockCorrectionAcknowledged(state, pending.payload)
       ? settleRetry(pending.action, false, pending.id, scope, { confirmed: true })
       : false;
   }
