@@ -84,6 +84,21 @@ try {
   for (const doc of state.documents) {
     await root.querySelector(`[data-open-document="${doc.id}"]`).fire("click");
     assert.match(m.latest.textContent, /DEMO · BUKAN DOKUMEN RESMI/);
+    if (doc.kind === "DO") {
+      const saved = readStockDemo(state, "pos_document_get", {
+        document_id: doc.id,
+      });
+      assert(saved.body.lines.length > 0);
+      assert(
+        saved.body.lines.every(
+          (line) => line.price === undefined && line.total === undefined,
+        ),
+        "Delivery snapshots deliberately omit monetary values",
+      );
+      const preview = m.latest.querySelector(".doc-preview").textContent;
+      assert(preview.includes(saved.body.lines[0].name));
+      assert.doesNotMatch(preview, /Harga|Jumlah \(Rp\)|Subtotal:|Pembulatan:|Total:/);
+    }
     await m.latest.querySelector("#doc-print").fire("click");
     m.latest.close();
   }

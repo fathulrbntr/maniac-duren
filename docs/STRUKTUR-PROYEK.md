@@ -17,6 +17,7 @@ Mulai dari tabel berikut ketika mencari kode. Modul fitur tetap menggunakan loka
 | Produk, kartu SKU, varian                     | `pos/sku-card-ui.mjs`, `pos/inventory-ui.mjs`, `pos/catalog.mjs`, `pos/product-dialog.mjs`, `pos/product-variants.mjs`     |
 | Harga jual cabang dan modal batch             | `pos/branch-prices-ui.mjs`, `pos/branch-prices.mjs`, `pos/cost-prices-ui.mjs`, `pos/cost-prices.mjs`                       |
 | Kasir, keranjang, pembayaran transaksi        | `pos/operations-ui.mjs`, `pos/cashier*.mjs`, `pos/cashier.css`                                                             |
+| Pembulatan tunai turun Rp500                  | `pos/cash-rounding.mjs`, `pos/cashier.mjs`, `pos/checkout-local.mjs`, `database/cash-rounding-down500-153.sql`             |
 | Pengajuan void dan keputusan owner            | `pos/cashier-ui.mjs`, `pos/cashier.mjs`, `database/void-owner-approval-150.sql`                                            |
 | Koreksi kondisi barang setelah void           | `pos/cashier-ui.mjs`, `database/void-stock-correction-152.sql`                                                             |
 | Antrean scan penerimaan                       | `pos/scan-queue.mjs`, `pos/scan-queue-ui.mjs`, `pos/receiving-session-ui.mjs`, `pos/warehouse-ui.mjs`                      |

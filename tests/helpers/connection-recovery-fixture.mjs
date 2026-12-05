@@ -11,8 +11,12 @@ export async function connectionRecoveryFixture({
   lineDiscounts = false,
   checkoutOutbox = false,
   deferCheckoutUpgrade = false,
+  cashRounding = false,
+  deferCashRoundingUpgrade = false,
+  salePrice = 10000,
   loginRole = "cashier",
 } = {}) {
+  if (cashRounding) checkoutOutbox = true;
   const db = await warehouseDatabase();
   const root = process.cwd();
   let server;
@@ -106,7 +110,7 @@ export async function connectionRecoveryFixture({
       itemType: "direct",
       stockUnit: "pcs",
       category: "Minuman",
-      salePrice: 10000,
+      salePrice,
     });
     await mutation("pos_warehouse_mutate", "receipt_plan_save", {
       id: plan,
@@ -221,6 +225,17 @@ export async function connectionRecoveryFixture({
     let checkoutEnabled = checkoutOutbox && !deferCheckoutUpgrade;
     if (checkoutEnabled)
       await db.exec(fs.readFileSync("database/checkout-outbox-149.sql", "utf8"));
+    if (cashRounding) {
+      if (!checkoutEnabled) throw Error("Cash rounding fixture requires checkout 149");
+      for (const name of [
+        "void-owner-approval-150",
+        "receipt-finish-performance-151",
+        "void-stock-correction-152",
+      ])
+        await db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
+      if (!deferCashRoundingUpgrade)
+        await db.exec(fs.readFileSync("database/cash-rounding-down500-153.sql", "utf8"));
+    }
     const loginUser = loginRole === "owner" ? owner : cashier;
     await as(loginUser);
     const control = {
@@ -360,6 +375,32 @@ export async function connectionRecoveryFixture({
         return queue(async () => {
           await db.exec(fs.readFileSync("database/checkout-outbox-149.sql", "utf8"));
           checkoutEnabled = true;
+        });
+      },
+      async applyCashRoundingUpgrade() {
+        if (!cashRounding) throw Error("Cash rounding fixture is disabled");
+        return queue(() =>
+          db.exec(fs.readFileSync("database/cash-rounding-down500-153.sql", "utf8")),
+        );
+      },
+      async cashSnapshot() {
+        return queue(async () => {
+          const orders = (
+            await db.query(
+              `select id, subtotal::float8, total::float8, paid::float8, payment,
+                coalesce((to_jsonb(o)->>'cash_rounding')::numeric,0)::float8 cash_rounding,
+                to_jsonb(o)->>'cash_rounding_rule' cash_rounding_rule
+               from md_pos_order_runs o where store_id=$1 order by created_at,id`,
+              [store],
+            )
+          ).rows;
+          const shift = (
+            await db.query(
+              "select public.pos_shift_json(id) s from md_pos_cashier_shifts where cashier_id=$1 and closed_at is null",
+              [cashier],
+            )
+          ).rows[0]?.s;
+          return { orders, shift };
         });
       },
       async rotateEpoch() {

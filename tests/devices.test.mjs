@@ -395,7 +395,10 @@ try {
   const sold = state.lots.find((l) => l.id === fruitLot.id);
   assert(Math.abs(sold.kg - (initialKg - 5.446)) < 1e-8);
   assert.equal(sold.pieces, initialPieces - 2);
-  assert.equal(state.orders.at(-1).total, 544600);
+  assert.equal(state.orders.at(-1).total, 544500);
+  assert.equal(state.orders.at(-1).cash_rounding, -100);
+  assert.equal(state.orders.at(-1).cash_rounding_rule, "down500");
+  assert.equal(actions.at(-1).payload.cashDown500, true);
   assert(!hasOrderDraft());
   modal.latest.close();
   render();

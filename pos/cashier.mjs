@@ -3,6 +3,7 @@ import { pricesForBranch } from "./branch-prices.mjs";
 import { isPaymentLabel } from "./payment-methods.mjs";
 import { today } from "./core.mjs";
 import { sumProducts } from "./decimal-totals.mjs";
+import { cashPaymentTotals } from "./cash-rounding.mjs";
 export const isOwner = (s) => s.me?.role === "owner";
 // A decision is acknowledged only when the same owner operation has committed.
 // An approved flag alone is not proof that the transaction was voided.
@@ -199,7 +200,7 @@ export function checkoutTotals(s, p) {
     subtotal: gross,
     discount,
     discountAmount: sumProducts([[gross], [-quote.subtotal], [amount]]),
-    total: sumProducts([[quote.subtotal], [-amount]]),
+    ...cashPaymentTotals(s, p, sumProducts([[quote.subtotal], [-amount]])),
   };
 }
 export function validPayment(p, total) {

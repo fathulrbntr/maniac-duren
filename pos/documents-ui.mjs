@@ -5,6 +5,8 @@ import { escape as e, id, today, money, num, receiptCode } from "./core.mjs";
 import { transactions, label } from "./reports.mjs";
 import { printWindow, letterheadHTML } from "./report-export.mjs";
 import { activeShift } from "./cashier-shifts.mjs";
+import { storedCashRounding } from "./cash-rounding.mjs";
+import { sumProducts } from "./decimal-totals.mjs";
 export const documentKinds = {
   PO: "Purchase Order",
   PUR: "Pembelian Barang",
@@ -74,18 +76,25 @@ export function documentPrint(d) {
     h = d.header || {},
     delivery = d.kind === "DO",
     lines = b.lines || [];
-  const subtotal = lines.reduce(
-      (n, l) => n + Number(l.total ?? Number(l.qty) * Number(l.price)),
-      0,
-    ),
-    total = Number(d.total || 0);
+  // Delivery snapshots intentionally contain quantities without prices.
+  const subtotal = delivery
+      ? 0
+      : lines.reduce((n, l) => n + Number(l.total ?? Number(l.qty) * Number(l.price)), 0),
+    total = Number(d.total || 0),
+    rounding = storedCashRounding(b),
+    discount = delivery
+      ? 0
+      : Math.max(
+          0,
+          sumProducts([[subtotal], [Number(b.shipping || 0)], [rounding], [-total]]),
+        );
   return (
     (d.demo ? '<p class="badge"><b>DEMO · BUKAN DOKUMEN RESMI</b></p>' : "") +
     letterheadHTML(h) +
     (d.sourceCancelled
       ? '<p class="badge">TRANSAKSI SUMBER DIBATALKAN — dokumen ini adalah arsip.</p>'
       : "") +
-    `<div class="meta"><div><h2>${e(documentKinds[d.kind])}</h2><p><b>${e(d.number || "DRAFT · BELUM TERBIT")}</b><br>Tanggal: ${e(d.document_date)}<br>Status: ${e(statusNames[d.status])}</p></div><div><h3>Kepada</h3><p><b>${e(b.party || "—")}</b><br>${e(b.address || "")}</p></div></div><p>Referensi: ${e(documentReference(d, b.sourceLabel || b.reference))}${b.reference && b.sourceLabel ? "<br>Nota supplier: " + e(b.reference) : ""}${b.dueDate ? "<br>Jatuh tempo: " + e(b.dueDate) : ""}</p><table><thead><tr><th>No.</th><th>Barang</th><th>Jumlah</th><th>Satuan</th><th>Butir</th>${delivery ? "" : "<th>Harga</th><th>Jumlah (Rp)</th>"}</tr></thead><tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${e(l.name || l.productId || "—")}</td><td>${num(l.qty)}</td><td>${e(l.unit)}</td><td>${l.pieces ? num(l.pieces) : "—"}</td>${delivery ? "" : `<td>${money(l.price || 0)}</td><td>${money(l.total ?? Number(l.qty) * Number(l.price))}</td>`}</tr>`).join("")}</tbody></table>${delivery ? "" : `<div class="totals"><p>Subtotal: ${money(subtotal)}${b.shipping ? "<br>Ongkir: " + money(b.shipping) : ""}${subtotal + Number(b.shipping || 0) > total ? "<br>Diskon: " + money(subtotal + Number(b.shipping || 0) - total) : ""}</p><h3>Total: ${money(total)}</h3>${d.kind === "INV" ? `<p>Lunas · ${e(b.payment || "POS")}</p>` : ""}</div>`}<p>${e(b.note || "")}</p>${d.cancel_reason ? `<p>Dibatalkan: ${e(d.cancel_reason)}</p>` : ""}<div class="signature"><div>Dibuat oleh<span></span>${e(h.signer || h.name || "")}</div><div>${delivery ? "Diterima oleh" : "Disetujui / diterima"}<span></span>Nama & tanda tangan</div></div><footer>${e(h.footer || "")}<br>${e(d.number || "DRAFT")}</footer>`
+    `<div class="meta"><div><h2>${e(documentKinds[d.kind])}</h2><p><b>${e(d.number || "DRAFT · BELUM TERBIT")}</b><br>Tanggal: ${e(d.document_date)}<br>Status: ${e(statusNames[d.status])}</p></div><div><h3>Kepada</h3><p><b>${e(b.party || "—")}</b><br>${e(b.address || "")}</p></div></div><p>Referensi: ${e(documentReference(d, b.sourceLabel || b.reference))}${b.reference && b.sourceLabel ? "<br>Nota supplier: " + e(b.reference) : ""}${b.dueDate ? "<br>Jatuh tempo: " + e(b.dueDate) : ""}</p><table><thead><tr><th>No.</th><th>Barang</th><th>Jumlah</th><th>Satuan</th><th>Butir</th>${delivery ? "" : "<th>Harga</th><th>Jumlah (Rp)</th>"}</tr></thead><tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${e(l.name || l.productId || "—")}</td><td>${num(l.qty)}</td><td>${e(l.unit)}</td><td>${l.pieces ? num(l.pieces) : "—"}</td>${delivery ? "" : `<td>${money(l.price || 0)}</td><td>${money(l.total ?? Number(l.qty) * Number(l.price))}</td>`}</tr>`).join("")}</tbody></table>${delivery ? "" : `<div class="totals"><p>Subtotal: ${money(subtotal)}${b.shipping ? "<br>Ongkir: " + money(b.shipping) : ""}${discount ? "<br>Diskon: " + money(discount) : ""}${rounding ? "<br>Pembulatan: " + money(rounding) : ""}</p><h3>Total: ${money(total)}</h3>${d.kind === "INV" ? `<p>Lunas · ${e(b.payment || "POS")}</p>` : ""}</div>`}<p>${e(b.note || "")}</p>${d.cancel_reason ? `<p>Dibatalkan: ${e(d.cancel_reason)}</p>` : ""}<div class="signature"><div>Dibuat oleh<span></span>${e(h.signer || h.name || "")}</div><div>${delivery ? "Diterima oleh" : "Disetujui / diterima"}<span></span>Nama & tanda tangan</div></div><footer>${e(h.footer || "")}<br>${e(d.number || "DRAFT")}</footer>`
   );
 }
 
@@ -98,6 +107,8 @@ function previewDraft(d, s) {
     if (tx) {
       b.lines = tx.lines.map((l) => ({ ...l, total: l.total }));
       b.payment = tx.payment;
+      b.cash_rounding = tx.rounding;
+      b.cash_rounding_rule = tx.order?.cash_rounding_rule || null;
       d.total = tx.total;
     }
   } else if (["receipt", "unit_receipt", "movement"].includes(d.source_type)) {

@@ -1,5 +1,6 @@
 // One read-only model for dashboard cards and the A4 sales report.
 import { transactions } from "./reports.mjs";
+import { sumProducts } from "./decimal-totals.mjs";
 
 import { finite, amount, cost, sum, complete, financialSummary } from "./finance.mjs";
 const inRange = (d, f) => !!d && d >= f.from && d <= f.to;
@@ -150,7 +151,8 @@ export function dashboardReport(
       group.code = promo.id;
     }
     const discount =
-      amount(o.discount?.amount) ?? Math.max(0, gross - t.total - itemDiscount);
+      amount(o.discount?.amount) ??
+      Math.max(0, sumProducts([[gross], [t.rounding], [-t.total], [-itemDiscount]]));
     if (discount > 0) {
       const key = [
           channel,
@@ -229,6 +231,8 @@ export function dashboardReport(
     channels: sort(channels),
     payments: sort(payments),
     discounts: sort(discounts),
+    rounding: sumProducts(tx.map((t) => [t.rounding])),
+    roundingCount: tx.filter((t) => t.rounding).length,
     points,
     pointsUnknown,
     cancellations,

@@ -165,6 +165,16 @@ pembayaran lokal tertunda ditandai **Sementara**. Respons baca dari akun/epoch
 lama tidak boleh mengganti atau mencetak laporan pada sesi yang baru. Uji cakupan,
 agregasi, snapshot, dan pengaman sesi ada di `tests/settlement.test.mjs`.
 
+Pembayaran tunai baru dengan aturan 153 menyimpan `cash_rounding` sebagai
+penyesuaian bertanda negatif dan `cash_rounding_rule: "down500"`; `total` adalah
+nominal akhir setelah diskon dan pembulatan. Struk, layar pelanggan, rekap harian,
+laporan A4, dan ekspor menampilkan **Pembulatan** terpisah dari diskon promosi.
+Laporan membaca nilai yang tersimpan; transaksi lama tanpa field tersebut tidak
+dibulatkan ulang. Total sebelum pembulatan = `total - cash_rounding`. Rekap diskon
+= subtotal kotor + pembulatan − penjualan bersih. Alokasi omzet produk tetap
+berjumlah sama dengan nominal akhir. Refund serta kas yang seharusnya memakai
+nominal akhir tersimpan tanpa mengurangkan pembulatan untuk kedua kalinya.
+
 ## Pembuatan akun karyawan setelah reset
 
 `api/pos-employee.js` memeriksa target akun melalui `pos_account_target`, lalu

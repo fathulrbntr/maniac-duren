@@ -25,6 +25,11 @@ import { collapseSingleVariants } from "./product-stock.mjs";
 import { cashierActions, cashierDemo } from "./cashier-demo.mjs";
 import { sumProducts } from "./decimal-totals.mjs";
 import {
+  cashPaymentTotals,
+  cashRoundingFields,
+  cashRoundingVersion,
+} from "./cash-rounding.mjs";
+import {
   documentDemoActions,
   applyDocumentDemo,
   readDemoDocument,
@@ -204,6 +209,7 @@ export function createStockDemo(source) {
   s.storeProfileVersion = 64;
   s.rejectFlowVersion = 63;
   s.cashierVersion = 54;
+  s.cashRoundingVersion = cashRoundingVersion;
   s.voidApprovalVersion = 150;
   s.reportsAdminVersion = 74;
   s.discounts ||= [];
@@ -398,7 +404,12 @@ function updateOrder(s, action, p) {
     if (o.payment_status !== "unpaid" || o.status === "cancelled")
       throw Error("Pesanan sudah dibayar atau dibatalkan");
     requireEnabledPayment(s, p.storeId, p.payment);
-    Object.assign(o, payment(p, o.total));
+    const totals = cashPaymentTotals(s, p, o.total);
+    Object.assign(o, payment(p, totals.total), {
+      ...(p.cashDown500 === true ? { subtotal: o.subtotal ?? o.total } : {}),
+      total: totals.total,
+      ...cashRoundingFields(totals),
+    });
   } else if (action === "order_start") {
     if (o.status !== "queued" || o.payment_status !== "paid" || !kitchen.length)
       throw Error("Pesanan tidak dapat mulai dibuat");

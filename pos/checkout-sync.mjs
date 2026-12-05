@@ -394,7 +394,11 @@ export function createCheckoutSync({
           if (
             Number(ack.order?.total) !== Number(record.order.total) ||
             Number(ack.order?.paid) !== Number(record.order.paid) ||
-            ack.order?.payment !== record.order.payment
+            ack.order?.payment !== record.order.payment ||
+            (record.payload.cashDown500 === true &&
+              (ack.order?.cash_rounding == null ||
+                Number(ack.order.cash_rounding) !== Number(record.order.cash_rounding) ||
+                ack.order.cash_rounding_rule !== record.order.cash_rounding_rule))
           )
             throw Object.assign(
               Error(

@@ -21,19 +21,29 @@ try {
         body: "<!doctype html><title>Maniac Duren POS</title><body></body>",
       });
     return route.fulfill({
-      contentType: "text/javascript",
+      contentType: name.endsWith(".html")
+        ? "text/html"
+        : name.endsWith(".css")
+          ? "text/css"
+          : name.endsWith(".woff2")
+            ? "font/woff2"
+            : name.endsWith(".svg")
+              ? "image/svg+xml"
+              : "text/javascript",
       body: fs.readFileSync(path.join(root, name)),
     });
   });
   await page.goto("https://receipt.test/pos/");
-  for (const [width, count, copies] of [
+  for (const [width, count, copies, rounded = false] of [
     [58, 1, 1],
     [80, 1, 1],
     [58, 100, 1],
     [80, 1, 2],
+    [80, 1, 2, true],
   ]) {
+    const variant = rounded ? "-rounded" : "";
     const layout = await page.evaluate(
-      async ({ width, count, copies }) => {
+      async ({ width, count, copies, rounded }) => {
         const { showReceipt } = await import("/pos/cashier-ui.mjs");
         const { deviceSettingsKey } = await import("/pos/device-settings.mjs");
         localStorage.setItem(
@@ -42,11 +52,12 @@ try {
         );
         const lines = Array.from({ length: count }, (_, i) => ({
           name: count === 1 ? "Durian Monthong" : `Durian produk panjang ${i + 1}`,
-          qty: 4.55,
+          qty: rounded ? 1 : 4.55,
           unit: "KG",
-          price: 85000,
+          price: rounded ? 512321 : 85000,
         }));
-        const total = 386750 * count;
+        const subtotal = rounded ? 512321 : 386750 * count,
+          total = rounded ? 512000 : subtotal;
         const state = {
           stores: [
             {
@@ -62,10 +73,11 @@ try {
               store_id: "j",
               business_date: "2026-12-03",
               lines,
-              subtotal: total,
+              subtotal,
               total,
-              payment: "QRIS",
-              paid: total,
+              payment: rounded ? "Tunai" : "QRIS",
+              paid: rounded ? 600000 : total,
+              ...(rounded ? { cash_rounding: -321, cash_rounding_rule: "down500" } : {}),
             },
           ],
         };
@@ -129,9 +141,16 @@ try {
         dialog.remove();
         return data;
       },
-      { width, count, copies },
+      { width, count, copies, rounded },
     );
     assert.equal(layout.copies, copies);
+    if (rounded) {
+      assert.equal((layout.text.match(/Pembulatan/g) || []).length, copies);
+      assert.match(layout.text, /Pembulatan\s*-Rp\s*321/);
+      assert.match(layout.text, /Total\s*Rp\s*512\.000/);
+      assert.match(layout.text, /Kembalian\s*Rp\s*88\.000/);
+      assert(!layout.text.includes("Diskon"), "Rounding is not printed as a promotion");
+    }
     if (copies === 2) {
       assert.equal((layout.text.match(/SALINAN PELANGGAN/g) || []).length, 1);
       assert.equal((layout.text.match(/ARSIP KASIR/g) || []).length, 1);
@@ -151,7 +170,7 @@ try {
       height: "327mm",
       displayHeaderFooter: true,
       preferCSSPageSize: false,
-      path: `${output}/roll-${width}-${count}-${copies}.pdf`,
+      path: `${output}/roll-${width}-${count}-${copies}${variant}.pdf`,
     });
     const pages = driver.toString("latin1").match(/\/Type \/Page\b/g)?.length;
     assert(
@@ -162,7 +181,7 @@ try {
     // in the PDF on hosts that have it. PDF geometry checks run on every host.
     const bounds = spawnSync(
       "pdftotext",
-      ["-bbox", `${output}/roll-${width}-${count}-${copies}.pdf`, "-"],
+      ["-bbox", `${output}/roll-${width}-${count}-${copies}${variant}.pdf`, "-"],
       { encoding: "utf8" },
     );
     if (bounds.error?.code !== "ENOENT") {
@@ -172,7 +191,14 @@ try {
       ];
       assert.equal(words[0]?.[2], "JABABEKA");
       assert(Number(words[0][1]) < 12, "the receipt starts within 4.3 mm of the top");
-      assert.equal(words.at(-1)?.[2], "QRIS", "paper ends at the last payment detail");
+      if (rounded)
+        assert.match(
+          words.at(-1)?.[2],
+          /^88\.000(?:,00)?$/,
+          "paper ends at the saved cash change",
+        );
+      else
+        assert.equal(words.at(-1)?.[2], "QRIS", "paper ends at the last payment detail");
       assert(
         !words.some(
           ([, , word]) =>
@@ -187,7 +213,7 @@ try {
         format: "A4",
         preferCSSPageSize: true,
         displayHeaderFooter: true,
-        path: `${output}/content-${width}-${copies}.pdf`,
+        path: `${output}/content-${width}-${copies}${variant}.pdf`,
       });
       const box = fit.toString("latin1").match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
       assert(box, "receipt PDF has a physical page size");
@@ -358,8 +384,84 @@ try {
   });
   assert.equal(settlementPDF.toString("latin1").match(/\/Type \/Page\b/g)?.length, 1);
   await settlementPreview.close();
+  const displayErrors = [];
+  page.on("pageerror", (error) => displayErrors.push(error.message));
+  await page.addInitScript(() => {
+    window.testDisplaySnapshot = {
+      phase: "payment",
+      demo: false,
+      store: "JABABEKA",
+      table: "Takeaway",
+      lines: [
+        { name: "Produk kasir", qty: 1, unit: "pcs", price: 532642, subtotal: 532642 },
+      ],
+      subtotal: 532642,
+      discount: 20321,
+      rounding: -321,
+      total: 512000,
+      payment: "Tunai",
+      qr: null,
+    };
+    window.BroadcastChannel = class {
+      constructor() {
+        window.testDisplayChannel = this;
+      }
+      postMessage(message) {
+        if (message.type === "hello")
+          queueMicrotask(() =>
+            this.onmessage?.({
+              data: {
+                protocol: "md-customer-display-1",
+                type: "snapshot",
+                seq: 1,
+                snapshot: window.testDisplaySnapshot,
+              },
+            }),
+          );
+      }
+      close() {}
+    };
+  });
+  await page.goto(
+    "https://receipt.test/pos/customer-display.html#00000000-0000-4000-8000-000000000001",
+  );
+  await page.locator(".summary").waitFor({ state: "visible" });
+  assert.match(
+    await page.locator(".summary").textContent(),
+    /Diskon.*20\.321.*Pembulatan.*-Rp\s*321/s,
+  );
+  assert.match(await page.locator(".grand-total").textContent(), /512\.000/);
+  await page.screenshot({ path: `${output}/customer-rounding.png`, fullPage: true });
+  await page.evaluate(() => {
+    window.testDisplayChannel.onmessage({
+      data: {
+        protocol: "md-customer-display-1",
+        type: "snapshot",
+        seq: 2,
+        snapshot: {
+          ...window.testDisplaySnapshot,
+          phase: "paid",
+          subtotal: 499,
+          discount: 0,
+          rounding: -499,
+          total: 0,
+          lines: [
+            { name: "Produk kecil", qty: 1, unit: "pcs", price: 499, subtotal: 499 },
+          ],
+        },
+      },
+    });
+  });
+  assert.match(await page.locator(".grand-total").textContent(), /Rp\s*0(?:,00)?$/);
+  assert.match(await page.locator(".summary").textContent(), /Pembulatan.*499/s);
+  assert.equal(
+    await page.locator(".welcome").count(),
+    0,
+    "A paid zero-total order remains visible",
+  );
+  assert.deepEqual(displayErrors, []);
   console.log(
-    "PASS thermal print: right-aligned sale and summary, 16 px type, 58/80 mm PDF, two labeled copies in one job, long roll pagination, one-copy settlement with product/unit/payment totals and pending-sync warning; active input preserved.",
+    "PASS thermal print: right-aligned sale and summary, 16 px type, 58/80 mm PDF, two labeled copies in one job, saved signed rounding separate from promotions, long roll pagination, one-copy settlement with product/unit/payment totals and pending-sync warning; customer display rounding and paid zero-total order; active input preserved.",
   );
 } finally {
   await browser.close();
