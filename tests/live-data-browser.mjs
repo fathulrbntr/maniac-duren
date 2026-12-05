@@ -182,10 +182,17 @@ try {
   );
   assert.equal(await history.locator("[data-deposit-from]").inputValue(), "2026-01-02");
   await history.locator(".modal-head .close").click();
-  await transferTasks.locator("summary").focus();
-  await page.evaluate(() => {
-    window.homeTaskFocus = document.activeElement;
-  });
+  // Editing the date requests confirmation. The background stays inert until both dialogs close.
+  await history.waitFor({ state: "detached" });
+  const transferSummary = transferTasks.locator("summary");
+  await transferSummary.focus();
+  assert(
+    await transferSummary.evaluate((summary) => {
+      window.homeTaskFocus = summary;
+      return document.activeElement === summary;
+    }),
+    "Transfer summary receives focus before the next live read",
+  );
   homePhase = 3;
   await page.waitForFunction(() =>
     document.querySelector(".home-value").textContent.includes("1.003"),
