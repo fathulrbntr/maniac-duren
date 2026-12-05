@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { openingStockDatabase } from "./helpers/opening-stock-db.mjs";
-import { checkoutTotals } from "../pos/cashier.mjs";
-import { transactions } from "../pos/reports.mjs";
-import { customerSnapshot } from "../pos/customer-display-channel.mjs";
+import { checkoutTotals } from "../pos/cashier/cashier.mjs";
+import { transactions } from "../pos/laporan/reports.mjs";
+import { customerSnapshot } from "../pos/perangkat/customer-display-channel.mjs";
 
 test("cashier selects active promotions independently per fruit, with net payment, immutable terms and replay", async () => {
   const f = await openingStockDatabase();

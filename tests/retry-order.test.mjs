@@ -12,7 +12,7 @@ import {
   pendingRetry,
   setRetryScope,
   withRetryLock,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 
 test("equivalent payload key order reuses the pending operation, including older saved retries", async () => {
   const disk = new Map();

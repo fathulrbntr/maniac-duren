@@ -5,8 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { fixture } from "./stock-demo-fixture.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
-import { readShiftsDemo } from "../pos/cashier-shifts.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
+import { readShiftsDemo } from "../pos/cashier/cashier-shifts.mjs";
 const f = fixture();
 f.state.access = { ...f.state.access, reports: true, finance: true };
 let state = createStockDemo(f.state);
@@ -55,6 +58,7 @@ try {
     }
     const file = path.join(
       process.cwd(),
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: "" });

@@ -6,14 +6,17 @@ globalThis.localStorage = {
   removeItem: (key) => retryStorageData.delete(key),
 };
 import assert from "node:assert/strict";
-import { id, today } from "../pos/core.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
 import {
   activeShift,
   readShiftsDemo as read,
   shiftSummary,
   cashierName,
-} from "../pos/cashier-shifts.mjs";
+} from "../pos/cashier/cashier-shifts.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 import {
   setRetryScope,
@@ -21,7 +24,7 @@ import {
   settleRetry,
   reconcileRetry,
   pendingRetry,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 const f = fixture(),
   before = structuredClone(f.state),
   owner = f.state.me;

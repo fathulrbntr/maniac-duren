@@ -45,7 +45,7 @@ globalThis.fetch = async (url, opts) => {
     { status: allowed ? 200 : 403 },
   );
 };
-await import("../pos/compress-photos.mjs?test");
+await import("../pos/pemeliharaan/compress-photos.mjs?test");
 event = { currentTarget: elements.login, preventDefault() {} };
 await elements.login.onsubmit(event);
 assert.equal(elements.status.textContent, "Hanya owner");

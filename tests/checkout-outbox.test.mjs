@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
-import { CHECKOUT_DATABASE, createCheckoutOutbox } from "../pos/checkout-outbox.mjs";
+import {
+  CHECKOUT_DATABASE,
+  createCheckoutOutbox,
+} from "../pos/cashier/checkout-outbox.mjs";
 
 const scope = "https://backend.test:cashier-one";
 function record(id = "sale-one", overrides = {}) {
@@ -38,7 +41,7 @@ function setup(options = {}) {
 }
 async function database(idb) {
   return new Promise((resolve, reject) => {
-    const request = idb.open(CHECKOUT_DATABASE, 1);
+    const request = idb.open(CHECKOUT_DATABASE);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -354,6 +357,43 @@ test("account and backend scopes isolate sales and snapshots while device ID sta
   otherBackend.close();
 });
 
+test("terminal drainage checks other accounts without exposing records or mixing backends and epochs", async () => {
+  const { box, open } = setup();
+  const next = open({ scope: "https://backend.test:cashier-two" });
+  const unrelated = open({ scope: "https://other-backend.test:cashier-one" });
+  try {
+    const terminalId = await box.deviceId();
+    const input = record();
+    input.payload.checkoutTerminalId = terminalId;
+    await box.enqueue(input);
+    const terminal = { storeId: "outlet-one", terminalId, dataEpoch: "epoch-one" };
+    assert.equal(await next.hasUnresolvedForTerminal(terminal), true);
+    assert.deepEqual(await next.list(), []);
+    assert.equal(await next.readSnapshot(), null);
+    assert.equal(await unrelated.hasUnresolvedForTerminal(terminal), false);
+    assert.equal(
+      await next.hasUnresolvedForTerminal({ ...terminal, storeId: "other" }),
+      false,
+    );
+    assert.equal(
+      await next.hasUnresolvedForTerminal({ ...terminal, terminalId: "other" }),
+      false,
+    );
+    assert.equal(
+      await next.hasUnresolvedForTerminal({ ...terminal, dataEpoch: "reset-epoch" }),
+      false,
+    );
+    await box.markError(input.id, "Perlu diperiksa", { review: true });
+    assert.equal(await next.hasUnresolvedForTerminal(terminal), true);
+    await box.markSynced(input.id, { id: input.id });
+    assert.equal(await next.hasUnresolvedForTerminal(terminal), false);
+  } finally {
+    box.close();
+    next.close();
+    unrelated.close();
+  }
+});
+
 test("unreadable operation is preserved and blocks listing rather than disappearing", async () => {
   const { indexedDB, box } = setup();
   await box.enqueue(record());
@@ -440,4 +480,105 @@ test("enqueue and sync use separate scope locks and unavailable Web Locks fail c
     /penguncian transaksi/,
   );
   box.close();
+});
+
+test("device transition locks span accounts on one backend while ordinary locks stay private", async () => {
+  const names = [];
+  const { box, open } = setup({
+    locks: {
+      request: async (name, _options, callback) => {
+        names.push(name);
+        return callback();
+      },
+    },
+  });
+  const next = open({ scope: "https://backend.test:cashier-two" });
+  const unrelated = open({ scope: "https://other-backend.test:cashier-one" });
+  try {
+    await box.withLock("device", () => {});
+    await next.withLock("device", () => {});
+    await unrelated.withLock("device", () => {});
+    assert.equal(names[0], names[1]);
+    assert.notEqual(names[0], names[2]);
+    await box.withLock("snapshot", () => {});
+    await next.withLock("snapshot", () => {});
+    assert.notEqual(names[3], names[4]);
+  } finally {
+    box.close();
+    next.close();
+    unrelated.close();
+  }
+});
+
+test("schema v1 upgrade preserves pending operations, snapshots and legacy device identity", async () => {
+  const original = setup();
+  const saved = await original.box.enqueue(record(), {
+    snapshot: { userId: "cashier-one" },
+  });
+  const snapshot = await original.box.readSnapshot();
+  const legacyId = await original.box.deviceId();
+  original.box.close();
+  const indexedDB = new IDBFactory();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(CHECKOUT_DATABASE, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const operations = db.createObjectStore("operations", { keyPath: ["scope", "id"] });
+      operations.createIndex("scope", "scope");
+      operations.createIndex("order", ["scope", "order.id"], { unique: true });
+      operations.put(saved);
+      db.createObjectStore("snapshots", { keyPath: "scope" }).put(snapshot);
+      const meta = db.createObjectStore("meta", { keyPath: "key" });
+      meta.put({ key: "device", value: legacyId });
+      meta.put({ key: "sequence:" + scope, value: saved.sequence });
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+  });
+  const upgraded = createCheckoutOutbox({ scope, indexedDB });
+  try {
+    await upgraded.ready();
+    assert.deepEqual(await upgraded.list(), [saved]);
+    assert.deepEqual(await upgraded.readSnapshot(), snapshot);
+    assert.equal(await upgraded.deviceId(), legacyId);
+    assert.notEqual((await upgraded.deviceCredentials()).id, legacyId);
+    assert.equal((await upgraded.enqueue(record("next"))).sequence, saved.sequence + 1);
+  } finally {
+    upgraded.close();
+  }
+});
+
+test("confirmed rejection frees only that order reservation and keeps its immutable evidence", async () => {
+  const { box } = setup();
+  try {
+    const first = record("payment-one", { action: "order_pay" });
+    first.payload.orderId = "old-unpaid-order";
+    first.payload.checkoutOnline = true;
+    first.order.id = first.payload.orderId;
+    const saved = await box.enqueue(first);
+    const ack = {
+      checkoutRejected: true,
+      operationId: first.id,
+      action: first.action,
+      dataEpoch: first.payload.dataEpoch,
+      reason: "Metode pembayaran berubah",
+    };
+    await box.markRejected(first.id, ack);
+    const next = structuredClone(first);
+    next.id = next.payload.id = "payment-two";
+    await box.enqueue(next);
+    const rows = await box.list();
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].status, "rejected");
+    assert.deepEqual(rows[0].payload, saved.payload);
+    assert.deepEqual(rows[0].order, saved.order);
+    const duplicate = structuredClone(next);
+    duplicate.id = duplicate.payload.id = "payment-three";
+    await assert.rejects(box.enqueue(duplicate), /sudah tersimpan/);
+  } finally {
+    box.close();
+  }
 });

@@ -7,10 +7,10 @@ import {
   noteOwner,
   noteUnitCosts,
   supplierNoteSummary,
-} from "../pos/supplier-notes.mjs";
-import { money } from "../pos/core.mjs";
-import { openSupplierNote } from "../pos/supplier-notes-ui.mjs";
-import { supplierNotesPage, bindSupply } from "../pos/warehouse-ui.mjs";
+} from "../pos/barang-masuk/supplier-notes.mjs";
+import { money } from "../pos/sistem/core.mjs";
+import { openSupplierNote } from "../pos/barang-masuk/supplier-notes-ui.mjs";
+import { supplierNotesPage, bindSupply } from "../pos/sistem/warehouse-ui.mjs";
 Object.defineProperties(Node.prototype, {
   elements: {
     get() {

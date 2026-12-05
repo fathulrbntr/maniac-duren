@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createLiveReadCoordinator } from "../pos/live-data.mjs";
+import { createLiveReadCoordinator } from "../pos/sistem/live-data.mjs";
 
 const deferred = () => {
   let resolve, reject;

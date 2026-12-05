@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { locationFruitStock } from "../pos/dashboard-data.mjs";
-import { supplyHome } from "../pos/warehouse-ui.mjs";
+import { locationFruitStock } from "../pos/laporan/dashboard-data.mjs";
+import { supplyHome } from "../pos/sistem/warehouse-ui.mjs";
 import { Node } from "./variant-dom.mjs";
 
 const locations = [

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { barcodeProduct } from "../pos/barcode-scanner.mjs";
-import { pricesForBranch } from "../pos/branch-prices.mjs";
-import { fruitSaleDialog } from "../pos/fruit-sale-dialog.mjs";
-import { fruitSaleLine } from "../pos/fruit-stock.mjs";
-import { checkOrder } from "../pos/order-stock.mjs";
+import { barcodeProduct } from "../pos/perangkat/barcode-scanner.mjs";
+import { pricesForBranch } from "../pos/produk/branch-prices.mjs";
+import { fruitSaleDialog } from "../pos/cashier/fruit-sale-dialog.mjs";
+import { fruitSaleLine } from "../pos/inventory/fruit-stock.mjs";
+import { checkOrder } from "../pos/cashier/order-stock.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { fixture, day } from "./stock-demo-fixture.mjs";
 

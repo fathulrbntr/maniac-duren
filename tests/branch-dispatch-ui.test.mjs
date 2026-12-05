@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { openDispatch } from "../pos/warehouse-ui.mjs";
-import { allocateBranchUnits } from "../pos/warehouse-flow.mjs";
+import { openDispatch } from "../pos/sistem/warehouse-ui.mjs";
+import { allocateBranchUnits } from "../pos/sistem/warehouse-flow.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
 

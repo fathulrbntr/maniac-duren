@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkOrder, menuStatus } from "../pos/order-stock.mjs";
+import { checkOrder, menuStatus } from "../pos/cashier/order-stock.mjs";
 const day = "2026-10-05";
 const s = {
   orderStockVersion: 11,

@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState } from "../pos/core.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
 import {
   categoryPayload,
   defaultPosCategories,
   savePosCategory,
   posCategoryIds,
-} from "../pos/pos-categories.mjs";
-import { posCategoryManager, posCategoryTabs } from "../pos/pos-categories-ui.mjs";
-import { posMenuEntries } from "../pos/pos-menu.mjs";
+} from "../pos/produk/pos-categories.mjs";
+import { posCategoryManager, posCategoryTabs } from "../pos/produk/pos-categories-ui.mjs";
+import { posMenuEntries } from "../pos/cashier/pos-menu.mjs";
 import { makeModal } from "./variant-dom.mjs";
 const cats = defaultPosCategories(),
   target = cats.find((c) => c.name === "Durpas"),

@@ -1,10 +1,13 @@
-import { applySupplyResponse, supplyActions } from "../warehouse-flow.mjs";
-import { stockOpnameActions } from "../stock-opname.mjs";
-import { openingStockActions, openingStockAcknowledged } from "../opening-stock.mjs";
+import { applySupplyResponse, supplyActions } from "../sistem/warehouse-flow.mjs";
+import { stockOpnameActions } from "../inventory/stock-opname.mjs";
+import {
+  openingStockActions,
+  openingStockAcknowledged,
+} from "../inventory/opening-stock.mjs";
 import {
   voidDecisionAcknowledged,
   voidStockCorrectionAcknowledged,
-} from "../cashier.mjs";
+} from "../cashier/cashier.mjs";
 
 // One route per mutation. Database authorization and retry IDs remain authoritative.
 const payloadRoutes = new Map([
@@ -109,9 +112,30 @@ function validDelta(state, action, payload, response) {
 
 function validateResponse(state, action, payload, response, supply) {
   if (!record(response)) throw incompleteResponse();
+  if (response.checkoutRejected === true) {
+    if (
+      response.checkoutVersion !== 160 ||
+      response.checkoutDelta ||
+      response.checkoutTerminalDelta ||
+      payload.checkoutOnline !== true ||
+      response.operationId !== payload.id ||
+      response.action !== action ||
+      response.dataEpoch !== payload.dataEpoch ||
+      response.me?.id !== state.me?.id ||
+      response.me?.userId !== state.me?.userId ||
+      !["order_create", "order_pay"].includes(action) ||
+      !identifier(response.reason)
+    )
+      throw incompleteResponse();
+    throw Object.assign(Error(response.reason), {
+      definitive: true,
+      checkoutRejected: true,
+      acknowledgement: response,
+    });
+  }
   if (response.checkoutDelta || response.checkoutTerminalDelta) {
     if (
-      response.checkoutVersion !== 149 ||
+      ![149, 160].includes(response.checkoutVersion) ||
       response.operationId !== payload.id ||
       response.action !== action ||
       response.dataEpoch !== payload.dataEpoch ||

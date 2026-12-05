@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { parse } from "espree";
 import { Node } from "./variant-dom.mjs";
-import { navigation, sections } from "../pos/navigation.mjs";
-import { systemDock } from "../pos/system-dock.mjs";
+import { navigation, sections } from "../pos/sistem/navigation.mjs";
+import { systemDock } from "../pos/ui/system-dock.mjs";
 
 function shell() {
   const titles = Object.fromEntries(sections.flatMap((s) => s.pages).map((p) => [p, p]));

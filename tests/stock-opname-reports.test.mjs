@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { financialSummary } from "../pos/finance.mjs";
-import { batchReports } from "../pos/batch-report.mjs";
-import { batchProfit, batchProfitTotals } from "../pos/batch-profit.mjs";
-import { stockReport, transactions } from "../pos/reports.mjs";
-import { dashboardReport } from "../pos/dashboard-report.mjs";
+import { financialSummary } from "../pos/transaksi/finance.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import { batchProfit, batchProfitTotals } from "../pos/inventory/batch-profit.mjs";
+import { stockReport, transactions } from "../pos/laporan/reports.mjs";
+import { dashboardReport } from "../pos/laporan/dashboard-report.mjs";
 
 const day = "2026-12-03";
 const filter = { from: day, to: day, store: "s" };

@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { id, today } from "../pos/core.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
 import {
   voidDialog,
   voidActionLabel,
   voidStockCorrectionDialog,
   discountsPage,
   bindDiscounts,
-} from "../pos/cashier-ui.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
+} from "../pos/cashier/cashier-ui.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 

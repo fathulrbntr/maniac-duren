@@ -1,0 +1,238 @@
+/* Shared POS typography, semantic colors and Liquid Glass surfaces. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/fonts/dm-sans/dm-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("../assets/fonts/manrope/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
+  --font-ui: "DM Sans", Arial, sans-serif;
+  --font-heading: "Manrope", var(--font-ui);
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-body: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 24px;
+  --text-3xl: 28px;
+  --text-4xl: 32px;
+  --text-page: 28px;
+  --text-dialog: 22px;
+  --text-section: 18px;
+  --text-control: 14px;
+  --text-label: 13px;
+  --text-dialog-label: 13px;
+  --weight-normal: 400;
+  --weight-medium: 600;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --panel-inset: clamp(15px, 2.2vw, 26px);
+  --section-space: clamp(12px, 2vw, 22px);
+  --page-heading-size: clamp(22px, 3vw, 32px);
+  --radius-modal: var(--radius-card);
+  --radius-pill: 999px;
+  --icon-stroke: 1.45;
+  --glass-lens: var(--surface) var(--glass-control);
+  --control-height: 44px;
+  --action-min-width: 6rem;
+  --dialog-control-height: 44px;
+  --sidebar-width: 252px;
+  --sidebar-rail-width: 76px;
+  --bg: #edf4f1;
+  --surface: #fbfdfc;
+  --surface-soft: #ffffff;
+  --surface-raised: #dceee5;
+  --ink: #162722;
+  --muted: #51645d;
+  --line: #cfddd6;
+  --panel: var(--surface);
+  --sidebar: var(--surface);
+  --sidebar-ink: var(--ink);
+  --hover: #e5f1eb;
+  --action-bg: #155c46;
+  --action-ink: #ffffff;
+  --action-large-ink: #ffffff;
+  --success: #42752f;
+  --success-bg: #eaf2e5;
+  --danger: #ad2737;
+  --danger-bg: #f9e9eb;
+  --warning: #845d19;
+  --warning-bg: #f7efdd;
+  --info: #41677c;
+  --info-bg: #e8eff3;
+  --stock-ready: #25622e;
+  --stock-empty: #b3283a;
+  --focus: var(--action-bg);
+  --field-focus: color-mix(in srgb, var(--focus) 60%, var(--line));
+  --field-focus-width: 1px;
+  --backdrop: #0009;
+  --shadow: 0 8px 32px #0000000d;
+  --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%236d7075' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glass-mint: #a9d8c5;
+  --glass-blue: #bfd6e4;
+  --glass-rim: #ffffffd9;
+  --glass-shade: #214b3c16;
+  --glass-wash:
+    radial-gradient(
+      ellipse 59rem 33rem at 2% 0,
+      color-mix(in srgb, var(--glass-mint) 63%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 54rem 46rem at 100% 14rem,
+      color-mix(in srgb, var(--glass-blue) 62%, transparent),
+      transparent 78%
+    ),
+    linear-gradient(
+      155deg,
+      transparent 36%,
+      color-mix(in srgb, var(--glass-mint) 23%, transparent)
+    );
+  --glass-panel: linear-gradient(
+    138deg,
+    color-mix(in srgb, var(--surface-soft) 94%, transparent),
+    color-mix(in srgb, var(--surface) 82%, transparent) 46%,
+    color-mix(in srgb, var(--surface) 83%, var(--glass-blue)) 100%
+  );
+  --glass-hero: linear-gradient(
+    116deg,
+    color-mix(in srgb, var(--surface) 65%, var(--glass-mint)),
+    color-mix(in srgb, var(--surface) 86%, transparent) 55%,
+    color-mix(in srgb, var(--surface) 47%, var(--glass-blue))
+  );
+  --glass-control: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--surface-soft) 92%, transparent),
+    color-mix(in srgb, var(--surface) 80%, var(--glass-mint))
+  );
+  --glass-field: color-mix(in srgb, var(--surface-soft) 91%, var(--glass-mint));
+  --glass-track: color-mix(in srgb, var(--line) 50%, var(--glass-chrome));
+  --glass-selected: var(--action-bg) var(--glass-action);
+  --glass-sheet: var(--glass-panel) var(--surface);
+  --glass-chrome: color-mix(in srgb, var(--surface) 83%, transparent);
+  --glass-shadow: inset 0 1px 0 var(--glass-rim), 0 5px 20px var(--glass-shade);
+  --glass-glint: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--glass-rim) 38%, transparent),
+    transparent 60%
+  );
+  --glass-action: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--action-bg) 92%, white),
+    var(--action-bg) 75%
+  );
+  --glass-blur: blur(16px) saturate(120%);
+  /* Existing modules use these aliases for buttons, surfaces and copy. */
+  --green: var(--action-bg);
+  --lime: var(--action-bg);
+  --dark: var(--ink);
+  --on-primary: var(--action-ink);
+  --text: var(--ink);
+  --border: var(--line);
+  --accent: var(--action-bg);
+  --accent-soft: var(--surface-raised);
+  --surface-2: var(--surface-soft);
+  --chart-1: var(--action-bg);
+  --chart-2: #8a681c;
+  --chart-3: #367783;
+  --chart-4: #9d5144;
+  --chart-5: #68628a;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --glass-mint: #305c4d;
+  --glass-blue: #394b62;
+  --glass-rim: #d7f3e42a;
+  --glass-shade: #0003;
+  --bg: #14211f;
+  --surface: #202e2b;
+  --surface-soft: #293a35;
+  --surface-raised: #2c493e;
+  --ink: #f1f8f5;
+  --muted: #bbcfc6;
+  --line: #41564e;
+  --hover: #354638;
+  --action-bg: #a6e7c9;
+  --action-ink: #103526;
+  --action-large-ink: #103526;
+  --success: #a6dd99;
+  --success-bg: #334934;
+  --danger: #ffa6af;
+  --danger-bg: #493035;
+  --warning: #f3d291;
+  --warning-bg: #403a2c;
+  --info: #9ed4e1;
+  --info-bg: #2b3e42;
+  --stock-ready: var(--success);
+  --stock-empty: var(--danger);
+  --shadow: 0 18px 60px #0005;
+  --chart-1: var(--action-bg);
+  --chart-2: #e1c16e;
+  --chart-3: #89ccd3;
+  --chart-4: #f5ad96;
+  --chart-5: #bbb0da;
+  --ui-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23b3b3ba' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+@media (max-width: 600px) {
+  :root {
+    --text-page: 22px;
+    --text-dialog: 20px;
+    --text-control: 16px;
+    --text-dialog-label: 13px;
+    --radius-modal: var(--radius-card);
+  }
+}
+@media (prefers-reduced-transparency: reduce),
+  (prefers-contrast: more),
+  (forced-colors: active),
+  print {
+  :root,
+  :root[data-theme="dark"] {
+    --glass-wash: none;
+    --glass-panel: var(--surface);
+    --glass-hero: var(--surface-raised);
+    --glass-control: var(--surface-soft);
+    --glass-lens: var(--surface);
+    --glass-track: var(--surface-soft);
+    --glass-field: var(--surface-soft);
+    --glass-sheet: var(--surface);
+    --glass-glint: none;
+    --glass-chrome: var(--surface);
+    --glass-blur: none;
+    --glass-shadow: none;
+    --glass-action: none;
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root {
+    --field-focus: var(--focus);
+    --field-focus-width: 2px;
+  }
+}
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --bg: #fff;
+    --surface: #fff;
+    --surface-soft: #fff;
+    --surface-raised: #eee;
+    --ink: #000;
+    --muted: #333;
+    --line: #ccc;
+    --shadow: none;
+  }
+}

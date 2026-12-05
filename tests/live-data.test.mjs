@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindLiveData, dispatchLiveData, liveDataViews } from "../pos/live-data.mjs";
+import {
+  bindLiveData,
+  dispatchLiveData,
+  liveDataViews,
+} from "../pos/sistem/live-data.mjs";
 
 test("live data preserves scroll positions while updating feature data", () => {
   const region = new EventTarget();

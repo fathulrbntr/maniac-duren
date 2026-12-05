@@ -7,7 +7,7 @@ import {
   attachQR,
   activeQR,
   QR_DISPLAY_TTL,
-} from "../pos/payment-qr.mjs";
+} from "../pos/cashier/payment-qr.mjs";
 import {
   customerSnapshot,
   receiverState,
@@ -17,9 +17,9 @@ import {
   publishCustomerCart,
   openCustomerDisplay,
   resetCustomerDisplay,
-} from "../pos/customer-display-channel.mjs";
+} from "../pos/perangkat/customer-display-channel.mjs";
 import { testPaymentQR, tlv } from "./payment-qr-fixture.mjs";
-import { paymentQRFields, bindPaymentQR } from "../pos/payment-qr-ui.mjs";
+import { paymentQRFields, bindPaymentQR } from "../pos/cashier/payment-qr-ui.mjs";
 import { Node } from "./variant-dom.mjs";
 import { qrcode } from "../pos/vendor/qrcode.mjs";
 import jsQR from "../pos/vendor/jsqr.mjs";

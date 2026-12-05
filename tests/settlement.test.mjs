@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { today } from "../pos/core.mjs";
-import { dailySettlement, canReadSettlement } from "../pos/settlement.mjs";
-import { settlementReceiptHTML, showDailySettlement } from "../pos/settlement-ui.mjs";
-import { shiftBanner, bindShiftBanner } from "../pos/cashier-shifts-ui.mjs";
+import { today } from "../pos/sistem/core.mjs";
+import { dailySettlement, canReadSettlement } from "../pos/cashier/settlement.mjs";
+import {
+  settlementReceiptHTML,
+  showDailySettlement,
+} from "../pos/cashier/settlement-ui.mjs";
+import { shiftBanner, bindShiftBanner } from "../pos/cashier/cashier-shifts-ui.mjs";
 import { makeModal, Node } from "./variant-dom.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
 

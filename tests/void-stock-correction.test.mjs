@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   voidStockCorrectionAcknowledged,
   voidDecisionAcknowledged,
-} from "../pos/cashier.mjs";
+} from "../pos/cashier/cashier.mjs";
 import { commitMutation } from "../pos/data/mutations.mjs";
 import {
   prepareRetry,
@@ -11,9 +11,9 @@ import {
   setRetryScope,
   settleRetry,
   reconcileRetry,
-} from "../pos/retry.mjs";
-import { historyRows } from "../pos/history-ui.mjs";
-import { emptyState } from "../pos/core.mjs";
+} from "../pos/sistem/retry.mjs";
+import { historyRows } from "../pos/transaksi/history-ui.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
 
 const payload = {
   id: "correction",

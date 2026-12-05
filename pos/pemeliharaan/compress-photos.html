@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <script src="/pos/standalone-theme.js" defer></script>
+    <title>Kompresi foto · Maniac Duren</title>
+    <link rel="stylesheet" href="/pos/ui-tokens.css?v=141" />
+    <link rel="stylesheet" href="/pos/maintenance.css?v=128" />
+  </head>
+  <body>
+    <main>
+      <small>MANIAC DUREN · PEMELIHARAAN FOTO</small>
+      <h1>Foto lebih ringan</h1>
+      <p>
+        Kompres foto produk, profil karyawan, KTP, dan bukti reject yang sudah tersimpan.
+        Foto diproses satu per satu.
+      </p>
+      <ul>
+        <li>Profil: hingga 480 px / 70 KB.</li>
+        <li>Produk: hingga 960 px / 160 KB.</li>
+        <li>KTP: hingga 1600 px / 450 KB.</li>
+        <li>Bukti reject: hingga 1280 px / 250 KB.</li>
+      </ul>
+      <form id="login">
+        <label
+          >Akun owner<input
+            name="identifier"
+            autocomplete="username"
+            required
+            maxlength="150"
+        /></label>
+        <label
+          >Password<input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+        /></label>
+        <button class="primary" type="submit">Masuk sebagai owner</button>
+      </form>
+      <section id="controls" hidden>
+        <p>
+          Pilih folder di komputer untuk menyimpan cadangan foto asli. Setiap cadangan
+          disimpan sebelum foto di database diganti. Gunakan Chrome atau Edge desktop.
+        </p>
+        <small>Cadangan dapat berisi foto KTP. Simpan di folder pribadi owner.</small
+        ><br />
+        <button class="primary" id="start">Pilih folder &amp; kompres semua</button>
+        <button id="stop" disabled>Hentikan</button><button id="logout">Logout</button>
+      </section>
+      <p id="status" role="status" aria-live="polite">
+        Masuk untuk memulai. Halaman ini tidak memuat seluruh data POS.
+      </p>
+      <a href="../">Kembali ke POS</a>
+    </main>
+    <script type="module" src="./compress-photos.mjs?v=41"></script>
+  </body>
+</html>

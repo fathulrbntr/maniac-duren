@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSessionManager } from "../pos/session.mjs";
+import { createSessionManager } from "../pos/sistem/session.mjs";
 const url = "https://fixture.supabase.co",
   key = "fixture";
 const storage = () => {

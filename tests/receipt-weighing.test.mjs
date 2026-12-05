@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
 import fs from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { weighingTotals } from "../pos/receipt-weighing.mjs";
+import { weighingTotals } from "../pos/barang-masuk/receipt-weighing.mjs";
 const rows = [
   { id: id(), kg: 12.5, pieces: 5, createdAt: new Date().toISOString() },
   { id: id(), kg: 7.5, pieces: 3, createdAt: new Date().toISOString() },

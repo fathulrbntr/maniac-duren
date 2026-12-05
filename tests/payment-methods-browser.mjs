@@ -5,8 +5,11 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
-import { readShiftsDemo } from "../pos/cashier-shifts.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
+import { readShiftsDemo } from "../pos/cashier/cashier-shifts.mjs";
 const screenshotDir = "test-results/payment-methods";
 fs.mkdirSync(screenshotDir, { recursive: true });
 const f = fixture();
@@ -64,6 +67,7 @@ try {
     }
     const file = path.join(
       process.cwd(),
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: "" });

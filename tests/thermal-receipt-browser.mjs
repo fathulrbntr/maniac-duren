@@ -30,7 +30,7 @@ try {
             : name.endsWith(".svg")
               ? "image/svg+xml"
               : "text/javascript",
-      body: fs.readFileSync(path.join(root, name)),
+      body: fs.readFileSync(path.join(root, "dist", name)),
     });
   });
   await page.goto("https://receipt.test/pos/");

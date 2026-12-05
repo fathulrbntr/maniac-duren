@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState, today } from "../pos/core.mjs";
-import { saveProduct } from "../pos/catalog.mjs";
-import { inventoryPanel, bindInventory } from "../pos/inventory-ui.mjs";
-import { productDialog } from "../pos/product-dialog.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
+import { saveProduct } from "../pos/produk/catalog.mjs";
+import { inventoryPanel, bindInventory } from "../pos/inventory/inventory-ui.mjs";
+import { productDialog } from "../pos/produk/product-dialog.mjs";
 import {
   defaultPosCategories,
   savePosCategory,
   posCategoryName,
   posCategories,
-} from "../pos/pos-categories.mjs";
-import { posMenuEntries } from "../pos/pos-menu.mjs";
+} from "../pos/produk/pos-categories.mjs";
+import { posMenuEntries } from "../pos/cashier/pos-menu.mjs";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
 const cats = defaultPosCategories(),
   cat = (name) => cats.find((c) => c.name === name).id,

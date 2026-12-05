@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createCheckoutSync } from "../pos/checkout-sync.mjs";
+import { createCheckoutSync } from "../pos/cashier/checkout-sync.mjs";
 
 // Run the shipped app initializer and readiness guard with the real checkout
 // controller. Only storage completion and the active session are controlled.
@@ -19,7 +19,7 @@ assert(readiness.startsWith("function assertCheckoutReady("));
 const build = new Function(
   "env",
   `const {config,sessions,navigator,createCheckoutSync,refreshVisibleData,updateConnectionBanner,checkConnection}=env;
-   let checkoutSync=null,checkoutInitError=null,checkoutAutoClaim='',activeSessionId='',mode='',state={checkoutVersion:149},stateRevision=0,busy=false;
+   let checkoutSync=null,checkoutInitError=null,checkoutAutoClaim='',activeSessionId='',mode='',state={checkoutVersion:149},stateRevision=0,busy=false,connectionFailed=false;
    const store='store',pendingRetry=()=>null,retryStatus=()=>({});
    ${initializer}
    ${readiness}
@@ -62,6 +62,10 @@ function harness(definitions) {
         outbox: {
           ready: () => definition.ready?.promise || Promise.resolve(),
           deviceId: async () => device,
+          deviceCredentials: async () => ({
+            id: "online-" + device,
+            proof: "a".repeat(64),
+          }),
           readSnapshot: async () => ({
             savedAt: 1,
             state: {

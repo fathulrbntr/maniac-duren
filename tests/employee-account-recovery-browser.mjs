@@ -9,8 +9,8 @@ import { stockOpnameDatabase } from "./helpers/stock-opname-db.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 
 const require = createRequire(import.meta.url);
-const accounts = require("../api/pos-employee.js");
-const login = require("../api/pos-login.js");
+const accounts = require("../pos/server/pos-employee.js");
+const login = require("../pos/server/pos-login.js");
 const fixture = await stockOpnameDatabase({ seed: false });
 const { db, owner, store } = fixture;
 const root = process.cwd(),
@@ -157,6 +157,7 @@ try {
       }
       const file = path.resolve(
         root,
+        "dist",
         "." + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname),
       );
       if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {

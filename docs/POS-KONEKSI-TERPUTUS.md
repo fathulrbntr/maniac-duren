@@ -1,131 +1,107 @@
-# Kasir cepat dan pemulihan koneksi
+# Kasir online dan pemulihan koneksi
 
-Patch 149 memisahkan penyimpanan pembayaran di perangkat kasir dari pengiriman
-ke pusat. Jalur ini aktif setelah database dan aplikasi patch 149 terpasang,
-kasir sudah login, shift terbuka, data cabang termuat, dan perangkat terdaftar.
+Aturan operasional 160: **dua atau lebih perangkat kasir dalam satu cabang dapat
+berjalan saat online. Pembayaran berhenti ketika internet terputus.** Server
+memeriksa stok dan menyimpan pembayaran sebelum POS menyatakan berhasil atau
+membuka struk. Ketentuan ini menggantikan penerimaan pembayaran offline 149 untuk
+transaksi baru; antrean pembayaran 149 yang sudah ada tetap dipertahankan.
 
-## Perilaku pembayaran
+## Alur pembayaran
 
-1. Kasir memeriksa pembayaran seperti biasa. Pembayaran non-tunai tetap memerlukan
-   konfirmasi bahwa uang diterima di aplikasi pembayaran atau mesin EDC.
-2. Konfirmasi memvalidasi produk, harga cabang, diskon, barcode, persediaan lokal,
-   resep, akun, dan shift. Pembayaran, isi struk, payload asli, serta antrean
-   pengiriman disimpan dalam satu transaksi IndexedDB.
-3. Hanya setelah penyimpanan lokal selesai, POS membersihkan keranjang dan membuka
-   struk. Kasir dapat melayani pelanggan berikutnya tanpa menunggu respons server.
-4. Saat POS aktif dan terhubung, antrean dikirim otomatis melalui dispatcher yang
-   sama. Pengiriman ulang mempertahankan ID, isi transaksi, shift, dan versi resep.
-5. Server tetap memeriksa seluruh aturan bisnis. Pengiriman yang terkonfirmasi
-   ditandai **Tersinkron**. Konflik stok, harga, resep, atau shift menjadi
-   **Perlu diperiksa**; catatan pembayaran tetap disimpan untuk rekonsiliasi.
+1. Kasir membuka shift, memeriksa keranjang, lalu memilih metode pembayaran.
+   Nontunai tetap memerlukan pemeriksaan pembayaran pada aplikasi atau EDC.
+2. POS memvalidasi akun, cabang, harga, diskon, barcode, resep, dan shift. Permintaan
+   dengan ID tetap disimpan atomik agar gangguan jaringan dapat dipulihkan.
+3. Permintaan dikirim ke server. Selama menunggu, keranjang tetap ada dan permintaan
+   belum menjadi pesanan lunas atau struk. Pembayaran baru pada perangkat yang sama
+   ditahan sampai status permintaan ini jelas.
+4. Setelah server mengonfirmasi ID, akun, epoch dan nominal yang sesuai, POS
+   menampilkan keberhasilan, membersihkan keranjang, dan menyediakan struk.
+5. Dua kasir yang memilih stok terakhir tidak dapat membukukannya dua kali. Server
+   memeriksa stok di dalam transaksi yang sama dengan jurnal uang dan shift.
 
-Status **Pembayaran diterima** berbeda dari **Tersinkron**. Jangan meminta
-pelanggan membayar ulang karena sinkronisasi belum selesai. Jika respons server
-hilang setelah commit, ID operasi yang sama mengembalikan konfirmasi transaksi
-asal tanpa membukukan stok, kas, dan shift dua kali.
+Saat server menolak karena stok sudah terpakai atau aturan bisnis lain, permintaan
+berstatus **Ditolak server** dan tidak menjadi penjualan. Kasir dapat menutup
+konfirmasi, memperbaiki keranjang, lalu membuat permintaan baru. ID yang ditolak
+tersimpan di server sehingga pengiriman lama tidak dapat berubah menjadi penjualan
+ketika stok bertambah. Penolakan tidak membuktikan pengembalian dana pada EDC atau
+aplikasi pembayaran; periksa uang pelanggan bila sudah diterima di luar POS.
 
-## Perangkat kasir utama
+## Internet putus atau respons hilang
 
-Satu perangkat browser didaftarkan per cabang. Setelah membuka halaman POS dengan
-shift aktif dan koneksi tersedia, perangkat pertama disiapkan otomatis. Tombol
-**Aktifkan kasir cepat** tersedia jika persiapan perlu diulang. Browser memakai ID
-perangkat tetap yang disimpan bersama antrean lokal.
+Jika POS mendeteksi koneksi putus sebelum mengirim, pembayaran diblokir. Keranjang
+masih dapat diperiksa. Setelah koneksi pulih, perbarui data dan lanjutkan pembayaran.
 
-Perangkat lain tidak dapat mengambil alih cabang yang masih terdaftar. Di
-**Lihat transaksi → Lepas perangkat utama**, perangkat asal dapat melepas
-pendaftarannya setelah seluruh antrean pada data operasional aktif tersinkron.
-Sesudah itu perangkat pengganti dapat diaktifkan saat online. Tidak ada pengambilalihan
-otomatis karena komputer lama mungkin masih menyimpan pembayaran yang belum terkirim.
+Jika koneksi putus sesudah permintaan dikirim, statusnya **belum terkonfirmasi**.
+Server mungkin telah menyimpan transaksi meskipun balasannya tidak sampai. POS
+mempertahankan ID dan payload, menampilkan antrean, dan mengirim ulang permintaan
+yang sama. Jangan menagih ulang atau membuat ID baru untuk melewati status tersebut.
+Balasan ulang tidak menggandakan pesanan, stok, jurnal uang, atau entry shift.
 
-Pengecekan izin akun dan cabang tetap berlaku pada setiap RPC. Identitas perangkat
-bukan pengganti login atau kewenangan kasir. Penguncian antar-tab melindungi
-validasi stok dan penyimpanan lokal dari dua pembayaran bersamaan.
+Penolakan final hanya diakui dari konfirmasi server yang sesuai. Timeout, sesi
+berakhir, hak akses berubah, atau kegagalan membaca respons tetap memerlukan
+pemulihan atau pemeriksaan. Tidak ada struk lunas untuk permintaan online yang
+belum dikonfirmasi.
 
-## Kondisi koneksi dan cetak
+## Pendaftaran perangkat
 
-- Koneksi lambat: struk lokal dibuka tanpa menunggu server. Pengiriman berjalan
-  terpisah dan memakai percobaan ulang berjeda.
-- Internet putus: penjualan dapat dilanjutkan dengan persediaan dan kebijakan
-  terakhir yang tersimpan. Data yang belum tersinkron mengurangi stok tersedia
-  pada perangkat agar barcode dan jumlah yang sama tidak dijual ulang.
-- Refresh/buka kembali: setelah persiapan online selesai, service worker menyediakan
-  aplikasi statis dan IndexedDB memulihkan data akun serta antrean. Aplikasi
-  memerlukan login online pertama; akun lain tidak dapat membuka antrean akun asal.
-- Data terakhir lebih dari 12 jam: POS meminta pembaruan online sebelum penjualan
-  baru. Antrean dan struk yang sudah tersimpan tetap dipertahankan.
-- Printer gagal atau cetak dibatalkan: pembayaran tetap tersimpan. **Cetak ulang**
-  menggunakan struk yang sama dan tidak membuat penjualan baru.
-- Logo struk: logo kecil dipersiapkan saat terhubung. Cetak memakai logo tersimpan;
-  ketiadaan logo tidak menahan proses cetak atau menunggu unduhan jaringan.
+Setiap perangkat disiapkan saat kasir membuka POS dengan shift aktif dan koneksi
+tersedia. Tombol **Aktifkan perangkat kasir** dapat digunakan jika persiapan perlu
+diulang. Perangkat mempunyai ID dan rahasia acak tersendiri; server memeriksa bukti
+tersebut bersama izin akun dan cabang. ID yang terlihat di data bukan pengganti
+bukti perangkat atau login.
 
-Sinkronisasi berjalan saat aplikasi aktif, saat dibuka kembali, saat koneksi
-tersambung, dan pada pemeriksaan berkala. Tidak mengandalkan Background Sync
-browser sebagai satu-satunya mekanisme. Waktu cetak fisik tetap bergantung pada
-printer dan driver.
+Beberapa perangkat bisa terdaftar pada cabang yang sama. **Lihat transaksi → Lepas
+perangkat ini** hanya melepas perangkat yang digunakan; kasir lain tetap aktif.
+Pelepasan ditahan bila akun mana pun di browser tersebut masih mempunyai pembayaran
+tertunda pada backend, cabang dan epoch yang sama. Pergantian kasir memakai akun
+serta shift masing-masing, dengan kredensial perangkat bersama di browser tersebut.
 
-## Batas operasional
+## Pemulihan antrean versi 149
 
-Tutup shift, logout biasa, pelepasan perangkat, dan pergantian ke demo memerlukan
-penyelesaian antrean aktif terlebih dahulu. Jika browser ditutup paksa, data tetap
-berada dalam IndexedDB dan dipulihkan dengan browser, perangkat, serta akun asal.
+Pembayaran yang sudah disimpan oleh versi 149 mungkin telah diterima pelanggan
+sebelum server mengakuinya. Pembaruan tidak menghapus atau mengubah ID, payload,
+nominal, shift, resep, dan barcode pada catatan tersebut. Setelah perangkat online
+terdaftar, aplikasi mengirim bukti baru di envelope sementara payload lama tetap
+utuh. Server memeriksa terminal lama, epoch, akun, shift serta aturan transaksi.
 
-Stok terbaru dari transfer, reject, atau perangkat lain tidak selalu terlihat
-selama internet terputus. Server tidak melewati pemeriksaan stok; konflik ditampilkan
-untuk diperiksa. Laporan pusat dan layar kitchen pada perangkat lain menerima
-pesanan setelah sinkronisasi. Status pembayaran lokal tidak berarti pesanan sudah
-muncul pada layar kitchen lain.
+Antrean milik akun lain tetap privat. Masuk kembali menggunakan akun asal untuk
+memulihkannya. Shift yang telah ditutup atau data yang sudah direset memerlukan
+pemeriksaan Back Office; catatan lama tidak dipindahkan ke shift/epoch baru.
+Identitas perangkat 149 tidak mempunyai bukti kriptografis historis di server,
+sehingga audit tidak mengklaim dapat membuktikan asal perangkat dari ID lama saja.
 
-Jika data operasional direset, antrean dari epoch sebelumnya dipertahankan untuk
-pemeriksaan dan tidak dimasukkan kembali secara otomatis. Catatan dapat diunduh
-melalui **Lihat transaksi → Unduh catatan**. Jangan mengubah ID untuk melewati
-konflik atau menganggap transaksi tertunda sebagai pembayaran baru.
+## Pembaruan aplikasi dan batas verifikasi
 
-IndexedDB memerlukan ruang perangkat dan dukungan browser. POS meminta penyimpanan
-persisten dan tidak menampilkan keberhasilan bila penyimpanan gagal. Menghapus data
-browser atau kehilangan perangkat dapat menghilangkan catatan yang belum terkirim;
-jangan menghapus data browser selama ada antrean. Halaman pemulihan mempertahankan
-IndexedDB checkout dan menampilkan jumlah catatan yang belum tersinkron.
+Selesaikan transaksi aktif, pastikan antrean terkonfirmasi, lalu buka kembali POS
+agar perangkat memakai frontend 160. Backend 160 menolak pembayaran baru dari
+frontend lama tanpa bukti perangkat. Tab versi lama yang sudah offline tidak dapat
+diubah dari jarak jauh; buka kembali dan verifikasi status kasir online sebelum
+melayani pembayaran pada perangkat tersebut.
+
+IndexedDB ditingkatkan dari versi 1 ke 2 tanpa menghapus catatan, snapshot atau
+identitas lama. Tab yang sedang memakai database versi lama menerima pemberitahuan
+perubahan versi dan harus dibuka kembali. Jangan menghapus data browser selama ada
+antrean. Snapshot lebih dari 12 jam tetap harus diperbarui; stok, harga dan izin
+akhir selalu diperiksa server.
+
+Tutup shift, logout biasa, pergantian demo dan pelepasan perangkat menunggu antrean
+aktif terselesaikan. Browser yang ditutup paksa akan memulihkan permintaan saat
+dibuka dengan perangkat, browser, backend, dan akun yang sama. Catatan dapat diunduh
+melalui **Lihat transaksi → Unduh catatan**; ekspor tidak berisi rahasia perangkat.
+
+Cetak ulang memakai transaksi terkonfirmasi yang sama dan tidak membuat pembayaran
+baru. Cetak yang gagal atau dibatalkan tidak membatalkan transaksi server. Pengujian
+browser/fixture tidak menggantikan pemeriksaan printer POS-80C, scanner, driver,
+perangkat iOS, atau ketahanan penyimpanan saat perangkat mati mendadak.
 
 ## Pemilik kode
 
-| Bagian                                               | Pemilik                                           |
-| ---------------------------------------------------- | ------------------------------------------------- |
-| Penyimpanan atomik, ID tetap, antrean, snapshot akun | `pos/checkout-outbox.mjs`                         |
-| Validasi lokal, struk tetap, proyeksi stok sementara | `pos/checkout-local.mjs`                          |
-| Sinkronisasi, percobaan ulang, penjagaan sesi/epoch  | `pos/checkout-sync.mjs`                           |
-| Indikator, daftar antrean, cetak ulang, ekspor       | `pos/checkout-sync-ui.mjs`                        |
-| Startup, sesi dan penghubung mutasi                  | `pos/app.js`                                      |
-| Jalur RPC dan validasi konfirmasi                    | `pos/data/mutations.mjs`                          |
-| Pembayaran dan cetak struk                           | `pos/cashier-ui.mjs`, `pos/store-profile.mjs`     |
-| Pendaftaran perangkat dan konfirmasi server          | `database/checkout-outbox-149.sql`                |
-| Aplikasi statis offline                              | `pos/sw.js`, `pos/shell-assets.js`, `pos/pwa.mjs` |
-
-`pos/retry.mjs` tetap melindungi mutasi online lain dan pengiriman belum pasti dari
-versi sebelumnya. Catatan lama tidak dihapus atau diubah menjadi pembayaran offline
-baru. Seluruh mutasi UI tetap melalui `ctx.mutate` dan dispatcher yang sama.
-
-HPP FIFO dan jurnal resmi dibukukan oleh server. Proyeksi lokal bukan mesin
-akuntansi kedua. Konfirmasi ringkas mengurangi data respons jaringan; wrapper server
-yang sudah ada tetap mempertahankan otorisasi dan aturan pembukuan.
-
-## Pengujian dan pemasangan
-
-Pasang migrasi 149 setelah 148 tanpa menjalankan reset, lalu deploy aplikasi yang
-sudah lolos pemeriksaan. Pengguna memuat ulang saat tidak ada transaksi dalam dialog.
-
-```sh
-node scripts/build-pos-shell.mjs
-npm run verify
-npm run test:browser
-```
-
-Manifest shell memiliki hash konten rilis. Jalankan builder setelah perubahan
-aset runtime terakhir; tes memastikan tidak ada manifest basi. Service worker tidak
-menyimpan respons API atau kredensial dan tidak memaksa pemuatan ulang kasir aktif.
-
-Tes khusus mencakup antrean atomik dan kegagalan penyimpanan, proyeksi stok dan
-barcode, kontrol sinkronisasi antar-tab, validasi konfirmasi, database idempotensi,
-serta aplikasi browser dengan server ditahan, internet putus, refresh offline,
-cetak ulang, respons hilang setelah commit, dan konflik perangkat. Semua memakai
-fixture lokal; tes ini tidak menggantikan pemeriksaan printer, EDC, dan router fisik
-di outlet.
+| Bagian                                                                  | Pemilik                                  |
+| ----------------------------------------------------------------------- | ---------------------------------------- |
+| Jurnal permintaan, metadata perangkat, snapshot dan upgrade penyimpanan | `pos/cashier/checkout-outbox.mjs`        |
+| Validasi lokal, struk dan proyeksi setelah konfirmasi                   | `pos/cashier/checkout-local.mjs`         |
+| Pengiriman, retry, kepemilikan perangkat dan pengaman sesi              | `pos/cashier/checkout-sync.mjs`          |
+| Status, antrean, cetak ulang dan ekspor                                 | `pos/cashier/checkout-sync-ui.mjs`       |
+| Penghubung aplikasi dan dispatcher RPC                                  | `pos/app.js`, `pos/data/mutations.mjs`   |
+| Multi-perangkat, bukti, penolakan final dan konfirmasi                  | `database/checkout-device-proof-160.sql` |

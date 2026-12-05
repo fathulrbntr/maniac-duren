@@ -7,7 +7,7 @@ globalThis.localStorage = {
 };
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState, today } from "../pos/core.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
 import {
   categoryPayload,
   defaultPosCategories,
@@ -16,20 +16,20 @@ import {
   posCategoryIds,
   inPosCategory,
   savePosCategory,
-} from "../pos/pos-categories.mjs";
+} from "../pos/produk/pos-categories.mjs";
 import {
   posCategoryTabs,
   posCategoryDialog,
   posCategoryManager,
   posProductCards,
-} from "../pos/pos-categories-ui.mjs";
-import { opsPage, bindOps, clearOrderDraft } from "../pos/operations-ui.mjs";
+} from "../pos/produk/pos-categories-ui.mjs";
+import { opsPage, bindOps, clearOrderDraft } from "../pos/cashier/operations-ui.mjs";
 import {
   prepareRetry,
   setRetryScope,
   settleRetry,
   reconcileRetry,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
 const cats = defaultPosCategories(),
   cat = (name) => cats.find((c) => c.name === name).id;

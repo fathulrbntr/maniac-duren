@@ -4,9 +4,12 @@ import {
   inventoryTotals,
   inventoryHistory,
   balanceAt,
-} from "../pos/office-inventory.mjs";
-import { workspaceGroups } from "../pos/workspaces.mjs";
-import { officeInventoryPage, bindOfficeInventory } from "../pos/office-inventory-ui.mjs";
+} from "../pos/inventory/office-inventory.mjs";
+import { workspaceGroups } from "../pos/sistem/workspaces.mjs";
+import {
+  officeInventoryPage,
+  bindOfficeInventory,
+} from "../pos/inventory/office-inventory-ui.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 
 const state = {

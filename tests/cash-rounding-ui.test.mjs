@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { id, money } from "../pos/core.mjs";
-import { payExistingOrder } from "../pos/cashier-ui.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
+import { id, money } from "../pos/sistem/core.mjs";
+import { payExistingOrder } from "../pos/cashier/cashier-ui.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
 import {
   observeCustomerDisplay,
   resetCustomerDisplay,
-} from "../pos/customer-display-channel.mjs";
+} from "../pos/perangkat/customer-display-channel.mjs";
 import { Node, makeModal, eventTarget } from "./variant-dom.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 

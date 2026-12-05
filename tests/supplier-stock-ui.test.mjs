@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { Node, makeModal } from "./variant-dom.mjs";
-import { bindSupply } from "../pos/warehouse-ui.mjs";
-import { openReceivingSession, varianceTable } from "../pos/receiving-session-ui.mjs";
+import { bindSupply } from "../pos/sistem/warehouse-ui.mjs";
+import {
+  openReceivingSession,
+  varianceTable,
+} from "../pos/barang-masuk/receiving-session-ui.mjs";
 import { scanQueueLocks } from "./helpers/scan-queue-fixture.mjs";
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,

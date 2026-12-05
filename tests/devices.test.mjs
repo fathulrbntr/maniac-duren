@@ -5,20 +5,20 @@ import {
   saveDeviceSettings,
   validateDeviceSettings,
   deviceSettingsKey,
-} from "../pos/device-settings.mjs";
-import { normalizeBarcode, barcodeProduct } from "../pos/barcode-scanner.mjs";
+} from "../pos/perangkat/device-settings.mjs";
+import { normalizeBarcode, barcodeProduct } from "../pos/perangkat/barcode-scanner.mjs";
 import {
   opsPage,
   bindOps,
   clearOrderDraft,
   hasOrderDraft,
-} from "../pos/operations-ui.mjs";
-import { devicesPage } from "../pos/devices-ui.mjs";
-import { visibleSections } from "../pos/navigation.mjs";
+} from "../pos/cashier/operations-ui.mjs";
+import { devicesPage } from "../pos/perangkat/devices-ui.mjs";
+import { visibleSections } from "../pos/sistem/navigation.mjs";
 import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
 const original = Object.fromEntries(
   [
     "document",

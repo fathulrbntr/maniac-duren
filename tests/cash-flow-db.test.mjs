@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { warehouseDatabase } from "./helpers/warehouse-db.mjs";
-import { cashFlowSheets } from "../pos/cash-flow.mjs";
+import { cashFlowSheets } from "../pos/transaksi/cash-flow.mjs";
 
 const db = await warehouseDatabase();
 const query = async (sql, args = []) => (await db.query(sql, args)).rows;

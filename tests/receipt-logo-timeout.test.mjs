@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { printReceipt } from "../pos/receipt-printer.mjs";
+import { printReceipt } from "../pos/perangkat/receipt-printer.mjs";
 import { Node } from "./variant-dom.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
 

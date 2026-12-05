@@ -1,22 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { batchReports } from "../pos/batch-report.mjs";
-import { batchProfit, batchProfitTotals } from "../pos/batch-profit.mjs";
-import { costCatalog } from "../pos/cost-prices.mjs";
-import { costPriceSummary } from "../pos/cost-prices-ui.mjs";
-import { dashboardReport, inventoryAssets } from "../pos/dashboard-report.mjs";
-import { sources } from "../pos/finance.mjs";
-import { openFruitHistory } from "../pos/fruit-history-ui.mjs";
-import { historyRows } from "../pos/history-ui.mjs";
-import { inventorySnapshot } from "../pos/office-inventory.mjs";
-import { checkOrder } from "../pos/order-stock.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import { batchProfit, batchProfitTotals } from "../pos/inventory/batch-profit.mjs";
+import { costCatalog } from "../pos/produk/cost-prices.mjs";
+import { costPriceSummary } from "../pos/produk/cost-prices-ui.mjs";
+import { dashboardReport, inventoryAssets } from "../pos/laporan/dashboard-report.mjs";
+import { sources } from "../pos/transaksi/finance.mjs";
+import { openFruitHistory } from "../pos/perangkat/fruit-history-ui.mjs";
+import { historyRows } from "../pos/transaksi/history-ui.mjs";
+import { inventorySnapshot } from "../pos/inventory/office-inventory.mjs";
+import { checkOrder } from "../pos/cashier/order-stock.mjs";
 import {
   batchReportSheets,
   expenseReport,
   marginReport,
   salesReport,
   stockReport,
-} from "../pos/reports.mjs";
+} from "../pos/laporan/reports.mjs";
 
 const day = "2026-12-03",
   nextDay = "2026-12-04";

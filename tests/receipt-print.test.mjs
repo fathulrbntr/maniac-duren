@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { makeModal, Node } from "./variant-dom.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
-import { receiptHeightMm, printReceipt } from "../pos/receipt-printer.mjs";
+import { receiptHeightMm, printReceipt } from "../pos/perangkat/receipt-printer.mjs";
 const { showReceipt } = await import(
-  process.env.RECEIPT_UI_MODULE || "../pos/cashier-ui.mjs"
+  process.env.RECEIPT_UI_MODULE || "../pos/cashier/cashier-ui.mjs"
 );
-const css = fs.readFileSync(new URL("../pos/pos.css", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("../pos/ui/pos.css", import.meta.url), "utf8");
 const exception = css.match(
   /body\s*>\s*(dialog\.[\w-]+)\s*\{\s*display:\s*block\s*!important/,
 )[1];

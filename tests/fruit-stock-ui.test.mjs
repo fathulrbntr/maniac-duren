@@ -1,10 +1,13 @@
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
 import assert from "node:assert/strict";
-import { id } from "../pos/core.mjs";
-import { openFruitTransfer } from "../pos/fruit-transfer-ui.mjs";
-import { attachFruitScanSelection } from "../pos/fruit-scan-selection.mjs";
-import { checkFruitStockSelection, stockScanCandidate } from "../pos/fruit-stock.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
+import { id } from "../pos/sistem/core.mjs";
+import { openFruitTransfer } from "../pos/barang-keluar/fruit-transfer-ui.mjs";
+import { attachFruitScanSelection } from "../pos/reject/fruit-scan-selection.mjs";
+import {
+  checkFruitStockSelection,
+  stockScanCandidate,
+} from "../pos/inventory/fruit-stock.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
 const f = fixture();

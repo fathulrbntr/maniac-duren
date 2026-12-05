@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { wasteOutputProducts } from "../pos/waste-products.mjs";
-import { wastePage } from "../pos/waste-ui.mjs";
-import { wastePlan } from "../pos/waste.mjs";
-import { today } from "../pos/core.mjs";
+import { wasteOutputProducts } from "../pos/reject/waste-products.mjs";
+import { wastePage } from "../pos/reject/waste-ui.mjs";
+import { wastePlan } from "../pos/reject/waste.mjs";
+import { today } from "../pos/sistem/core.mjs";
 const date = today();
 const s = {
   products: [],

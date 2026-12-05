@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { emptyState } from "../pos/core.mjs";
-import { productDialog } from "../pos/product-dialog.mjs";
-import { saveProduct } from "../pos/catalog.mjs";
-import { saveVariantProducts } from "../pos/product-variants.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
+import { productDialog } from "../pos/produk/product-dialog.mjs";
+import { saveProduct } from "../pos/produk/catalog.mjs";
+import { saveVariantProducts } from "../pos/produk/product-variants.mjs";
 import {
   defaultPosCategories,
   savePosCategory,
   posCategoryIds,
-} from "../pos/pos-categories.mjs";
+} from "../pos/produk/pos-categories.mjs";
 import { makeModal, FormDataAdapter } from "./variant-dom.mjs";
 
 const original = globalThis.FormData;

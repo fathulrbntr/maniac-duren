@@ -8,7 +8,7 @@ import {
   settleRetry,
   reconcileRetry,
   withRetryLock,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 
 const prefix = "maniac-pos-pending-operation-v1:";
 function memoryStorage() {

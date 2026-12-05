@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { Node, makeModal } from "./variant-dom.mjs";
-import { supplierDialog, bindSupplierSelect } from "../pos/supplier-ui.mjs";
+import { supplierDialog, bindSupplierSelect } from "../pos/barang-masuk/supplier-ui.mjs";
 Object.defineProperties(Node.prototype, {
   elements: {
     get() {

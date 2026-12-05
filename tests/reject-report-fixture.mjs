@@ -1,4 +1,4 @@
-import { emptyState } from "../pos/core.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
 export const period = { from: "2026-10-01", to: "2026-10-31", store: "a" };
 // Synthetic reproduction of the supplied report: 500 in, 30.24 sold,
 // 400 marked AND processed, leaving 69.76 kg fruit and three output products.

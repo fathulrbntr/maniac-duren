@@ -1,11 +1,11 @@
 import { commitMutation } from "../pos/data/mutations.mjs";
-import { applySupplyResponse, supplyActions } from "../pos/warehouse-flow.mjs";
+import { applySupplyResponse, supplyActions } from "../pos/sistem/warehouse-flow.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
-import { emptyState } from "../pos/core.mjs";
-import { defaultPosCategories } from "../pos/pos-categories.mjs";
-import { posCategoryDialog } from "../pos/pos-categories-ui.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
+import { defaultPosCategories } from "../pos/produk/pos-categories.mjs";
+import { posCategoryDialog } from "../pos/produk/pos-categories-ui.mjs";
 import { makeModal } from "./variant-dom.mjs";
 // Execute the application's actual mutation function, with server responses injected.
 // This keeps legacy boolean callers and the category's error propagation under test.

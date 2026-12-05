@@ -6,16 +6,19 @@ globalThis.localStorage = {
   removeItem: (key) => retryStorageData.delete(key),
 };
 import assert from "node:assert/strict";
-import { prepareRetry, pendingRetry, reconcileRetry } from "../pos/retry.mjs";
-import { id, today } from "../pos/core.mjs";
+import { prepareRetry, pendingRetry, reconcileRetry } from "../pos/sistem/retry.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
 import {
   normalizePhone,
   normalizeMember,
   pointsFor,
   contactsCsv,
   readCrmDemo,
-} from "../pos/crm.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
+} from "../pos/crm/crm.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 const f = fixture();
 let s = createStockDemo(f.state);

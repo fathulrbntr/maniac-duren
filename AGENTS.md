@@ -1,29 +1,31 @@
 # Aturan kerja Maniac Duren
 
 Baca `README.md`, `docs/STRUKTUR-PROYEK.md`, dan `docs/PENGEMBANGAN.md`
-sebelum mengubah kode. Panduan aktif adalah audit 111; `docs/archive/` hanya
-riwayat. Pertahankan perubahan lokal pengguna yang belum di-commit.
+sebelum mengubah kode. Panduan aktif berada pada `docs/AUDIT-SISTEM-20261205.md`; panduan patch lama
+tersedia melalui riwayat Git. Pertahankan perubahan lokal pengguna yang belum di-commit.
 
 ## Penempatan dan kepemilikan kode
 
-- Proyek memakai HTML/ES modules langsung, tanpa bundler. URL file adalah kontrak.
-  Jangan memindahkan seluruh `pos/` atau mengganti URL tanpa memperbarui konsumen.
+- Source website berada pada `web/`; source POS dikelompokkan menurut fitur di
+  `pos/`. Build `scripts/lib/public-build.mjs` mempertahankan URL publik lama.
+  Jangan mengubah URL perangkat terpasang atau mengedit `dist/` secara langsung.
 - Perbaiki modul fitur yang sudah ada. Jangan menambah `app-new.js`, `fix.js`,
   `patch-111.js`, salinan `*-final`, atau monkey patch global.
 - `pos/app.js` menghubungkan sesi, navigasi, render, dan konteks fitur. Aturan
   bisnis/perhitungan tetap di modul fitur; HTML dan event di `*-ui.mjs`.
 - Rute mutasi aktif ada di `pos/data/mutations.mjs`; semua mutasi UI melewati
   `ctx.mutate`. Jangan membuat jalur fetch transaksi kedua atau ID baru saat retry.
-- API server berada di `api/` dan tetap CommonJS. Kode browser tidak mengimpor API,
+- API server berada di `pos/server/` dan tetap CommonJS; `api/` hanya adapter Vercel.
+  Kode browser tidak mengimpor API,
   SQL, fixture, script pengembangan, atau kredensial server.
 - Utilitas lintas halaman di `shared/` tidak bergantung pada aplikasi POS/menu.
-- CSS fitur ada di file CSS fitur; token bersama di `pos/ui-tokens.css`.
+- CSS fitur ada di file CSS fitur; token bersama di `pos/ui/ui-tokens.css`.
   Jangan menumpuk override global untuk menutupi masalah satu komponen.
 - Tes ada di `tests/`; helper tes di `tests/helpers/`; helper tooling di
-  `scripts/lib/`. Petunjuk aktif di `docs/`, versi lama di `docs/archive/`.
-- Fitur baru yang terdiri dari banyak file boleh memakai
-  `pos/features/<nama-fitur>/` dengan satu entry point. Cari pemilik aturan yang
-  sudah ada dahulu; jangan menyalin logika lama ke folder baru.
+  `scripts/lib/`. Petunjuk aktif di `docs/`; versi lama ada dalam riwayat Git.
+- Tempatkan fitur pada folder pekerjaan di `docs/STRUKTUR-PROYEK.md`. Cari pemilik
+  aturan yang sudah ada dahulu; jangan menyalin logika lama atau membuat folder
+  paralel. Nama file harus unik pada URL output build.
 
 ## Kontrak yang wajib dipertahankan
 
@@ -45,8 +47,10 @@ riwayat. Pertahankan perubahan lokal pengguna yang belum di-commit.
 
 1. Reproduksi bug, buat perubahan terfokus, dan tambahkan tes regresi untuk perilaku
    yang berisiko. Jangan mengganti assertion hanya agar tes lulus.
-2. Jalankan `npm run verify`. Untuk perubahan UI/alur, jalankan juga
-   `npm run test:browser` setelah memasang Chromium Playwright.
+2. Jalankan `npm run shell:build` setelah perubahan runtime/aset, lalu
+   `npm run verify` dan `npm run build`. Untuk perubahan UI/alur, jalankan juga
+   `npm run test:browser` setelah memasang Chromium Playwright. Suite browser
+   harus menyajikan output `dist/` yang sama dengan deployment.
 3. Kegagalan menjalankan browser harus dilaporkan sebagai belum teruji, bukan lulus.
    Untuk navigasi, targetkan `#pos-navigation [data-view=...]` atau
    `.system-dock [data-view=...]` secara eksplisit. Kedua area berbagi tujuan menu;

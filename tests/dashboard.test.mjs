@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyState, today } from "../pos/core.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
 import {
   dashboardRange,
   validDashboardDates,
@@ -9,14 +9,14 @@ import {
   dashboardRejects,
   dashboardCustomers,
   dashboardTabs,
-} from "../pos/dashboard-data.mjs";
+} from "../pos/laporan/dashboard-data.mjs";
 import {
   dashboardPage,
   bindDashboard,
   resetDashboard,
   followDashboardStore,
-} from "../pos/dashboard-ui.mjs";
-import { systemDock } from "../pos/system-dock.mjs";
+} from "../pos/laporan/dashboard-ui.mjs";
+import { systemDock } from "../pos/ui/system-dock.mjs";
 import { Node } from "./variant-dom.mjs";
 const day = today(),
   range = { from: day, to: day, store: "a" };

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState } from "../pos/core.mjs";
-import { inventoryPanel, bindInventory } from "../pos/inventory-ui.mjs";
-import { productVariantDialog, variantGroupDialog } from "../pos/variant-editor.mjs";
-import { saveVariantProducts } from "../pos/product-variants.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
+import { inventoryPanel, bindInventory } from "../pos/inventory/inventory-ui.mjs";
+import {
+  productVariantDialog,
+  variantGroupDialog,
+} from "../pos/produk/variant-editor.mjs";
+import { saveVariantProducts } from "../pos/produk/product-variants.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 const source = {
   id: id(),

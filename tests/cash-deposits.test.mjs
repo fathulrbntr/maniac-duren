@@ -7,13 +7,13 @@ globalThis.localStorage = {
 };
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { id, today } from "../pos/core.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 import {
   createStockDemo,
   applyStockDemoAction as apply,
   readStockDemo,
-} from "../pos/stock-demo.mjs";
+} from "../pos/demo/stock-demo.mjs";
 import {
   depositTotals,
   outstandingBranchCash,
@@ -22,8 +22,8 @@ import {
   depositProofDemo,
   validateDepositInput,
   mutateDepositDemo,
-} from "../pos/cash-deposits.mjs";
-import { openDepositDialog, depositPanel } from "../pos/cash-deposits-ui.mjs";
+} from "../pos/transaksi/cash-deposits.mjs";
+import { openDepositDialog, depositPanel } from "../pos/transaksi/cash-deposits-ui.mjs";
 import { makeModal } from "./variant-dom.mjs";
 import {
   prepareRetry,
@@ -31,7 +31,7 @@ import {
   settleRetry,
   reconcileRetry,
   pendingRetry,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 
 const proof =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=";

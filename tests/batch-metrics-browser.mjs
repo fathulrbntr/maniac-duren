@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { fixture } from "./stock-demo-fixture.mjs";
-import { createStockDemo } from "../pos/stock-demo.mjs";
+import { createStockDemo } from "../pos/demo/stock-demo.mjs";
 import { batchMetricsFixture } from "./batch-metrics-fixture.mjs";
 const state = { ...createStockDemo(fixture().state), ...batchMetricsFixture() };
 delete state.stockDemo;
@@ -40,6 +40,7 @@ try {
     }
     const file = path.join(
       process.cwd(),
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });

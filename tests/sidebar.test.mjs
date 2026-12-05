@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { createSidebarController } from "../pos/sidebar.mjs";
-import { navigation, sections, visibleSections } from "../pos/navigation.mjs";
+import { createSidebarController } from "../pos/sistem/sidebar.mjs";
+import { navigation, sections, visibleSections } from "../pos/sistem/navigation.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 
 const pages = sections.flatMap((x) => x.pages);

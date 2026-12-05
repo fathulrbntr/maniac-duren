@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { workspaceGroups, spacesFor, defaultSpace } from "../pos/workspaces.mjs";
-import { receivingPage } from "../pos/receiving-session-ui.mjs";
+import { workspaceGroups, spacesFor, defaultSpace } from "../pos/sistem/workspaces.mjs";
+import { receivingPage } from "../pos/barang-masuk/receiving-session-ui.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
-import { bindCostPrices, costPricesPage } from "../pos/cost-prices-ui.mjs";
-import { bindBranchPricing, branchPricingPage } from "../pos/branch-prices-ui.mjs";
-import { transfersPage, supplyHome } from "../pos/warehouse-ui.mjs";
+import { bindCostPrices, costPricesPage } from "../pos/produk/cost-prices-ui.mjs";
+import { bindBranchPricing, branchPricingPage } from "../pos/produk/branch-prices-ui.mjs";
+import { transfersPage, supplyHome } from "../pos/sistem/warehouse-ui.mjs";
 import {
   scanForDispatch,
   transferPreview,
   transferDocument,
-} from "../pos/warehouse-flow.mjs";
+} from "../pos/sistem/warehouse-flow.mjs";
 
 const origin = { id: "ckr", name: "Cikarang", locationType: "store" };
 const destination = { id: "hi", name: "Harapan Indah", locationType: "store" };

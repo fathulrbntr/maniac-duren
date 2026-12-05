@@ -2,8 +2,9 @@ import path from "node:path";
 import { parse } from "espree";
 
 const browserFile = (file) =>
-  /^(pos|menu|shared)\//.test(file) ||
-  ["index.html", "script.js", "pos-recover.html", "pos-recovery.mjs"].includes(file);
+  (/^(pos|web|menu|shared)\//.test(file) ||
+    ["index.html", "script.js", "pos-recover.html", "pos-recovery.mjs"].includes(file)) &&
+  !file.startsWith("pos/server/");
 const label = (node) => node?.name ?? node?.value;
 function bindings(node) {
   if (!node) return [];
@@ -78,7 +79,10 @@ export function analyzeArchitecture(sources, inventory = new Set(sources.keys())
         failures.push(
           `${file}: missing import ${specifier}${casing.has(target.toLowerCase()) ? " (wrong filename case)" : ""}`,
         );
-      if (/^(tests|scripts|docs|database|supabase|api|node_modules)\//.test(target))
+      if (
+        /^(tests|scripts|docs|database|supabase|api|node_modules)\//.test(target) ||
+        target.startsWith("pos/server/")
+      )
         failures.push(
           `${file}: browser code cannot import development/server files: ${target}`,
         );

@@ -1,4 +1,9 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "npx --no-install prettier --write vercel.json && npm run verify && npm run build",
+  "outputDirectory": "dist",
   "redirects": [
     {
       "source": "/rejectreport",

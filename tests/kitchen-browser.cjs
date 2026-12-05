@@ -4,15 +4,32 @@ const assert = require("node:assert/strict"),
 const { chromium } = require("playwright");
 (async () => {
   const root = path.resolve(__dirname, "..");
-  const { demoState } = await import(root + "/pos/core.mjs");
-  const { requirements } = await import(root + "/pos/order-stock.mjs");
+  const { demoState } = await import("../pos/sistem/core.mjs");
+  const { requirements } = await import("../pos/cashier/order-stock.mjs");
   const { selectOrderTab } = await import("./helpers/browser-order-tabs.mjs");
+  const { openSidebar } = await import("./helpers/browser-sidebar.mjs");
+  const { openCheckoutOptions } = await import("./helpers/browser-checkout.mjs");
+  const { acceptConfirmations } = await import("./helpers/browser-confirmation.mjs");
   const state = demoState();
   const day = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
   state.opsVersion = 9;
   state.orderStockVersion = 12;
   state.orderPaymentVersion = 12;
   state.orderRoutingVersion = 13;
+  state.cashierVersion = 54;
+  state.cashierShiftVersion = 83;
+  state.cashierShifts = [
+    {
+      id: "fixture-cashier-shift",
+      storeId: "branch",
+      cashierId: "cashier",
+      cashierName: "cashier",
+      openedAt: new Date().toISOString(),
+      openingCash: 0,
+      closedAt: null,
+      revision: 0,
+    },
+  ];
   state.orders = [];
   state.events = [];
   state.stores = [{ id: "branch", name: "Maniac Duren Depok" }];
@@ -95,6 +112,7 @@ const { chromium } = require("playwright");
     async function setup(email) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
       page.on("pageerror", (e) => errors.push(e.message));
+      await acceptConfirmations(page);
       await page.route("**/*", async (r) => {
         const u = new URL(r.request().url());
         const reply = (data) => r.fulfill({ json: data });
@@ -113,10 +131,11 @@ const { chromium } = require("playwright");
           });
         const snapshot = () => ({
           ...state,
+          me: { id: email, userId: email, name: email, role: "staff" },
           access: { sell: email === "cashier", kitchen: email === "cook", cancel: true },
         });
         if (u.pathname.endsWith("/pos_read")) return reply(snapshot());
-        if (u.pathname.endsWith("/pos_mutate")) {
+        if (u.pathname.endsWith("/pos_mutate_027")) {
           const { action, payload } = r.request().postDataJSON();
           if (action === "order_create") {
             const lines = payload.lines.map((l) => ({
@@ -134,6 +153,9 @@ const { chromium } = require("playwright");
               created_at: new Date().toISOString(),
               status: lines.some((l) => l.itemType === "recipe") ? "queued" : "paid",
               payment_status: "paid",
+              cashierId: email,
+              cashierName: email,
+              cashierShiftId: "fixture-cashier-shift",
               payment: payload.payment,
               paid: payload.paid,
               paid_date: day,
@@ -161,6 +183,7 @@ const { chromium } = require("playwright");
         try {
           const file = path.join(
             root,
+            "dist",
             u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
           );
           return r.fulfill({
@@ -178,34 +201,51 @@ const { chromium } = require("playwright");
         }
       });
       await page.goto("https://pos-test.invalid/pos/");
+      await page.evaluate(async () => {
+        const { defaultDeviceSettings, saveDeviceSettings } =
+          await import("/pos/device-settings.mjs");
+        const settings = defaultDeviceSettings();
+        settings.printer.autoPrint = false;
+        saveDeviceSettings(settings);
+      });
       await page.locator("[name=identifier]").fill(email + "@test.local");
       await page.locator("[name=password]").fill("fixture");
       await page.locator("#login-form button").click();
       await page.locator("#pos-navigation").waitFor();
+      await openSidebar(page);
+      await page
+        .locator(`#pos-navigation [data-view=${email === "cook" ? "kitchen" : "orders"}]`)
+        .click();
       return page;
     }
     const cashier = await setup("cashier"),
       cook = await setup("cook");
-    assert.equal(await cook.locator("main h1").innerText(), "Antrean Kitchen");
-    assert.equal(await cook.locator("#pos-navigation [data-view=cashier]").count(), 0);
+    assert.equal(await cook.locator("main h1").innerText(), "Kitchen Display");
+    assert(
+      await cook
+        .getByRole("heading", { name: "Antrean Kitchen", exact: true })
+        .isVisible(),
+    );
+    assert.equal(await cook.locator("#pos-navigation [data-view=orders]").count(), 0);
     await cook.locator("#kitchen-sound").click();
     assert.equal(
       await cook.locator("#kitchen-sound").getAttribute("aria-pressed"),
       "true",
     );
-    assert(await cashier.locator("[data-order-add=empty]").isDisabled());
-    await cashier.locator("[data-order-add=dessert]").click();
+    assert(await cashier.locator('[data-menu-key="product:empty"]').isDisabled());
+    await cashier.locator('[data-menu-key="product:dessert"]').click();
     await cashier.locator('[data-delta="1"]').click();
-    assert(await cashier.locator("[data-order-add=other]").isDisabled());
+    assert(await cashier.locator('[data-menu-key="product:other"]').isDisabled());
     await cashier.locator('[data-delta="-1"]').click();
-    assert(await cashier.locator("[data-order-add=other]").isEnabled());
-    await cashier.locator("[data-order-add=water]").click();
+    assert(await cashier.locator('[data-menu-key="product:other"]').isEnabled());
+    await cashier.locator('[data-menu-key="product:water"]').click();
+    await openCheckoutOptions(cashier);
     await cashier.locator("#order-note").fill("Meja 05 — tanpa es");
     await cashier.locator("#save-order").click();
     assert.equal(state.orders.length, 0);
     assert.equal(await cook.locator(".kitchen-ticket").count(), 0);
     await cashier.locator("dialog [name=paid]").fill("35000");
-    assert((await cashier.locator("[data-change]").innerText()).includes("2.000"));
+    assert((await cashier.locator("#payment-change").innerText()).includes("2.000"));
     if (process.env.SCREENSHOT_DIR) {
       fs.mkdirSync(process.env.SCREENSHOT_DIR, { recursive: true });
       await cashier.screenshot({
@@ -213,7 +253,11 @@ const { chromium } = require("playwright");
         fullPage: true,
       });
     }
-    await cashier.locator("dialog [type=submit]").click();
+    await cashier.locator("dialog[open] [type=submit]").click();
+    assert.equal(state.orders.length, 0, "payment is not saved before confirmation");
+    await cashier.locator("dialog[open] [type=submit]").click();
+    await cashier.locator("#result-receipt").waitFor();
+    await cashier.locator("dialog[open] [type=submit]").click();
     await cashier.locator("dialog[open]").waitFor({ state: "hidden" });
     assert.equal(state.orders[0].payment_status, "paid");
     assert.equal(state.unitLots[0].qty, 100);
@@ -224,16 +268,23 @@ const { chromium } = require("playwright");
     await cook.locator("[data-op=order_ready]").waitFor();
     await cook.locator("[data-op=order_ready]").click();
     await cook.getByText("Siap disajikan / diserahkan", { exact: true }).waitFor();
-    await cashier.locator("[data-order-add=other]").click();
+    await cashier.locator('[data-menu-key="product:other"]').click();
+    await openCheckoutOptions(cashier);
     await cashier.locator("#order-note").fill("Catatan tetap ada");
-    await cashier.waitForTimeout(5500);
+    await cashier
+      .locator("[data-op=order_complete]")
+      .waitFor({ state: "attached", timeout: 15000 });
     assert.equal(await cashier.locator("#order-note").inputValue(), "Catatan tetap ada");
     await selectOrderTab(cashier, "transactions");
     assert.equal(await cashier.locator("[data-op=pay]").count(), 0);
     assert(await cashier.locator("[data-op=order_complete]").isVisible());
-    assert(await cashier.locator("[data-order-add=dessert]").isDisabled());
+    assert(await cashier.locator('[data-menu-key="product:dessert"]').isDisabled());
     await cashier.locator("[data-op=order_receipt]").click();
-    assert((await cashier.locator(".receipt-print").innerText()).includes("Lunas"));
+    const receipt = await cashier.locator(".receipt-print").innerText();
+    assert.equal(state.orders[0].payment_status, "paid");
+    assert.match(receipt, /Pembayaran\s*Tunai/);
+    assert.match(receipt, /Diterima\s*Rp\s*35\.000/);
+    assert.match(receipt, /Kembalian\s*Rp\s*2\.000/);
     await cashier.locator("dialog .close").first().click();
     if (process.env.SCREENSHOT_DIR) {
       fs.mkdirSync(process.env.SCREENSHOT_DIR, { recursive: true });
@@ -260,9 +311,12 @@ const { chromium } = require("playwright");
     assert.equal(await cook.locator(".kitchen-ticket").count(), 0);
     await selectOrderTab(cashier, "cashier");
     await cashier.locator("[data-remove-line]").click();
-    await cashier.locator("[data-order-add=water]").click();
+    await cashier.locator('[data-menu-key="product:water"]').click();
     await cashier.locator("#save-order").click();
-    await cashier.locator("dialog [type=submit]").click();
+    await cashier.locator("dialog[open] [type=submit]").click();
+    await cashier.locator("dialog[open] [type=submit]").click();
+    await cashier.locator("#result-receipt").waitFor();
+    await cashier.locator("dialog[open] [type=submit]").click();
     await cashier.locator("dialog[open]").waitFor({ state: "hidden" });
     assert.equal(state.orders.at(-1).status, "paid");
     assert.equal(state.unitLots.find((x) => x.productId === "water").qty, 1);
@@ -272,6 +326,20 @@ const { chromium } = require("playwright");
     console.log(
       "PASS browser: disabled stock, combined draft, separate kitchen login, sound toggle, two-session notification, pay first, cash change, paid receipt, start/ready/delivered, preserved draft, mobile.",
     );
+  } catch (error) {
+    for (const context of browser.contexts())
+      for (const page of context.pages())
+        console.error(
+          "Kitchen fixture state:",
+          await page.evaluate(() => ({
+            heading: document.querySelector("main h1")?.textContent,
+            dialogs: [...document.querySelectorAll("dialog[open]")].map(
+              (dialog) => dialog.textContent,
+            ),
+            message: document.querySelector("#toast")?.textContent,
+          })),
+        );
+    throw error;
   } finally {
     await browser.close();
   }

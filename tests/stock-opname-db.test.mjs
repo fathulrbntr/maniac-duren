@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { stockOpnameDatabase } from "./helpers/stock-opname-db.mjs";
-import { financialSummary } from "../pos/finance.mjs";
-import { batchReports } from "../pos/batch-report.mjs";
-import { transactions, stockReport } from "../pos/reports.mjs";
+import { financialSummary } from "../pos/transaksi/finance.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import { transactions, stockReport } from "../pos/laporan/reports.mjs";
 
 const f = await stockOpnameDatabase();
 const {

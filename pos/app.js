@@ -1,28 +1,31 @@
-import { historyPage, bindHistory } from "./history-ui.mjs";
-import { uiIcon } from "./ui-icons.mjs";
-import { accountProfile } from "./account-profile.mjs";
-import { officeInventoryPage, bindOfficeInventory } from "./office-inventory-ui.mjs";
-import { stockOpnamePage, bindStockOpname } from "./stock-opname-ui.mjs";
-import { outboundPage } from "./outbound-ui.mjs";
+import { historyPage, bindHistory } from "./transaksi/history-ui.mjs";
+import { uiIcon } from "./ui/ui-icons.mjs";
+import { accountProfile } from "./sistem/account-profile.mjs";
+import {
+  officeInventoryPage,
+  bindOfficeInventory,
+} from "./inventory/office-inventory-ui.mjs";
+import { stockOpnamePage, bindStockOpname } from "./inventory/stock-opname-ui.mjs";
+import { outboundPage } from "./barang-keluar/outbound-ui.mjs";
 import { confirmAction, requestReason } from "../shared/confirmation.mjs";
-import { pricesForBranch } from "./branch-prices.mjs";
-import { prepareBarcodeInput } from "./barcode-scanner.mjs";
-import { createBackNavigation } from "./back-navigation.mjs";
-import { homePage, bindHome, bindHomeLiveData } from "./home-ui.mjs";
-import { supplierDialog, bindSupplierSelect } from "./supplier-ui.mjs";
+import { pricesForBranch } from "./produk/branch-prices.mjs";
+import { prepareBarcodeInput } from "./perangkat/barcode-scanner.mjs";
+import { createBackNavigation } from "./sistem/back-navigation.mjs";
+import { homePage, bindHome, bindHomeLiveData } from "./ui/home-ui.mjs";
+import { supplierDialog, bindSupplierSelect } from "./barang-masuk/supplier-ui.mjs";
 import { commitMutation } from "./data/mutations.mjs";
-import { updateConnectionStatus } from "./connection-ui.mjs";
+import { updateConnectionStatus } from "./sistem/connection-ui.mjs";
 import {
   createLiveReadCoordinator,
   dispatchLiveData,
   liveDataViews,
-} from "./live-data.mjs";
-import { createCheckoutSync } from "./checkout-sync.mjs";
-import { localCheckoutActions } from "./checkout-local.mjs";
-import { updateCheckoutStatus, showCheckoutQueue } from "./checkout-sync-ui.mjs";
-import { showReceipt } from "./cashier-ui.mjs";
-import { branchPreparationPage } from "./branch-notes-ui.mjs";
-import { supplyActions, location } from "./warehouse-flow.mjs";
+} from "./sistem/live-data.mjs";
+import { createCheckoutSync } from "./cashier/checkout-sync.mjs";
+import { localCheckoutActions } from "./cashier/checkout-local.mjs";
+import { updateCheckoutStatus, showCheckoutQueue } from "./cashier/checkout-sync-ui.mjs";
+import { showReceipt } from "./cashier/cashier-ui.mjs";
+import { branchPreparationPage } from "./barang-keluar/branch-notes-ui.mjs";
+import { supplyActions, location } from "./sistem/warehouse-flow.mjs";
 import {
   supplyHome,
   warehouseNotice,
@@ -34,61 +37,84 @@ import {
   bindSupply,
   openDispatch,
   openWarehouseReceipt,
-} from "./warehouse-ui.mjs";
-import { spacesFor, spaceTitles, defaultSpace, storePageTitles } from "./workspaces.mjs";
-import { resetCustomerDisplay } from "./customer-display-channel.mjs";
-import { openFruitTransfer } from "./fruit-transfer-ui.mjs";
+} from "./sistem/warehouse-ui.mjs";
+import {
+  spacesFor,
+  spaceTitles,
+  defaultSpace,
+  storePageTitles,
+} from "./sistem/workspaces.mjs";
+import { resetCustomerDisplay } from "./perangkat/customer-display-channel.mjs";
+import { openFruitTransfer } from "./barang-keluar/fruit-transfer-ui.mjs";
 import {
   crmPage,
   bindCrm,
   memberFields,
   bindMemberPicker,
   memberReceipt,
-} from "./crm-ui.mjs";
-import { paymentsPage, bindPayments, paymentOptions } from "./payment-methods-ui.mjs";
-import { availablePayments, requireEnabledPayment } from "./payment-methods.mjs";
-import { validPayment } from "./cashier.mjs";
+} from "./crm/crm-ui.mjs";
+import {
+  paymentsPage,
+  bindPayments,
+  paymentOptions,
+} from "./pengaturan/payment-methods-ui.mjs";
+import {
+  availablePayments,
+  requireEnabledPayment,
+} from "./pengaturan/payment-methods.mjs";
+import { validPayment } from "./cashier/cashier.mjs";
 import {
   shiftBanner,
   bindShiftBanner,
   shiftsPage,
   bindShiftsPage,
-} from "./cashier-shifts-ui.mjs";
-import { activeShift, cashierName, readShiftsDemo } from "./cashier-shifts.mjs";
-import { bindDashboard, resetDashboard, followDashboardStore } from "./dashboard-ui.mjs";
-import { createSessionManager } from "./session.mjs";
-import { installButton, bindInstall } from "./pwa.mjs";
-import { pettyPanel, bindPetty } from "./petty-cash-ui.mjs";
+} from "./cashier/cashier-shifts-ui.mjs";
+import { activeShift, cashierName, readShiftsDemo } from "./cashier/cashier-shifts.mjs";
+import {
+  bindDashboard,
+  resetDashboard,
+  followDashboardStore,
+} from "./laporan/dashboard-ui.mjs";
+import { createSessionManager } from "./sistem/session.mjs";
+import { installButton, bindInstall } from "./sistem/pwa.mjs";
+import { pettyPanel, bindPetty } from "./transaksi/petty-cash-ui.mjs";
 import {
   expenseDialog,
   reportsPage,
   bindReports,
   selectReportTab,
-} from "./reports-ui.mjs";
-import { documentsPage, bindDocuments } from "./documents-ui.mjs";
-import { variantGroupDialog, productVariantDialog } from "./variant-editor.mjs";
-import { createSidebarController, sidebarIcon } from "./sidebar.mjs";
-import { openItemLookup } from "./product-lookup-ui.mjs";
-import { systemDock, bindDockSettings } from "./system-dock.mjs";
-import { installMoneyInputs } from "./money-input.mjs";
-import { openWeighingReceipt, showWeighingHistory } from "./receipt-weighing.mjs";
-import { inventoryPanel, bindInventory } from "./inventory-ui.mjs";
+} from "./laporan/reports-ui.mjs";
+import { documentsPage, bindDocuments } from "./laporan/documents-ui.mjs";
+import { variantGroupDialog, productVariantDialog } from "./produk/variant-editor.mjs";
+import { createSidebarController, sidebarIcon } from "./sistem/sidebar.mjs";
+import { openItemLookup } from "./perangkat/product-lookup-ui.mjs";
+import { systemDock, bindDockSettings } from "./ui/system-dock.mjs";
+import { installMoneyInputs } from "./sistem/money-input.mjs";
+import {
+  openWeighingReceipt,
+  showWeighingHistory,
+} from "./barang-masuk/receipt-weighing.mjs";
+import { inventoryPanel, bindInventory } from "./inventory/inventory-ui.mjs";
 import {
   opsPages,
   opsPage,
   bindOps,
   clearOrderDraft,
   hasOrderDraft,
-} from "./operations-ui.mjs";
-import { saleReceiptTable } from "./receipt-layout.mjs";
-import { printReceipt } from "./receipt-printer.mjs";
+} from "./cashier/operations-ui.mjs";
+import { saleReceiptTable } from "./perangkat/receipt-layout.mjs";
+import { printReceipt } from "./perangkat/receipt-printer.mjs";
 import {
   storesPage,
   storeDialog,
   locationLabel,
   locationOptions,
-} from "./store-settings.mjs";
-import { receiptHeader, fillReceiptLogo, loadStoreLogo } from "./store-profile.mjs";
+} from "./pengaturan/store-settings.mjs";
+import {
+  receiptHeader,
+  fillReceiptLogo,
+  loadStoreLogo,
+} from "./pengaturan/store-profile.mjs";
 import {
   navigation,
   pageTitles as title,
@@ -98,7 +124,7 @@ import {
   hasUnsavedForm,
   confirmLeave,
   trackForms,
-} from "./navigation.mjs";
+} from "./sistem/navigation.mjs";
 import {
   prepareRetry,
   settleRetry,
@@ -109,20 +135,28 @@ import {
   setRetryScope,
   retryStatus,
   withRetryLock,
-} from "./retry.mjs";
-import { wastePage, bindWaste } from "./waste-ui.mjs";
+} from "./sistem/retry.mjs";
+import { wastePage, bindWaste } from "./reject/waste-ui.mjs";
 import {
   recipesPage,
   productionPage,
   unitStockPanel,
   receiptDialog,
   bindProduction,
-} from "./production-ui.mjs";
-import { today, money, num, escape as e, id, emptyState, receiptCode } from "./core.mjs";
-import { isLegacyStock } from "./catalog.mjs";
-import { catalogPanel, productDialog } from "./catalog-ui.mjs";
+} from "./kitchen/production-ui.mjs";
+import {
+  today,
+  money,
+  num,
+  escape as e,
+  id,
+  emptyState,
+  receiptCode,
+} from "./sistem/core.mjs";
+import { isLegacyStock } from "./produk/catalog.mjs";
+import { catalogPanel, productDialog } from "./produk/catalog-ui.mjs";
 
-import { storeExpensesPage, bindStoreExpenses } from "./store-expenses-ui.mjs";
+import { storeExpensesPage, bindStoreExpenses } from "./transaksi/store-expenses-ui.mjs";
 
 let workspace = "";
 let homeTarget = null;
@@ -373,7 +407,8 @@ async function initializeCheckout(saved) {
     scope: config.url + ":" + saved.userId,
     userId: saved.userId,
     isCurrent,
-    canSend: () => navigator.onLine !== false && !busy && !pendingRetry(),
+    canSend: () =>
+      navigator.onLine !== false && !connectionFailed && !busy && !pendingRetry(),
     send: (action, payload, base) =>
       commitMutation(base, action, payload, (path, body) =>
         request(path, body, true, false, 10000),
@@ -385,6 +420,14 @@ async function initializeCheckout(saved) {
       refreshVisibleData();
     },
     onStatus: () => updateConnectionBanner(),
+    onConfirmed: (detail) => {
+      if (isCurrent())
+        document.dispatchEvent(new CustomEvent("pos-operation-confirmed", { detail }));
+    },
+    onRejected: (detail) => {
+      if (isCurrent())
+        document.dispatchEvent(new CustomEvent("pos-operation-rejected", { detail }));
+    },
     onSynced: () => {
       if (mode === "live" && activeSessionId === sessionId && !busy)
         void checkConnection();
@@ -448,7 +491,12 @@ async function acceptServerState(fresh, read, { partial = false } = {}) {
 
 async function activateCheckoutTerminal(automatic = false) {
   if (mode !== "live" || !checkoutSync?.enabled() || !activeShift(state, store)) return;
-  const terminal = checkoutSync.status().terminals.find((t) => t.storeId === store);
+  const status = checkoutSync.status();
+  const terminal = status.terminals.find(
+    (t) =>
+      t.storeId === store &&
+      (!status.onlineRequired || t.terminalId === status.terminalId),
+  );
   if (terminal) return;
   const key = activeSessionId + ":" + store;
   if (automatic && (checkoutAutoClaim === key || navigator.onLine === false)) return;
@@ -732,7 +780,7 @@ const backNavigation = createBackNavigation({
 let stockDemoModule,
   demoSource = null;
 const demoEngine = () =>
-  (stockDemoModule ||= import("./stock-demo.mjs").catch((error) => {
+  (stockDemoModule ||= import("./demo/stock-demo.mjs").catch((error) => {
     stockDemoModule = null;
     throw error;
   }));
@@ -860,6 +908,10 @@ async function request(path, body, auth = true, allowDemoRead = false, timeout =
         });
       assertDemoRequest(path, allowDemoRead);
       if (navigator.onLine === false) throw disconnected();
+      const requestBody =
+        body?.action === "sale" && state.checkoutVersion >= 160
+          ? { ...body, payload: checkoutSync.authorizePayload(body.payload) }
+          : body;
       return fetch(config.url + path, {
         method: body ? "POST" : "GET",
         headers: {
@@ -867,7 +919,7 @@ async function request(path, body, auth = true, allowDemoRead = false, timeout =
           "Content-Type": "application/json",
           ...(auth ? { Authorization: "Bearer " + requestToken } : {}),
         },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        ...(requestBody ? { body: JSON.stringify(requestBody) } : {}),
         signal: AbortSignal.timeout(timeout),
       });
     };

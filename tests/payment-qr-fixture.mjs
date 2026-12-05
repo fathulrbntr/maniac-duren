@@ -1,5 +1,5 @@
 // Synthetic EMV only: no real merchant, no acquirer account, cannot settle a payment.
-import { crc16 } from "../pos/payment-qr.mjs";
+import { crc16 } from "../pos/cashier/payment-qr.mjs";
 export const tlv = (tag, value) => tag + String(value.length).padStart(2, "0") + value;
 export function testPaymentQR({
   amount = "150000.00",

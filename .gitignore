@@ -10,3 +10,6 @@ backup/
 
 # Cadangan foto asli dari halaman kompresi owner
 maniac-foto-*/
+
+# Generated public deployment output
+dist/

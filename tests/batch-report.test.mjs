@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { batchReports } from "../pos/batch-report.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
 const day = "2026-10-01";
 const a = {
   id: "a",

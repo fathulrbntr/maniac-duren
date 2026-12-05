@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
-import { periodDates, attendanceNote } from "../pos/employees-ui.mjs";
+import { periodDates, attendanceNote } from "../pos/karyawan/employees-ui.mjs";
 assert.deepEqual(periodDates("week", "2026-10-05"), ["2026-10-05"]);
 assert.equal(periodDates("month", "2026-10-05").length, 5);
 assert.equal(
@@ -260,8 +260,8 @@ try {
 // Test server endpoints without sending credentials or modifying any real account.
 const { createRequire } = await import("node:module");
 const require = createRequire(import.meta.url);
-const login = require("../api/pos-login.js"),
-  accounts = require("../api/pos-employee.js");
+const login = require("../pos/server/pos-login.js"),
+  accounts = require("../pos/server/pos-employee.js");
 const previousFetch = globalThis.fetch,
   previousEnv = { ...process.env };
 process.env.POS_SUPABASE_URL = "https://fixture.supabase.co";

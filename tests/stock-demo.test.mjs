@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { id } from "../pos/core.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
-import { availableStock, menuStatus } from "../pos/order-stock.mjs";
-import { categoryPayload } from "../pos/pos-categories.mjs";
+import { id } from "../pos/sistem/core.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
+import { availableStock, menuStatus } from "../pos/cashier/order-stock.mjs";
+import { categoryPayload } from "../pos/produk/pos-categories.mjs";
 import { fixture, day, order, qty } from "./stock-demo-fixture.mjs";
 const f = fixture(),
   {

@@ -1,10 +1,10 @@
 import { commitMutation } from "../pos/data/mutations.mjs";
-import { applySupplyResponse, supplyActions } from "../pos/warehouse-flow.mjs";
+import { applySupplyResponse, supplyActions } from "../pos/sistem/warehouse-flow.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { createSessionManager } from "../pos/session.mjs";
-import { createLiveReadCoordinator, liveDataViews } from "../pos/live-data.mjs";
-import * as engine from "../pos/stock-demo.mjs";
+import { createSessionManager } from "../pos/sistem/session.mjs";
+import { createLiveReadCoordinator, liveDataViews } from "../pos/sistem/live-data.mjs";
+import * as engine from "../pos/demo/stock-demo.mjs";
 import { fixture, order, qty } from "./stock-demo-fixture.mjs";
 const line = (p, qty = 1) => ({ productId: p.id, qty, price: 150000 });
 const app = fs.readFileSync(new URL("../pos/app.js", import.meta.url), "utf8");
@@ -361,7 +361,7 @@ assert.equal(switching.requests.length, 1);
 assert.equal(switching.getMode(), "live");
 assert(
   !/localStorage|fetch\(/.test(
-    fs.readFileSync(new URL("../pos/stock-demo.mjs", import.meta.url), "utf8"),
+    fs.readFileSync(new URL("../pos/demo/stock-demo.mjs", import.meta.url), "utf8"),
   ),
   "Engine has no persistence/network",
 );

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { barcodeProduct, parseScaleBarcode } from "../pos/barcode-scanner.mjs";
-import { defaultDeviceSettings } from "../pos/device-settings.mjs";
+import { barcodeProduct, parseScaleBarcode } from "../pos/perangkat/barcode-scanner.mjs";
+import { defaultDeviceSettings } from "../pos/perangkat/device-settings.mjs";
 import {
   cashierQuote,
   checkoutTotals,
   discountAmount,
   validPayment,
-} from "../pos/cashier.mjs";
-import { sumProducts } from "../pos/decimal-totals.mjs";
+} from "../pos/cashier/cashier.mjs";
+import { sumProducts } from "../pos/sistem/decimal-totals.mjs";
 
 const fruit = {
   id: "monthong",

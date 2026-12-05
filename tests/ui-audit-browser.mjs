@@ -5,9 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { fixture } from "./stock-demo-fixture.mjs";
-import { inventorySnapshot } from "../pos/office-inventory.mjs";
-import { availableStock, menuStatus } from "../pos/order-stock.mjs";
-import { id, today } from "../pos/core.mjs";
+import { inventorySnapshot } from "../pos/inventory/office-inventory.mjs";
+import { availableStock, menuStatus } from "../pos/cashier/order-stock.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { openCheckoutOptions } from "./helpers/browser-checkout.mjs";
 import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
@@ -15,7 +15,7 @@ import {
   createStockDemo,
   applyStockDemoAction,
   readStockDemo,
-} from "../pos/stock-demo.mjs";
+} from "../pos/demo/stock-demo.mjs";
 async function assertGlass(locator, description) {
   const surfaces = await locator.evaluateAll((nodes) =>
     nodes
@@ -26,6 +26,50 @@ async function assertGlass(locator, description) {
     surfaces.some((image) => image.includes("linear-gradient")),
     `Missing Liquid Glass on ${description}`,
   );
+}
+async function readTransactionsLayout(page) {
+  // Polling replaces the queue node. Read both rectangles in one browser turn
+  // after the selected panel is visible, without waiting for the layout to pass.
+  const measurement = await page.waitForFunction(
+    () => {
+      const tabs = document.querySelector(".order-page-tabs"),
+        panel = document.querySelector("#order-panel-transactions"),
+        queue = panel?.querySelector(".order-queue");
+      if (
+        !tabs ||
+        !queue ||
+        panel.hidden ||
+        tabs
+          .querySelector('[data-order-tab="transactions"]')
+          ?.getAttribute("aria-selected") !== "true"
+      )
+        return null;
+      const tabBox = tabs.getBoundingClientRect(),
+        queueBox = queue.getBoundingClientRect();
+      if (
+        !tabBox.width ||
+        !tabBox.height ||
+        !queueBox.width ||
+        !queueBox.height ||
+        getComputedStyle(tabs).visibility !== "visible" ||
+        getComputedStyle(queue).visibility !== "visible"
+      )
+        return null;
+      return {
+        tabs: { y: tabBox.y, height: tabBox.height },
+        queue: { y: queueBox.y },
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: innerWidth,
+      };
+    },
+    undefined,
+    { timeout: 15000 },
+  );
+  try {
+    return await measurement.jsonValue();
+  } finally {
+    await measurement.dispose();
+  }
 }
 async function assertFilterGeometry(scope, description) {
   const failures = await scope.evaluate((root) => {
@@ -681,6 +725,7 @@ try {
     }
     const file = path.join(
       root,
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
@@ -837,16 +882,14 @@ try {
         );
         if (view === "orders") {
           await selectOrderTab(page, "transactions");
-          const tabs = await page.locator(".order-page-tabs").boundingBox(),
-            queue = await page.locator(".order-queue").boundingBox();
+          const { tabs, queue, scrollWidth, viewportWidth } =
+            await readTransactionsLayout(page);
           assert(
             queue.y >= tabs.y + tabs.height && queue.y - tabs.y < 160,
             `Transactions must appear directly below POS tabs at ${width}px`,
           );
           assert(
-            await page.evaluate(
-              () => document.documentElement.scrollWidth <= innerWidth + 1,
-            ),
+            scrollWidth <= viewportWidth + 1,
             `Transactions tab overflow ${theme} ${width}px`,
           );
           await selectOrderTab(page, "cashier");

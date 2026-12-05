@@ -1,8 +1,8 @@
 // Current app navigates from one loaded snapshot; no retired bootstrap/cache API.
 import assert from "node:assert/strict";
 import { Node } from "./variant-dom.mjs";
-import { emptyState } from "../pos/core.mjs";
-import { createSessionManager } from "../pos/session.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
+import { createSessionManager } from "../pos/sistem/session.mjs";
 const root = new Node("body"),
   app = new Node("div", { id: "app" });
 app.parent = root;

@@ -4,10 +4,10 @@ import {
   cashPaymentTotals,
   cashRoundingFields,
   storedCashRounding,
-} from "../pos/cash-rounding.mjs";
-import { cashierQuote, checkoutTotals, validPayment } from "../pos/cashier.mjs";
-import { id, today } from "../pos/core.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
+} from "../pos/cashier/cash-rounding.mjs";
+import { cashierQuote, checkoutTotals, validPayment } from "../pos/cashier/cashier.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 
 const enabled = { cashRoundingVersion: 153 };

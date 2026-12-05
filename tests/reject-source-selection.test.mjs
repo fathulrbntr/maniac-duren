@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { emptyState, today } from "../pos/core.mjs";
-import { openRejectDialog } from "../pos/waste-ui.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
+import { openRejectDialog } from "../pos/reject/waste-ui.mjs";
 import { Node, makeModal, eventTarget, FormDataAdapter } from "./variant-dom.mjs";
 
 const state = {

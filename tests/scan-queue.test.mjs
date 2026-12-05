@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createScanQueue } from "../pos/scan-queue.mjs";
+import { createScanQueue } from "../pos/barang-masuk/scan-queue.mjs";
 import {
   scanQueueLocks,
   scanQueueStorage,

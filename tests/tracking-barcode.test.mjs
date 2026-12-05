@@ -4,15 +4,15 @@ import {
   parseTrackingBarcode,
   checkTrackedLines,
   checkReceiptLabels,
-} from "../pos/scale-label.mjs";
-import { barcodeProduct } from "../pos/barcode-scanner.mjs";
-import { receiptBarcode } from "../pos/receipt-barcode.mjs";
+} from "../pos/perangkat/scale-label.mjs";
+import { barcodeProduct } from "../pos/perangkat/barcode-scanner.mjs";
+import { receiptBarcode } from "../pos/perangkat/receipt-barcode.mjs";
 import {
   createStockDemo,
   applyStockDemoAction,
   readStockDemo,
-} from "../pos/stock-demo.mjs";
-import { fruitSaleLine } from "../pos/fruit-stock.mjs";
+} from "../pos/demo/stock-demo.mjs";
+import { fruitSaleLine } from "../pos/inventory/fruit-stock.mjs";
 import { fixture, day } from "./stock-demo-fixture.mjs";
 const a = "92010711260000680001000228",
   b = "92010711260000690001000228";

@@ -20,7 +20,7 @@ const { chromium } = require("playwright");
           contentType: "text/html",
           body: '<link rel="stylesheet" href="/pos/pos.css"><link rel="stylesheet" href="/pos/employees.css"><main id="test"></main>',
         });
-      const file = path.join(root, u.pathname);
+      const file = path.join(root, "dist", u.pathname);
       return r.fulfill({
         body: fs.readFileSync(file),
         contentType: file.endsWith(".css") ? "text/css" : "text/javascript",
@@ -72,6 +72,7 @@ const { chromium } = require("playwright");
     assert.equal(await page.locator("[data-employee-card]:visible").count(), 3);
     await page.locator("[data-team-search]").fill("Karyawan 2");
     assert.equal(await page.locator("[data-employee-card]:visible").count(), 1);
+    await page.locator('[data-employee-card="2"] .employee-more > summary').click();
     await page.locator('[data-detail="2"]').click();
     assert(
       await page

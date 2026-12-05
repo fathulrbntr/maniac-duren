@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
-import { buildVariantRows, variantPayload } from "../pos/product-variants.mjs";
+import { buildVariantRows, variantPayload } from "../pos/produk/product-variants.mjs";
 const db = new PGlite();
 const sql = (name) =>
   fs.readFileSync(new URL(`../database/${name}`, import.meta.url), "utf8");

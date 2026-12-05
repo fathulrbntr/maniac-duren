@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { batchReports } from "../pos/batch-report.mjs";
-import { batchProfit, batchProfitTotals, profitState } from "../pos/batch-profit.mjs";
-import { batchReportSheets } from "../pos/reports.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import {
+  batchProfit,
+  batchProfitTotals,
+  profitState,
+} from "../pos/inventory/batch-profit.mjs";
+import { batchReportSheets } from "../pos/laporan/reports.mjs";
 import { batchMetricsFixture } from "./batch-metrics-fixture.mjs";
 const near = (actual, expected) =>
   assert(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);

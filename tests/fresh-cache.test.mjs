@@ -5,9 +5,9 @@ import {
   inspectPending,
   inspectRetries,
   recoverPos,
-} from "../pos-recovery.mjs";
+} from "../pos/pemeliharaan/pos-recovery.mjs";
 const { IDBFactory } = await import(process.env.FAKE_IDB_MODULE || "fake-indexeddb");
-const handler = createRequire(import.meta.url)("../api/pos-clean-cache.js");
+const handler = createRequire(import.meta.url)("../pos/server/pos-clean-cache.js");
 const name = "maniac-pos-offline-v1";
 const open = (idb, dbName = name) =>
   new Promise((resolve, reject) => {

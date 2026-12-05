@@ -5,13 +5,20 @@ Pilih toko aktif dan pastikan akun memiliki hak akses yang sesuai. Menu yang ter
 ## Urutan kerja harian
 
 1. **Persiapan:** periksa toko, produk/varian, supplier, resep, akun karyawan, metode pembayaran, serta printer/timbangan bila dipakai.
-2. **Admin dan gudang.** Admin membuka nota supplier. Gudang menerima dan memindai barang sesuai nota. Untuk transfer ke toko atau penjualan wholesale, admin menyiapkan dokumen dan gudang menyiapkan barang. Admin mengatur harga jual per cabang.
+2. **Admin dan cabang.** Admin membuka nota supplier. Cabang menerima dan memindai barang sesuai nota. Untuk transfer antarcabang atau wholesale, admin membuka dokumen dan toko asal menyiapkan barang. Admin mengatur harga jual per cabang.
 3. **Penerimaan toko.** Buka surat jalan di **Terima kiriman**, scan barcode, periksa jumlah, lalu konfirmasi penerimaan lengkap. Barang masuk ke stok cabang tujuan. Penjualan dan pencatatan reject dapat dilakukan sejak stok masuk.
 4. **Buka kasir:** buka shift untuk akun dan toko aktif, isi modal awal. Penjualan memerlukan shift aktif. Tombol contoh dokumen demo juga meminta shift demo dibuka terlebih dahulu.
-5. **Penjualan:** pilih barang/varian dan jumlah; untuk buah pilih cara jual kg/butir serta berat aktual. Pilih member bila ada. Periksa harga, diskon yang disetujui, metode bayar, dan nominal sebelum menyimpan. Pembayaran nontunai mengikuti konfirmasi yang diminta layar.
+5. **Penjualan:** pilih barang/varian dan jumlah; untuk buah masukkan atau scan barcode agar produk, berat, dan batch mengikuti label. Pilih member bila ada. Periksa harga, diskon yang disetujui, metode bayar, dan nominal sebelum menyimpan. Pembayaran nontunai mengikuti konfirmasi yang diminta layar.
 6. **Struk/dapur:** cetak atau buka kembali struk transaksi yang berhasil. Pesanan yang membutuhkan dapur mengikuti antrean dapur. Kegagalan cetak tidak berarti penjualan perlu dibuat ulang.
 7. **Void:** kasir memilih **Ajukan void**, mengisi alasan dan kondisi barang. Transaksi tetap berlaku selama **Menunggu owner**. Owner membuka **Beranda → Permintaan void** atau **Diskon & Persetujuan**, lalu memilih **Setujui & selesaikan void** atau **Tolak permintaan**. Kasir tidak dapat menyelesaikan void sendiri, termasuk setelah persetujuan lama.
 8. **Tutup kasir:** periksa transaksi, pengembalian, kas aktual, dan selisih shift. Laporan memuat aktivitas sesuai filter toko/periode dan akses akun.
+
+Setelah pembaruan 160, dua perangkat kasir dapat bekerja bersamaan di cabang yang
+sama ketika online. Setiap akun tetap membuka shiftnya sendiri. Pembayaran baru
+berhenti ketika internet putus; keranjang tetap tersedia. Struk dan keberhasilan
+pembayaran baru ditampilkan setelah konfirmasi server. Jika balasan hilang,
+periksa transaksi yang sama dan jangan menagih pelanggan lagi. Penolakan stok
+yang sudah dikonfirmasi server mempertahankan keranjang untuk diperbaiki.
 
 Untuk transaksi yang sudah dibayar, owner memastikan pembayaran benar-benar sudah
 dikembalikan sebelum menyetujui void. POS mencatat pengembalian sesuai metode
@@ -24,11 +31,42 @@ Persetujuan owner menyelesaikan pembatalan, catatan refund, pengembalian stok ya
 layak, dan pembalikan poin dalam satu proses. Penolakan mempertahankan transaksi.
 Jika koneksi terputus saat pengiriman, gunakan **Coba lagi** dengan permintaan yang
 sama atau perbarui status. Riwayat void menyimpan alasan, pengaju, owner, dan tanggal
-keputusan. Lihat [alur dan pengaman void](PATCH-150-VOID-OWNER.md).
+keputusan. Lihat [alur dan pengaman void](POS-OPERASIONAL-CEPAT.md).
+
+## Wholesale di menu Transfer Stok
+
+Admin Back Office membuka **Transfer Stok → ⋯ → Nota wholesale**, memilih cabang
+asal, pembeli, produk, dan batch. Harga modal terlihat agar admin dapat menetapkan
+harga jual khusus. Nota dapat memuat buah, barang satuan, atau keduanya. Jumlah
+nonbuah mengikuti satuan stok SKU; buah mengikuti barcode yang disiapkan toko.
+
+Toko membuka nota, memindai setiap buah dan mengonfirmasi jumlah fisik setiap
+batch nonbuah. Setelah toko menyelesaikan penyiapan, admin menerbitkan invoice
+dengan pilihan **Bayar langsung** atau **Gantung invoice / piutang**. Penyerahan
+barang mengurangi stok dan mencatat omzet serta HPP sekali. Pembayaran sebagian
+atau pelunasan berikutnya tetap dicatat pada invoice yang sama.
+
+Pembayaran diterima oleh **cabang asal stok** dan ikut **setoran ke PT. Altara
+Rasa Nusantara**. Kewajiban setoran hanya bertambah sebesar uang yang sudah
+diterima, sesuai tanggal pembayaran. Invoice yang belum dibayar masih menjadi
+piutang; pelunasan tidak menambah omzet atau HPP lagi. Halaman setoran memisahkan
+penerimaan wholesale dan penerimaan retail, sedangkan saldo PT bertambah saat
+cabang mencatat setoran yang benar-benar telah masuk ke rekening PT.
+
+Jika penyimpanan belum terkonfirmasi, gunakan **Coba lagi** pada nota yang sama.
+Jangan membuat pembayaran pengganti. Invoice hanya dapat dibatalkan sebelum
+dibayar dan sebelum barang diserahkan. Pembatalan setoran hanya membatalkan
+catatan yang keliru; bukti dan riwayatnya tetap ada.
 
 ## Reject setelah penerimaan
 
-Di beranda toko atau halaman penerimaan, buka **Catat atau olah reject** sesuai akses akun. Pilih **Catat reject**, pilih batch di toko aktif, scan barcode buah yang rusak, lalu isi penyebab dan bukti foto. Buah tersebut berpindah dari stok siap jual ke stok reject. Buah layak dalam kiriman yang sama tetap dapat dijual. Gunakan **Olah reject** untuk mencatat hasil aktual atau **Catat waste** untuk barang yang dibuang.
+Di beranda toko atau halaman penerimaan, buka **Catat atau olah reject** sesuai
+akses akun. Scan buah dari satu batch, isi hasil aktual Durpas/Coral dan bukti foto
+buah serta setiap hasil positif, lalu selesaikan. Server mengurangi buah asal
+dan memasukkan hasil olahan ke inventory beserta modalnya dalam satu transaksi.
+Seluruh hasil nol dicatat sebagai waste. Buah layak pada batch yang sama tetap
+dapat dijual. Reject lama yang sudah dipisahkan dilanjutkan melalui **Olah reject**
+tanpa mengurangi stok buah asal untuk kedua kalinya.
 
 ## Fungsi menu
 

@@ -1,6 +1,6 @@
-import { serviceOrders } from "../pos/order-stock.mjs";
+import { serviceOrders } from "../pos/cashier/order-stock.mjs";
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
-import { pricingPage } from "../pos/warehouse-ui.mjs";
+import { pricingPage } from "../pos/sistem/warehouse-ui.mjs";
 import assert from "node:assert/strict";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { scanQueueLocks, deferred } from "./helpers/scan-queue-fixture.mjs";
@@ -17,15 +17,19 @@ import {
   saveWorkflow,
   loadWorkflowPending,
   clearWorkflowPending,
-} from "../pos/warehouse-workflow.mjs";
+} from "../pos/sistem/warehouse-workflow.mjs";
 import {
   receivingPage,
   openReceivingSession,
   bindReceivingLive,
-} from "../pos/receiving-session-ui.mjs";
-import { outboundPage, openOutbound, openOutboundForm } from "../pos/outbound-ui.mjs";
-import { applySupplyResponse, transferDocument } from "../pos/warehouse-flow.mjs";
-import { openSupplierNote } from "../pos/supplier-notes-ui.mjs";
+} from "../pos/barang-masuk/receiving-session-ui.mjs";
+import {
+  outboundPage,
+  openOutbound,
+  openOutboundForm,
+} from "../pos/barang-keluar/outbound-ui.mjs";
+import { applySupplyResponse, transferDocument } from "../pos/sistem/warehouse-flow.mjs";
+import { openSupplierNote } from "../pos/barang-masuk/supplier-notes-ui.mjs";
 const p = {
   id: "plan",
   invoiceNo: "<img src=x>",
@@ -607,8 +611,9 @@ for (const status of ["completed", "paused"]) {
       const d = ctx.modal(...args);
       const form = d.querySelector("form");
       Object.defineProperty(form, "elements", {
-        value: Object.fromEntries(
-          form.querySelectorAll("[name]").map((el) => [el.name, el]),
+        value: Object.assign(
+          Object.fromEntries(form.querySelectorAll("[name]").map((el) => [el.name, el])),
+          { namedItem: (name) => form.querySelector(`[name="${name}"]`) },
         ),
       });
       return d;
@@ -736,6 +741,121 @@ for (const status of ["completed", "paused"]) {
     ["B", "A"],
   );
   legacy.close();
+  const branchState = {
+    ...state,
+    branchStockVersion: 132,
+    locations: [
+      ...state.locations,
+      { id: "shop", name: "Cabang", locationType: "store" },
+    ],
+    lots: state.lots.map((lot) => ({ ...lot, storeId: "shop" })),
+    fruitUnits: state.fruitUnits.map((unit) => ({ ...unit, storeId: "shop" })),
+  };
+  const branchCtx = { ...bo, getState: () => branchState };
+  const branch = openOutboundForm(branchState, "shop", branchCtx, undefined, "wholesale");
+  assert.equal(branch.querySelector('[name="sourceId"]').value, "shop");
+  assert.equal(branch.querySelector('[name="kind"]').value, "wholesale");
+  assert.deepEqual(
+    branch.querySelector("[data-rate-product]").options.map((option) => option.value),
+    ["fruit"],
+  );
+  branch.close();
+  branchState.wholesaleUnitVersion = 161;
+  branchState.unitLots.find((lot) => lot.id === "branch").unitCost = 200;
+  const wholesaleUnit = openOutboundForm(
+    branchState,
+    "shop",
+    branchCtx,
+    undefined,
+    "wholesale",
+  );
+  const unitRow = () => wholesaleUnit.querySelector('[data-rate-row="0"]');
+  assert(
+    wholesaleUnit
+      .querySelector("[data-rate-product]")
+      .options.some((option) => option.value === "susu"),
+  );
+  await field(unitRow(), "[data-rate-product]", "susu");
+  await field(unitRow(), "[data-rate-batch]", "branch");
+  assert.match(
+    unitRow().querySelector("[data-batch-cost]").textContent,
+    /Modal\/ml.*200/s,
+  );
+  await field(unitRow(), "[data-rate-qty]", "12.5", "input");
+  await field(unitRow(), "[data-rate-price]", "250", "input");
+  await wholesaleUnit.querySelector("form").fire("submit");
+  assert.equal(calls.at(-1)[1].kind, "wholesale");
+  assert.deepEqual(calls.at(-1)[1].rates, [
+    {
+      kind: "unit",
+      sourceLotId: "branch",
+      productId: "susu",
+      unit: "ml",
+      qty: 12.5,
+      price: 250,
+    },
+  ]);
+  wholesaleUnit.close();
+  const branchEdit = openOutboundForm(branchState, "shop", branchCtx, {
+    id: "branch-note",
+    sourceId: "shop",
+    kind: "wholesale",
+    rates: [{ productId: "fruit", sourceLotId: "A", unit: "kg", price: 90000 }],
+    items: [],
+  });
+  assert.equal(branchEdit.querySelector('[name="sourceId"]').disabled, true);
+  branchEdit.close();
+  const historicalEdit = openOutboundForm(branchState, "wh", branchCtx, {
+    id: "warehouse-note",
+    sourceId: "wh",
+    kind: "wholesale",
+    rates: [{ productId: "fruit", sourceLotId: "A", unit: "kg", price: 90000 }],
+    items: [],
+  });
+  assert.equal(historicalEdit.querySelector('[name="sourceId"]'), null);
+  assert.equal(historicalEdit.querySelector('[name="kind"]').value, "wholesale");
+  historicalEdit.close();
+  const branchReady = {
+    id: "branch-ready",
+    sourceId: "shop",
+    kind: "wholesale",
+    status: "ready",
+    revision: 2,
+    rates: [{ productId: "fruit", sourceLotId: "A", unit: "kg", price: 90000 }],
+    items: [{ barcode: "A", productId: "fruit", grams: 2000 }],
+    lines: [],
+    total: 180000,
+    paid: 0,
+    paymentMode: "pending",
+    buyer: { name: "Pembeli fixture" },
+    collectionAccount: "branch",
+    collectionStoreId: "shop",
+  };
+  branchState.outboundOrders.push(branchReady);
+  const readyDialog = openOutbound(branchState, branchReady.id, branchCtx);
+  await readyDialog.querySelector("[data-outbound-issue]").fire("click");
+  const issue = adapter.latest;
+  const paymentMode = issue.querySelector("[data-wholesale-payment-mode]");
+  assert.equal(paymentMode.value, "pending");
+  const fields = issue.querySelectorAll(
+    "[data-wholesale-payment-details] input,[data-wholesale-payment-details] select",
+  );
+  assert(fields.length > 0);
+  assert(fields.every((input) => input.disabled));
+  const recipient = issue.querySelector("[data-wholesale-recipient]");
+  assert.equal(recipient.querySelector("b").textContent, "Cabang");
+  assert.match(recipient.textContent, /ikut setoran ke PT\. Altara Rasa Nusantara/);
+  paymentMode.value = "paid";
+  await paymentMode.fire("change");
+  assert(fields.every((input) => !input.disabled));
+  issue.querySelector('[name="reference"]').value = "Bukti fixture";
+  issue.querySelector('[name="paymentConfirmed"]').checked = true;
+  await issue.querySelector("form").fire("submit");
+  assert.equal(calls.at(-1)[0], "outbound_issue");
+  assert.equal(calls.at(-1)[1].paymentMode, "paid");
+  assert.equal(calls.at(-1)[1].paymentConfirmed, true);
+  assert.equal(calls.at(-1)[1].reference, "Bukti fixture");
+  adapter.latest.close();
 }
 const viewOnly = openReceivingSession(s, "plan", ctx, true);
 assert.equal(viewOnly.querySelector(".modal-actions"), null);

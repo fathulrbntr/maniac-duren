@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { formatMoneyInput, parseMoneyInput } from "../pos/money-input.mjs";
+import { formatMoneyInput, parseMoneyInput } from "../pos/sistem/money-input.mjs";
 for (const [raw, display] of [
   ["", ""],
   ["1000", "1.000"],

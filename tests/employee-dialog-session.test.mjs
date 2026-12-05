@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { emptyState } from "../pos/core.mjs";
-import { bindEmployees, employeesPage } from "../pos/employees-ui.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
+import { bindEmployees, employeesPage } from "../pos/karyawan/employees-ui.mjs";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
 
 const globals = { document: globalThis.document, FormData: globalThis.FormData },

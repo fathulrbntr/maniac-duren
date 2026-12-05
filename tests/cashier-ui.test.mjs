@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
-import { id, today } from "../pos/core.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
 import {
   opsPage,
   bindOps,
   clearOrderDraft,
   hasOrderDraft,
-} from "../pos/operations-ui.mjs";
-import { voidDialog, discountsPage } from "../pos/cashier-ui.mjs";
-import { cashierQuote, checkoutTotals } from "../pos/cashier.mjs";
-import { visibleSections } from "../pos/navigation.mjs";
-import { orderMargins } from "../pos/finance.mjs";
+} from "../pos/cashier/operations-ui.mjs";
+import { voidDialog, discountsPage } from "../pos/cashier/cashier-ui.mjs";
+import { cashierQuote, checkoutTotals } from "../pos/cashier/cashier.mjs";
+import { visibleSections } from "../pos/sistem/navigation.mjs";
+import { orderMargins } from "../pos/transaksi/finance.mjs";
 import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";

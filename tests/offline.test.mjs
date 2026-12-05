@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeOrder, project } from "./legacy/offline.mjs";
-import { checkOrder } from "../pos/order-stock.mjs";
+import { checkOrder } from "../pos/cashier/order-stock.mjs";
 const date = "2026-10-08";
 const fixture = () => ({
   offlineSyncVersion: 21,
