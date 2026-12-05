@@ -175,6 +175,12 @@ function enhance(select, getState, widgets) {
     position();
   };
 
+  const reposition = () => {
+    if (!panel.hidden) position();
+  };
+  window.addEventListener("resize", reposition);
+  window.addEventListener("scroll", reposition, true);
+
   const open = () => {
     if (input.disabled) return;
     panel.hidden = false;
@@ -269,6 +275,8 @@ function enhance(select, getState, widgets) {
     destroy() {
       close();
       optionObserver.disconnect();
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
       panel.remove();
       wrapper.replaceWith(select);
       select.classList.remove("product-search-select__native");
