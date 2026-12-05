@@ -90,6 +90,7 @@ import { createSidebarController, sidebarIcon } from "./sistem/sidebar.mjs";
 import { openItemLookup } from "./perangkat/product-lookup-ui.mjs";
 import { systemDock, bindDockSettings } from "./ui/system-dock.mjs";
 import { installMoneyInputs } from "./sistem/money-input.mjs";
+import { installProductSearchSelects } from "./ui/searchable-product-select.mjs";
 import {
   openWeighingReceipt,
   showWeighingHistory,
@@ -1843,6 +1844,7 @@ function render() {
     access,
     dockOptions,
   );
+  installProductSearchSelects(app, () => state);
   const changeOfficeBranch = async (next) => {
     if (
       busy ||
