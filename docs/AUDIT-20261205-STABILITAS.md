@@ -71,6 +71,32 @@ cabang, detail keuangan yang disembunyikan, nama pelaku nonaktif/tanpa profil,
 dan respons kosong internal penerimaan 151. Tes juga membandingkan fingerprint
 data sebelum/sesudah migrasi, pemasangan ulang, serta izin fungsi internal.
 
+### Validasi jalur API dan memori pembacaan (156)
+
+Pengukuran fungsi di atas belum mencakup seluruh statement PostgREST yang
+mengagregasikan hasil menjadi respons API. Pemeriksaan lalu lintas nyata masih
+menemukan timeout sporadis setelah 155. EXPLAIN dengan claims akun aktual dan
+bentuk agregasi API memperlihatkan penulisan ke disk sementara di dalam reader,
+serta penulisan tambahan pada CTE PostgREST di luar reader.
+
+Patch 156 menetapkan `work_mem=16MB` pada `public.pos_read()` saja. Isi fungsi,
+hak akses, dan batas delapan detik tetap sama. Pengaturan tersebut dipulihkan
+ketika fungsi selesai atau gagal; default role/database tidak dinaikkan.
+16 MB adalah alokasi dasar per operasi sort/hash, bukan batas total RAM per
+request. Kebutuhan beberapa operasi dan koneksi tetap dapat dijumlahkan.
+
+Pengukuran sesudah 156 memakai claims aktual, agregasi API, dan generic plan.
+Eksekusi selesai dalam 1.804,3 ms. Spill internal yang sebelumnya mencapai
+1.675 blok baca/tulis menjadi nol; agregasi luar masih menulis 606 blok dengan
+setting pemanggil. `work_mem` pemanggil sebelum/sesudah tetap 2184 kB, dan timeout
+tetap delapan detik. Penurunan spill ini terukur; variasi waktu antarpermintaan
+masih dipengaruhi cache dan beban server.
+
+Lima belas pengujian tambahan memeriksa respons lengkap sepuluh lingkup,
+metadata/izin fungsi, pemakaian setting di helper nested, pemulihan setting
+pemanggil 2184 kB maupun 32 MB setelah sukses/error, serta suppression 151.
+Hasil window request API setelah pemasangan dicatat pada pull request rilis.
+
 Pemeriksaan dependensi menemukan patch keamanan pada dependensi pengembangan
 `minimatch`. Lockfile diperbarui dari 11.0.8 ke 11.0.10; instalasi bersih dan
 `npm audit` setelah pembaruan melaporkan nol kerentanan.

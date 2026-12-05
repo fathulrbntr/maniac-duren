@@ -1,5 +1,26 @@
 # Struktur dan urutan SQL Maniac Duren
 
+### Memori kerja pembacaan lengkap (156)
+
+Pasang `read-memory-156.sql` setelah 155. Salinan CLI adalah
+`supabase/migrations/20261205073736_read_memory_156.sql`.
+Patch menetapkan `work_mem=16MB` hanya pada `public.pos_read()`. PostgreSQL
+memulihkan setting pemanggil setelah fungsi selesai atau melempar error.
+Isi fungsi, hak akses, `SECURITY DEFINER`, `search_path`, batas waktu, dan
+seluruh hasil pembacaan tetap sama; default role/database tidak berubah.
+
+Tujuannya mengurangi spill ke berkas sementara selama pembentukan snapshot.
+Agregasi respons PostgREST di luar fungsi tetap memakai memori kerja pemanggil
+dan masih dapat melakukan spill. Angka 16 MB berlaku per operasi sort/hash,
+bukan batas total memori satu request; beberapa operasi, hash multiplier,
+JSON dan permintaan bersamaan tetap memerlukan kapasitas tambahan.
+
+`tests/read-memory-db.test.mjs` membandingkan hasil lengkap 10 peran/lingkup,
+atribut/izin fungsi, pemasangan ulang, setting di pembaca nested, pemulihan
+setting pemanggil kecil/besar setelah sukses/error, serta pembacaan kosong
+penerimaan 151. EXPLAIN fixture memisahkan spill internal dari agregasi luar;
+latency dan kebutuhan memori produksi tetap harus diukur setelah pemasangan.
+
 ### Riwayat supplier pada pembacaan lengkap (155)
 
 Pasang `supply-read-performance-155.sql` setelah 154. Salinan CLI adalah
