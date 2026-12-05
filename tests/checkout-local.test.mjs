@@ -1,9 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareLocalCheckout, projectCheckoutState } from "../pos/checkout-local.mjs";
+import {
+  localCheckoutReceipt,
+  prepareLocalCheckout,
+  projectCheckoutState,
+} from "../pos/checkout-local.mjs";
 import { availableStock, checkOrder } from "../pos/order-stock.mjs";
 import { cashierQuote } from "../pos/cashier.mjs";
+import { memberReceipt } from "../pos/crm-ui.mjs";
 import { saleReceiptTable } from "../pos/receipt-layout.mjs";
+import { dailySettlement } from "../pos/settlement.mjs";
 import { today } from "../pos/core.mjs";
 
 const terminal = "terminal-one";
@@ -597,6 +603,133 @@ test("paying an existing order preserves its original price and stock reservatio
       /sudah dibayar/,
     );
   }
+});
+
+test("local payment of yesterday's order appears in today's settlement before sync", () => {
+  const base = fixture();
+  base.orders.push({
+    id: "existing-yesterday",
+    store_id: "a",
+    business_date: "2020-01-01",
+    paid_date: null,
+    status: "queued",
+    payment_status: "unpaid",
+    total: 9000,
+    lines: [{ productId: "water", itemType: "direct", qty: 1, price: 9000, name: "Air" }],
+    reserved: { "product:water": { qty: 1, pieces: 0 } },
+  });
+  const row = make(
+    base,
+    { ...payload("payment-today", [], 9000), orderId: "existing-yesterday" },
+    "order_pay",
+  );
+  assert.equal(row.order.business_date, "2020-01-01");
+  assert.equal(row.order.paid_date, today());
+  const projected = projectCheckoutState(base, [row]);
+  const report = dailySettlement(projected, "a", { refreshed: true });
+  assert.equal(report.count, 1);
+  assert.equal(report.total, 9000);
+  assert.equal(report.pendingCount, 1);
+  assert.equal(report.provisional, true);
+  assert.equal(dailySettlement(projected, "a", { date: "2020-01-01" }).count, 0);
+  assert.equal(stock(projected, "product:water"), stock(base, "product:water"));
+});
+
+test("local member receipts preserve the selected member without claiming final points", () => {
+  const base = fixture();
+  const input = {
+    ...payload("member-sale"),
+    memberId: "member-one",
+    memberName: "Nadia <Test>",
+  };
+  const row = make(base, input);
+  const text = memberReceipt(row.order);
+  assert.match(text, /Member: Nadia &lt;Test&gt;/);
+  assert.match(text, /Poin menunggu konfirmasi pusat/);
+  assert.doesNotMatch(text, /Poin diperoleh/);
+  input.memberName = "Berubah";
+  assert.equal(memberReceipt(row.order), text);
+  assert.equal(memberReceipt({ ...row.order, localSync: "synced" }), text);
+  assert.equal(memberReceipt(make(base).order), "");
+
+  const official = {
+    ...row.order,
+    customer: { id: "member-one", name: "Nadia resmi" },
+    pointsEarned: 5,
+    pointsReversed: false,
+  };
+  delete official.localOperationId;
+  const officialText = memberReceipt(official);
+  assert.match(officialText, /Nadia resmi/);
+  assert.match(officialText, /Poin diperoleh: 5/);
+  assert.doesNotMatch(officialText, /menunggu/);
+  assert.match(
+    memberReceipt({ ...official, pointsReversed: true }),
+    /Poin dibatalkan: 5/,
+  );
+
+  // A server snapshot can carry a pending reconciliation marker while its
+  // customer/points fields are already authoritative.
+  delete official.member_id;
+  delete official.member_name;
+  assert.equal(
+    memberReceipt({ ...official, localOperationId: row.id, localSync: "pending" }),
+    officialText,
+  );
+});
+
+test("paying an existing order freezes the newly selected member in its local receipt", () => {
+  const base = fixture();
+  base.orders.push({
+    id: "existing-member",
+    store_id: "a",
+    business_date: today(),
+    status: "queued",
+    payment_status: "unpaid",
+    total: 9000,
+    customer: null,
+    pointsEarned: 0,
+    lines: [{ productId: "water", qty: 1, price: 9000, name: "Air" }],
+    reserved: { "product:water": { qty: 1, pieces: 0 } },
+  });
+  const row = make(
+    base,
+    {
+      ...payload("pay-member", [], 9000),
+      orderId: "existing-member",
+      memberId: "member-two",
+      memberName: "Member pembayaran",
+    },
+    "order_pay",
+  );
+  assert.match(memberReceipt(row.order), /Member: Member pembayaran/);
+  assert.match(memberReceipt(row.order), /Poin menunggu konfirmasi pusat/);
+  assert.doesNotMatch(memberReceipt(row.order), /Poin diperoleh: 0/);
+  assert.equal(base.orders[0].customer, null);
+});
+
+test("legacy queued receipts recover payment date and member without changing stored records", () => {
+  const base = fixture();
+  const row = make(base, {
+    ...payload("legacy-member"),
+    memberId: "member-one",
+    memberName: "Member lama",
+  });
+  row.order.business_date = "2020-01-01";
+  delete row.order.paid_date;
+  delete row.order.member_id;
+  delete row.order.member_name;
+  const original = structuredClone(row);
+  const receipt = localCheckoutReceipt(row);
+  assert.equal(receipt.paid_date, row.payload.date);
+  assert.match(memberReceipt(receipt), /Member lama/);
+  assert.match(memberReceipt(receipt), /Poin menunggu konfirmasi pusat/);
+  const projected = projectCheckoutState(base, [row]);
+  assert.equal(projected.orders[0].paid_date, row.payload.date);
+  assert.equal(dailySettlement(projected, "a").total, 12000);
+  assert.deepEqual(row, original);
+  receipt.member_name = "Berubah";
+  assert.deepEqual(row, original);
 });
 
 test("rounded local payment of an existing order keeps its promotion and reservation", () => {

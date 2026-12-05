@@ -1,5 +1,48 @@
 # Struktur dan urutan SQL Maniac Duren
 
+### Riwayat supplier pada pembacaan lengkap (155)
+
+Pasang `supply-read-performance-155.sql` setelah 154. Salinan CLI adalah
+`supabase/migrations/20261205071708_supply_read_performance_155.sql`.
+Riwayat supplier tetap dikembalikan seluruhnya, dengan urutan dan pembatasan
+akses yang sama. Agregasi dilakukan setelah pembungkus fitur selesai agar
+JSON riwayat tidak disalin berulang melalui setiap tahap pembacaan. Nama
+pelaku dibaca dari pemetaan lokal satu permintaan; nama karyawan nonaktif
+tetap tersedia di riwayat dan pelaku tanpa profil karyawan tetap bernilai null.
+
+Patch tidak mengubah transaksi, stok, nota, atau event, dan tidak memotong
+riwayat. `tests/supply-read-performance-db.test.mjs` membandingkan hasil
+lengkap 10 peran/lingkup sebelum dan sesudah, termasuk izin, foto, urutan event,
+detail finansial khusus Back Office, penundaan pembacaan penerimaan 151,
+pemasangan ulang dan pelaku riwayat yang nonaktif/tidak mempunyai profil.
+
+### Performa pembacaan operasional (154)
+
+Pasang `read-performance-154.sql` setelah 153. Salinan CLI adalah
+`supabase/migrations/20261205070730_read_performance_154.sql`.
+Patch mempertahankan seluruh hasil `pos_read()`, termasuk foto, riwayat, urutan
+array, pembatasan cabang, dan penghilangan biaya untuk akun operasional.
+
+Daftar batch yang boleh dibaca diambil sekali sebelum membaca barcode buah.
+Pemeriksaan izin laporan, penjualan, dan jurnal dihitung sekali untuk setiap
+cabang dalam satu pemanggilan, tetap melalui `pos_allowed`. Hasil izin tidak
+disimpan lintas permintaan maupun dalam setting yang dapat diisi client. Foto
+ditambahkan setelah seluruh pembungkus fitur selesai. Penyaringan biaya gudang
+menggabungkan setiap objek sekali dan mempertahankan aturan field dari 153.
+
+Pemasangan tidak mengubah data stok, transaksi, foto, maupun ketentuan kasir.
+Pembacaan internal penerimaan yang sengaja ditunda oleh 151 tetap menghasilkan
+objek kosong; pembacaan setelah penerimaan selesai tetap lengkap. Tidak perlu
+reset, mengulang migrasi lama, menaikkan timeout, atau memotong riwayat.
+
+`tests/read-performance-db.test.mjs` membandingkan hasil lengkap sebelum dan
+sesudah untuk 10 peran/lingkup, dengan 3.202 barcode, 1.571 scan penerimaan
+tambahan, 2.843 event supplier tambahan, 1.000 event POS dan 1.000 jurnal stok
+tambahan serta foto karyawan/produk. Pengujian menghitung panggilan pemeriksaan
+izin, menguji instalasi dengan/tanpa perbaikan foto 040, pemasangan ulang,
+pembatasan akses, dan penundaan pembacaan 151. Ukuran waktu fixture lokal bukan
+jaminan waktu produksi; ukur kembali RPC setelah memasang patch.
+
 ### Pembulatan tunai turun Rp500 (153)
 
 Pasang `cash-rounding-down500-153.sql` setelah 152. Salinan CLI adalah

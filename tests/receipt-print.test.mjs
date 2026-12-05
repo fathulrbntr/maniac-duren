@@ -23,6 +23,7 @@ const order = {
   id: "048af3b3-8bc5-4c03-ad86-e99885190e57",
   store_id: "store",
   business_date: "2026-10-08",
+  paid_date: "2026-10-09",
   status: "paid",
   note: "Tanpa es",
   table_no: 7,
@@ -125,6 +126,8 @@ try {
   assert.equal((first.text.match(/#048af3b3/g) || []).length, 2);
   assert.match(first.css, /break-before: page/);
   assert.match(first.text, /#048af3b3/);
+  assert.match(first.text, /2026-10-09/);
+  assert(!first.text.includes("2026-10-08"), "Paid receipt uses the payment date");
   assert(!first.text.includes(order.id));
   assert.match(first.text, /Durpas Bawor/);
   assert.match(first.text, /Meja 7/);

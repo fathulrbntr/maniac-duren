@@ -156,10 +156,14 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
   box.querySelector("[data-member-new]").onclick = () => memberDialog(ctx, null, choose);
   return { get: () => member, refresh };
 }
-export const memberReceipt = (o) =>
-  o.customer
-    ? `<p>Member: ${e(o.customer.name)}<br>${o.pointsReversed ? "Poin dibatalkan" : "Poin diperoleh"}: ${num(o.pointsEarned || 0)}</p>`
-    : "";
+export function memberReceipt(o) {
+  // Local receipts retain the cashier's selection, but only a full server
+  // snapshot confirms the points actually posted to the member ledger.
+  const local = !!o.localOperationId && Object.hasOwn(o, "member_id"),
+    customer = local ? (o.member_id ? { name: o.member_name } : null) : o.customer;
+  if (!customer) return "";
+  return `<p>Member: ${e(customer.name)}<br>${local ? "Poin menunggu konfirmasi pusat" : `${o.pointsReversed ? "Poin dibatalkan" : "Poin diperoleh"}: ${num(o.pointsEarned || 0)}`}</p>`;
+}
 export function crmPage(s) {
   if (!crmAdmin(s))
     return '<section class="panel">CRM tersedia di Back Office.</section>';

@@ -2,6 +2,7 @@ import { createCheckoutOutbox } from "./checkout-outbox.mjs";
 import {
   checkoutSnapshotMaxAge,
   localCheckoutActions,
+  localCheckoutReceipt,
   prepareLocalCheckout,
   projectCheckoutState,
 } from "./checkout-local.mjs";
@@ -585,9 +586,7 @@ export function createCheckoutSync({
     hasUnresolved: (storeId) => unresolved(storeId).length > 0,
     receipt: (orderId) => {
       const record = records.find((r) => r.order.id === orderId);
-      return record
-        ? { ...structuredClone(record.order), localSync: record.status }
-        : null;
+      return record ? localCheckoutReceipt(record) : null;
     },
     close,
   };

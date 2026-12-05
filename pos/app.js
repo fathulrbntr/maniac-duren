@@ -12,7 +12,11 @@ import { homePage, bindHome, bindHomeLiveData } from "./home-ui.mjs";
 import { supplierDialog, bindSupplierSelect } from "./supplier-ui.mjs";
 import { commitMutation } from "./data/mutations.mjs";
 import { updateConnectionStatus } from "./connection-ui.mjs";
-import { dispatchLiveData, liveDataViews } from "./live-data.mjs";
+import {
+  createLiveReadCoordinator,
+  dispatchLiveData,
+  liveDataViews,
+} from "./live-data.mjs";
 import { createCheckoutSync } from "./checkout-sync.mjs";
 import { localCheckoutActions } from "./checkout-local.mjs";
 import { updateCheckoutStatus, showCheckoutQueue } from "./checkout-sync-ui.mjs";
@@ -235,7 +239,7 @@ let sessions,
 const stockFilter = {};
 const catalogFilter = { query: "", category: "", itemType: "" };
 let stateRevision = 0,
-  polling = false,
+  polling = null,
   soundEnabled = false,
   audioContext;
 let reportRefreshPending = false,
@@ -243,6 +247,7 @@ let reportRefreshPending = false,
 let connectionFailed = navigator.onLine === false,
   connectionChecking = false,
   connectionCheck = null;
+const liveReads = createLiveReadCoordinator();
 const seenKitchen = new Map();
 let state = emptyState(),
   mode = "",
@@ -417,11 +422,22 @@ async function captureServerRead(allowInactive = false, mutation = false) {
   }
 }
 async function acceptServerState(fresh, read, { partial = false } = {}) {
+  const controller = checkoutSync,
+    sessionId = activeSessionId,
+    currentMode = mode;
   let accepted = true;
-  if (fresh.checkoutVersion >= 149 && checkoutSync) {
-    if (read?.controller !== checkoutSync) return false;
-    accepted = await checkoutSync.acceptServer(fresh, { token: read.token, partial });
-    if (!checkoutSync.enabled()) state = fresh;
+  if (fresh.checkoutVersion >= 149 && controller) {
+    if (read?.controller !== controller) return false;
+    accepted = await controller.acceptServer(fresh, { token: read.token, partial });
+    // A storage write may finish after logout, a new account, or a demo switch.
+    // Only the same live context may publish its fallback state or warm logos.
+    if (
+      controller !== checkoutSync ||
+      sessionId !== activeSessionId ||
+      currentMode !== mode
+    )
+      return false;
+    if (!controller.enabled()) state = fresh;
   } else state = fresh;
   // Warm the small receipt logo cache before a customer reaches payment.
   if (fresh.checkoutVersion >= 149)
@@ -498,7 +514,7 @@ function refreshVisibleData() {
   updateConnectionBanner();
 }
 async function checkConnection() {
-  if (connectionCheck) return connectionCheck;
+  if (connectionCheck?.sessionId === activeSessionId) return connectionCheck.promise;
   if (navigator.onLine === false || busy || startupBusy) return;
   if (mode !== "live") {
     if (sessions?.read() && !document.querySelector("#login-form"))
@@ -506,6 +522,8 @@ async function checkConnection() {
     return;
   }
   const sessionId = activeSessionId;
+  const check = { sessionId, promise: null };
+  connectionCheck = check;
   connectionChecking = true;
   updateConnectionBanner();
   const operation = (async () => {
@@ -517,12 +535,14 @@ async function checkConnection() {
     } catch {
       if (sessionId === activeSessionId) connectionFailed = true;
     } finally {
-      connectionChecking = false;
-      connectionCheck = null;
-      updateConnectionBanner();
+      if (connectionCheck === check) {
+        connectionChecking = false;
+        connectionCheck = null;
+        updateConnectionBanner();
+      }
     }
   })();
-  connectionCheck = operation;
+  check.promise = operation;
   return operation;
 }
 function showResetRetryArchive() {
@@ -980,6 +1000,9 @@ function resetWorkspace(forget = false) {
   checkoutSync = null;
   checkoutInitError = null;
   checkoutAutoClaim = "";
+  liveReads.reset();
+  connectionCheck = null;
+  connectionChecking = false;
   if (forget) sessions?.clear(activeSessionId || undefined);
   resetDashboard();
   workspace = "";
@@ -1093,20 +1116,31 @@ async function refresh() {
   if (mode === "live") {
     const revision = stateRevision,
       sessionId = activeSessionId;
-    const read = await captureServerRead();
-    const fresh = await request("/rest/v1/rpc/pos_read", {});
-    if (
-      mode !== "live" ||
-      busy ||
-      revision !== stateRevision ||
-      sessionId !== activeSessionId
-    )
-      return false;
-    if (!fresh?.me?.id || !Array.isArray(fresh.products) || !Array.isArray(fresh.stores))
-      throw Error("Data server belum lengkap. Periksa koneksi lalu coba lagi.");
-    if (!(await acceptServerState(fresh, read))) return false;
-    if (!store || !state.stores.some((x) => x.id === store))
-      store = state.stores[0]?.id || "";
+    return liveReads.run(sessionId, revision, async () => {
+      const read = await captureServerRead();
+      if (mode !== "live" || sessionId !== activeSessionId || revision !== stateRevision)
+        return false;
+      const fresh = await request("/rest/v1/rpc/pos_read", {});
+      if (
+        mode !== "live" ||
+        busy ||
+        revision !== stateRevision ||
+        sessionId !== activeSessionId
+      )
+        return false;
+      if (
+        !fresh?.me?.id ||
+        !Array.isArray(fresh.products) ||
+        !Array.isArray(fresh.stores)
+      )
+        throw Error("Data server belum lengkap. Periksa koneksi lalu coba lagi.");
+      if (!(await acceptServerState(fresh, read))) return false;
+      if (!store || !state.stores.some((x) => x.id === store))
+        store = state.stores[0]?.id || "";
+      await reconcilePendingOperation();
+      updateConnectionBanner();
+      return true;
+    });
   } else if (!store) store = state.stores[0]?.id || "";
   await reconcilePendingOperation();
   updateConnectionBanner();
@@ -1965,6 +1999,8 @@ function render() {
     refreshBatchState: async () => {
       reportRefreshPending = true;
       reportRefreshRevision++;
+      // A manual report refresh supersedes any snapshot requested before the click.
+      stateRevision++;
       try {
         await refresh();
       } finally {
@@ -2540,10 +2576,11 @@ function observeKitchen() {
 setInterval(async () => {
   if (mode === "live" && navigator.onLine !== false && !document.hidden)
     checkoutSync?.schedule(0);
+  if (!liveReads.canPoll(activeSessionId)) return;
   if (
     mode === "live" &&
     !busy &&
-    !polling &&
+    polling?.sessionId !== activeSessionId &&
     !document.hidden &&
     navigator.onLine !== false &&
     (connectionFailed || pendingRetry())
@@ -2556,33 +2593,27 @@ setInterval(async () => {
     mode !== "live" ||
     navigator.onLine === false ||
     busy ||
-    polling ||
+    polling?.sessionId === activeSessionId ||
     document.hidden ||
     (!liveDataViews.has(view) && !liveBatch)
   )
     return;
   if (liveBatch && (document.hidden || reportRefreshPending)) return;
-  polling = true;
   const revision = stateRevision,
     sessionId = activeSessionId,
     reportRevision = reportRefreshRevision;
+  const poll = { sessionId };
+  polling = poll;
   try {
-    const read = await captureServerRead();
-    const fresh = await request("/rest/v1/rpc/pos_read", {});
+    if (!(await refresh())) return;
     if (
       mode !== "live" ||
       busy ||
-      revision !== stateRevision ||
       sessionId !== activeSessionId ||
       reportRevision !== reportRefreshRevision
     )
       return;
-    if (!fresh?.me?.id || !Array.isArray(fresh.products) || !Array.isArray(fresh.stores))
-      throw Error("Data server belum lengkap.");
-    if (!(await acceptServerState(fresh, read))) return;
     connectionFailed = false;
-    await reconcilePendingOperation();
-    if (mode !== "live" || busy || sessionId !== activeSessionId) return;
     observeKitchen();
     if (view === "reports")
       document
@@ -2618,6 +2649,6 @@ setInterval(async () => {
       status.textContent =
         "Koneksi terputus. Mencoba lagi otomatis; tekan Perbarui untuk mencoba sekarang.";
   } finally {
-    polling = false;
+    if (polling === poll) polling = null;
   }
 }, 5000);

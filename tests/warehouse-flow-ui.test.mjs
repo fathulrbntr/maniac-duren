@@ -251,6 +251,63 @@ assert.equal(calls.at(-1).action, "transfer_receive");
 assert.equal(calls.at(-1).p.deliveryNo, "SJ-001");
 assert.equal(calls.at(-1).p.confirmed, true);
 assert(d.closed);
+// Destination scans from another terminal update the open form without
+// discarding its count, confirmation or next typed label.
+{
+  const previous = s;
+  s = {
+    ...s,
+    transfers: [
+      {
+        ...structuredClone(t),
+        lines: [
+          ...structuredClone(t.lines),
+          {
+            kind: "unit",
+            sourceLotId: "unitlot",
+            productName: "Gula",
+            qty: 200,
+            unit: "g",
+          },
+        ],
+      },
+    ],
+  };
+  mount(transfersPage(s, store, true), "receiving");
+  await body
+    .querySelector(".supply-workspace")
+    .listeners.click[0]({ target: body.querySelector("[data-transfer]") });
+  const dialog = modal.latest;
+  const scanner = dialog.querySelector("[data-receive-code]");
+  const count = dialog.querySelector("[data-receive-unit]");
+  const confirm = dialog.querySelector('[name="confirmed"]');
+  scanner.value = "9201";
+  count.value = "200";
+  confirm.checked = true;
+  s = {
+    ...s,
+    transfers: s.transfers.map((row) => ({
+      ...row,
+      items: row.items.map((item) => ({ ...item, scannedAt: "other-terminal" })),
+    })),
+  };
+  for (const update of dialog.listeners["pos-data-refresh"] || []) update({ detail: s });
+  assert.equal(dialog.querySelector("[data-receive-progress]").textContent, "2 / 2");
+  assert.equal(dialog.querySelector("[data-receive-code]"), scanner);
+  assert.equal(scanner.value, "9201");
+  assert.equal(dialog.querySelector("[data-receive-unit]"), count);
+  assert.equal(count.value, "200");
+  assert.equal(confirm.checked, true);
+  assert.equal(dialog.querySelector('[type="submit"]').disabled, false);
+  const before = calls.length;
+  await dialog.querySelector("form").fire("submit");
+  assert.equal(calls.length, before, "typed label must be resolved before completion");
+  scanner.value = "";
+  await dialog.querySelector("form").fire("submit");
+  assert.equal(calls.at(-1).action, "transfer_receive");
+  assert.deepEqual(calls.at(-1).p.units, [{ lotId: "unitlot", qty: 200 }]);
+  s = previous;
+}
 const legacy = s;
 s = { ...s, branchStockVersion: 132, transfers: [{ ...t, invoiceNo: null }] };
 mount(transfersPage(s, store, true, "store"), "receiving");
