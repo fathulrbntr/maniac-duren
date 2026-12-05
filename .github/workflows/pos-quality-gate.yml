@@ -20,6 +20,8 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
+      - run: npm run shell:build
+      - run: cat pos/shell-assets.js
       - run: npm run check
       - run: npm run lint
         if: success() || failure()
@@ -49,6 +51,7 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
+      - run: npm run shell:build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4
