@@ -1,3 +1,4 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 .product-search-select {
   position: relative;
   width: 100%;
@@ -17,7 +18,9 @@
   background: var(--glass-control, var(--surface));
   color: var(--ink);
   font: inherit;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 .product-search-select__input::placeholder {
   color: var(--muted);
