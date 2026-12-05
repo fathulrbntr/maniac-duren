@@ -48,85 +48,106 @@ const handlers = {},
   deleted = [],
   cachedFiles = [],
   fetched = [];
-let claimed = false;
-const stored = new Map([
-  ["/pos/index.html", "offline HTML"],
-  ["/pos/app.js", "offline application"],
-]);
+let claimed = false,
+  skipped = false;
+const scope = "https://shop.test/pos/";
+const cacheName = "maniac-pos-shell-fixture";
+const cachesByName = new Map();
+const pathOf = (key) => new URL(key.url || key, scope).pathname;
+function cacheFor(name) {
+  if (cachesByName.has(name)) return cachesByName.get(name);
+  const saved = new Map();
+  const cache = {
+    put: async (key, response) => saved.set(pathOf(key), response.clone()),
+    match: async (key) => saved.get(pathOf(key))?.clone(),
+    delete: async (key) => saved.delete(pathOf(key)),
+    keys: async () => [...saved.keys()].map((path) => new Request(new URL(path, scope))),
+    addAll: async (requests) => {
+      for (const request of requests) {
+        assert.equal(request.cache, "reload");
+        assert(request.integrity);
+        cachedFiles.push(pathOf(request));
+        await cache.put(request, new Response(pathOf(request)));
+      }
+    },
+  };
+  cachesByName.set(name, cache);
+  return cache;
+}
+const assets = ["/pos/index.html", "/pos/app.js", "/pos/pwa.mjs"];
+const integrity = Object.fromEntries(assets.map((path) => [path, "sha256-fixture"]));
+const clients = [];
 vm.runInNewContext(fs.readFileSync("pos/sw.js", "utf8"), {
   URL,
+  Response,
+  Date,
   Request: class extends Request {
     constructor(url, options) {
-      super(new URL(url, "https://shop.test"), options);
+      super(new URL(url.url || url, scope), options);
     }
   },
   fetch: async (request) => {
     fetched.push(request.url);
-    return "network fallback";
+    return new Response("network fallback");
   },
   self: {
     importScripts: (url) => assert.equal(url, "/pos/shell-assets.js"),
     POS_SHELL_VERSION: "fixture",
-    POS_SHELL_ASSETS: ["/pos/index.html", "/pos/app.js", "/pos/pwa.mjs"],
-    location: { origin: "https://shop.test" },
+    POS_SHELL_ASSETS: assets,
+    POS_SHELL_INTEGRITY: integrity,
+    location: { origin: new URL(scope).origin },
+    registration: { scope },
     addEventListener: (name, fn) => (handlers[name] = fn),
-    clients: {
-      claim: async () => (claimed = true),
-    },
+    clients: { claim: async () => (claimed = true), matchAll: async () => clients },
+    skipWaiting: async () => (skipped = true),
   },
   caches: {
-    open: async (name) => {
-      assert.equal(name, "maniac-pos-shell-fixture");
-      return {
-        addAll: async (requests) => {
-          for (const request of requests) {
-            assert.equal(request.cache, "reload");
-            cachedFiles.push(new URL(request.url).pathname);
-          }
-        },
-        match: async (pathname) => stored.get(pathname),
-      };
-    },
-    keys: async () => ["maniac-pos-shell-old", "maniac-pos-shell-fixture", "other-app"],
+    open: async (name) => cacheFor(name),
+    keys: async () => [...cachesByName.keys()],
     delete: async (key) => {
       deleted.push(key);
-      return true;
+      return cachesByName.delete(key);
     },
   },
 });
-let installed, activated;
-handlers.install({ waitUntil: (promise) => (installed = promise) });
-await installed;
-handlers.activate({ waitUntil: (promise) => (activated = promise) });
-await activated;
+cacheFor("maniac-pos-shell-old");
+cacheFor("other-app");
+const finish = (event) => {
+  let done;
+  handlers[event]({
+    waitUntil: (promise) => {
+      done = promise;
+    },
+  });
+  return done;
+};
+await finish("install");
+assert(!skipped, "legacy checkout keeps its worker until all legacy clients leave");
+assert.deepEqual(cachedFiles.sort(), [...assets].sort());
+await finish("activate");
 assert(claimed);
-assert.deepEqual(cachedFiles, ["/pos/index.html", "/pos/app.js", "/pos/pwa.mjs"]);
 assert.deepEqual(deleted, ["maniac-pos-shell-old"]);
 const fetchThroughWorker = (pathname, method = "GET") => {
   let response;
   handlers.fetch({
-    request: { url: new URL(pathname, "https://shop.test").href, method },
-    respondWith: (promise) => (response = promise),
+    request: { url: new URL(pathname, scope).href, method },
+    respondWith: (promise) => {
+      response = promise;
+    },
   });
   return response;
 };
-assert.equal(await fetchThroughWorker("/pos/"), "offline HTML");
-assert.equal(await fetchThroughWorker("/pos/app.js?v=149"), "offline application");
-assert.equal(await fetchThroughWorker("/pos/pwa.mjs"), "network fallback");
-assert.deepEqual(fetched, ["https://shop.test/pos/pwa.mjs"]);
+assert.equal(await (await fetchThroughWorker("/pos/")).text(), "/pos/index.html");
+assert.equal(await (await fetchThroughWorker("/pos/app.js?v=149")).text(), "/pos/app.js");
+await cacheFor(cacheName).delete("/pos/pwa.mjs");
+assert.equal(await (await fetchThroughWorker("/pos/pwa.mjs")).text(), "network fallback");
+assert.deepEqual(fetched, [new URL("pwa.mjs", scope).href]);
 for (const url of [
   "/api/pos-config",
   "/rest/v1/rpc/pos_read",
   "/pos/unknown-private.json",
   "https://other.test/pos/app.js",
 ])
-  assert.equal(
-    fetchThroughWorker(url),
-    undefined,
-    "private/non-shell requests pass through",
-  );
+  assert.equal(fetchThroughWorker(url), undefined);
 assert.equal(fetchThroughWorker("/pos/app.js", "POST"), undefined);
-assert(!fs.readFileSync("pos/sw.js", "utf8").includes("self.skipWaiting("));
-console.log(
-  "PASS recovery scope isolation and release shell: static-only cache, offline navigation, no API cache, no forced worker replacement",
-);
+console.log("PASS recovery, first upgrade, scope isolation and offline shell");
