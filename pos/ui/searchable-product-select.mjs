@@ -53,6 +53,7 @@ function enhance(select, getState, widgets) {
   if (select.dataset.productSearchEnhanced === "true") return;
   select.dataset.productSearchEnhanced = "true";
   select.dataset.productSearchRequired = String(select.required);
+  select.required = false;
 
   const wrapper = document.createElement("div");
   wrapper.className = "product-search-select";
@@ -237,7 +238,7 @@ function enhance(select, getState, widgets) {
       [...panel.querySelectorAll('[role="option"]')].forEach((option, index) => {
         option.classList.toggle("is-active", index === activeIndex);
       });
-      const active = panel.querySelector(`#"${listId}-${activeIndex}"`);
+      const active = document.getElementById(`${listId}-${activeIndex}`);
       if (active) {
         input.setAttribute("aria-activedescendant", active.id);
         active.scrollIntoView({ block: "nearest" });
@@ -271,6 +272,7 @@ function enhance(select, getState, widgets) {
       panel.remove();
       wrapper.replaceWith(select);
       select.classList.remove("product-search-select__native");
+      select.required = select.dataset.productSearchRequired === "true";
       delete select.dataset.productSearchEnhanced;
       delete select.dataset.productSearchRequired;
     },
