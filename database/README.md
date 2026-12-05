@@ -3,7 +3,7 @@
 ### Pembulatan tunai turun Rp500 (153)
 
 Pasang `cash-rounding-down500-153.sql` setelah 152. Salinan CLI adalah
-`supabase/migrations/20261205031259_cash_rounding_down500_153.sql`.
+`supabase/migrations/20261205033152_cash_rounding_down500_153.sql`.
 Frontend memakai kemampuan `cashRoundingVersion:153` untuk pembayaran tunai baru.
 Server membulatkan total setelah diskon ke bawah pada kelipatan Rp500 dan
 menyimpan `cash_rounding` bertanda negatif, terpisah dari diskon promosi.

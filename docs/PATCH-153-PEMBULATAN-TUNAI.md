@@ -73,7 +73,7 @@ sebelumnya tidak boleh membaca nominal transaksi.
 
 Pasang `database/cash-rounding-down500-153.sql` **setelah patch 152**, atau gunakan
 salinan CLI
-`supabase/migrations/20261205031259_cash_rounding_down500_153.sql` sesuai riwayat
+`supabase/migrations/20261205033152_cash_rounding_down500_153.sql` sesuai riwayat
 migrasi proyek. Gunakan salah satu jalur pemasangan.
 
 Migrasi menambah metadata dan memperbarui titik perhitungan dalam mesin yang
