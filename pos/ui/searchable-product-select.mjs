@@ -22,20 +22,30 @@ function productLabel(product) {
   return [product.sku || product.id, product.name].filter(Boolean).join(" · ");
 }
 
-function labelFor(option, state) {
+function createLookup(state) {
+  return {
+    products: new Map((state.products || []).map((row) => [row.id, row])),
+    lots: new Map(
+      [...(state.lots || []), ...(state.unitLots || [])].map((row) => [
+        row.id,
+        row,
+      ]),
+    ),
+    suppliers: new Map((state.suppliers || []).map((row) => [row.id, row])),
+  };
+}
+
+function labelFor(option, lookup) {
   const value = option.value;
-  const product = (state.products || []).find((row) => row.id === value);
+  const product = lookup.products.get(value);
   if (product) return productLabel(product);
 
-  const lot = [...(state.lots || []), ...(state.unitLots || [])].find(
-    (row) => row.id === value,
-  );
+  const lot = lookup.lots.get(value);
   if (lot) {
-    const item = (state.products || []).find((row) => row.id === lot.productId);
+    const item = lookup.products.get(lot.productId);
     const details = [
       lot.date,
-      lot.supplierId &&
-        (state.suppliers || []).find((row) => row.id === lot.supplierId)?.name,
+      lot.supplierId && lookup.suppliers.get(lot.supplierId)?.name,
       lot.kg != null ? `${lot.kg} kg` : null,
       lot.pieces != null ? `${lot.pieces} butir` : null,
       lot.qty != null ? `${lot.qty} ${lot.unit || ""}`.trim() : null,
@@ -105,22 +115,25 @@ function enhance(select, getState, widgets) {
   let optionObserver;
 
   const currentChoices = () => {
-    const state = getState();
+    const lookup = createLookup(getState());
     return [...select.options]
       .filter((option) => option.value && !option.disabled)
-      .map((option) => ({
-        value: option.value,
-        label: labelFor(option, state),
-        search: normalized(
-          [
-            labelFor(option, state),
-            option.value,
-            (state.products || []).find((row) => row.id === option.value)?.name,
-            (state.products || []).find((row) => row.id === option.value)?.sku,
-          ].filter(Boolean).join(" "),
-        ),
-        selected: option.selected,
-      }));
+      .map((option) => {
+        const lot = lookup.lots.get(option.value);
+        const product = lookup.products.get(option.value) ||
+          lookup.products.get(lot?.productId);
+        const label = labelFor(option, lookup);
+        return {
+          value: option.value,
+          label,
+          search: normalized(
+            [label, option.value, product?.name, product?.sku]
+              .filter(Boolean)
+              .join(" "),
+          ),
+          selected: option.selected,
+        };
+      });
   };
 
   const position = () => {
@@ -208,7 +221,7 @@ function enhance(select, getState, widgets) {
       const selected = [...select.options].find(
         (option) => option.value === select.value,
       );
-      input.value = selected ? labelFor(selected, getState()) : "";
+      input.value = selected ? labelFor(selected, createLookup(getState())) : "";
       input.setCustomValidity("");
     }
     if (!panel.hidden) paint();
