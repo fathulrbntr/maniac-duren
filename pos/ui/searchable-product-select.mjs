@@ -154,7 +154,11 @@ function bindSelect(select, getState) {
     input.required = select.required;
     input.hidden = select.hidden;
     if (!editing || select.disabled) sync();
-    else if (!choices.some((c) => c.id === committed)) committed = "";
+    else {
+      // Replacing options can select the first item while a search is incomplete.
+      select.selectedIndex = -1;
+      if (!choices.some((c) => c.id === committed)) committed = "";
+    }
   }
   function commit(allowShort) {
     const q = fold(input.value);
@@ -212,8 +216,12 @@ function bindSelect(select, getState) {
     if (editing) commit(true);
   });
   input.addEventListener("blur", () => {
-    if (editing) commit(true);
-    else sync();
+    if (!editing) return sync();
+    if (!commit(true) && !select.form) {
+      // Standalone filters have no form validation. Restore the last applied filter.
+      select.value = committed;
+      sync();
+    }
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && editing) {

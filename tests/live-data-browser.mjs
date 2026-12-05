@@ -104,9 +104,12 @@ try {
   await page.locator("#pos-main").waitFor({ state: "visible" });
   assert.equal(await page.locator(".home-work").isVisible(), false);
   await page.locator("[data-home-more]").click();
-  await page.locator("#dash-store").focus();
+  const outletSearch = page.locator(".home-scope .dash-store input[data-select-search]");
+  await outletSearch.fill("Cabang Uji");
   await page.evaluate(() => {
-    window.homePicker = document.querySelector("#dash-store");
+    window.homePicker = document.querySelector(
+      ".home-scope .dash-store input[data-select-search]",
+    );
     window.homeMenu = document.querySelector("#home-extra");
   });
   homePhase = 1;
@@ -114,7 +117,9 @@ try {
   await newVoid.waitFor({ state: "visible" });
   assert.deepEqual(
     await page.evaluate(() => ({
-      picker: window.homePicker === document.querySelector("#dash-store"),
+      picker:
+        window.homePicker ===
+        document.querySelector(".home-scope .dash-store input[data-select-search]"),
       focus: document.activeElement === window.homePicker,
       menu:
         window.homeMenu === document.querySelector("#home-extra") &&
@@ -122,6 +127,8 @@ try {
     })),
     { picker: true, focus: true, menu: true },
   );
+  assert.equal(await outletSearch.inputValue(), "Cabang Uji");
+  await outletSearch.press("Escape");
   assert.match(
     await page.locator(".home-deposits").textContent(),
     /10\.000.*23\.000|23\.000.*10\.000/s,
@@ -164,7 +171,9 @@ try {
         window.homeDialog === document.querySelector("dialog.cash-deposit-history[open]"),
       input: window.homeInput === document.querySelector("[data-deposit-from]"),
       focus: document.activeElement === window.homeInput,
-      picker: window.homePicker === document.querySelector("#dash-store"),
+      picker:
+        window.homePicker ===
+        document.querySelector(".home-scope .dash-store input[data-select-search]"),
       menu:
         window.homeMenu === document.querySelector("#home-extra") &&
         !window.homeMenu.hidden,

@@ -261,6 +261,11 @@ try {
   assert.equal(await page.locator("#outlet").inputValue(), "hi");
   await outlet.fill("tidak tersedia");
   assert.equal(await outlet.evaluate((el) => el.form.checkValidity()), false);
+  await page.locator("#outlet").evaluate((el) => {
+    el.innerHTML = el.innerHTML;
+  });
+  assert.equal(await page.locator("#outlet").evaluate((el) => el.selectedIndex), -1);
+  assert.equal(await outlet.inputValue(), "tidak tersedia");
   await outlet.press("Escape");
   assert.equal(await outlet.inputValue(), "Harapan Indah");
   const table = page.getByRole("combobox", { name: "Meja", exact: true });
