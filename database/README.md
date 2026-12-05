@@ -1,5 +1,16 @@
 # Struktur dan urutan SQL Maniac Duren
 
+### Wholesale dari stok cabang (157)
+
+Pasang `wholesale-branch-stock-157.sql` setelah 156. Salinan CLI adalah
+`supabase/migrations/20261205093000_wholesale_branch_stock_157.sql`.
+Patch mempertahankan invoice wholesale yang sudah ada, menampilkannya di menu
+Transfer Stok, dan mengizinkan pesanan wholesale mengambil stok dari cabang.
+Toko hanya melihat dokumen cabangnya dan menyiapkan barcode; invoice, pembayaran
+atau piutang, HPP batch, penjualan, dan pengurangan stok tetap dicatat oleh
+ledger wholesale yang sudah ada saat barang dikirim. Transfer antar cabang tidak
+berubah.
+
 ### Memori kerja pembacaan lengkap (156)
 
 Pasang `read-memory-156.sql` setelah 155. Salinan CLI adalah

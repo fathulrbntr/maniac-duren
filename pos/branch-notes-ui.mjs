@@ -10,6 +10,7 @@ import { quantity, scalar } from "./production.mjs";
 import { field, options, recordTable, workflowList } from "./supply-session-ui.mjs";
 import { progressBadge, progressButton } from "./progress-ui.mjs";
 import { outboundInventory, shipmentProgress } from "./warehouse-workflow.mjs";
+import { outboundPage } from "./outbound-ui.mjs";
 import { transferStatus } from "./warehouse-flow.mjs";
 
 const statuses = {
@@ -55,7 +56,7 @@ export function branchNoteList(s, store) {
   )}</section>`;
 }
 export function branchPreparationPage(s, store) {
-  return `<section class="supply-workspace"><div class="supply-hero"><div><h2>Nota dari Back Office</h2><p>Siapkan barang sesuai permintaan cabang tujuan.</p></div><button type="button" data-supply-refresh>Perbarui</button></div>${branchNoteList(s, store)}</section>`;
+  return `<section class="supply-workspace"><div class="supply-hero"><div><h2>Nota dari Back Office</h2><p>Siapkan transfer cabang dan pesanan wholesale dari stok toko ini.</p></div><button type="button" data-supply-refresh>Perbarui</button></div>${branchNoteList(s, store)}</section>${s.branchStockVersion >= 132 ? outboundPage(s, store, "store", "wholesale") : ""}`;
 }
 function noteDialog(ctx, title, body, submit) {
   const d = ctx.modal(e(title), body, submit);

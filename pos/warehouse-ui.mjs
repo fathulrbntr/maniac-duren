@@ -432,7 +432,7 @@ export function transfersPage(s, store, incoming = false, space) {
   const refresh = '<button type="button" data-supply-refresh>Perbarui</button>';
   const actions = canSend
     ? pageActions(
-        `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>`,
+        `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>${staged && s.branchStockVersion >= 132 ? '<button type="button" data-outbound-new="wholesale">+ Nota wholesale</button>' : ""}`,
         refresh,
         "Tindakan transfer lainnya",
       )
@@ -446,7 +446,7 @@ export function transfersPage(s, store, incoming = false, space) {
     )
     .join(
       "",
-    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
+    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>${!incoming && staged && s.branchStockVersion >= 132 ? outboundPage(s, store, space, "wholesale", false) : ""}`;
 }
 export function pricingPage(s, store, workspace = "backoffice") {
   if (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
@@ -1204,9 +1204,17 @@ export function bindSupply(s, store, view, ctx) {
   bindSessionButtons();
   bindBranchNotes(s, store, ctx);
   bindOutboundPage(s, store, ctx);
-  document
-    .querySelector("[data-outbound-new]")
-    ?.addEventListener("click", () => openOutboundForm(ctx.getState(), store, ctx));
+  document.querySelectorAll("[data-outbound-new]").forEach((button) =>
+    button.addEventListener("click", () =>
+      openOutboundForm(
+        ctx.getState(),
+        store,
+        ctx,
+        undefined,
+        button.dataset.outboundNew || null,
+      ),
+    ),
+  );
   document.querySelectorAll("[data-supply-refresh]").forEach(
     (b) =>
       (b.onclick = async () => {
