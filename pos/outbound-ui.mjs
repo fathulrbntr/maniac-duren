@@ -243,7 +243,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     return;
   }
   const locations = s.locations || s.stores;
-  const branchStock = s.branchStockVersion >= 132;
+  const branchStock = s.branchStockVersion >= 132 || s.branchNoteVersion >= 135;
   const wh =
       branchStock
         ? locations.find((x) => x.locationType === "store" && x.id === (o?.sourceId || store)) ||
@@ -659,7 +659,9 @@ export function openOutbound(s, oid, ctx) {
       .querySelector("[data-outbound-repack]")
       ?.addEventListener("click", () => perform("outbound_repack"));
     body.querySelector("[data-outbound-issue]")?.addEventListener("click", () => {
-      const chooseWholesalePayment = s.branchStockVersion >= 132 && o.kind === "wholesale";
+      const chooseWholesalePayment =
+        (s.branchStockVersion >= 132 || s.branchNoteVersion >= 135) &&
+        o.kind === "wholesale";
       confirmForm(
         "outbound_issue",
         "Terbitkan invoice wholesale",

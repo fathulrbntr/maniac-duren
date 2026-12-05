@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 16037)
+Total output lines: 1463
+
 import { uiIcon } from "./ui-icons.mjs";
 import { serviceOrders } from "./order-stock.mjs";
 import {
@@ -418,6 +421,8 @@ export function transfersPage(s, store, incoming = false, space) {
   if (!branch && workflowReady(s) && !incoming) return outboundPage(s, store, space);
   if (!branch && space === "backoffice" && !store) store = warehouseId(s);
   const staged = !incoming && space === "backoffice" && s.branchNoteVersion >= 135;
+  const wholesale =
+    staged && (s.branchStockVersion >= 132 || s.branchNoteVersion >= 135);
   const canSend =
     warehouseEnabled(s) &&
     !incoming &&
@@ -432,8 +437,8 @@ export function transfersPage(s, store, incoming = false, space) {
   const refresh = '<button type="button" data-supply-refresh>Perbarui</button>';
   const actions = canSend
     ? pageActions(
-        `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>${staged && s.branchStockVersion >= 132 ? '<button type="button" data-outbound-new="wholesale">+ Nota wholesale</button>' : ""}`,
-        refresh,
+        `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>`,
+        `${wholesale ? '<button type="button" data-outbound-new="wholesale">+ Nota wholesale</button>' : ""}${refresh}`,
         "Tindakan transfer lainnya",
       )
     : refresh;
@@ -446,7 +451,7 @@ export function transfersPage(s, store, incoming = false, space) {
     )
     .join(
       "",
-    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>${!incoming && staged && s.branchStockVersion >= 132 ? outboundPage(s, store, space, "wholesale", false) : ""}`;
+    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>${!incoming && wholesale ? outboundPage(s, store, space, "wholesale", false) : ""}`;
 }
 export function pricingPage(s, store, workspace = "backoffice") {
   if (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
@@ -719,11 +724,7 @@ function openTransfer(s, t, ctx, receiving) {
   const matched = () => t.items.filter((i) => i.scannedAt).length;
   const allScanned = () =>
     matched() === expectedPieces && t.items.length === expectedPieces;
-  const progress = () => matched() + " / " + expectedPieces;
-  const scanField = canReceive && expectedPieces > 0;
-  const d = ctx.modal(
-    t.deliveryNo,
-    `<div class="supply-detail-head"><div><h3>${e(t.origin.name)} → ${e(t.destination.name)}</h3><p>${internal ? "Mutasi antarcabang" : e(t.invoiceNo)} · ${e(t.carrier)}</p></div><span data-transfer-stage>${transferBadge(t, receiving)}</span></div><div class="toolbar">${finance ? '<button type="button" data-print-invoice>Cetak invoice</button>' : ""}<button type="button" data-print-delivery>Cetak surat jalan</button></div><div class="supply-stats">${finance ? stat("Total tagihan", money(t.total)) + stat("Sisa tagihan", money(t.total - t.paid)) : ""}${expectedPieces && (t.status === "in_transit" || matched()) ? `<article class="supply-stat"><span>Barcode cocok</span><strong data-receive-progress>${progress()}</strong></article>` : ""}</div>${recordTable(
+  const progress = () => …37 tokens truncated…="supply-detail-head"><div><h3>${e(t.origin.name)} → ${e(t.destination.name)}</h3><p>${internal ? "Mutasi antarcabang" : e(t.invoiceNo)} · ${e(t.carrier)}</p></div><span data-transfer-stage>${transferBadge(t, receiving)}</span></div><div class="toolbar">${finance ? '<button type="button" data-print-invoice>Cetak invoice</button>' : ""}<button type="button" data-print-delivery>Cetak surat jalan</button></div><div class="supply-stats">${finance ? stat("Total tagihan", money(t.total)) + stat("Sisa tagihan", money(t.total - t.paid)) : ""}${expectedPieces && (t.status === "in_transit" || matched()) ? `<article class="supply-stat"><span>Barcode cocok</span><strong data-receive-progress>${progress()}</strong></article>` : ""}</div>${recordTable(
       ["Barang / batch", "Jumlah", ...(finance ? ["Harga transfer", "Total"] : [])],
       t.lines.map((l) => [
         `${e(l.productName)}<small>${e(l.supplierName || "—")} · ${e(l.sourceLotId.slice(0, 8))}</small>`,
