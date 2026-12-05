@@ -20,16 +20,23 @@ const connectionSource = app.slice(
   app.indexOf("async function checkConnection()"),
   app.indexOf("\nfunction showResetRetryArchive("),
 );
+const reportRefreshStart = app.indexOf("    refreshBatchState: async () => {");
+const reportRefreshSource = app.slice(
+  reportRefreshStart,
+  app.indexOf("\n  };", reportRefreshStart),
+);
 const pollSource = app.slice(app.indexOf("setInterval(async () => {"));
 const build = new Function(
   "env",
-  `const {liveReads,request,captureServerRead,accept,reconcilePendingOperation}=env;
+  `const {liveReads,request,captureServerRead,accept,reconcilePendingOperation,reportEvents}=env;
    let stateRevision=0,activeSessionId='session-a',mode='live',busy=false,
        startupBusy=false,connectionCheck=null,connectionChecking=false,
        connectionFailed=false,state={},store='';
    const navigator={onLine:true},updateConnectionBanner=()=>{},refreshVisibleData=()=>{},
-     document={hidden:false,querySelector:()=>null},checkoutSync=null,
-     liveDataViews=new Set(['home']),observeKitchen=()=>{},render=()=>{},pendingRetry=()=>null;
+     document={hidden:false,querySelector:(selector)=>selector==='#report-result'
+       ? {dispatchEvent:(event)=>reportEvents.push(event.detail)}
+       : selector==='#batch-results' ? {} : null},checkoutSync=null,
+     liveDataViews=new Set(['home','reports']),observeKitchen=()=>{},render=()=>{},pendingRetry=()=>null;
    let polling=null,reportRefreshPending=false,reportRefreshRevision=0,view='home',poll;
    const setInterval=(fn)=>{poll=fn;};
    async function acceptServerState(fresh,read) {
@@ -38,7 +45,11 @@ const build = new Function(
    ${refreshSource}
    ${connectionSource}
    ${pollSource}
-   return {refresh,checkConnection,poll,pollingSession:()=>polling?.sessionId,
+   const reportContext={${reportRefreshSource}};
+   return {refresh,checkConnection,poll,refreshReport:reportContext.refreshBatchState,
+     reports:()=>{view='reports';},
+     reportPending:()=>reportRefreshPending,
+     pollingSession:()=>polling?.sessionId,
      session:(id)=>{activeSessionId=id;stateRevision++;},
      changed:()=>{stateRevision++;},
      state:()=>state,
@@ -46,11 +57,13 @@ const build = new Function(
 );
 function harness() {
   const calls = [],
-    accepted = [];
+    accepted = [],
+    reportEvents = [];
   let captures = 0,
     reconciles = 0;
   const api = build({
     liveReads: createLiveReadCoordinator(),
+    reportEvents,
     captureServerRead: async () => ({ token: ++captures }),
     request: async () => {
       const call = deferred();
@@ -60,7 +73,7 @@ function harness() {
     accept: async (state, read) => accepted.push({ state, read }),
     reconcilePendingOperation: async () => reconciles++,
   });
-  return { ...api, calls, accepted, reconciles: () => reconciles };
+  return { ...api, calls, accepted, reportEvents, reconciles: () => reconciles };
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const snapshot = (id) => ({ me: { id }, products: [], stores: [{ id: "store" }] });
@@ -95,6 +108,39 @@ test("a mutation revision starts a new read and rejects the older in-flight snap
   assert.equal(h.state().me.id, "after-mutation");
   assert.equal(h.accepted.length, 1);
 });
+
+for (const oldFinishesFirst of [false, true]) {
+  test(`explicit report refresh supersedes a held poll when the old response finishes ${oldFinishesFirst ? "first" : "last"}`, async () => {
+    const h = harness();
+    h.reports();
+    const old = h.poll();
+    await tick();
+    assert.equal(h.calls.length, 1);
+    const fresh = h.refreshReport();
+    await tick();
+    assert.equal(h.calls.length, 2, "manual report refresh must start a fresh read");
+    assert.equal(h.reportPending(), true);
+
+    if (oldFinishesFirst) {
+      h.calls[0].resolve(snapshot("old-report"));
+      await old;
+      assert.deepEqual(h.state(), {}, "old poll cannot publish during manual refresh");
+      assert.equal(h.accepted.length, 0);
+      assert.equal(h.reportPending(), true);
+    }
+    h.calls[1].resolve(snapshot("new-report"));
+    await fresh;
+    assert.equal(h.reportPending(), false);
+    if (!oldFinishesFirst) {
+      h.calls[0].resolve(snapshot("old-report"));
+      await old;
+    }
+    assert.equal(h.state().me.id, "new-report");
+    assert.equal(h.accepted.length, 1, "only the newer snapshot is accepted");
+    assert.equal(h.reconciles(), 1);
+    assert.deepEqual(h.reportEvents, [], "old poll cannot send report-sync events");
+  });
+}
 
 test("a new account can recover while the old account read is still in flight", async () => {
   const h = harness();

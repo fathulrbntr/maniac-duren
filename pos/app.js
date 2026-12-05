@@ -1999,6 +1999,8 @@ function render() {
     refreshBatchState: async () => {
       reportRefreshPending = true;
       reportRefreshRevision++;
+      // A manual report refresh supersedes any snapshot requested before the click.
+      stateRevision++;
       try {
         await refresh();
       } finally {

@@ -6,18 +6,19 @@ dan transaksi yang telah tersimpan di perangkat. Data uji memakai fixture lokal.
 
 ## Perbaikan aplikasi
 
-| Temuan                                                                                     | Perilaku setelah perbaikan                                                                                                                              | Regresi                                             |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Pembaruan manual, pemulihan koneksi, dan polling dapat membaca state lengkap bersamaan     | Sesi dan revisi yang sama berbagi satu pembacaan beserta penerimaan snapshot. Revisi baru memperoleh pembacaan baru.                                    | `live-read-coordination.test.mjs`                   |
-| Pembacaan gagal diulang setiap lima detik terus-menerus                                    | Jeda otomatis bertambah 5, 10, 20, 40, hingga 60 detik. Tombol pembaruan manual tetap langsung tersedia.                                                | `live-read-coordination.test.mjs`                   |
-| Respons akun lama dapat menerbitkan fallback state setelah controller berganti atau logout | Identitas controller, sesi, dan mode diperiksa kembali setelah penyimpanan snapshot. Respons lama tidak mengganti state atau memanaskan logo akun baru. | `server-state-session.test.mjs`                     |
-| Polling dan pemulihan koneksi akun lama menahan akun berikutnya                            | Keduanya terikat pada sesi. Penyelesaian operasi lama tidak membuka atau menutup penguncian operasi baru.                                               | `live-read-coordination.test.mjs`                   |
-| Dialog supplier memakai revisi lama setelah scan dari perangkat lain                       | Dialog mengikuti pembaruan data dan memakai revisi terkini untuk tindakan baru, sambil mempertahankan kolom scanner dan kontrol yang sedang dipakai.    | `warehouse-workflow-ui.test.mjs`                    |
-| Dialog jumlah barang satuan mengirim revisi saat dialog dibuka                             | Pengiriman baru mengambil revisi saat disimpan. Pengiriman yang belum pasti tetap mempertahankan ID, revisi, dan payload aslinya.                       | `supplier-stock-ui.test.mjs`                        |
-| Penerimaan transfer tetap menampilkan progres barcode lama                                 | Progres dan kelayakan penyelesaian mengikuti state terbaru; jumlah fisik, konfirmasi, dan kolom scanner dipertahankan.                                  | `warehouse-flow-ui.test.mjs`                        |
-| Selesai dapat membuang barcode yang diketik tetapi belum masuk antrean                     | Operator harus memindai atau mengosongkan kolom dahulu. Supplier Jeda memakai pengaman yang sama.                                                       | Tes penerimaan supplier dan transfer                |
-| Pesanan kemarin yang dibayar hari ini masuk tanggal laporan lama sebelum sinkronisasi      | Snapshot lokal, rekap harian, dan struk memakai tanggal pembayaran dari payload asli.                                                                   | `checkout-local.test.mjs`, `receipt-print.test.mjs` |
-| Member hilang dari struk kasir yang langsung dicetak                                       | Identitas member tampil dari transaksi lokal; poin ditandai menunggu konfirmasi sampai snapshot resmi tersedia.                                         | `checkout-local.test.mjs`, `receipt-print.test.mjs` |
+| Temuan                                                                                     | Perilaku setelah perbaikan                                                                                                                              | Regresi                                               |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Pembaruan manual, pemulihan koneksi, dan polling dapat membaca state lengkap bersamaan     | Sesi dan revisi yang sama berbagi satu pembacaan beserta penerimaan snapshot. Revisi baru memperoleh pembacaan baru.                                    | `live-read-coordination.test.mjs`                     |
+| Pembacaan gagal diulang setiap lima detik terus-menerus                                    | Jeda otomatis bertambah 5, 10, 20, 40, hingga 60 detik. Tombol pembaruan manual tetap langsung tersedia.                                                | `live-read-coordination.test.mjs`                     |
+| Tombol Perbarui laporan menunggu polling lama yang belum selesai                           | Pembaruan laporan memulai revisi pembacaan baru. Respons polling lama tidak mengganti hasil atau mengirim pembaruan laporan terlambat.                  | `live-read-coordination.test.mjs`, browser laba batch |
+| Respons akun lama dapat menerbitkan fallback state setelah controller berganti atau logout | Identitas controller, sesi, dan mode diperiksa kembali setelah penyimpanan snapshot. Respons lama tidak mengganti state atau memanaskan logo akun baru. | `server-state-session.test.mjs`                       |
+| Polling dan pemulihan koneksi akun lama menahan akun berikutnya                            | Keduanya terikat pada sesi. Penyelesaian operasi lama tidak membuka atau menutup penguncian operasi baru.                                               | `live-read-coordination.test.mjs`                     |
+| Dialog supplier memakai revisi lama setelah scan dari perangkat lain                       | Dialog mengikuti pembaruan data dan memakai revisi terkini untuk tindakan baru, sambil mempertahankan kolom scanner dan kontrol yang sedang dipakai.    | `warehouse-workflow-ui.test.mjs`                      |
+| Dialog jumlah barang satuan mengirim revisi saat dialog dibuka                             | Pengiriman baru mengambil revisi saat disimpan. Pengiriman yang belum pasti tetap mempertahankan ID, revisi, dan payload aslinya.                       | `supplier-stock-ui.test.mjs`                          |
+| Penerimaan transfer tetap menampilkan progres barcode lama                                 | Progres dan kelayakan penyelesaian mengikuti state terbaru; jumlah fisik, konfirmasi, dan kolom scanner dipertahankan.                                  | `warehouse-flow-ui.test.mjs`                          |
+| Selesai dapat membuang barcode yang diketik tetapi belum masuk antrean                     | Operator harus memindai atau mengosongkan kolom dahulu. Supplier Jeda memakai pengaman yang sama.                                                       | Tes penerimaan supplier dan transfer                  |
+| Pesanan kemarin yang dibayar hari ini masuk tanggal laporan lama sebelum sinkronisasi      | Snapshot lokal, rekap harian, dan struk memakai tanggal pembayaran dari payload asli.                                                                   | `checkout-local.test.mjs`, `receipt-print.test.mjs`   |
+| Member hilang dari struk kasir yang langsung dicetak                                       | Identitas member tampil dari transaksi lokal; poin ditandai menunggu konfirmasi sampai snapshot resmi tersedia.                                         | `checkout-local.test.mjs`, `receipt-print.test.mjs`   |
 
 Antrean yang dibuat sebelum pembaruan memperoleh tanggal pembayaran dan identitas
 member untuk tampilan dari payload yang sudah tersimpan. Perbaikan tidak menulis
@@ -26,9 +27,53 @@ ulang antrean, ID operasi, fingerprint, nominal, atau payload pengiriman.
 ## Temuan database
 
 Log Supabase mencatat `SQLSTATE 57014` pada `public.pos_read()`: pembacaan data
-melewati batas waktu. Pemeriksaan lanjutan menelusuri rangkaian wrapper, foto,
-barcode, dan data penerimaan. Optimasi database dipasang dan dilaporkan melalui
-migrasi terpisah setelah pembandingan hasil lengkap serta hak akses.
+melewati batas waktu. Status proyek sehat tidak berarti seluruh RPC berhasil.
+Pemeriksaan menelusuri rangkaian pembungkus fitur, foto, barcode, pemeriksaan
+izin per baris, dan riwayat supplier yang disalin berulang kali.
+
+Patch 154 menghitung izin per cabang sekali dalam setiap permintaan,
+materialisasi daftar batch yang boleh dilihat sebelum membaca barcode,
+menunda penambahan foto sampai pembaca terluar, dan mengurangi penggabungan
+JSON berulang pada redaksi biaya gudang. Patch 155 membentuk riwayat supplier
+sekali di akhir respons dan memetakan nama pelaku sekali per permintaan.
+
+Keduanya dipasang pada 5 Desember 2026 setelah pembandingan seluruh hasil
+untuk sepuluh peran/lingkup. Salinan migrasi mengikuti timestamp aktual
+di Supabase. SQL 154 yang telah terpasang tidak diubah ketika 155 disiapkan.
+Tidak ada pemangkasan riwayat, perubahan nominal/kuantitas, reset data,
+kenaikan batas timeout, atau perubahan hak operasional.
+
+Pengukuran produksi menggunakan akun aktif dengan role `authenticated`,
+batas statement delapan detik yang sama dengan konfigurasi produksi, dan
+transaksi hanya-baca. Setelah 154, kasir di dua cabang berhasil sekitar
+0,95 dan 1,13 detik, tetapi owner masih timeout. Setelah 155, pembacaan
+owner berhasil dalam 1,43 detik dengan seluruh riwayat tetap tersedia.
+Angka ini adalah pengukuran pada saat audit, bukan jaminan latensi setiap
+permintaan atau ukuran waktu jaringan/perangkat kasir.
+
+Verifikasi sesudah 155 dijalankan berurutan terhadap akun aktif yang tersedia:
+
+| Lingkup akun                    | Waktu eksekusi server |
+| ------------------------------- | --------------------: |
+| Owner                           |            1.434,6 ms |
+| Kasir cabang pertama            |              560,9 ms |
+| Kasir cabang kedua              |              472,8 ms |
+| Stok cabang pertama             |              230,1 ms |
+| Stok dan laporan cabang pertama |              326,0 ms |
+
+Akun stok produksi menggunakan peran `staff` dengan izin tambahan. Tidak
+ada akun aktif dengan peran literal `warehouse` atau `admin` saat diperiksa;
+kedua peran tersebut diuji dalam fixture. Seluruh akun operasional yang
+diukur mempertahankan pembatasan cabang dan penyembunyian akses keuangan.
+
+Tes database mempertahankan foto, seluruh field, urutan array, pembatasan
+cabang, detail keuangan yang disembunyikan, nama pelaku nonaktif/tanpa profil,
+dan respons kosong internal penerimaan 151. Tes juga membandingkan fingerprint
+data sebelum/sesudah migrasi, pemasangan ulang, serta izin fungsi internal.
+
+Pemeriksaan dependensi menemukan patch keamanan pada dependensi pengembangan
+`minimatch`. Lockfile diperbarui dari 11.0.8 ke 11.0.10; instalasi bersih dan
+`npm audit` setelah pembaruan melaporkan nol kerentanan.
 
 ## Validasi dan batas pemeriksaan
 
