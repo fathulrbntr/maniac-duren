@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, num } from "../sistem/core.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 import { field, options, sessionDialog, table } from "../sistem/supply-session-ui.mjs";
@@ -237,6 +238,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     toggle = root.querySelector(".inv-filter-toggle"),
     filters = { status: "", itemType: "", category: "", sort: "az" };
   let rows;
+  bindProductFilter(search, () => (rows || []).map((row) => row.product));
   function drawList() {
     const q = search.value.trim().toLowerCase();
     const matches = rows

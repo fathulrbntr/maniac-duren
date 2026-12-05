@@ -1,377 +1,204 @@
-const SELECTOR = [
-  'select[name="productId"]',
-  'select[name="outputId"]',
+// The same native datalist as the transfer note. The feature still owns the
+// select, its scoped options, and the product or lot ID submitted to the server.
+const selector = [
+  "select[data-product]",
   "select[data-rate-product]",
   "select[data-note-product]",
+  'select[name="productId"]',
+  'select[name="outputId"]',
+  'select[name="recipeId"]',
+  "[data-ingredient-row] select",
   'select[data-col="productId"]',
   'select[data-col="lotId"]',
-  "select[data-rate-batch]",
-  'select[name="sourceLotId"]',
   'select[name="lotId"]',
-  "[data-ingredient-row] select",
+  'select[name="sourceLotId"]',
+  "select[data-rate-batch]",
+  "select[data-unit-lot]",
+  "select#trace-lot",
 ].join(",");
+let sequence = 0;
+const fold = (text) =>
+  String(text ?? "")
+    .trim()
+    .toLowerCase();
+export const productLabel = (p) => [p.sku, p.name].filter(Boolean).join(" · ");
 
-const roots = new WeakMap();
-let nextId = 0;
-
-const text = (value) => String(value ?? "").trim();
-const normalized = (value) => text(value).toLocaleLowerCase("id-ID");
-
-function productLabel(product) {
-  if (!product) return "";
-  return [product.sku || product.id, product.name].filter(Boolean).join(" · ");
+function listFor(input) {
+  const list = document.createElement("datalist");
+  list.id = "sku-options-" + ++sequence;
+  input.setAttribute("list", list.id);
+  input.after(list);
+  return list;
 }
 
-function createLookup(state) {
-  return {
-    products: new Map((state.products || []).map((row) => [row.id, row])),
-    lots: new Map(
-      [...(state.lots || []), ...(state.unitLots || [])].map((row) => [
-        row.id,
-        row,
-      ]),
-    ),
-    suppliers: new Map((state.suppliers || []).map((row) => [row.id, row])),
-  };
-}
-
-function labelFor(option, lookup) {
-  const value = option.value;
-  const product = lookup.products.get(value);
-  if (product) return productLabel(product);
-
-  const lot = lookup.lots.get(value);
-  if (lot) {
-    const item = lookup.products.get(lot.productId);
-    const details = [
-      lot.date,
-      lot.supplierId && lookup.suppliers.get(lot.supplierId)?.name,
-      lot.kg != null ? `${lot.kg} kg` : null,
-      lot.pieces != null ? `${lot.pieces} butir` : null,
-      lot.qty != null ? `${lot.qty} ${lot.unit || ""}`.trim() : null,
-    ].filter(Boolean);
-    return [productLabel(item) || lot.productId, ...details].join(" · ");
-  }
-  return text(option.textContent);
-}
-
-function isProductSelect(select, state) {
-  if (select.matches(SELECTOR)) return true;
-  const productIds = new Set((state.products || []).map((row) => row.id));
-  const lotIds = new Set(
-    [...(state.lots || []), ...(state.unitLots || [])].map((row) => row.id),
-  );
-  const values = [...select.options]
-    .map((option) => option.value)
-    .filter(Boolean);
-  return (
-    values.length > 0 &&
-    values.every((value) => productIds.has(value) || lotIds.has(value))
-  );
-}
-
-function dispatchChange(select) {
-  select.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-function enhance(select, getState, widgets) {
-  if (select.dataset.productSearchEnhanced === "true") return;
-  select.dataset.productSearchEnhanced = "true";
-  select.dataset.productSearchRequired = String(select.required);
-  select.required = false;
-
-  const wrapper = document.createElement("div");
-  wrapper.className = "product-search-select";
-  const input = document.createElement("input");
-  input.className = "product-search-select__input";
-  input.type = "search";
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  input.placeholder = "Ketik SKU atau nama barang";
-  input.setAttribute("role", "combobox");
-  input.setAttribute("aria-autocomplete", "list");
-  input.setAttribute("aria-haspopup", "listbox");
-  input.setAttribute("aria-expanded", "false");
-  input.required = select.required;
-  input.disabled = select.disabled;
-  const listId = `product-search-options-${++nextId}`;
-  input.setAttribute("aria-controls", listId);
-
-  const panel = document.createElement("div");
-  panel.className = "product-search-select__options";
-  panel.id = listId;
-  panel.setAttribute("role", "listbox");
-  panel.hidden = true;
-
-  const parent = select.parentElement;
-  if (!parent) return;
-  parent.insertBefore(wrapper, select);
-  wrapper.append(input);
-  select.classList.add("product-search-select__native");
-  wrapper.append(select);
-  document.body.append(panel);
-
-  let typing = false;
-  let activeIndex = -1;
-  let choices = [];
-  let optionObserver;
-
-  const currentChoices = () => {
-    const lookup = createLookup(getState());
-    return [...select.options]
-      .filter((option) => option.value && !option.disabled)
-      .map((option) => {
-        const lot = lookup.lots.get(option.value);
-        const product =
-          lookup.products.get(option.value) ||
-          lookup.products.get(lot?.productId);
-        const label = labelFor(option, lookup);
-        return {
-          value: option.value,
-          label,
-          search: normalized(
-            [label, option.value, product?.name, product?.sku]
-              .filter(Boolean)
-              .join(" "),
-          ),
-          selected: option.selected,
-        };
-      });
-  };
-
-  const position = () => {
-    if (panel.hidden) return;
-    const rect = input.getBoundingClientRect();
-    const height = Math.min(320, Math.max(120, panel.scrollHeight));
-    const roomBelow = window.innerHeight - rect.bottom;
-    const top =
-      roomBelow >= Math.min(height, 220)
-        ? rect.bottom + 6
-        : Math.max(8, rect.top - height - 6);
-    panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8))}px`;
-    panel.style.top = `${top}px`;
-    panel.style.width = `${Math.min(rect.width, window.innerWidth - 16)}px`;
-    panel.style.maxHeight = `${Math.min(320, Math.max(120, window.innerHeight - top - 8))}px`;
-  };
-
-  const close = () => {
-    panel.hidden = true;
-    input.setAttribute("aria-expanded", "false");
-    input.removeAttribute("aria-activedescendant");
-    activeIndex = -1;
-  };
-
-  const choose = (choice) => {
-    select.value = choice.value;
-    typing = true;
-    input.value = choice.label;
-    input.setCustomValidity("");
-    dispatchChange(select);
-    typing = false;
-    close();
-    input.focus();
-  };
-
-  const paint = () => {
-    const query = normalized(input.value);
-    choices = currentChoices()
-      .filter((choice) => !query || choice.search.includes(query))
-      .slice(0, 100);
-    panel.replaceChildren();
-    activeIndex = -1;
-
-    if (!choices.length) {
-      const empty = document.createElement("div");
-      empty.className = "product-search-select__empty";
-      empty.textContent = "SKU atau nama barang tidak ditemukan";
-      panel.append(empty);
-      position();
-      return;
-    }
-
-    choices.forEach((choice, index) => {
-      const option = document.createElement("button");
-      option.type = "button";
-      option.className = "product-search-select__option";
-      option.id = `${listId}-${index}`;
-      option.setAttribute("role", "option");
-      option.setAttribute(
-        "aria-selected",
-        String(choice.value === select.value),
-      );
-      option.textContent = choice.label;
-      option.addEventListener("mousedown", (event) => event.preventDefault());
-      option.addEventListener("click", () => choose(choice));
-      panel.append(option);
-    });
-    position();
-  };
-
-  const reposition = () => {
-    if (!panel.hidden) position();
-  };
-  window.addEventListener("resize", reposition);
-  window.addEventListener("scroll", reposition, true);
-
-  const open = () => {
-    if (input.disabled) return;
-    panel.hidden = false;
-    input.setAttribute("aria-expanded", "true");
-    paint();
-  };
-
-  const sync = () => {
-    input.disabled = select.disabled;
-    input.required = select.dataset.productSearchRequired === "true";
-    if (!input.matches(":focus") && !typing) {
-      const selected = [...select.options].find(
-        (option) => option.value === select.value,
-      );
-      input.value = selected
-        ? labelFor(selected, createLookup(getState()))
-        : "";
-      input.setCustomValidity("");
-    }
-    if (!panel.hidden) paint();
-  };
-
-  input.addEventListener("focus", open);
-  input.addEventListener("click", open);
-  input.addEventListener("input", () => {
-    const typed = normalized(input.value);
-    const candidates = currentChoices();
-    const exact = candidates.find(
-      (choice) =>
-        normalized(choice.label) === typed ||
-        normalized(choice.value) === typed ||
-        normalized(choice.label.split(" · ").at(-1)) === typed ||
-        normalized(choice.label.split(" · ")[0]) === typed,
+// Text filters keep accepting partial queries and barcodes. Selecting a full
+// suggestion feeds the SKU back into the feature's existing filter.
+export function bindProductFilter(input, products) {
+  if (!input?.after || !input.ownerDocument?.createElement || input.list) return;
+  const list = listFor(input);
+  let queries = new Map();
+  const refresh = () => {
+    queries = new Map(products().map((p) => [productLabel(p), p.sku || p.name]));
+    list.replaceChildren(
+      ...Array.from(queries.keys(), (label) => new Option(label, label)),
     );
-
-    typing = true;
-    if (exact) {
-      select.value = exact.value;
-      input.setCustomValidity("");
-      dispatchChange(select);
-    } else {
-      if (select.value) {
-        select.value = "";
-        dispatchChange(select);
-      }
-      input.setCustomValidity(
-        typed ? "Pilih barang dari daftar SKU yang tersedia." : "",
-      );
-    }
-    typing = false;
-    open();
-  });
-
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (panel.hidden) open();
-      if (!choices.length) return;
-      activeIndex =
-        event.key === "ArrowDown"
-          ? Math.min(activeIndex + 1, choices.length - 1)
-          : Math.max(activeIndex - 1, 0);
-      [...panel.querySelectorAll('[role="option"]')].forEach(
-        (option, index) => {
-          option.classList.toggle("is-active", index === activeIndex);
-        },
-      );
-      const active = document.getElementById(`${listId}-${activeIndex}`);
-      if (active) {
-        input.setAttribute("aria-activedescendant", active.id);
-        active.scrollIntoView({ block: "nearest" });
-      }
-    } else if (event.key === "Enter" && !panel.hidden && activeIndex >= 0) {
-      event.preventDefault();
-      choose(choices[activeIndex]);
-    } else if (event.key === "Escape") {
-      close();
-    }
-  });
-
-  select.addEventListener("change", sync);
-  optionObserver = new MutationObserver(sync);
-  optionObserver.observe(select, {
-    attributes: true,
-    childList: true,
-    subtree: true,
-  });
-  select.addEventListener("invalid", () => input.focus());
-  select.form?.addEventListener("reset", () => requestAnimationFrame(sync));
-
-  const widget = {
-    select,
-    wrapper,
-    panel,
-    close,
-    destroy() {
-      close();
-      optionObserver.disconnect();
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
-      panel.remove();
-      wrapper.replaceWith(select);
-      select.classList.remove("product-search-select__native");
-      select.required = select.dataset.productSearchRequired === "true";
-      delete select.dataset.productSearchEnhanced;
-      delete select.dataset.productSearchRequired;
-    },
   };
-  widgets.add(widget);
-  sync();
-  return widget;
+  input.addEventListener("focus", refresh);
+  input.addEventListener(
+    "input",
+    () => {
+      if (queries.has(input.value)) input.value = queries.get(input.value);
+    },
+    true,
+  );
+}
+
+function bindSelect(select, getState) {
+  const input = document.createElement("input");
+  input.dataset.skuInput = "";
+  input.type = "text";
+  input.autocomplete = "off";
+  input.placeholder = "Ketik nama atau SKU";
+  const label =
+    select.labels?.[0] || select.closest(".field")?.querySelector("label, span");
+  input.setAttribute(
+    "aria-label",
+    select.getAttribute("aria-label") ||
+      label?.firstChild?.textContent?.trim() ||
+      "Nama barang / SKU",
+  );
+  select.before(input);
+  const list = listFor(input);
+  select.tabIndex = -1;
+  select.setAttribute("aria-hidden", "true");
+  select.classList.add("sku-select-source");
+  let committed = select.value;
+  let choices = [],
+    editing = false;
+  const selected = () => choices.find((c) => c.id === select.value);
+  const sync = () => {
+    editing = false;
+    committed = select.value;
+    input.value = selected()?.label || "";
+    input.placeholder = "Ketik nama atau SKU";
+    input.setCustomValidity("");
+  };
+  const rebuild = () => {
+    const state = getState();
+    const products = new Map((state.products || []).map((p) => [p.id, p]));
+    const lots = new Map(
+      [...(state.lots || []), ...(state.unitLots || [])].map((lot) => [lot.id, lot]),
+    );
+    const recipes = new Map((state.recipes || []).map((r) => [r.id, r]));
+    choices = Array.from(select.options)
+      .filter((o) => o.value && !o.disabled)
+      .map((o) => {
+        const lot = lots.get(o.value);
+        const recipe = select.name === "recipeId" ? recipes.get(o.value) : null;
+        const p = products.get(recipe?.outputId || lot?.productId || o.value);
+        let label = p ? productLabel(p) : o.text;
+        if ((recipe || lot) && p) {
+          const details = o.text
+            .replace(p.name, "")
+            .replace(/^\s*·\s*|\s*·\s*$/g, "")
+            .trim();
+          if (details) label += " · " + details;
+          if (lot && !o.text.includes(lot.id.slice(0, 8)))
+            label += " · " + lot.id.slice(0, 8);
+        }
+        return { id: o.value, label, sku: p?.sku, name: p?.name };
+      });
+    const seen = new Set(),
+      duplicates = new Set();
+    for (const c of choices) {
+      if (seen.has(c.label)) duplicates.add(c.label);
+      seen.add(c.label);
+    }
+    for (const c of choices) if (duplicates.has(c.label)) c.label += " · " + c.id;
+    list.replaceChildren(...choices.map((c) => new Option(c.label, c.label)));
+    input.required = select.required;
+    input.disabled = select.disabled;
+    if (!editing) sync();
+  };
+  const invalid = () => input.setCustomValidity("Pilih barang dari daftar SKU.");
+  function commit(allowShort) {
+    const q = fold(input.value);
+    let matches = q ? choices.filter((c) => fold(c.label) === q) : [];
+    if (!matches.length && q && allowShort)
+      matches = choices.filter((c) => [c.sku, c.name].some((v) => v && fold(v) === q));
+    if (matches.length !== 1) {
+      select.selectedIndex = -1;
+      invalid();
+      return false;
+    }
+    const id = matches[0].id;
+    const changed = committed !== id;
+    select.value = id;
+    sync();
+    if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }
+  input.addEventListener("focus", () => {
+    if (editing) return;
+    input.placeholder = selected()?.label || "Ketik nama atau SKU";
+    input.value = "";
+  });
+  input.addEventListener("input", () => {
+    editing = true;
+    if (
+      !input.value &&
+      !select.required &&
+      Array.from(select.options).some((o) => !o.value)
+    ) {
+      select.value = "";
+      sync();
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    } else commit(false);
+  });
+  input.addEventListener("blur", () => {
+    if (editing) commit(true);
+    else sync();
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && editing) {
+      event.preventDefault();
+      select.value = committed;
+      sync();
+    }
+    if (event.key === "Enter" && editing) {
+      event.preventDefault();
+      commit(true);
+    }
+  });
+  select.addEventListener("change", sync);
+  select.addEventListener("sku-sync", sync);
+  select.addEventListener("invalid", () => input.focus());
+  rebuild();
+  return rebuild;
 }
 
 export function installProductSearchSelects(root, getState) {
-  if (
-    !root ||
-    typeof root.querySelectorAll !== "function" ||
-    typeof root.contains !== "function" ||
-    typeof getState !== "function"
-  )
-    return;
-  let registry = roots.get(root);
-  if (!registry) {
-    registry = { getState, widgets: new Set(), observer: null };
-    roots.set(root, registry);
-    registry.observer = new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (!(node instanceof Element)) continue;
-          const candidates = [];
-          if (node instanceof HTMLSelectElement) candidates.push(node);
-          node
-            .querySelectorAll?.("select")
-            .forEach((select) => candidates.push(select));
-          candidates.forEach((select) => {
-            if (isProductSelect(select, registry.getState()))
-              enhance(select, registry.getState, registry.widgets);
-          });
-        }
-        if (record.target instanceof HTMLSelectElement) {
-          const select = record.target;
-          if (isProductSelect(select, registry.getState()))
-            enhance(select, registry.getState, registry.widgets);
-        }
+  if (!root?.querySelectorAll || typeof MutationObserver !== "function") return;
+  const bound = new WeakMap();
+  const bind = (select) => {
+    if (!bound.has(select)) bound.set(select, bindSelect(select, getState));
+  };
+  root.querySelectorAll(selector).forEach(bind);
+  new MutationObserver((records) => {
+    const changed = new Set();
+    for (const record of records) {
+      const select = record.target.closest?.("select");
+      if (select && bound.has(select)) changed.add(select);
+      for (const node of record.addedNodes) {
+        if (node.matches?.(selector)) bind(node);
+        node.querySelectorAll?.(selector).forEach(bind);
       }
-      for (const widget of registry.widgets) {
-        if (!root.contains(widget.select)) {
-          widget.destroy();
-          registry.widgets.delete(widget);
-        }
-      }
-    });
-    registry.observer.observe(root, { childList: true, subtree: true });
-  } else {
-    registry.getState = getState;
-  }
-
-  root.querySelectorAll("select").forEach((select) => {
-    if (isProductSelect(select, registry.getState()))
-      enhance(select, registry.getState, registry.widgets);
+    }
+    for (const select of changed) if (select.isConnected) bound.get(select)();
+  }).observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["disabled", "required", "selected"],
   });
 }

@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, money, num, id } from "../sistem/core.mjs";
 import { categoryEligible } from "./pos-categories.mjs";
 import { itemTypes, productDefaults } from "./catalog.mjs";
@@ -261,6 +262,11 @@ export function bindBranchPricing(ctx) {
     filter = root.querySelector("[data-price-filter]"),
     form = root.querySelector("#pricing-filter"),
     refresh = root.querySelector("[data-retail-refresh]");
+  bindProductFilter(search, () =>
+    matchingCatalog(ctx.getState(), select.value, "", kind.value).map(
+      (row) => row.product,
+    ),
+  );
   const toggle = (open) => {
     root.dataset.filtersOpen = String(open);
     filter.setAttribute("aria-expanded", String(open));

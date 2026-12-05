@@ -90,7 +90,10 @@ import { createSidebarController, sidebarIcon } from "./sistem/sidebar.mjs";
 import { openItemLookup } from "./perangkat/product-lookup-ui.mjs";
 import { systemDock, bindDockSettings } from "./ui/system-dock.mjs";
 import { installMoneyInputs } from "./sistem/money-input.mjs";
-import { installProductSearchSelects } from "./ui/searchable-product-select.mjs";
+import {
+  bindProductFilter,
+  installProductSearchSelects,
+} from "./ui/searchable-product-select.mjs";
 import {
   openWeighingReceipt,
   showWeighingHistory,
@@ -292,6 +295,7 @@ let state = emptyState(),
   cart = [],
   busy = false,
   lastSale = null;
+installProductSearchSelects(document.body, () => state);
 let checkoutSync = null,
   checkoutInitError = null,
   checkoutAutoClaim = "";
@@ -1568,7 +1572,7 @@ function inventoryTable(lots) {
 }
 function cashier() {
   const total = cart.reduce((a, l) => a + l.total, 0);
-  return `<div class="pos-layout"><section><div class="header-row"><div><h3>Pilih durian</h3><p class="muted">Store ${e(name("stores", store))}</p></div><button class="small" id="reload">Perbarui stok</button></div><div class="products">${
+  return `<div class="pos-layout"><section><div class="header-row"><div><h3>Pilih durian</h3><p class="muted">Store ${e(name("stores", store))}</p></div><button class="small" id="reload">Perbarui stok</button></div><label class="field">Cari produk<input data-legacy-sku type="text" autocomplete="off" placeholder="Ketik nama atau SKU"></label><div class="products">${
     pricesForBranch(state, store)
       .products.filter(isLegacyStock)
       .map((p) => {
@@ -1844,7 +1848,6 @@ function render() {
     access,
     dockOptions,
   );
-  installProductSearchSelects(app, () => state);
   const changeOfficeBranch = async (next) => {
     if (
       busy ||
@@ -2089,6 +2092,15 @@ function render() {
         : request("/rest/v1/rpc/pos_waste_evidence", { waste_id: wasteId }),
   });
   if (view === "cashier") {
+    const search = document.querySelector("[data-legacy-sku]");
+    bindProductFilter(search, () => state.products.filter(isLegacyStock));
+    search?.addEventListener("input", () => {
+      const q = search.value.trim().toLowerCase();
+      document.querySelectorAll("button[data-product]").forEach((button) => {
+        const p = state.products.find((item) => item.id === button.dataset.product);
+        button.hidden = ![p?.name, p?.sku].some((v) => v?.toLowerCase().includes(q));
+      });
+    });
     document
       .querySelectorAll("[data-product]")
       .forEach((b) => (b.onclick = () => addItem(b.dataset.product)));

@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon as icon } from "../ui/ui-icons.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 import { pricesForBranch } from "../produk/branch-prices.mjs";
@@ -421,6 +422,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
   const root = document.querySelector(".inventory-workspace");
   if (!root) return;
   let rows = entries(state, store, mode);
+  bindProductFilter(root.querySelector('[name="query"]'), () => rows.map((row) => row.p));
   const form = root.querySelector("form");
   const draw = () => {
     const shown = filtered(rows, filter, state);

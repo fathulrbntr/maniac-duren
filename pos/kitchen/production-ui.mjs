@@ -103,14 +103,14 @@ export function recipeDialog(s, ctx, existing) {
   const capture = () => {
     rows = [...d.querySelectorAll("[data-ingredient-row]")].map((row) => ({
       productId: row.querySelector("select").value,
-      qty: row.querySelector("input").value,
+      qty: row.querySelector("[data-ingredient-qty]").value,
     }));
   };
   function draw() {
     d.querySelector("#recipe-lines").innerHTML = rows
       .map(
         (l, i) =>
-          `<div class="recipe-line" data-ingredient-row>${field("Bahan", `<select>${opts(inputs, l.productId)}</select>`)}${field("Jumlah (" + e(unitLabel[item(s, l.productId)?.stockUnit]) + ")", `<input type="number" min="0.000001" step="any" value="${e(l.qty)}" required>`)}<button type="button" data-remove-ingredient="${i}" aria-label="Hapus bahan ${i + 1}">${uiIcon("close")}</button></div>`,
+          `<div class="recipe-line" data-ingredient-row>${field("Bahan", `<select>${opts(inputs, l.productId)}</select>`)}${field("Jumlah (" + e(unitLabel[item(s, l.productId)?.stockUnit]) + ")", `<input data-ingredient-qty type="number" min="0.000001" step="any" value="${e(l.qty)}" required>`)}<button type="button" data-remove-ingredient="${i}" aria-label="Hapus bahan ${i + 1}">${uiIcon("close")}</button></div>`,
       )
       .join("");
     d.querySelectorAll("[data-remove-ingredient]").forEach(

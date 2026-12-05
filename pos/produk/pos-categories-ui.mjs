@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { categoryIcon } from "../ui/ui-icons.mjs";
 import { itemTypes } from "./catalog.mjs";
 import { posMenuEntries } from "../cashier/pos-menu.mjs";
@@ -200,6 +201,7 @@ export function posCategoryDialog(ctx) {
         (p) => categoryEligible(p) && !inPosCategory(state, p, categoryId),
       ),
     );
+  bindProductFilter(d.querySelector("[data-category-search]"), available);
   const matches = () => {
     const q = d.querySelector("[data-category-search]").value.trim().toLowerCase();
     return available().filter((p) => searchMatch(p, q));

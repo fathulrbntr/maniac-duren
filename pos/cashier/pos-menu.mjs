@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { productPhoto } from "../produk/product-photos.mjs";
 import { escape as e, money, today } from "../sistem/core.mjs";
@@ -221,7 +222,7 @@ export function posVariantDialog({
     return null;
   const d = modal(
     "Pilih varian",
-    `<div class="pos-variant-heading"><h3>${e(initial.name)}</h3><p class="muted">Pilih varian yang akan dijual, lalu konfirmasi.</p></div><div class="pos-variant-options" data-sale-variants role="radiogroup" aria-label="Pilihan varian"></div><div class="pos-variant-confirmation" data-variant-confirmation aria-live="polite">Belum ada varian dipilih.</div>`,
+    `<div class="pos-variant-heading"><h3>${e(initial.name)}</h3><p class="muted">Pilih varian yang akan dijual, lalu konfirmasi.</p></div><label class="field">Cari varian<input type="text" data-variant-search placeholder="Ketik nama atau SKU" autocomplete="off"></label><div class="pos-variant-options" data-sale-variants role="radiogroup" aria-label="Pilihan varian"></div><div class="pos-variant-confirmation" data-variant-confirmation aria-live="polite">Belum ada varian dipilih.</div>`,
     "Tambah ke pesanan",
   );
   d.classList.add("pos-sale-variant-modal");
@@ -241,6 +242,9 @@ export function posVariantDialog({
       entry: posMenuEntries(state, category).find((entry) => entry.key === key),
     };
   };
+  const search = d.querySelector("[data-variant-search]");
+  bindProductFilter(search, () => current().entry?.products || []);
+  search?.addEventListener("input", refresh);
   function updateConfirmation(entry) {
     const product = entry?.products.find((p) => p.id === selected);
     submit.disabled = !product;
@@ -273,12 +277,22 @@ export function posVariantDialog({
     }
     d.querySelector("[data-sale-variants]").innerHTML =
       entry?.products
+        .filter(
+          (p) =>
+            !search?.value ||
+            [p.name, p.sku, variantLabel(p)]
+              .join(" ")
+              .toLowerCase()
+              .includes(search.value.trim().toLowerCase()),
+        )
         .map((p) => {
           const status = posProductStatus(state, store, p, getDraft(), today());
           return `<label class="pos-sale-variant ${status.ok ? "" : "is-unavailable"}"><input type="radio" name="saleVariant" value="${e(p.id)}" data-sale-variant="${e(p.id)}" ${selected === p.id ? "checked" : ""} ${status.ok ? "" : "disabled"}><span class="pos-sale-variant-copy">${productPhoto(p) ? `<img class="pos-sale-variant-photo" src="${e(productPhoto(p))}" alt="" loading="lazy" decoding="async">` : ""}<b>${e(variantLabel(p))}</b><small>${e(p.name)}</small><small>${e(p.sku)}</small><span class="pos-sale-variant-status">${e(status.reason)}</span></span><strong class="pos-sale-variant-price">${e(posPriceLabel(p))}</strong></label>`;
         })
         .join("") ||
-      '<p class="empty">Produk sudah tidak tersedia dalam kategori ini.</p>';
+      (search?.value
+        ? '<p class="empty">Varian tidak ditemukan.</p>'
+        : '<p class="empty">Produk sudah tidak tersedia dalam kategori ini.</p>');
     updateConfirmation(entry);
   }
   d.querySelector("[data-sale-variants]").addEventListener("change", (ev) => {

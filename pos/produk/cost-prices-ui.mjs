@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, money, num } from "../sistem/core.mjs";
 import { costCatalog } from "./cost-prices.mjs";
 import { field, options, sessionDialog, table } from "../sistem/supply-session-ui.mjs";
@@ -116,6 +117,7 @@ export function bindCostPrices(s, store, ctx) {
     list = root.querySelector("[data-cost-rows]"),
     refresh = root.querySelector("[data-cost-refresh]");
   let catalog = costCatalog(s, select.value);
+  bindProductFilter(search, () => catalog.map((row) => row.product));
   const draw = () => {
     list.innerHTML = rows(catalog, search.value.trim().toLowerCase());
   };
