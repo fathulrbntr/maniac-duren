@@ -2,12 +2,14 @@
 
 ## Status dokumen
 
-**Patch telah dipublikasikan setelah persetujuan langsung pengguna dalam
-[PR #74](https://github.com/fathulrbntr/maniac-duren/pull/74).** Dokumen ini memuat
-hasil audit serta checkpoint sebelum rilis; status rilis terbaru dan bukti
-deployment dicatat pada PR tersebut. Pada checkpoint publikasi, produksi telah
-mempunyai 158–159, sedangkan 160–162 belum dipasang. Pengujian lokal dicatat
-terpisah dari CI GitHub, merge, dan deployment.
+**[PR #74](https://github.com/fathulrbntr/maniac-duren/pull/74) telah digabung,
+frontend telah terbit di produksi, dan migrasi 160–162 telah terpasang serta
+diverifikasi pada 5 Desember 2026.** Commit rilis di `main` adalah
+`cb424bc3a29f7770a72bb9ae15d1f70ef9c61e7c`, dengan tree
+`98890e79944a9cb8473ac35c88c0998015ded9b1`. CI run 87 pada head final PR dan
+run 88 pada `main` masing-masing meluluskan 622 tes unit/database serta seluruh
+34 suite browser. Bukti CI, deployment, HTTP, ledger, SQL, dan advisor dicatat
+di bawah; riwayat pengujian lokal tetap dicatat terpisah.
 
 Publikasi awal memakai commit `e5dee4e`, dengan tree
 `ff77fc8aff35141368b6eb4968689d2c7867e10a` yang identik dengan commit lokal
@@ -15,7 +17,10 @@ teruji `fa018a4`. Koneksi GitHub dipakai karena Git HTTPS pada lingkungan kerja
 tidak mempunyai kredensial. Persetujuan langsung pengguna menyelesaikan
 penolakan publikasi oleh pemeriksaan persetujuan otomatis sebelumnya.
 
-Pemeriksaan produksi pada tahap penyelesaian dilakukan secara baca saja. Pemasangan 158–159 sebelumnya mengubah definisi fungsi, hak tabel metadata, dan penanda versi; tidak menjalankan reset atau membuat transaksi operasional uji.
+Pemasangan 158–159 sebelumnya dan tambahan 160–162 memperbarui fungsi, pengaman,
+serta metadata database tanpa reset atau transaksi operasional uji. Pemeriksaan
+sesudah pemasangan dilakukan secara baca saja; tidak ada pembayaran, penyerahan
+stok, maupun setoran buatan untuk menguji produksi.
 
 Sumber awal pemeriksaan adalah commit `96a0e895f479a65e203acdde290a4569e2625fcf` pada repository `fathulrbntr/maniac-duren`. Pemeriksaan mencakup sumber aplikasi, rantai SQL yang benar-benar terpasang, konfigurasi hak akses, log yang tersedia, pengujian regresi dengan fixture, serta rekonsiliasi agregat data produksi secara baca saja.
 
@@ -232,7 +237,7 @@ Sebanyak **146 berkas lama yang tidak diperlukan dihapus** dari tree aktif: scri
 
 Riwayat migrasi dan wrapper database yang masih dipanggil tidak boleh dihapus hanya karena nama atau isinya tampak berulang. Inventaris dependensi mengonfirmasi bahwa sebagian fungsi historis tetap menjadi lapisan aktif. Penghapusan repository lain juga tidak termasuk hasil audit ini.
 
-## Pengujian integrasi akhir
+## Pengujian integrasi lokal sebelum rilis
 
 Pemeriksaan penuh memakai integrasi runtime pada commit `021bf18`. Tambahan
 `338f221` dan `0726552` hanya menambah regresi browser wholesale dan mendaftarkannya
@@ -284,6 +289,20 @@ Preview perbaikan pada commit `0033cde` kemudian berhasil dengan seluruh gerbang
 `verify` dan build aktif. Status Ready dikonfirmasi pada deployment
 `DtcyEPCd6nEzBsFvK54f1wv578tS`; ini masih preview, bukan bukti deployment produksi.
 
+[CI run 87](https://github.com/fathulrbntr/maniac-duren/actions/runs/47513172812)
+pada head final PR `e562c1a55e216e1160a6775b6c535689c8756766` kemudian lulus:
+check, lint, format, **622 tes unit/database**, audit dependensi, dan **34 suite
+browser dalam satu run gabungan**, tanpa kegagalan. [Preview final](https://vercel.com/fathulrbntr/maniac-duren/A5fRDX4Cmja8cGyKJJnRGpcosfnM)
+berstatus Ready. PR #74 digabung setelah pemeriksaan tersebut; tree commit
+`main` identik dengan tree head PR yang diuji. Run 85 tetap dicatat sebagai
+hasil gagal awal, bukan diganti dengan hasil run 87.
+
+[CI run 88 pada main](https://github.com/fathulrbntr/maniac-duren/actions/runs/47514395382)
+juga berstatus SUCCESS untuk commit `cb424bc3a29f7770a72bb9ae15d1f70ef9c61e7c`:
+622 tes lulus, 0 gagal/dibatalkan/dilewati, audit dependensi 0 temuan,
+serta 34 suite browser lulus, 0 gagal dan 0 terhalang. Cakupannya termasuk
+outbox, matriks UI, dan wholesale sampai setoran ke PT.
+
 Browser wholesale menguji nota campuran, penyiapan oleh cabang, isolasi akun,
 invoice piutang, penyerahan stok, penerimaan sebagian, lalu setoran cabang ke PT.
 Invoice Rp146.000 yang belum dibayar tidak menambah kewajiban setoran. Penerimaan
@@ -291,6 +310,26 @@ Rp15.000 menambah kewajiban Rp15.000 dan mengurangi piutang menjadi Rp131.000;
 sesudah disetor, sisa belum disetor kembali nol. Pendapatan Rp146.000 dan HPP
 Rp104.000 tetap sama, tanpa jurnal penjualan atau pengurangan stok kedua.
 Seluruh nominal tersebut adalah data fixture lokal.
+
+### Deployment dan pemeriksaan HTTP produksi
+
+[Deployment produksi](https://vercel.com/fathulrbntr/maniac-duren/Ah4myA1WfUkL966mnfEognvMDU5G)
+untuk commit `cb424bc3a29f7770a72bb9ae15d1f70ef9c61e7c` berstatus SUCCESS pada
+5 Desember 2026 pukul 11:33:09 UTC. Pemeriksaan HTTP pada
+`https://maniacduren.com` selesai pukul 11:33:48.913 UTC:
+
+| Pemeriksaan          | Hasil                                                                          |
+| -------------------- | ------------------------------------------------------------------------------ |
+| 11 URL publik        | HTTP 200; seluruh SHA-256 respons cocok dengan output rilis                    |
+| Versi shell          | `520091683c4d313734bf`, sesuai manifest yang diuji                             |
+| `/api/pos-config`    | HTTP 200, `configured: true`, proyek sesuai, `Cache-Control: no-store`         |
+| GET `/api/pos-login` | HTTP 405, `Cache-Control: no-store`                                            |
+| Tiga path privat     | SQL migrasi, tes browser, dan implementasi login server masing-masing HTTP 404 |
+
+Sampel publik mencakup halaman utama, menu, POS, manifest shell, service worker,
+modul checkout/outbox/wholesale/arus kas, dan berkas cetak otomatis. Pemeriksaan
+ini memverifikasi hasil deployment dan batas output publik; cakupan HTTP
+tersebut tidak mencakup pengujian login atau transaksi operasional.
 
 ### Riwayat pemeriksaan awal
 
@@ -315,6 +354,8 @@ Regresi 159 membuktikan kegagalan lama sebelum perbaikan, pemasangan ulang yang 
 
 ## Verifikasi pemasangan database
 
+### Riwayat pemasangan 158–159
+
 Migrasi dipasang secara berurutan melalui jalur migrasi, lalu nama berkas CLI diselaraskan dengan identitas aktual berikut. Isi kedua berkas sama dengan SQL yang tercatat pada riwayat pemasangan.
 
 | Fitur | Identitas migrasi terpasang                  | Hasil                                                        |
@@ -327,6 +368,38 @@ Pemeriksaan definisi menemukan keenam penanda/pola perbaikan masing-masing tepat
 Sepuluh pemeriksaan integritas setelah pemasangan semuanya menghasilkan nol masalah: stok negatif, hubungan barcode/batch/lokasi/produk, jurnal tanpa event, ketidaksesuaian cabang shift, dan ketidakcocokan nominal entry penjualan/refund. Delapan pemeriksaan lingkup akun absensi bernilai benar, mencakup data operasional kosong, profil/absensi sendiri, serta konteks dan event retry tetap tersedia.
 
 Pembacaan ulang independen pada akun owner dan kasir berhasil. Owner tetap memperoleh konteks operasionalnya; kasir tetap terbatas pada cabang penugasan, profil sendiri, dan data tanpa modal. Seluruh tabel aplikasi mempertahankan RLS dan tidak memiliki grant CRUD langsung kepada klien. Pemeriksaan advisor security, performance, dan health selesai tanpa temuan critical atau kategori regresi baru dibanding sebelum pemasangan.
+
+### Pemasangan 160–162 dan verifikasi produksi
+
+Sesudah frontend produksi terverifikasi, tambahan 160 → 161 → 162 dipasang
+melalui jalur migrasi pada proyek Supabase Maniac Duren. Versi 158–162
+terdaftar. Identitas aktual berikut menjadi nama mirror di Git; isi SQL dan
+ledger tidak diubah untuk menyelaraskan nama tersebut.
+
+| Fitur | Identitas migrasi terpasang                    | SHA-256 statement ledger, sumber, dan mirror                       |
+| ----- | ---------------------------------------------- | ------------------------------------------------------------------ |
+| 160   | `20261205113359_checkout_device_proof_160`     | `a60c6781b14389eb961ff47b8fbde87320c298bacc7abe5b3cc5713d583d7dc2` |
+| 161   | `20261205113407_wholesale_units_161`           | `4f542e02c755e3028ffd04b3c0d868169649aec0b50c335482c529c3161bb38b` |
+| 162   | `20261205113413_wholesale_branch_deposits_162` | `31e6ba580dbdf16e67d1ea5bb47493ec2ae838659768f7290f772b562d40bceb` |
+
+Ketiga record ledger masing-masing mempunyai `statement_count = 1`, dengan
+hash statement sama persis dengan sumber yang diuji. Pemeriksaan SQL baca saja
+selesai pada 5 Desember 2026 pukul **11:34:32 UTC**:
+
+| Lingkup                        | Hasil                                                                                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Versi dan definisi kritis      | Seluruh 12 pemeriksaan benar, termasuk proof/epoch, penolakan final, guard pembayaran, barang satuan, dan penerimaan/setoran |
+| Dua tabel baru                 | RLS aktif, 0 policy, 0 grant langsung yang terbuka untuk klien/peran layanan                                                 |
+| Sembilan fungsi                | Seluruh pemeriksaan privilege, search path, dan security definer sesuai                                                      |
+| Integritas operasional         | 12 kategori, seluruh hitungan anomali 0                                                                                      |
+| Rekonsiliasi wholesale/setoran | Dua cabang diperiksa; enam kategori ketidakcocokan seluruhnya 0                                                              |
+
+Advisor **security, performance, dan health** selesai dengan **0 temuan
+critical** dan tanpa kenaikan jumlah atau perubahan kategori dibanding
+baseline. Temuan yang sudah ada tetap tercatat: satu akses security definer
+untuk anon terkait event trigger yang telah ditinjau, satu temuan perlindungan
+password bocor, dan 41 akses security definer untuk authenticated. Hasil ini
+tidak menyatakan seluruh rekomendasi konfigurasi platform telah diselesaikan.
 
 ## Penyelesaian lanjutan 160–162
 
@@ -385,9 +458,10 @@ Pengujian integritas tersebut tidak mengukur kapasitas beban produksi.
 
 ## Batas verifikasi dan pekerjaan yang masih terbuka
 
-1. **Bukti rilis dicatat terpisah.** CI pada head final, merge, deployment,
-   dan pemasangan 160–162 mengikuti catatan rilis pada PR #74. Hasil lokal
-   saja tidak membuktikan tahap-tahap tersebut telah selesai.
+1. **Cakupan verifikasi produksi terbatas pada pembacaan.** CI run 87/88, merge,
+   deployment, pemasangan 160–162, HTTP, SQL, dan advisor telah diperiksa.
+   Skenario transaksi bisnis diuji pada fixture; tidak dibuat transaksi uji
+   dalam data operasional produksi.
 2. **Tab lama yang offline perlu diperbarui.** Aplikasi 149 yang sudah tersimpan
    pada perangkat lain tidak dapat menerima kebijakan baru tanpa tersambung dan
    memuat frontend 160. Selesaikan transaksi aktif, lalu buka kembali POS;
@@ -404,26 +478,27 @@ Pengujian integritas tersebut tidak mengukur kapasitas beban produksi.
    tidak menjadi bukti kapasitas tanpa batas walaupun sampel baca berhasil.
 7. **Identitas migrasi lama berbeda pada beberapa berkas.** Jangan menjalankan
    `db push` atau `migration repair` menyeluruh. Periksa versi terpasang dahulu;
-   rilis ini hanya menambahkan 160–162 sesudah prasyarat 158–159.
+   rilis ini telah menambahkan 160–162 sesudah prasyarat 158–159.
 8. **Perlindungan branch dan rekomendasi konfigurasi Auth belum diubah.**
    Gerbang build Vercel dan workflow GitHub tersedia, tetapi keberadaannya
    tidak membuktikan perlindungan branch telah aktif atau semua konfigurasi
    keamanan platform telah diselesaikan.
 
-## Urutan rilis setelah persetujuan
+## Rilis dan tindak lanjut perangkat
 
-1. Publikasikan branch audit ke `fathulrbntr/maniac-duren` dan jalankan CI GitHub
-   pada commit yang akan digabung. Merge ke `main` hanya setelah pemeriksaan lulus.
-2. Terbitkan frontend baru terlebih dahulu dan periksa endpoint serta versi shell.
-   Frontend mempunyai gerbang fitur untuk transisi database 149 ke 160.
-3. Pasang hanya migrasi tambahan 160 → 161 → 162 pada proyek Supabase
-   Maniac Duren. Ketiga mirror identik dengan sumber SQL yang diuji; 158–159
-   sudah terpasang. Jangan mengulang fondasi atau menjalankan reset.
-4. Periksa versi terpasang, izin fungsi, akun representatif, dan integritas
-   stok/jurnal secara baca saja. Verifikasi endpoint produksi dan pemulihan sesi
-   tanpa membuat transaksi operasional uji.
+1. PR #74 dipublikasikan setelah persetujuan pengguna, diperiksa oleh CI run 87,
+   lalu digabung ke `main` dengan tree yang sama seperti head PR teruji.
+   CI run 88 pada `main` juga lulus seluruh pemeriksaan dan 34 suite browser.
+2. Frontend produksi diterbitkan terlebih dahulu; endpoint, hash aset, dan versi
+   shell diperiksa sebelum aktivasi database 160–162.
+3. Hanya migrasi tambahan 160 → 161 → 162 yang dipasang pada tahap rilis ini.
+   Sumber, mirror, dan statement ledger identik; 158–159 tidak dipasang ulang.
+4. Versi, definisi, izin fungsi/tabel, integritas stok/jurnal/shift, dan
+   rekonsiliasi penerimaan/setoran diperiksa secara baca saja. Hasil dan batas
+   pemeriksaan produksi tercatat di atas.
 5. Perangkat dengan tab lama perlu tersambung dan membuka ulang POS sesudah
    transaksi aktif selesai. Jangan memaksa reload ketika pembayaran belum pasti
    atau menghapus antrean lokal untuk mempercepat pembaruan.
-6. Perbarui status dengan commit, hasil CI, dan bukti deployment yang benar-benar
-   diperoleh. Keberhasilan lokal tidak menggantikan pemeriksaan setelah rilis.
+6. Pemeriksaan printer, scanner, dan pemulihan pada perangkat toko tetap
+   mengikuti batas verifikasi di atas; tidak dinyatakan selesai oleh hasil CI
+   maupun pemeriksaan HTTP/database.

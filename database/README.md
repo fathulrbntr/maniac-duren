@@ -2,11 +2,13 @@
 
 ## Dua perangkat kasir online dan bukti perangkat (160)
 
-Migrasi 160 disiapkan sebagai tambahan setelah 159, tanpa reset. Sumbernya
-adalah `checkout-device-proof-160.sql` dan mirror CLI
-`20261205100857_checkout_device_proof_160.sql`. Jalur rilis gabungan memakai
-urutan **160 → 161 → 162**; jangan memasang ulang 158–159 pada produksi yang
-sudah mempunyai versi tersebut.
+**Status produksi 5 Desember 2026: migrasi 160–162 telah terpasang dan
+diverifikasi, sesudah 158–159. Jangan memasang ulang versi yang sudah ada.**
+Sumber 160 adalah `checkout-device-proof-160.sql` dan mirror CLI
+`20261205113359_checkout_device_proof_160.sql`. Rilis gabungan dipasang dengan
+urutan **160 → 161 → 162**, tanpa reset. Nama mirror mengikuti identitas ledger
+aktual; isi SQL dan riwayat pemasangan tetap dipertahankan. Bukti rilis dan
+pemeriksaan produksi ada di `../docs/AUDIT-SISTEM-20261205.md`.
 
 Setiap browser memperoleh identitas online dan rahasia acak yang tersimpan
 lokal per backend. Server menyimpan hash, memeriksa bukti setiap operasi baru,
@@ -43,15 +45,22 @@ tersebut memeriksa integritas pada kasus yang diuji, bukan kapasitas produksi.
 
 ## Wholesale barang satuan dan penerimaan cabang (161–162)
 
-Pada database yang telah memasang 159, pasang `wholesale-units-161.sql`, lalu
-`wholesale-branch-deposits-162.sql`. Perbaikan kasir 160 independen dari validator
-wholesale, dan dapat dipasang terlebih dahulu. Keduanya migrasi tambahan tanpa
-reset atau pengubahan nominal transaksi yang sudah ada.
+Migrasi `wholesale-units-161.sql` dan `wholesale-branch-deposits-162.sql` telah
+dipasang pada produksi setelah 160. Untuk database lain yang belum memasangnya,
+prasyarat 161 adalah 159, kemudian 162 dipasang setelah 161. Perbaikan kasir 160
+independen dari validator wholesale. Keduanya migrasi tambahan tanpa reset atau
+pengubahan nominal transaksi yang sudah ada.
 
 | Versi | Sumber | Salinan migrasi CLI |
 | --- | --- | --- |
-| 161 | `wholesale-units-161.sql` | `20261205101427_wholesale_units_161.sql` |
-| 162 | `wholesale-branch-deposits-162.sql` | `20261205101434_wholesale_branch_deposits_162.sql` |
+| 161 | `wholesale-units-161.sql` | `20261205113407_wholesale_units_161.sql` |
+| 162 | `wholesale-branch-deposits-162.sql` | `20261205113413_wholesale_branch_deposits_162.sql` |
+
+Ketiga migrasi 160–162 masing-masing mempunyai satu statement di ledger;
+SHA-256 statement tersebut sama persis dengan sumber dan mirror SQL di Git.
+Versi 158–162 terdaftar sesudah pemasangan. Verifikasi baca saja menemukan
+nol anomali pada 12 kategori integritas dan nol ketidakcocokan pada enam
+kategori rekonsiliasi penerimaan/setoran untuk dua cabang.
 
 161 mengizinkan barang stok satuan dan nota campuran dalam jalur wholesale yang
 sama: pilih batch/harga → toko konfirmasi jumlah fisik dan scan buah → invoice →

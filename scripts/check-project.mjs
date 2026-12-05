@@ -124,11 +124,11 @@ for (const name of published.keys())
     failures.push("Private development/server file in public output: " + name);
 // These copies have existing CLI migration identities; never silently fork their SQL.
 for (const [source, migration] of [
-  ["checkout-device-proof-160.sql", "20261205100857_checkout_device_proof_160.sql"],
-  ["wholesale-units-161.sql", "20261205101427_wholesale_units_161.sql"],
+  ["checkout-device-proof-160.sql", "20261205113359_checkout_device_proof_160.sql"],
+  ["wholesale-units-161.sql", "20261205113407_wholesale_units_161.sql"],
   [
     "wholesale-branch-deposits-162.sql",
-    "20261205101434_wholesale_branch_deposits_162.sql",
+    "20261205113413_wholesale_branch_deposits_162.sql",
   ],
   ["wholesale-branch-repair-158.sql", "20261205095250_wholesale_branch_repair_158.sql"],
   ["attendance-read-access-159.sql", "20261205095257_attendance_read_access_159.sql"],
