@@ -1,3 +1,4 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 <!doctype html>
 <html lang="id">
   <head>
@@ -12,16 +13,29 @@
     <script>
       (() => {
         let theme;
-        try { theme = localStorage.getItem('maniac-pos-theme'); } catch {}
-        document.documentElement.dataset.theme = ['light','dark'].includes(theme) ? theme : 'light';
-        document.querySelector('meta[name="theme-color"]').setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#14211f' : '#edf4f1');
+        try {
+          theme = localStorage.getItem("maniac-pos-theme");
+        } catch {}
+        document.documentElement.dataset.theme = ["light", "dark"].includes(
+          theme,
+        )
+          ? theme
+          : "light";
+        document
+          .querySelector('meta[name="theme-color"]')
+          .setAttribute(
+            "content",
+            document.documentElement.dataset.theme === "dark"
+              ? "#14211f"
+              : "#edf4f1",
+          );
       })();
     </script>
     <link rel="icon" href="/assets/logo.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
     <script type="module">
-      import {startPWA} from './sistem/pwa.mjs';
+      import { startPWA } from "./sistem/pwa.mjs";
       startPWA();
     </script>
     <link rel="stylesheet" href="ui/pos.css?v=144" />
@@ -50,7 +64,11 @@
     <link rel="stylesheet" href="ui/home.css?v=144" media="screen" />
     <link rel="stylesheet" href="laporan/dashboard.css?v=128" media="screen" />
     <link rel="stylesheet" href="ui/ui-system.css?v=144" media="screen" />
-    <link rel="stylesheet" href="ui/product-search-select.css?v=150" media="screen" />
+    <link
+      rel="stylesheet"
+      href="ui/product-search-select.css?v=150"
+      media="screen"
+    />
     <link rel="stylesheet" href="cashier/pos-menu.css?v=124" media="screen" />
     <link rel="stylesheet" href="cashier/cashier.css?v=149" />
     <link rel="stylesheet" href="sistem/connection.css?v=145" />
@@ -81,8 +99,9 @@
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
     <script type="module">
-      import('./app.js').catch(() => {
-        document.getElementById('app').innerHTML = '<section style="padding:32px"><h2>POS gagal dimuat</h2><p>Muat ulang halaman. Jika tetap gagal, pastikan deployment terbaru sudah selesai.</p><button onclick="location.reload()">Muat ulang</button></section>';
+      import("./app.js").catch(() => {
+        document.getElementById("app").innerHTML =
+          '<section style="padding:32px"><h2>POS gagal dimuat</h2><p>Muat ulang halaman. Jika tetap gagal, pastikan deployment terbaru sudah selesai.</p><button onclick="location.reload()">Muat ulang</button></section>';
       });
     </script>
   </body>
