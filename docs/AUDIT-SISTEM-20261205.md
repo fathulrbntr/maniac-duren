@@ -259,6 +259,31 @@ satu suite wholesale yang dijalankan terpisah pada runtime dan hasil build yang
 sama. Ini tidak dinyatakan sebagai satu pelaksanaan gabungan 34 suite. Runner
 final sekarang memasukkan seluruh 34 suite untuk pemeriksaan berikutnya.
 
+### Pemeriksaan pada infrastruktur rilis
+
+[CI GitHub pertama, run 85](https://github.com/fathulrbntr/maniac-duren/actions/runs/47511224601),
+meluluskan check, lint, format, 622 tes unit/database, dan audit dependensi.
+Browser menghasilkan **32 lulus, 2 gagal, 0 terhalang**. Kedua kegagalan
+direproduksi pada runtime yang sama:
+
+- Tes outbox memeriksa registrasi terminal segera setelah shell/service worker
+  tersedia, ketika registrasi masih berjalan. Request awal yang ditahan secara
+  terkontrol mereproduksi assertion yang gagal. Tes diperbaiki dengan memeriksa
+  keadaan setup, melepas request, lalu menunggu status siap sebelum melanjutkan;
+  assertion RPC dan seluruh skenario transaksi tetap berlaku.
+- Tes UI mengambil dua ukuran elemen secara terpisah saat stock-refresh dapat
+  mengganti node antrean. Probe menghasilkan 27 pembacaan null dari 80 percobaan,
+  sementara antrean baru terlihat. Pembacaan atomik dengan pemeriksaan kesiapan
+  menghindari pemakaian node lama. Kontrol negatif tetap menolak jarak atau
+  overflow yang salah.
+
+Preview Vercel pertama gagal pada format konfigurasi sebagaimana dicatat pada
+temuan deployment di atas. Hasil gagal tersebut tetap dicatat; kesiapan merge
+ditentukan dari hasil CI dan preview pada commit perbaikan, bukan dari run 85.
+Preview perbaikan pada commit `0033cde` kemudian berhasil dengan seluruh gerbang
+`verify` dan build aktif. Status Ready dikonfirmasi pada deployment
+`DtcyEPCd6nEzBsFvK54f1wv578tS`; ini masih preview, bukan bukti deployment produksi.
+
 Browser wholesale menguji nota campuran, penyiapan oleh cabang, isolasi akun,
 invoice piutang, penyerahan stok, penerimaan sebagian, lalu setoran cabang ke PT.
 Invoice Rp146.000 yang belum dibayar tidak menambah kewajiban setoran. Penerimaan
@@ -360,8 +385,9 @@ Pengujian integritas tersebut tidak mengukur kapasitas beban produksi.
 
 ## Batas verifikasi dan pekerjaan yang masih terbuka
 
-1. **Publikasi rilis belum dilakukan.** Push, CI GitHub pada commit final, merge,
-   deployment, dan pemasangan 160–162 memerlukan tahap rilis setelah persetujuan.
+1. **Bukti rilis dicatat terpisah.** CI pada head final, merge, deployment,
+   dan pemasangan 160–162 mengikuti catatan rilis pada PR #74. Hasil lokal
+   saja tidak membuktikan tahap-tahap tersebut telah selesai.
 2. **Tab lama yang offline perlu diperbarui.** Aplikasi 149 yang sudah tersimpan
    pada perangkat lain tidak dapat menerima kebijakan baru tanpa tersambung dan
    memuat frontend 160. Selesaikan transaksi aktif, lalu buka kembali POS;
@@ -377,8 +403,8 @@ Pengujian integritas tersebut tidak mengukur kapasitas beban produksi.
 6. **Payload pembacaan besar tetap perlu dipantau.** Respons owner yang besar
    tidak menjadi bukti kapasitas tanpa batas walaupun sampel baca berhasil.
 7. **Identitas migrasi lama berbeda pada beberapa berkas.** Jangan menjalankan
-   `db push` atau `migration repair` menyeluruh. Produksi sudah mempunyai
-   158–159; pasang hanya tambahan 160–162 melalui jalur terpilih.
+   `db push` atau `migration repair` menyeluruh. Periksa versi terpasang dahulu;
+   rilis ini hanya menambahkan 160–162 sesudah prasyarat 158–159.
 8. **Perlindungan branch dan rekomendasi konfigurasi Auth belum diubah.**
    Gerbang build Vercel dan workflow GitHub tersedia, tetapi keberadaannya
    tidak membuktikan perlindungan branch telah aktif atau semua konfigurasi

@@ -8,6 +8,7 @@ import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { connectionRecoveryFixture } from "./helpers/connection-recovery-fixture.mjs";
 
 const fixture = await connectionRecoveryFixture({ checkoutOutbox: true });
+const terminalClaimGate = Promise.withResolvers();
 let browser, page;
 const errors = [];
 const times = [];
@@ -18,6 +19,12 @@ try {
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const terminalClaimUrl = "**/rest/v1/rpc/pos_checkout_terminal_mutate";
+  await context.route(terminalClaimUrl, async (route) => {
+    if (route.request().postDataJSON()?.action === "checkout_terminal_claim")
+      await terminalClaimGate.promise;
+    await route.continue();
+  });
   await context.addInitScript(() => {
     localStorage.setItem(
       "maniac-pos-devices-v1",
@@ -158,10 +165,23 @@ try {
     });
   };
 
+  // The shell and service worker can finish before device registration. Hold
+  // its request so this startup order is exercised even on a fast test runner.
   await login();
   await page.locator("#checkout-sync-status").waitFor();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  assert.equal(
+    await page.locator("#checkout-sync-status").getAttribute("data-checkout-status"),
+    "setup",
+  );
+  assert.equal(
+    fixture.calls.some((call) => call.action === "checkout_terminal_claim"),
+    false,
+  );
+  terminalClaimGate.resolve();
+  await page.locator('#checkout-sync-status[data-checkout-status="ready"]').waitFor();
   assert(fixture.calls.some((call) => call.action === "checkout_terminal_claim"));
+  await context.unroute(terminalClaimUrl);
 
   // Hold the server indefinitely: completion and two printed receipts must occur
   // before any response/SQL commit, not merely after a shortened timeout.
@@ -330,7 +350,7 @@ try {
   });
   assert.deepEqual(errors, []);
   console.log(
-    `PASS local checkout browser: stalled server, next customer, offline reload, print retry, same-ID replay, conflict review, terminal ownership and stale two-tab fruit; confirmation-to-receipt ${times.join(", ")} ms`,
+    `PASS local checkout browser: delayed terminal registration, stalled server, next customer, offline reload, print retry, same-ID replay, conflict review, terminal ownership and stale two-tab fruit; confirmation-to-receipt ${times.join(", ")} ms`,
   );
 } catch (error) {
   fs.mkdirSync("test-results/checkout-outbox", { recursive: true });
@@ -348,6 +368,7 @@ try {
   }
   throw error;
 } finally {
+  terminalClaimGate.resolve();
   await browser?.close();
   await fixture.close();
 }
