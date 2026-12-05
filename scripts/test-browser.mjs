@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { runBrowserSuites } from "./lib/browser-suite.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
-// The first SQL suite supplies the document fixture required by the next two.
-const files = [
+// Dependent suites stay in the same CI job as the fixture they consume.
+const groups = [
   "cash-rounding-browser.mjs",
   "live-data-browser.mjs",
   "void-owner-approval-browser.mjs",
@@ -12,11 +12,10 @@ const files = [
   "checkout-outbox-browser.mjs",
   "checkout-online-browser.mjs",
   "checkout-upgrade-browser.mjs",
+  "pwa-update-browser.mjs",
   "operation-epoch-browser.mjs",
   "input-fields-browser.mjs",
-  "reports-admin-sql.test.mjs",
-  "reports-admin-browser.mjs",
-  "reports-app-smoke.mjs",
+  ["reports-admin-sql.test.mjs", "reports-admin-browser.mjs", "reports-app-smoke.mjs"],
   "cashier-shifts-app-browser.mjs",
   "cashier-shifts-browser.mjs",
   "kitchen-browser.cjs",
@@ -38,6 +37,11 @@ const files = [
   "outbound-invoices-browser.mjs",
   "wholesale-completion-browser.mjs",
 ];
+const shard = process.env.POS_BROWSER_SHARD;
+if (shard && !["1", "2"].includes(shard)) throw Error("POS_BROWSER_SHARD must be 1 or 2");
+const files = groups
+  .filter((_, index) => !shard || (index % 2) + 1 === Number(shard))
+  .flat();
 const report = await runBrowserSuites({
   root,
   suites: files.map((file) => ({

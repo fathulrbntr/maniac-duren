@@ -16,6 +16,7 @@ export async function connectionRecoveryFixture({
   deferCashRoundingUpgrade = false,
   salePrice = 10000,
   loginRole = "cashier",
+  staticAsset,
 } = {}) {
   if (checkoutOnline) cashRounding = true;
   if (cashRounding) checkoutOutbox = true;
@@ -394,7 +395,10 @@ export async function connectionRecoveryFixture({
                     ? "image/svg+xml"
                     : "image/png";
         res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" });
-        res.end(fs.readFileSync(file));
+        res.end(
+          staticAsset?.(path.relative(path.join(root, "dist"), file)) ??
+            fs.readFileSync(file),
+        );
       } catch (error) {
         errors.push(error.message);
         if (!res.destroyed && !res.headersSent)

@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
       - run: npm ci
       - run: npm run check
       - run: npm run lint
@@ -41,6 +42,12 @@ jobs:
           path: formatting.patch
           if-no-files-found: warn
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      POS_BROWSER_SHARD: ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -48,13 +55,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pos-browser-audit
+          name: pos-browser-audit-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: warn
           retention-days: 14

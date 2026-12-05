@@ -76,7 +76,7 @@ import {
   followDashboardStore,
 } from "./laporan/dashboard-ui.mjs";
 import { createSessionManager } from "./sistem/session.mjs";
-import { installButton, bindInstall } from "./sistem/pwa.mjs";
+import { installButton, bindInstall, setUpdateGuard } from "./sistem/pwa.mjs";
 import { pettyPanel, bindPetty } from "./transaksi/petty-cash-ui.mjs";
 import {
   expenseDialog,
@@ -1128,12 +1128,24 @@ async function restoreSession() {
     if (activeSessionId !== saved.sessionId) return;
     const restored = await initializeCheckout(saved);
     if (activeSessionId !== saved.sessionId) return;
+    if (!restored) await refresh();
+    if (activeSessionId !== saved.sessionId) return;
+    let resume;
+    try {
+      resume = JSON.parse(sessionStorage.getItem("pos-release-view"));
+      sessionStorage.removeItem("pos-release-view");
+    } catch {}
+    if (resume?.sessionId !== activeSessionId) resume = null;
+    const space = resume?.workspace || saved.workspace;
+    workspace = spacesFor(state).includes(space) ? space : defaultSpace(state);
+    view = resume?.view || "home";
+    if (resume) {
+      store = resume.store;
+      officePage = view;
+      officeBranch = resume.officeBranch;
+    }
+    render();
     if (restored) {
-      workspace = spacesFor(state).includes(saved.workspace)
-        ? saved.workspace
-        : defaultSpace(state);
-      view = "home";
-      render();
       if (navigator.onLine !== false)
         void refresh()
           .then(() => {
@@ -1141,15 +1153,7 @@ async function restoreSession() {
             checkoutSync?.schedule(0);
           })
           .catch(() => {});
-      return;
     }
-    await refresh();
-    if (activeSessionId !== saved.sessionId) return;
-    workspace = spacesFor(state).includes(saved.workspace)
-      ? saved.workspace
-      : defaultSpace(state);
-    view = "home";
-    render();
   } catch (error) {
     if (activeSessionId !== saved.sessionId) return;
     mode = "";
@@ -2543,6 +2547,65 @@ function handleSessionStorage(event) {
   }
 }
 await bootstrap();
+setUpdateGuard(() => {
+  if (
+    mode === "stock-demo" ||
+    startupBusy ||
+    authBusy ||
+    busy ||
+    connectionChecking ||
+    hasOrderDraft() ||
+    cart.length ||
+    hasUnsavedForm() ||
+    checkoutSync?.hasUnresolved() ||
+    document.querySelector('dialog[open], [aria-busy="true"]')
+  )
+    return false;
+  if (mode === "live") {
+    const retry = retryStatus();
+    if (retry.pending || retry.error) return false;
+  }
+  // Scanners, login and some operational fields are outside tracked forms.
+  const editing = [...document.querySelectorAll("input, textarea, select")].some(
+    (control) => {
+      if (control.type === "hidden" || control.disabled) return false;
+      if (control.closest("#login-form") && control.value) return true;
+      if (!control.matches("[data-pwa-edited]")) return false;
+      if (control.type === "checkbox" || control.type === "radio")
+        return control.checked !== control.defaultChecked;
+      if (control.tagName === "SELECT")
+        return [...control.options].some(
+          (option) => option.selected !== option.defaultSelected,
+        );
+      return control.value !== control.defaultValue;
+    },
+  );
+  if (editing) return false;
+  if (mode === "live") {
+    try {
+      sessionStorage.setItem(
+        "pos-release-view",
+        JSON.stringify({
+          sessionId: activeSessionId,
+          view,
+          workspace,
+          store,
+          officeBranch,
+        }),
+      );
+    } catch {}
+  }
+  return true;
+});
+for (const type of ["input", "change"])
+  document.addEventListener(
+    type,
+    (event) => {
+      if (event.target.matches?.("input, select, textarea"))
+        event.target.dataset.pwaEdited = "";
+    },
+    true,
+  );
 
 function masterDetailFields(kind, p = {}) {
   return kind === "stores"

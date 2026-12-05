@@ -52,6 +52,77 @@ async function promptInstall(event) {
   }
 }
 
+// The app supplies its guard after startup, so an early update cannot interrupt
+// session restoration or an operator entering a transaction.
+let canReload = () => false;
+export function setUpdateGuard(guard) {
+  canReload = guard;
+}
+
+function watchReleases(worker, registration) {
+  let pending = false,
+    reloading = false,
+    checking = false;
+  let lastCheck = Date.now(),
+    lastInput = Date.now();
+  const checkInterval = 60_000;
+  const inspect = () => worker.controller?.postMessage("pos-check-window-release");
+  function apply() {
+    if (
+      pending &&
+      !reloading &&
+      !document.hidden &&
+      navigator.onLine !== false &&
+      Date.now() - lastInput >= 5000 &&
+      canReload()
+    ) {
+      reloading = true;
+      window.location.reload();
+    }
+  }
+  async function check() {
+    if (document.hidden || navigator.onLine === false) return;
+    inspect();
+    apply();
+    if (checking || Date.now() - lastCheck < checkInterval) return;
+    checking = true;
+    lastCheck = Date.now();
+    try {
+      await registration.update();
+    } catch {
+      // Retry on the next check; the installed release remains usable offline.
+    } finally {
+      checking = false;
+    }
+  }
+  worker.addEventListener("controllerchange", inspect);
+  worker.addEventListener("message", (event) => {
+    if (event.source !== worker.controller || event.data !== "pos-release-ready") return;
+    pending = true;
+    apply();
+  });
+  for (const type of ["pointerdown", "keydown", "input"])
+    document.addEventListener(
+      type,
+      () => {
+        lastInput = Date.now();
+      },
+      { capture: true, passive: true },
+    );
+  window.addEventListener("focus", check);
+  window.addEventListener("pageshow", check);
+  window.addEventListener("online", () => {
+    lastCheck = 0;
+    void check();
+  });
+  document.addEventListener("visibilitychange", check);
+  window.setInterval(check, checkInterval);
+  window.setInterval(() => {
+    if (pending) apply();
+  }, 5000);
+  inspect();
+}
+
 export function startPWA() {
   if (started || typeof window === "undefined" || typeof document === "undefined")
     return false;
@@ -59,6 +130,7 @@ export function startPWA() {
   if (globalThis.navigator?.serviceWorker?.register)
     navigator.serviceWorker
       .register("/pos/sw.js", { scope: "/pos/", updateViaCache: "none" })
+      .then((registration) => watchReleases(navigator.serviceWorker, registration))
       .catch(() => {
         // Installation may be unavailable/offline; the active page and its
         // durable checkout journal must keep working without a page reload.

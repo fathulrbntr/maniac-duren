@@ -284,3 +284,20 @@ preview sumber dan menghapus bukti lama. Event `input`/`change` dari dropdown
 tidak menandakan persetujuan pengguna. Memilih **Batal** harus mempertahankan
 batch, barcode, berat, jumlah butir, dan foto; persetujuan mengganti batch
 mengosongkan scan dan bukti yang terkait sumber sebelumnya.
+
+CI membagi suite browser ke dua job paralel. Fixture laporan dan kedua konsumennya
+berjalan di job yang sama. Perintah lokal tetap menjalankan seluruh suite.
+
+## Pembaruan PWA di perangkat cabang
+
+POS memeriksa rilis setiap menit selama layar terbuka dan online, serta saat kembali
+online. Setiap rilis membawa hash SHA-256 untuk aset publik. Service worker menyalin
+aset yang sama dari cache lokal dan mengunduh berkas yang berubah. Worker baru
+aktif setelah paket lengkap lolos pemeriksaan integritas. Setiap jendela tetap
+mengambil modul dari paket yang sesuai dengan HTML yang sedang dijalankannya.
+
+POS membuka versi baru setelah lima detik tanpa interaksi dan setelah keranjang,
+dialog, isian yang diedit, operasi simpan dan antrean yang belum dikonfirmasi selesai.
+Halaman dan cabang dipulihkan untuk sesi yang sama. Perangkat dengan worker lama
+memerlukan satu kali menutup semua jendela POS lalu membuka aplikasi kembali
+setelah pekerjaan selesai. Pembaruan berikutnya memakai alur otomatis.
