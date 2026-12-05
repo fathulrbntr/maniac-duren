@@ -318,13 +318,13 @@ untuk commit `cb424bc3a29f7770a72bb9ae15d1f70ef9c61e7c` berstatus SUCCESS pada
 5 Desember 2026 pukul 11:33:09 UTC. Pemeriksaan HTTP pada
 `https://maniacduren.com` selesai pukul 11:33:48.913 UTC:
 
-| Pemeriksaan | Hasil |
-| --- | --- |
-| 11 URL publik | HTTP 200; seluruh SHA-256 respons cocok dengan output rilis |
-| Versi shell | `520091683c4d313734bf`, sesuai manifest yang diuji |
-| `/api/pos-config` | HTTP 200, `configured: true`, proyek sesuai, `Cache-Control: no-store` |
-| GET `/api/pos-login` | HTTP 405, `Cache-Control: no-store` |
-| Tiga path privat | SQL migrasi, tes browser, dan implementasi login server masing-masing HTTP 404 |
+| Pemeriksaan          | Hasil                                                                          |
+| -------------------- | ------------------------------------------------------------------------------ |
+| 11 URL publik        | HTTP 200; seluruh SHA-256 respons cocok dengan output rilis                    |
+| Versi shell          | `520091683c4d313734bf`, sesuai manifest yang diuji                             |
+| `/api/pos-config`    | HTTP 200, `configured: true`, proyek sesuai, `Cache-Control: no-store`         |
+| GET `/api/pos-login` | HTTP 405, `Cache-Control: no-store`                                            |
+| Tiga path privat     | SQL migrasi, tes browser, dan implementasi login server masing-masing HTTP 404 |
 
 Sampel publik mencakup halaman utama, menu, POS, manifest shell, service worker,
 modul checkout/outbox/wholesale/arus kas, dan berkas cetak otomatis. Pemeriksaan
@@ -376,23 +376,23 @@ melalui jalur migrasi pada proyek Supabase Maniac Duren. Versi 158–162
 terdaftar. Identitas aktual berikut menjadi nama mirror di Git; isi SQL dan
 ledger tidak diubah untuk menyelaraskan nama tersebut.
 
-| Fitur | Identitas migrasi terpasang | SHA-256 statement ledger, sumber, dan mirror |
-| --- | --- | --- |
-| 160 | `20261205113359_checkout_device_proof_160` | `a60c6781b14389eb961ff47b8fbde87320c298bacc7abe5b3cc5713d583d7dc2` |
-| 161 | `20261205113407_wholesale_units_161` | `4f542e02c755e3028ffd04b3c0d868169649aec0b50c335482c529c3161bb38b` |
-| 162 | `20261205113413_wholesale_branch_deposits_162` | `31e6ba580dbdf16e67d1ea5bb47493ec2ae838659768f7290f772b562d40bceb` |
+| Fitur | Identitas migrasi terpasang                    | SHA-256 statement ledger, sumber, dan mirror                       |
+| ----- | ---------------------------------------------- | ------------------------------------------------------------------ |
+| 160   | `20261205113359_checkout_device_proof_160`     | `a60c6781b14389eb961ff47b8fbde87320c298bacc7abe5b3cc5713d583d7dc2` |
+| 161   | `20261205113407_wholesale_units_161`           | `4f542e02c755e3028ffd04b3c0d868169649aec0b50c335482c529c3161bb38b` |
+| 162   | `20261205113413_wholesale_branch_deposits_162` | `31e6ba580dbdf16e67d1ea5bb47493ec2ae838659768f7290f772b562d40bceb` |
 
 Ketiga record ledger masing-masing mempunyai `statement_count = 1`, dengan
 hash statement sama persis dengan sumber yang diuji. Pemeriksaan SQL baca saja
 selesai pada 5 Desember 2026 pukul **11:34:32 UTC**:
 
-| Lingkup | Hasil |
-| --- | --- |
-| Versi dan definisi kritis | Seluruh 12 pemeriksaan benar, termasuk proof/epoch, penolakan final, guard pembayaran, barang satuan, dan penerimaan/setoran |
-| Dua tabel baru | RLS aktif, 0 policy, 0 grant langsung yang terbuka untuk klien/peran layanan |
-| Sembilan fungsi | Seluruh pemeriksaan privilege, search path, dan security definer sesuai |
-| Integritas operasional | 12 kategori, seluruh hitungan anomali 0 |
-| Rekonsiliasi wholesale/setoran | Dua cabang diperiksa; enam kategori ketidakcocokan seluruhnya 0 |
+| Lingkup                        | Hasil                                                                                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Versi dan definisi kritis      | Seluruh 12 pemeriksaan benar, termasuk proof/epoch, penolakan final, guard pembayaran, barang satuan, dan penerimaan/setoran |
+| Dua tabel baru                 | RLS aktif, 0 policy, 0 grant langsung yang terbuka untuk klien/peran layanan                                                 |
+| Sembilan fungsi                | Seluruh pemeriksaan privilege, search path, dan security definer sesuai                                                      |
+| Integritas operasional         | 12 kategori, seluruh hitungan anomali 0                                                                                      |
+| Rekonsiliasi wholesale/setoran | Dua cabang diperiksa; enam kategori ketidakcocokan seluruhnya 0                                                              |
 
 Advisor **security, performance, dan health** selesai dengan **0 temuan
 critical** dan tanpa kenaikan jumlah atau perubahan kategori dibanding
