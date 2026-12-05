@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { openFruitHistory } from "../perangkat/fruit-history-ui.mjs";
 import { batchLocationRows } from "../sistem/warehouse-flow.mjs";
 import { fruitStatus } from "../perangkat/scale-label.mjs";
@@ -104,6 +105,10 @@ export function bindBatchReport(s, store, ctx) {
     openId = "",
     detailMarkup = "";
   const host = document.querySelector("#batch-results");
+  bindProductFilter(document.querySelector("#batch-search"), () => {
+    const ids = new Set(reports.map((r) => r.root.productId));
+    return s.products.filter((p) => ids.has(p.id));
+  });
   let syncText = ctx.demo
     ? "Mode demo · data simulasi"
     : "Menunggu sinkronisasi · otomatis setiap 5 detik";
@@ -126,7 +131,12 @@ export function bindBatchReport(s, store, ctx) {
         (!from || r.root.date >= from) &&
         (!to || r.root.date <= to) &&
         (!q ||
-          [name(s, "products", r.root.productId), r.root.note, r.root.id]
+          [
+            name(s, "products", r.root.productId),
+            s.products.find((p) => p.id === r.root.productId)?.sku,
+            r.root.note,
+            r.root.id,
+          ]
             .join(" ")
             .toLowerCase()
             .includes(q)),

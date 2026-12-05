@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
@@ -456,6 +457,10 @@ export function bindWaste(view, s, store, ctx) {
   let page = 0;
   const history = rows(s).filter((r) => r.storeId === store),
     target = document.querySelector("#reject-history");
+  const sourceProducts = new Map((s.products || []).map((p) => [p.id, p]));
+  bindProductFilter(document.querySelector("#reject-history-search"), () =>
+    history.map((r) => sourceProducts.get(r.sourceProductId)).filter(Boolean),
+  );
   function draw() {
     const q = document.querySelector("#reject-history-search").value.toLowerCase().trim(),
       kind = document.querySelector("#reject-history-kind").value,
@@ -465,7 +470,12 @@ export function bindWaste(view, s, store, ctx) {
         (!kind || r.kind === kind) &&
         (!status || (status === "void") === r.voided) &&
         (!q ||
-          [r.sourceName, r.reason, lookup(s, "suppliers", r.supplierId)]
+          [
+            r.sourceName,
+            sourceProducts.get(r.sourceProductId)?.sku,
+            r.reason,
+            lookup(s, "suppliers", r.supplierId),
+          ]
             .join(" ")
             .toLowerCase()
             .includes(q)),

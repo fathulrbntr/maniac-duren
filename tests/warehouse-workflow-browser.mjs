@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID as id } from "node:crypto";
 import { chromium } from "playwright";
+import { pickSku } from "./helpers/browser-sku-picker.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { warehouseDatabase } from "./helpers/warehouse-db.mjs";
 import { deferred } from "./helpers/scan-queue-fixture.mjs";
@@ -533,22 +534,40 @@ try {
   await page.locator("[name=kind]").selectOption("wholesale");
   await page.locator("[name=buyerName]").fill("Pembeli Uji");
   await page.locator("[name=carrier]").fill("Kurir");
-  await page.locator("[data-rate-product]").selectOption(product);
-  const batch = page.getByLabel("Batch asal gudang");
+  const productInfo = latest.products.find((p) => p.id === product);
+  const primaryRow = page.locator('[data-rate-row="0"]');
+  await pickSku(primaryRow, "[data-rate-product]", productInfo);
+  const batch = primaryRow.getByLabel("Batch asal gudang");
+  async function pickBatch(row, invoiceNo, lotId) {
+    const input = row.getByLabel("Batch asal gudang");
+    await input.focus();
+    const labels = await input.evaluate((el) =>
+      Array.from(el.list.options, (o) => o.value),
+    );
+    const matches = labels.filter(
+      (label) => label.includes(invoiceNo) && label.includes(lotId.slice(0, 8)),
+    );
+    assert.equal(matches.length, 1);
+    await input.fill(matches[0]);
+    assert.equal(await row.locator("[data-rate-batch]").inputValue(), lotId);
+  }
   assert.equal(await batch.evaluate((el) => el.validity.valueMissing), true);
-  await batch.selectOption(lotFor(code(4)));
+  await pickBatch(primaryRow, secondPlan.invoiceNo, lotFor(code(4)));
   assert.match(await page.locator("[data-batch-cost]").innerText(), /60\.000/);
-  await batch.selectOption(lotFor(code(1)));
+  await pickBatch(primaryRow, plan.invoiceNo, lotFor(code(1)));
   assert.match(await page.locator("[data-batch-cost]").innerText(), /36\.666,67/);
   assert.match(await page.locator("[data-batch-cost]").innerText(), /73\.333,33/);
   await page.locator("[data-rate-price]").fill("90000");
   await page.locator("[data-rate-add]").click();
   const extraRow = page.locator('[data-rate-row="1"]');
-  await extraRow.getByLabel("Produk").selectOption(product);
+  await pickSku(extraRow, "[data-rate-product]", productInfo);
   assert.equal(await extraRow.locator(`option[value="${lotFor(code(1))}"]`).count(), 0);
-  await extraRow.getByLabel("Batch asal gudang").selectOption(lotFor(code(4)));
+  await pickBatch(extraRow, secondPlan.invoiceNo, lotFor(code(4)));
   await extraRow.locator("[data-rate-remove]").click();
-  assert.equal(await batch.inputValue(), lotFor(code(1)));
+  assert.equal(
+    await primaryRow.locator("[data-rate-batch]").inputValue(),
+    lotFor(code(1)),
+  );
   await page.locator("[name=paymentMode]").selectOption("pending");
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator("[data-outbound-detail]").waitFor();

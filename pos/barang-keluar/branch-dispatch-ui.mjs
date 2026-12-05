@@ -1,3 +1,4 @@
+import { productLabel } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
   bindBarcodeInput,
@@ -10,7 +11,7 @@ import { field, options } from "../sistem/supply-session-ui.mjs";
 import { allocateBranchUnits, branchFruit } from "../sistem/warehouse-flow.mjs";
 import { outboundInventory } from "../sistem/warehouse-workflow.mjs";
 
-export const productLabel = (p) => [p.sku, p.name].filter(Boolean).join(" · ");
+export { productLabel };
 export function findProduct(products, input) {
   const key = input.trim().toLowerCase();
   if (!key) return;

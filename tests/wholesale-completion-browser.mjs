@@ -1,3 +1,4 @@
+import { pickSku } from "./helpers/browser-sku-picker.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -176,13 +177,15 @@ try {
   await page.locator("[name=buyerName]").fill("Pembeli campuran browser");
   await page.locator("[name=carrier]").fill("Kurir cabang");
   const fruitRow = page.locator('[data-rate-row="0"]');
-  await fruitRow.locator("[data-rate-product]").selectOption(f.fruit);
+  const product = (id) =>
+    f.one("select id, sku, name from public.md_pos_products where id=$1", [id]);
+  await pickSku(fruitRow, "[data-rate-product]", await product(f.fruit));
   await fruitRow.locator("[data-rate-batch]").selectOption(f.fruitLot);
   assert.match(await fruitRow.locator("[data-batch-cost]").innerText(), /50\.000/);
   await fruitRow.locator("[data-rate-price]").fill("70000");
   await page.locator("[data-rate-add]").click();
   const unitRow = page.locator('[data-rate-row="1"]');
-  await unitRow.locator("[data-rate-product]").selectOption(f.unit);
+  await pickSku(unitRow, "[data-rate-product]", await product(f.unit), "name");
   await unitRow.locator("[data-rate-batch]").selectOption(f.unitLot);
   const quantity = unitRow.locator("[data-rate-qty]");
   assert.equal(

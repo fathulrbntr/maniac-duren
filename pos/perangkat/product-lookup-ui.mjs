@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import { lookupItem } from "./product-lookup.mjs";
 import { cameraDecoder } from "./barcode-camera.mjs";
@@ -19,6 +20,7 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
   d.setAttribute("aria-label", "Pindai barang");
   d.querySelector(".modal-actions").remove();
   const input = d.querySelector("[data-lookup-code]");
+  bindProductFilter(input, () => getState().products || []);
   const camera = d.querySelector("[data-lookup-camera]");
   const preview = d.querySelector(".lookup-preview");
   const video = d.querySelector("video");

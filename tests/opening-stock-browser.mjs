@@ -1,3 +1,4 @@
+import { pickSku } from "./helpers/browser-sku-picker.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -141,7 +142,12 @@ try {
   await page.locator("[data-opening-stocks]").click();
   await page.locator("[data-opening-new]").click();
   await entry().locator('[name="storeId"]').selectOption(fixture.store);
-  await entry().locator('[name="productId"]').selectOption(fixture.unit);
+  const catalog = (await ownerRead()).products;
+  await pickSku(
+    entry(),
+    '[name="productId"]',
+    catalog.find((p) => p.id === fixture.unit),
+  );
   await entry().locator('[name="qty"]').fill("10");
   await entry().locator('[name="unitCost"]').fill("2500,50");
   await entry().locator('[name="note"]').fill("Persediaan fisik saat mulai POS");
@@ -189,7 +195,12 @@ try {
   await navigate("stockOpname");
   await page.locator("[data-opening-create]").click();
   await entry().locator('[name="storeId"]').selectOption(fixture.store);
-  await entry().locator('[name="productId"]').selectOption(fixture.fruit);
+  await pickSku(
+    entry(),
+    '[name="productId"]',
+    catalog.find((p) => p.id === fixture.fruit),
+    "name",
+  );
   const codeInput = entry().locator("[data-opening-code]");
   assert.equal(await codeInput.evaluate((node) => node === document.activeElement), true);
   for (const code of fixture.barcodes) {

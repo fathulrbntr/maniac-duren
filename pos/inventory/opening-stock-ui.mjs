@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction, requestReason } from "../../shared/confirmation.mjs";
 import {
   bindBarcodeInput,
@@ -58,6 +59,19 @@ export function openOpeningStocks(s, storeId, ctx) {
     search = dialog.querySelector("[data-opening-search]"),
     status = dialog.querySelector("[data-opening-status]"),
     list = dialog.querySelector("[data-opening-history]");
+  bindProductFilter(search, () => {
+    const s = ctx.getState();
+    const ids = new Set(
+      (s.openingStocks || [])
+        .filter(
+          (r) =>
+            (!store.value || r.storeId === store.value) &&
+            (!status.value || r.status === status.value),
+        )
+        .map((r) => r.productId),
+    );
+    return s.products.filter((p) => ids.has(p.id));
+  });
   function draw() {
     const current = ctx.getState();
     if (!writable(current, ctx)) return dialog.close();
@@ -353,7 +367,7 @@ export function openNewOpeningStock(s, storeId, ctx) {
     };
     if (previous) {
       dialog.dataset.dirty = "true";
-      row.querySelector("[data-opening-product-search]").focus();
+      queueMicrotask(() => row.querySelector("[data-sku-input]")?.focus());
     }
     layout();
   }
@@ -449,13 +463,12 @@ function openingProductEditor({
   usedElsewhere,
 }) {
   row.innerHTML = `<summary><span><small data-opening-position></small><strong data-opening-name>Pilih barang</strong></span><b data-opening-line-total></b></summary>
-    <div class="opening-stock-product-body"><div class="form-grid">${field("Cari SKU", '<input type="search" data-opening-product-search placeholder="Nama atau SKU barang" autocomplete="off">')}${field("Barang / SKU", '<select name="productId" required><option value="">Pilih barang</option></select>')}</div>
+    <div class="opening-stock-product-body"><div class="form-grid">${field("Barang / SKU", '<select name="productId" required><option value="">Pilih barang</option></select>')}</div>
     <div data-opening-product-fields><p class="muted">Pilih barang untuk mengisi jumlah dan harga modal.</p></div>
     <div class="form-grid">${field("Supplier (opsional)", `<select name="supplierId"><option value="">Tanpa supplier</option>${options(ctx.getState().suppliers || [])}</select>`)}${field("Catatan (opsional)", '<textarea name="note" rows="2" maxlength="300" placeholder="Catatan batch"></textarea>')}</div>
     <button type="button" data-opening-delete hidden>Hapus produk</button></div>`;
   const c = (name) => row.querySelector(`[name="${name}"]`),
-    productFields = row.querySelector("[data-opening-product-fields]"),
-    search = row.querySelector("[data-opening-product-search]");
+    productFields = row.querySelector("[data-opening-product-fields]");
   bindSupplierSelect(c("supplierId"), ctx);
   let scanned = [],
     chosen = "",
@@ -486,25 +499,6 @@ function openingProductEditor({
     row.querySelector("[data-opening-line-total]").textContent =
       cost === null ? "" : money(cost);
     updateTotal();
-  }
-  function productChoices() {
-    const query = search.value.trim().toLowerCase();
-    c("productId").innerHTML =
-      '<option value="">Pilih barang</option>' +
-      options(
-        products
-          .filter(
-            (product) =>
-              product.id === chosen ||
-              !query ||
-              [product.name, product.sku].join(" ").toLowerCase().includes(query),
-          )
-          .map((product) => ({
-            id: product.id,
-            name: `${product.name} · ${product.sku}`,
-          })),
-        chosen,
-      );
   }
   function barcodeRows() {
     const grams = scanned.reduce(
@@ -573,7 +567,7 @@ function openingProductEditor({
     } else c("qty").focus();
     preview();
   }
-  search.oninput = productChoices;
+  c("productId").innerHTML += options(products);
   c("productId").onchange = async () => {
     if (locked()) return;
     if (
@@ -583,13 +577,14 @@ function openingProductEditor({
       ))
     ) {
       c("productId").value = chosen;
+      c("productId").dispatchEvent(new Event("sku-sync"));
       return;
     }
     chosen = c("productId").value;
     scanned = [];
     productInputs();
   };
-  productChoices();
+
   return {
     node: row,
     values,
