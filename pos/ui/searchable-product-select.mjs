@@ -61,7 +61,9 @@ function isProductSelect(select, state) {
   const lotIds = new Set(
     [...(state.lots || []), ...(state.unitLots || [])].map((row) => row.id),
   );
-  const values = [...select.options].map((option) => option.value).filter(Boolean);
+  const values = [...select.options]
+    .map((option) => option.value)
+    .filter(Boolean);
   return (
     values.length > 0 &&
     values.every((value) => productIds.has(value) || lotIds.has(value))
@@ -120,7 +122,8 @@ function enhance(select, getState, widgets) {
       .filter((option) => option.value && !option.disabled)
       .map((option) => {
         const lot = lookup.lots.get(option.value);
-        const product = lookup.products.get(option.value) ||
+        const product =
+          lookup.products.get(option.value) ||
           lookup.products.get(lot?.productId);
         const label = labelFor(option, lookup);
         return {
@@ -171,9 +174,9 @@ function enhance(select, getState, widgets) {
 
   const paint = () => {
     const query = normalized(input.value);
-    choices = currentChoices().filter(
-      (choice) => !query || choice.search.includes(query),
-    ).slice(0, 100);
+    choices = currentChoices()
+      .filter((choice) => !query || choice.search.includes(query))
+      .slice(0, 100);
     panel.replaceChildren();
     activeIndex = -1;
 
@@ -192,7 +195,10 @@ function enhance(select, getState, widgets) {
       option.className = "product-search-select__option";
       option.id = `${listId}-${index}`;
       option.setAttribute("role", "option");
-      option.setAttribute("aria-selected", String(choice.value === select.value));
+      option.setAttribute(
+        "aria-selected",
+        String(choice.value === select.value),
+      );
       option.textContent = choice.label;
       option.addEventListener("mousedown", (event) => event.preventDefault());
       option.addEventListener("click", () => choose(choice));
@@ -221,7 +227,9 @@ function enhance(select, getState, widgets) {
       const selected = [...select.options].find(
         (option) => option.value === select.value,
       );
-      input.value = selected ? labelFor(selected, createLookup(getState())) : "";
+      input.value = selected
+        ? labelFor(selected, createLookup(getState()))
+        : "";
       input.setCustomValidity("");
     }
     if (!panel.hidden) paint();
@@ -267,9 +275,11 @@ function enhance(select, getState, widgets) {
         event.key === "ArrowDown"
           ? Math.min(activeIndex + 1, choices.length - 1)
           : Math.max(activeIndex - 1, 0);
-      [...panel.querySelectorAll('[role="option"]')].forEach((option, index) => {
-        option.classList.toggle("is-active", index === activeIndex);
-      });
+      [...panel.querySelectorAll('[role="option"]')].forEach(
+        (option, index) => {
+          option.classList.toggle("is-active", index === activeIndex);
+        },
+      );
       const active = document.getElementById(`${listId}-${activeIndex}`);
       if (active) {
         input.setAttribute("aria-activedescendant", active.id);
@@ -328,7 +338,9 @@ export function installProductSearchSelects(root, getState) {
           if (!(node instanceof Element)) continue;
           const candidates = [];
           if (node instanceof HTMLSelectElement) candidates.push(node);
-          node.querySelectorAll?.("select").forEach((select) => candidates.push(select));
+          node
+            .querySelectorAll?.("select")
+            .forEach((select) => candidates.push(select));
           candidates.forEach((select) => {
             if (isProductSelect(select, registry.getState()))
               enhance(select, registry.getState, registry.widgets);
