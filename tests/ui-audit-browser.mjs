@@ -8,6 +8,7 @@ import { fixture } from "./stock-demo-fixture.mjs";
 import { inventorySnapshot } from "../pos/inventory/office-inventory.mjs";
 import { availableStock, menuStatus } from "../pos/cashier/order-stock.mjs";
 import { id, today } from "../pos/sistem/core.mjs";
+import { pickSku } from "./helpers/browser-sku-picker.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { openCheckoutOptions } from "./helpers/browser-checkout.mjs";
 import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
@@ -2105,7 +2106,7 @@ try {
           await dialog.getByText("Pilih foto JPG, PNG, atau WebP").waitFor();
           await dialog.getByRole("button", { name: "Hapus foto" }).click();
           await dialog.locator('[name="receivingBranch"]').selectOption(origin.id);
-          await dialog.locator("[data-note-product]").selectOption(fruit.id);
+          await pickSku(dialog, "[data-note-product]", fruit);
           await dialog.locator("[data-note-cost]").fill("300000");
           await dialog.locator("[data-note-kg]").fill("2");
           await dialog.locator("[data-note-pieces]").fill("1");

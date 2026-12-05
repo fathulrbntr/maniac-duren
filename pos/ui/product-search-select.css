@@ -1,6 +1,7 @@
 /* Keep the original form control for submission and its existing feature listeners. */
 select.sku-select-source {
   position: absolute;
+  inset-inline-start: 0;
   width: 1px;
   height: 1px;
   min-width: 0;
