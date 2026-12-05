@@ -310,7 +310,6 @@ export function installProductSearchSelects(root, getState) {
     registry = { getState, widgets: new Set(), observer: null };
     roots.set(root, registry);
     registry.observer = new MutationObserver((records) => {
-      const selector = SELECTOR;
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (!(node instanceof Element)) continue;
@@ -326,7 +325,6 @@ export function installProductSearchSelects(root, getState) {
           const select = record.target;
           if (isProductSelect(select, registry.getState()))
             enhance(select, registry.getState, registry.widgets);
-        }
         }
       }
       for (const widget of registry.widgets) {
