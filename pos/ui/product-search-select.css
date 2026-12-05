@@ -10,9 +10,16 @@ select.sku-select-source {
   border: 0;
   overflow: hidden;
   clip-path: inset(50%);
+  pointer-events: none;
+  opacity: 0;
 }
-input[data-sku-input] {
+input[data-select-search] {
   width: 100%;
   min-width: 0;
   border-radius: var(--radius-pill);
+}
+
+/* Leave room for the outlet icon beside its editable field. */
+.store-select-wrap input[data-select-search] {
+  padding-inline-start: 38px;
 }

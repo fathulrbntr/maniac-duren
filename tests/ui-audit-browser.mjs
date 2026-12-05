@@ -76,9 +76,10 @@ async function assertFilterGeometry(scope, description) {
   const failures = await scope.evaluate((root) => {
     const failures = [],
       seen = new Set();
-    for (const control of root.querySelectorAll(
+    for (const node of root.querySelectorAll(
       '.filter-fields input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]), .filter-fields select, .inv-search, .order-search, .inv-filter-toggle, .inv-barcode-filter > button, #history-query, .history-filter > summary, .home-scope #dash-store',
     )) {
+      const control = document.getElementById(node.dataset.searchInput) || node;
       if (!control.getClientRects().length) continue;
       const surface =
         control.closest(".inv-price, .inv-search, .order-search") || control;
@@ -1075,9 +1076,9 @@ try {
       const fields = await productDialog.evaluate((el) =>
         ["itemType", "stockUnit", "sku", "barcode", "priceKg", "pricePiece"].map(
           (name) => {
-            const { left, top, width } = el
-              .querySelector(`[name="${name}"]`)
-              .getBoundingClientRect();
+            const source = el.querySelector(`[name="${name}"]`);
+            const control = document.getElementById(source.dataset.searchInput) || source;
+            const { left, top, width } = control.getBoundingClientRect();
             return { left, top, width };
           },
         ),
@@ -2105,7 +2106,16 @@ try {
           });
           await dialog.getByText("Pilih foto JPG, PNG, atau WebP").waitFor();
           await dialog.getByRole("button", { name: "Hapus foto" }).click();
-          await dialog.locator('[name="receivingBranch"]').selectOption(origin.id);
+          const receiver = dialog.getByRole("combobox", {
+            name: "Cabang penerima",
+            exact: true,
+          });
+          await receiver.fill(origin.name);
+          await receiver.press("Tab");
+          assert.equal(
+            await dialog.locator('[name="receivingBranch"]').inputValue(),
+            origin.id,
+          );
           await pickSku(dialog, "[data-note-product]", fruit);
           await dialog.locator("[data-note-cost]").fill("300000");
           await dialog.locator("[data-note-kg]").fill("2");

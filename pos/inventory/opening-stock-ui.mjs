@@ -577,7 +577,7 @@ function openingProductEditor({
       ))
     ) {
       c("productId").value = chosen;
-      c("productId").dispatchEvent(new Event("sku-sync"));
+      c("productId").dispatchEvent(new Event("select-sync"));
       return;
     }
     chosen = c("productId").value;

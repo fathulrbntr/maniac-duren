@@ -176,6 +176,9 @@ try {
   assert.equal((await page.evaluate(() => window.scanned)).at(-1), "000016");
   await page.evaluate(async () => {
     const { bindSupplierSelect } = await import("/pos/supplier-ui.mjs");
+    const { installSearchableSelects } =
+      await import("/pos/searchable-product-select.mjs");
+    installSearchableSelects(document.body, () => state);
     let state = { access: { master: true }, suppliers: [] };
     window.supplierCalls = [];
     window.failSupplier = false;
@@ -208,11 +211,11 @@ try {
     d.dataset.parentNote = "";
   });
   const note = page.locator("[data-parent-note]");
-  await note.locator("select").selectOption("__new_supplier__");
+  await note.locator("input[data-select-search]").fill("+ Tambah supplier baru");
   await page.locator("[data-supplier-editor] [data-close]").click();
   await page.locator("[data-supplier-editor]").waitFor({ state: "detached" });
   assert.equal(await note.locator("select").inputValue(), "");
-  await note.locator("select").selectOption("__new_supplier__");
+  await note.locator("input[data-select-search]").fill("+ Tambah supplier baru");
   const supplier = page.locator("[data-supplier-editor]");
   await supplier.locator("[name=name]").fill("Supplier Baru");
   await supplier.locator("[name=phone]").fill("08123456");
@@ -239,6 +242,35 @@ try {
     true,
   );
   await note.locator("[data-close]").click();
+  await page.evaluate(() => {
+    document.querySelector("#dynamic").innerHTML =
+      '<form id="choices"><label for="outlet">Cabang</label><select id="outlet" name="outlet"><option value="">Semua cabang</option><option value="hi">Harapan Indah</option><option value="jb">Jababeka</option><optgroup disabled label="Arsip"><option value="old">Cabang lama</option></optgroup></select><label>Meja<select name="table"><option>3</option><option>1</option><option>12</option></select></label></form>';
+    window.tableChanges = [];
+    document.querySelector('[name="table"]').onchange = (e) =>
+      window.tableChanges.push(e.target.value);
+  });
+  const outlet = page.getByRole("combobox", { name: "Cabang", exact: true });
+  await page.locator("#choices label[for]").click();
+  assert(await outlet.evaluate((el) => document.activeElement === el));
+  assert.deepEqual(
+    await outlet.evaluate((el) => [...el.list.options].map((o) => o.value)),
+    ["Semua cabang", "Harapan Indah", "Jababeka"],
+  );
+  await outlet.fill("harapan indah");
+  await outlet.press("Tab");
+  assert.equal(await page.locator("#outlet").inputValue(), "hi");
+  await outlet.fill("tidak tersedia");
+  assert.equal(await outlet.evaluate((el) => el.form.checkValidity()), false);
+  await outlet.press("Escape");
+  assert.equal(await outlet.inputValue(), "Harapan Indah");
+  const table = page.getByRole("combobox", { name: "Meja", exact: true });
+  await table.focus();
+  await table.pressSequentially("12");
+  await table.press("Enter");
+  assert.deepEqual(await page.evaluate(() => window.tableChanges), ["12"]);
+  await page.locator("#choices").evaluate((f) => f.reset());
+  assert.equal(await outlet.inputValue(), "Semua cabang");
+  assert.equal(await table.inputValue(), "3");
   assert.deepEqual(errors, []);
   console.log(
     "PASS numeric inputs: grouping, zero removal, decimals, payloads, dynamic forms, validation, reset, identifier exclusions; barcode replacement, Enter/Tab, focus and async guard.",
