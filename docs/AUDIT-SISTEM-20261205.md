@@ -2,13 +2,18 @@
 
 ## Status dokumen
 
-**Perbaikan audit dan keputusan lanjutan telah dibuat pada branch `audit/system-structure-20261205`, tetapi belum dipublikasikan. Migrasi 158–159 telah terpasang di produksi; migrasi baru 160–162 belum dipasang.** Pengujian lokal dicatat terpisah dari status push, CI GitHub, merge, dan deployment.
+**Patch telah dipublikasikan setelah persetujuan langsung pengguna dalam
+[PR #74](https://github.com/fathulrbntr/maniac-duren/pull/74).** Dokumen ini memuat
+hasil audit serta checkpoint sebelum rilis; status rilis terbaru dan bukti
+deployment dicatat pada PR tersebut. Pada checkpoint publikasi, produksi telah
+mempunyai 158–159, sedangkan 160–162 belum dipasang. Pengujian lokal dicatat
+terpisah dari CI GitHub, merge, dan deployment.
 
-Pemeriksaan persetujuan otomatis menolak publikasi branch ke repository publik
-`fathulrbntr/maniac-duren`. Izin lanjutan dari riwayat percakapan tidak diterima
-oleh pemeriksaan tersebut sebagai persetujuan langsung untuk tujuan dan isi
-publikasi ini. Rilis menunggu satu persetujuan langsung pengguna untuk push
-patch audit, merge sesudah CI lulus, deployment, dan pemasangan tambahan 160–162.
+Publikasi awal memakai commit `e5dee4e`, dengan tree
+`ff77fc8aff35141368b6eb4968689d2c7867e10a` yang identik dengan commit lokal
+teruji `fa018a4`. Koneksi GitHub dipakai karena Git HTTPS pada lingkungan kerja
+tidak mempunyai kredensial. Persetujuan langsung pengguna menyelesaikan
+penolakan publikasi oleh pemeriksaan persetujuan otomatis sebelumnya.
 
 Pemeriksaan produksi pada tahap penyelesaian dilakukan secara baca saja. Pemasangan 158–159 sebelumnya mengubah definisi fungsi, hak tabel metadata, dan penanda versi; tidak menjalankan reset atau membuat transaksi operasional uji.
 
@@ -134,6 +139,12 @@ Tautan unduhan launcher Windows mengarah ke folder script pengembangan yang tida
 Commit sumber awal memiliki deployment Vercel berstatus berhasil sementara workflow POS quality gate gagal. Kondisi ini memungkinkan sumber yang tidak lolos pemeriksaan diterbitkan.
 
 Konfigurasi baru menjalankan `npm run verify && npm run build` di Vercel. Pemeriksaan mencakup sintaks, impor/aset, batas browser/server, manifest PWA, lint, format, serta regresi unit/DOM/database. Build menghentikan publikasi jika pemeriksaan tersebut gagal. GitHub tetap menjalankan browser suite secara terpisah; gerbang Vercel ini bukan pengganti hasil browser atau pengaturan perlindungan branch.
+
+Preview pertama berhenti pada pemeriksaan format `vercel.json`; checkout Git
+yang sama lulus pemeriksaan format lokal dan GitHub. Perintah deployment kini
+menormalkan hanya file konfigurasi tersebut dengan Prettier yang sudah terkunci
+sebelum seluruh gerbang `verify` dijalankan. Struktur dan nilai JSON tetap sama;
+lint, format sumber, unit/database, dan build tidak dilewati.
 
 ## Hasil pemeriksaan produksi secara baca saja
 

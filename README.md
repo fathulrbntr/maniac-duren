@@ -46,7 +46,8 @@ diterbitkan sebagai `/pos/checkout-outbox.mjs`. Nama publik yang bertabrakan,
 impor putus, atau impor browser ke server menghentikan build.
 
 Vercel memasang alat build/tes melalui `npm ci --include=dev`, kemudian
-menjalankan `npm run verify && npm run build` dan hanya menyajikan `dist/`
+menormalkan format `vercel.json` dengan Prettier yang terkunci, menjalankan
+`npm run verify && npm run build`, dan hanya menyajikan `dist/`
 sebagai file statis. `api/` berisi adapter singkat untuk implementasi server di
 `pos/server/`; kode server dan SQL tidak disalin ke output publik.
 
