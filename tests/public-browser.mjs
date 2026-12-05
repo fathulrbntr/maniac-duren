@@ -17,6 +17,7 @@ try {
     if (url.hostname !== "test.invalid") return route.abort();
     const file = path.join(
       process.cwd(),
+      "dist",
       url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname,
     );
     if (!fs.existsSync(file)) {

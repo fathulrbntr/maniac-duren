@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import { applyAction, demoState, saleRows, summarize } from "../pos/core.mjs";
-import { stockQty, quantity } from "../pos/production.mjs";
-import { recipesPage, productionPage, unitStockPanel } from "../pos/production-ui.mjs";
+import { applyAction, demoState, saleRows, summarize } from "../pos/sistem/core.mjs";
+import { stockQty, quantity } from "../pos/kitchen/production.mjs";
+import {
+  recipesPage,
+  productionPage,
+  unitStockPanel,
+} from "../pos/kitchen/production-ui.mjs";
 let s = demoState();
 const original = structuredClone(s);
 const run = (action, p) => {

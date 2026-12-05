@@ -1,5 +1,5 @@
-import { batchReports } from "../pos/batch-report.mjs";
-import { batchLocationRows } from "../pos/warehouse-flow.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import { batchLocationRows } from "../pos/sistem/warehouse-flow.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";

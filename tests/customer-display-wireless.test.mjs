@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { WirelessDisplayHost } from "../pos/customer-display-wireless-host.mjs";
+import { WirelessDisplayHost } from "../pos/perangkat/customer-display-wireless-host.mjs";
 import {
   WirelessDisplayViewer,
   wirelessState,
-} from "../pos/customer-display-wireless-viewer.mjs";
-import { visibleSnapshot } from "../pos/customer-display-channel.mjs";
-const handler = createRequire(import.meta.url)("../api/pos-display.js");
+} from "../pos/perangkat/customer-display-wireless-viewer.mjs";
+import { visibleSnapshot } from "../pos/perangkat/customer-display-channel.mjs";
+const handler = createRequire(import.meta.url)("../pos/server/pos-display.js");
 const tick = () => new Promise((r) => setImmediate(r));
 const deferred = () => {
   let resolve;

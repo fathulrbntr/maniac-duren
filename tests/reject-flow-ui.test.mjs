@@ -1,12 +1,12 @@
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState, today } from "../pos/core.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
-import { wastePage, bindWaste } from "../pos/waste-ui.mjs";
-import { batchReportPage, bindBatchReport } from "../pos/batch-report-ui.mjs";
-import { batchReports } from "../pos/batch-report.mjs";
-import { menuStatus } from "../pos/order-stock.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
+import { wastePage, bindWaste } from "../pos/reject/waste-ui.mjs";
+import { batchReportPage, bindBatchReport } from "../pos/inventory/batch-report-ui.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import { menuStatus } from "../pos/cashier/order-stock.mjs";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
 const store = id(),
   supplier = id(),

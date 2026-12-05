@@ -319,3 +319,47 @@ test("Terminal setup acknowledgements cannot confirm another device or a stale r
     released,
   );
 });
+
+test("160 rejection is final only for the matching online operation and account", async () => {
+  const state = snapshot();
+  const payload = {
+    id: "online-sale",
+    storeId: "store-a",
+    dataEpoch: "current-epoch",
+    checkoutTerminalId: "this-device",
+    checkoutOnline: true,
+  };
+  const response = {
+    checkoutRejected: true,
+    checkoutVersion: 160,
+    operationId: payload.id,
+    action: "order_create",
+    dataEpoch: payload.dataEpoch,
+    me: state.me,
+    reason: "Stok habis",
+  };
+  await assert.rejects(
+    commitMutation(state, "order_create", payload, async () => response),
+    (error) => {
+      assert.equal(error.definitive, true);
+      assert.equal(error.checkoutRejected, true);
+      assert.deepEqual(error.acknowledgement, response);
+      return true;
+    },
+  );
+  for (const invalid of [
+    { ...response, operationId: "different" },
+    { ...response, action: "order_pay" },
+    { ...response, dataEpoch: "old-epoch" },
+    { ...response, me: { ...state.me, userId: "another-account" } },
+    { ...response, reason: "" },
+    { ...response, checkoutDelta: true },
+  ])
+    await mustRemainUncertain(state, "order_create", payload, invalid);
+  await mustRemainUncertain(
+    state,
+    "order_create",
+    { ...payload, checkoutOnline: undefined },
+    response,
+  );
+});

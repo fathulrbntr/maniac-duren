@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bindEvidence } from "../pos/waste-evidence.mjs";
+import { bindEvidence } from "../pos/reject/waste-evidence.mjs";
 import { Node } from "./variant-dom.mjs";
 
 const before = {

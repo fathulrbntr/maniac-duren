@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { emptyState, money as formatMoney } from "../pos/core.mjs";
-import { inventoryPanel } from "../pos/inventory-ui.mjs";
-import { deleteProduct, collapseSingleVariants } from "../pos/product-stock.mjs";
-import { posMenuEntries } from "../pos/pos-menu.mjs";
+import { emptyState, money as formatMoney } from "../pos/sistem/core.mjs";
+import { inventoryPanel } from "../pos/inventory/inventory-ui.mjs";
+import {
+  deleteProduct,
+  collapseSingleVariants,
+} from "../pos/inventory/product-stock.mjs";
+import { posMenuEntries } from "../pos/cashier/pos-menu.mjs";
 import { Node } from "./variant-dom.mjs";
 const money = (value) => formatMoney(value).replace(/^Rp\s*/, "Rp");
 const product = (id, name, extra = {}) => ({

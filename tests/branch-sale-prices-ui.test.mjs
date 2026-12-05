@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { Node, makeModal } from "./variant-dom.mjs";
-import { branchPricingPage, bindBranchPricing } from "../pos/branch-prices-ui.mjs";
-import { pricesForBranch } from "../pos/branch-prices.mjs";
-import { cashierQuote } from "../pos/cashier.mjs";
+import { branchPricingPage, bindBranchPricing } from "../pos/produk/branch-prices-ui.mjs";
+import { pricesForBranch } from "../pos/produk/branch-prices.mjs";
+import { cashierQuote } from "../pos/cashier/cashier.mjs";
 const a = "hi",
   b = "jb";
 const products = [

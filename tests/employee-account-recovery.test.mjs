@@ -4,8 +4,8 @@ import { randomUUID as id } from "node:crypto";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const accounts = require("../api/pos-employee.js");
-const login = require("../api/pos-login.js");
+const accounts = require("../pos/server/pos-employee.js");
+const login = require("../pos/server/pos-login.js");
 const resetMessage =
   "Data operasional sudah direset. Muat ulang untuk memakai data baru. Pengiriman sebelum reset tetap disimpan di perangkat dan tidak boleh dikirim kembali.";
 

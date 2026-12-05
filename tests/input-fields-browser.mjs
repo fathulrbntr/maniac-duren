@@ -19,7 +19,7 @@ try {
         body: '<!doctype html><html><body><form id="numbers"><input name="price" type="number" min="0" step="any" value="0"><input data-note-cost type="number" min="0.01" step="any" required><input name="kg" type="number" min="0.001" max="9000000" step="0.001"><input name="pieces" type="number" min="1" step="1"><input name="barcode" value="000013"><input name="phone" type="tel" value="0812345"><input name="invoiceNo" value="0001"><input name="date" type="date" value="2026-11-17"><button type="submit">Simpan</button></form><div id="dynamic"></div><input id="scanner"><button id="scan" type="button">Scan</button><p id="scan-error"></p></body></html>',
       });
     return r.fulfill({
-      body: fs.readFileSync(path.join(process.cwd(), u.pathname)),
+      body: fs.readFileSync(path.join(process.cwd(), "dist", u.pathname)),
       contentType: "text/javascript",
     });
   });

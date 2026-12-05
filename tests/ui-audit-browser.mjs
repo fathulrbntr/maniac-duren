@@ -5,9 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { fixture } from "./stock-demo-fixture.mjs";
-import { inventorySnapshot } from "../pos/office-inventory.mjs";
-import { availableStock, menuStatus } from "../pos/order-stock.mjs";
-import { id, today } from "../pos/core.mjs";
+import { inventorySnapshot } from "../pos/inventory/office-inventory.mjs";
+import { availableStock, menuStatus } from "../pos/cashier/order-stock.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { openCheckoutOptions } from "./helpers/browser-checkout.mjs";
 import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
@@ -15,7 +15,7 @@ import {
   createStockDemo,
   applyStockDemoAction,
   readStockDemo,
-} from "../pos/stock-demo.mjs";
+} from "../pos/demo/stock-demo.mjs";
 async function assertGlass(locator, description) {
   const surfaces = await locator.evaluateAll((nodes) =>
     nodes
@@ -681,6 +681,7 @@ try {
     }
     const file = path.join(
       root,
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {

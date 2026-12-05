@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState, today } from "../pos/core.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
 import {
   defaultPosCategories,
   menuCatalogChanged,
   savePosCategory,
-} from "../pos/pos-categories.mjs";
-import { posMenuEntries, posVariantDialog, menuKey } from "../pos/pos-menu.mjs";
-import { opsPage, bindOps, clearOrderDraft } from "../pos/operations-ui.mjs";
+} from "../pos/produk/pos-categories.mjs";
+import { posMenuEntries, posVariantDialog, menuKey } from "../pos/cashier/pos-menu.mjs";
+import { opsPage, bindOps, clearOrderDraft } from "../pos/cashier/operations-ui.mjs";
 import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 const cats = defaultPosCategories(),
   cat = (name) => cats.find((c) => c.name === name).id,

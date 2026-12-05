@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { IDBFactory } from "fake-indexeddb";
-import { createCheckoutOutbox } from "../pos/checkout-outbox.mjs";
-import { createCheckoutSync } from "../pos/checkout-sync.mjs";
-import { checkoutSnapshotMaxAge } from "../pos/checkout-local.mjs";
+import { createCheckoutOutbox } from "../pos/cashier/checkout-outbox.mjs";
+import { createCheckoutSync } from "../pos/cashier/checkout-sync.mjs";
+import { checkoutSnapshotMaxAge } from "../pos/cashier/checkout-local.mjs";
 import { commitMutation } from "../pos/data/mutations.mjs";
-import { today } from "../pos/core.mjs";
+import { today } from "../pos/sistem/core.mjs";
 
 const deferred = () => {
   let resolve, reject;
@@ -97,16 +97,17 @@ async function environment(overrides = {}, { initialize = true } = {}) {
     controllers = [],
     timers = new Map();
   let serial = 0;
-  const open = async (extra = {}) => {
+  const open = async (extra = {}, account = "user", backend = "backend") => {
+    const scope = `${backend}:${account}`;
     const outbox = createCheckoutOutbox({
-      scope: "backend:user",
+      scope,
       indexedDB,
       locks: lockManager,
       now: () => clock,
     });
     const controller = createCheckoutSync({
-      scope: "backend:user",
-      userId: "user",
+      scope,
+      userId: account,
       outbox,
       now: () => clock,
       isCurrent: () => active,
@@ -158,6 +159,73 @@ async function environment(overrides = {}, { initialize = true } = {}) {
     close: () => controllers.forEach((controller) => controller.close()),
   };
 }
+
+test("another account cannot release a device while its previous cashier has pending sales", async () => {
+  const env = await environment();
+  try {
+    await env.controller.submit("order_create", payload("previous-cashier"));
+    const next = await env.open({}, "next-user");
+    const fresh = state(await next.outbox.deviceId());
+    fresh.me = { id: "next-employee", userId: "next-user", name: "Kasir Berikutnya" };
+    fresh.cashierShifts[0].cashierId = fresh.me.id;
+    await next.controller.acceptServer(fresh);
+    assert.deepEqual(next.controller.status().records, []);
+    env.online(true);
+    await assert.rejects(next.controller.claim("store", true), /transaksi tertunda/);
+    assert.equal(env.calls.length, 0, "release must not reach the server");
+    assert.equal((await env.outbox.list())[0].status, "pending");
+    await env.controller.flush();
+    await next.controller.claim("store", true);
+    assert.equal(env.calls.at(-1).action, "checkout_terminal_release");
+  } finally {
+    env.close();
+  }
+});
+
+test(
+  "device release waits for a durable checkout already saving under another account",
+  { timeout: 4000 },
+  async () => {
+    const env = await environment();
+    try {
+      const next = await env.open({}, "next-user");
+      const fresh = state(await next.outbox.deviceId());
+      fresh.me = { id: "next-employee", userId: "next-user", name: "Kasir Berikutnya" };
+      fresh.cashierShifts[0].cashierId = fresh.me.id;
+      await next.controller.acceptServer(fresh);
+      const started = deferred(),
+        release = deferred();
+      const enqueue = env.outbox.enqueue;
+      env.outbox.enqueue = async (...args) => {
+        started.resolve();
+        await release.promise;
+        return enqueue(...args);
+      };
+      const saving = env.controller.submit(
+        "order_create",
+        payload("finishing-old-session"),
+      );
+      await started.promise;
+      env.online(true);
+      let released = false;
+      const removing = next.controller.claim("store", true).then(
+        () => {
+          released = true;
+        },
+        (error) => error,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.equal(released, false);
+      assert.equal(env.calls.length, 0);
+      release.resolve();
+      await saving;
+      assert.match((await removing).message, /transaksi tertunda/);
+      assert.equal((await env.outbox.list())[0].status, "pending");
+    } finally {
+      env.close();
+    }
+  },
+);
 
 test("offline checkout reports local success only after durable save and never sends", async () => {
   const env = await environment();
@@ -926,4 +994,192 @@ test("offline sales stop when the verified snapshot exceeds its permitted age", 
   );
   assert.equal((await env.outbox.list()).length, 0);
   env.close();
+});
+
+async function onlineEnvironment(overrides = {}) {
+  const env = await environment(overrides, { initialize: false });
+  env.online(true);
+  const credentials = await env.outbox.deviceCredentials();
+  const fresh = {
+    ...state(credentials.id),
+    checkoutVersion: 160,
+    checkoutOnlineRequired: true,
+  };
+  await env.controller.acceptServer(fresh);
+  return { ...env, credentials, initial: fresh };
+}
+
+test("160 blocks disconnected payment before saving intent or displaying a paid receipt", async () => {
+  const env = await onlineEnvironment();
+  try {
+    env.online(false);
+    await assert.rejects(
+      env.controller.submit("order_create", payload()),
+      (error) => error.offline && error.notSent,
+    );
+    assert.equal(env.calls.length, 0);
+    assert.deepEqual(await env.outbox.list(), []);
+    assert.equal(env.controller.receipt("one"), null);
+    assert.deepEqual(env.changes.at(-1).orders, []);
+  } finally {
+    env.close();
+  }
+});
+
+test("160 waits for a matching server acknowledgment and never publishes an in-flight intent as paid", async () => {
+  const confirmed = [];
+  const env = await onlineEnvironment({ onConfirmed: (value) => confirmed.push(value) });
+  try {
+    const sent = deferred(),
+      reply = deferred();
+    env.respond(async (action, p) => {
+      sent.resolve();
+      await reply.promise;
+      return acknowledgment(action, p);
+    });
+    let completed = false;
+    const saving = env.controller.submit("order_create", payload()).then((value) => {
+      completed = true;
+      return value;
+    });
+    await sent.promise;
+    assert.equal(completed, false);
+    assert.equal(env.controller.receipt("one"), null);
+    assert.deepEqual(env.changes.at(-1).orders, []);
+    assert.equal(env.controller.status().pending, 1);
+    await assert.rejects(
+      env.controller.submit("order_create", payload("two")),
+      /belum terkonfirmasi/,
+    );
+    const rows = await env.outbox.list();
+    assert.equal(rows[0].payload.checkoutOnline, true);
+    assert.ok(!JSON.stringify(rows).includes(env.credentials.proof));
+    assert.ok(!JSON.stringify(env.controller.status()).includes(env.credentials.proof));
+    assert.equal(env.calls[0].payload.checkoutDeviceProof, env.credentials.proof);
+    reply.resolve();
+    assert.equal((await saving).serverConfirmed, true);
+    assert.equal(env.controller.receipt("one").localSync, "synced");
+    assert.deepEqual(confirmed, [{ id: "one", action: "order_create" }]);
+  } finally {
+    env.close();
+  }
+});
+
+test("160 lost response keeps the exact intent blocked and recovers with the original ID", async () => {
+  const env = await onlineEnvironment();
+  try {
+    env.respond(async () => {
+      throw Error("Respons terputus setelah commit");
+    });
+    await assert.rejects(
+      env.controller.submit("order_create", payload()),
+      (e) => e.checkoutPending && !e.definitive,
+    );
+    const original = (await env.outbox.list())[0];
+    assert.equal(original.status, "pending");
+    assert.equal(env.controller.receipt("one"), null);
+    await assert.rejects(
+      env.controller.submit("order_create", payload("two")),
+      /belum terkonfirmasi/,
+    );
+    env.respond(async (action, p) => acknowledgment(action, p));
+    assert.equal(
+      (await env.controller.submit("order_create", payload())).serverConfirmed,
+      true,
+    );
+    assert.deepEqual((await env.outbox.list())[0].payload, original.payload);
+    assert.deepEqual(
+      env.calls.map((x) => x.payload.id),
+      ["one", "one"],
+    );
+    assert.equal(env.changes.at(-1).orders.length, 1);
+  } finally {
+    env.close();
+  }
+});
+
+test("160 authoritative rejection releases the cashier without inventing a paid receipt or retrying declined IDs", async () => {
+  const declined = [];
+  const env = await onlineEnvironment({ onRejected: (value) => declined.push(value) });
+  try {
+    env.respond(async (action, p) => {
+      throw Object.assign(Error("Stok sudah dipakai kasir lain"), {
+        definitive: true,
+        checkoutRejected: true,
+        acknowledgement: {
+          checkoutRejected: true,
+          checkoutVersion: 160,
+          operationId: p.id,
+          action,
+          dataEpoch: p.dataEpoch,
+          reason: "Stok sudah dipakai kasir lain",
+        },
+      });
+    });
+    await assert.rejects(
+      env.controller.submit("order_create", payload()),
+      (e) => e.definitive && !e.checkoutPending,
+    );
+    assert.equal((await env.outbox.list())[0].status, "rejected");
+    assert.deepEqual(declined, [
+      { id: "one", action: "order_create", reason: "Stok sudah dipakai kasir lain" },
+    ]);
+    assert.equal(env.controller.hasUnresolved(), false);
+    assert.equal(env.controller.receipt("one"), null);
+    assert.equal(env.changes.at(-1).orders.length, 0);
+    await env.controller.flush();
+    assert.equal(env.calls.length, 1);
+    env.respond(async (action, p) => acknowledgment(action, p));
+    assert.equal(
+      (await env.controller.submit("order_create", payload("two"))).serverConfirmed,
+      true,
+    );
+    assert.equal(env.changes.at(-1).orders.length, 1);
+  } finally {
+    env.close();
+  }
+});
+
+test("160 upgrade authenticates and drains old saved payments without changing their immutable payload", async () => {
+  const env = await environment();
+  try {
+    await env.controller.submit("order_create", payload("legacy"));
+    const original = (await env.outbox.list())[0].payload;
+    const credentials = await env.outbox.deviceCredentials();
+    env.online(true);
+    await env.controller.acceptServer({ ...state(credentials.id), checkoutVersion: 160 });
+    await env.controller.flush();
+    assert.deepEqual((await env.outbox.list())[0].payload, original);
+    assert.equal(env.calls[0].payload.checkoutTerminalId, original.checkoutTerminalId);
+    assert.equal(env.calls[0].payload.checkoutDeviceId, credentials.id);
+    assert.equal(env.calls[0].payload.checkoutDeviceProof, credentials.proof);
+    assert.equal((await env.outbox.list())[0].status, "synced");
+  } finally {
+    env.close();
+  }
+});
+
+test("160 claiming one device preserves other online devices for the same branch", async () => {
+  const env = await onlineEnvironment();
+  try {
+    await env.controller.acceptServer({
+      ...env.initial,
+      checkoutTerminals: [
+        ...env.initial.checkoutTerminals,
+        { storeId: "store", terminalId: "another-device" },
+      ],
+    });
+    await env.controller.claim("store", true);
+    assert.deepEqual(env.controller.status().terminals, [
+      { storeId: "store", terminalId: "another-device" },
+    ]);
+    await env.controller.claim("store");
+    assert.equal(env.controller.status().terminals.length, 2);
+    const next = await env.open({}, "another-account");
+    assert.deepEqual(await next.outbox.deviceCredentials(), env.credentials);
+    const unrelated = await env.open({}, "another-account", "other-backend");
+    assert.notEqual((await unrelated.outbox.deviceCredentials()).id, env.credentials.id);
+  } finally {
+    env.close();
+  }
 });

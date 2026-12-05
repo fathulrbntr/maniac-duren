@@ -9,9 +9,14 @@ const sources = new Map(),
 function collect(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     if (
-      [".git", "node_modules", "backup", "test-results", "playwright-report"].includes(
-        entry.name,
-      ) ||
+      [
+        ".git",
+        "node_modules",
+        "backup",
+        "dist",
+        "test-results",
+        "playwright-report",
+      ].includes(entry.name) ||
       entry.name.startsWith("maniac-foto-")
     )
       continue;

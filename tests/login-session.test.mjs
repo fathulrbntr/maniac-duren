@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { emptyState } from "../pos/core.mjs";
-import { createSessionManager } from "../pos/session.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
+import { createSessionManager } from "../pos/sistem/session.mjs";
 const scenario = process.argv[2];
 if (!scenario) {
   for (const name of [

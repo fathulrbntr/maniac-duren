@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { visibleSections } from "../pos/navigation.mjs";
-import { emptyState, today } from "../pos/core.mjs";
-import { crmPage } from "../pos/crm-ui.mjs";
-import { documentsPage } from "../pos/documents-ui.mjs";
-import { reportsPage } from "../pos/reports-ui.mjs";
-import { supplyHome } from "../pos/warehouse-ui.mjs";
-import { cashFlowSheets } from "../pos/cash-flow.mjs";
-import { storeExpensesPage } from "../pos/store-expenses-ui.mjs";
-import { pettyPanel } from "../pos/petty-cash-ui.mjs";
+import { visibleSections } from "../pos/sistem/navigation.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
+import { crmPage } from "../pos/crm/crm-ui.mjs";
+import { documentsPage } from "../pos/laporan/documents-ui.mjs";
+import { reportsPage } from "../pos/laporan/reports-ui.mjs";
+import { supplyHome } from "../pos/sistem/warehouse-ui.mjs";
+import { cashFlowSheets } from "../pos/transaksi/cash-flow.mjs";
+import { storeExpensesPage } from "../pos/transaksi/store-expenses-ui.mjs";
+import { pettyPanel } from "../pos/transaksi/petty-cash-ui.mjs";
 import { Node } from "./variant-dom.mjs";
 
 const s = {

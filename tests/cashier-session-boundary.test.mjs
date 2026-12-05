@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { id } from "../pos/core.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
+import { id } from "../pos/sistem/core.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
 import {
   opsPage,
   bindOps,
   clearOrderDraft,
   hasOrderDraft,
-} from "../pos/operations-ui.mjs";
+} from "../pos/cashier/operations-ui.mjs";
 import {
   resetCustomerDisplay,
   observeCustomerDisplay,
-} from "../pos/customer-display-channel.mjs";
+} from "../pos/perangkat/customer-display-channel.mjs";
 import { Node, makeModal, FormDataAdapter, eventTarget } from "./variant-dom.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 

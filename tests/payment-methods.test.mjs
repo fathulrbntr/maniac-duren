@@ -7,11 +7,14 @@ import {
   normalizePaymentSettings,
   availablePayments,
   paymentSettingsFor,
-} from "../pos/payment-methods.mjs";
-import { validPayment } from "../pos/cashier.mjs";
-import { createStockDemo, applyStockDemoAction as apply } from "../pos/stock-demo.mjs";
-import { shiftSummary } from "../pos/cashier-shifts.mjs";
-import { salesReport, reportSheets } from "../pos/reports.mjs";
+} from "../pos/pengaturan/payment-methods.mjs";
+import { validPayment } from "../pos/cashier/cashier.mjs";
+import {
+  createStockDemo,
+  applyStockDemoAction as apply,
+} from "../pos/demo/stock-demo.mjs";
+import { shiftSummary } from "../pos/cashier/cashier-shifts.mjs";
+import { salesReport, reportSheets } from "../pos/laporan/reports.mjs";
 import { fixture, day } from "./stock-demo-fixture.mjs";
 const f = fixture();
 let s = createStockDemo(f.state);

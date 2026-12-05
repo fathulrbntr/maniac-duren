@@ -4,6 +4,7 @@ export default [
   {
     ignores: [
       "node_modules/**",
+      "dist/**",
       "test-results/**",
       "playwright-report/**",
       "pos/vendor/**",
@@ -13,10 +14,10 @@ export default [
   {
     files: [
       "pos/**/*.{js,mjs}",
-      "menu/**/*.{js,mjs}",
+      "web/**/*.{js,mjs}",
       "shared/**/*.mjs",
-      "script.js",
-      "pos-recovery.mjs",
+      "web/script.js",
+      "pos/pemeliharaan/pos-recovery.mjs",
       "api/**/*.js",
     ],
     languageOptions: {
@@ -47,8 +48,8 @@ export default [
     },
   },
   {
-    files: ["api/**/*.js"],
+    files: ["api/**/*.js", "pos/server/**/*.js"],
     languageOptions: { sourceType: "commonjs", globals: globals.node },
   },
-  { files: ["menu/logic.js"], languageOptions: { globals: globals.commonjs } },
+  { files: ["web/menu/logic.js"], languageOptions: { globals: globals.commonjs } },
 ];

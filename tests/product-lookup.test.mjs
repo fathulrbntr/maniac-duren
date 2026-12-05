@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { money } from "../pos/core.mjs";
-import { lookupItem } from "../pos/product-lookup.mjs";
+import { money } from "../pos/sistem/core.mjs";
+import { lookupItem } from "../pos/perangkat/product-lookup.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 
 test("pencarian barcode/SKU juga mencakup bahan dan mengikuti stok serta harga cabang", () => {

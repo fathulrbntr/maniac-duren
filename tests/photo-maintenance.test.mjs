@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { compressStoredPhotos } from "../pos/photo-maintenance.mjs";
+import { compressStoredPhotos } from "../pos/pemeliharaan/photo-maintenance.mjs";
 const calls = [],
   backups = [];
 const original = "data:image/png;base64," + "A".repeat(1000);

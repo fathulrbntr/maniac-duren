@@ -1,7 +1,7 @@
 import { Node, makeModal } from "./variant-dom.mjs";
 import assert from "node:assert/strict";
-import { emptyState, applyAction, today } from "../pos/core.mjs";
-import { wastePage, bindWaste } from "../pos/waste-ui.mjs";
+import { emptyState, applyAction, today } from "../pos/sistem/core.mjs";
+import { wastePage, bindWaste } from "../pos/reject/waste-ui.mjs";
 let s = emptyState();
 s.stores = [
   { id: "a", name: "Store A" },

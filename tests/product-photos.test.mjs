@@ -4,9 +4,9 @@ import {
   dummyPhotoKey,
   dummyProductPhoto,
   productPhoto,
-} from "../pos/product-photos.mjs";
-import { productDialog } from "../pos/product-dialog.mjs";
-import { emptyState } from "../pos/core.mjs";
+} from "../pos/produk/product-photos.mjs";
+import { productDialog } from "../pos/produk/product-dialog.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
 import { FormDataAdapter, makeModal } from "./variant-dom.mjs";
 
 const raw =
@@ -34,7 +34,7 @@ const seeded = [
   ),
 ].map((match) => match[1]);
 const menu = JSON.parse(
-  readFileSync(new URL("../menu/menu.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../web/menu/menu.json", import.meta.url), "utf8"),
 );
 const names = [...raw, ...fruits, ...seeded, ...menu.products.map((p) => p.name)];
 for (const name of names) {

@@ -1,40 +1,67 @@
 # Maniac Duren
 
-Website pelanggan (`/`), katalog (`/menu/`), dan POS (`/pos/`). Versi audit 111, 16 November 2026, melanjutkan kode audit 110 dalam ZIP yang diberikan.
+Satu repository untuk website pelanggan dan POS seluruh cabang. Source website berada
+pada `web/`; source POS berada pada `pos/` dan dikelompokkan menurut pekerjaan.
 
-## Mulai dari sini
+| Kebutuhan                                                | Panduan                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------- |
+| Peta folder dan pemilik fitur                            | [Struktur proyek](docs/STRUKTUR-PROYEK.md)                       |
+| Hasil audit, perbaikan, bukti uji, dan pekerjaan tersisa | [Audit sistem 5 Desember 2026](docs/AUDIT-SISTEM-20261205.md)    |
+| Alur operasional                                         | [Alur pengguna](docs/ALUR-PENGGUNA.md)                           |
+| Kontrak coding dan pengujian                             | [AGENTS.md](AGENTS.md), [Pengembangan](docs/PENGEMBANGAN.md)     |
+| Dua kasir online, antrean dan koneksi putus              | [Pembayaran dan pemulihan koneksi](docs/POS-KONEKSI-TERPUTUS.md) |
+| Urutan SQL, migrasi, dan larangan reset saat update      | [Database](database/README.md)                                   |
 
-| Kebutuhan                                   | Panduan                                                         |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| Memasang hasil audit ke proyek lama         | [PASANG-AUDIT-111.md](docs/PASANG-AUDIT-111.md)                 |
-| Hasil audit, perubahan, dan batas pengujian | [HASIL-AUDIT.md](docs/HASIL-AUDIT.md)                           |
-| Peta kode dan folder                        | [STRUKTUR-PROYEK.md](docs/STRUKTUR-PROYEK.md)                   |
-| Aturan coding untuk pembaruan berikutnya    | [AGENTS.md](AGENTS.md), [PENGEMBANGAN.md](docs/PENGEMBANGAN.md) |
-| Urutan database                             | [README database](database/README.md)                           |
-| Instruksi patch terdahulu                   | [Arsip](docs/archive/)                                          |
+## Pemeriksaan dan build
 
-## Pemeriksaan lokal
-
-Gunakan Node.js 24 LTS atau Node.js >=22.13.0. Versi dependensi dikunci di `package-lock.json`.
+Gunakan Node.js >=22.13.0, disarankan Node.js24 LTS. Dependensi dikunci di
+`package-lock.json`.
 
 ```bash
 npm ci
+npm run shell:build
 npm run verify
-```
-
-`verify` menjalankan pemeriksaan sintaks/aset, ESLint, format, unit test, simulasi UI, dan database PGlite. Semua memakai data fixture lokal. Untuk memeriksa perubahan format, gunakan `npm run format:check`; untuk merapikan, `npm run format`.
-
-```bash
+npm run build
 npx playwright install chromium
 npm run test:browser
 ```
 
-Browser suite mencakup halaman publik, kasir, laporan, dokumen, CRM, penerimaan, karyawan, tema/responsivitas, serta alur gudang. Gunakan `BROWSER_EXECUTABLE` bila memakai Chromium yang sudah terpasang. Hasil sementara berada di `test-results/` dan tidak ikut deployment. Kegagalan peluncuran browser berarti suite browser belum diuji, bukan lulus.
+`verify` memeriksa sintaks, batas impor, ekspor, siklus, URL, aset, format, ESLint,
+serta unit/DOM dan database PostgreSQL melalui fixture PGlite. Browser suite
+melayani **isi `dist/` yang sama dengan deployment**, termasuk pengujian putus
+koneksi, retry, pembaruan kasir, penerimaan, reject, permission dan cetak PDF.
+`BROWSER_EXECUTABLE` dapat menunjuk instalasi Chromium yang tersedia.
 
-## Konfigurasi
+Setelah mengubah runtime atau aset, jalankan `npm run shell:build`. Build akan
+menolak manifest offline yang tertinggal. `dist/` dihasilkan otomatis dan tidak
+di-commit. Tidak ada bundler atau framework frontend baru: HTML dan ES modules
+menggunakan satu tahap penyalinan serta penyesuaian URL yang diperiksa otomatis.
 
-Tidak ada build frontend. Vercel menggunakan `POS_SUPABASE_URL`, `POS_SUPABASE_PUBLISHABLE_KEY`, dan `POS_SUPABASE_SERVICE_ROLE_KEY`. Service role hanya dipakai endpoint server. Audit ini tidak memerlukan SQL baru atau reset database.
+## URL tetap, source rapi
 
-Foto katalog publik berada di `menu/images/`, dengan referensi di `menu/menu.json`. Editor menu menyimpan draf di browser dan mengekspor JSON; tidak otomatis menyinkronkan master POS.
+Website tetap pada `/`, katalog pada `/menu/`, POS pada `/pos/`, dan endpoint pada
+`/api/pos-*`. `scripts/lib/public-build.mjs` memetakan source per fitur ke URL
+publik yang sudah dipakai perangkat. Contoh `pos/cashier/checkout-outbox.mjs`
+diterbitkan sebagai `/pos/checkout-outbox.mjs`. Nama publik yang bertabrakan,
+impor putus, atau impor browser ke server menghentikan build.
 
-`npm run db:build` hanya membangun fondasi historis SQL. Ikuti panduan database untuk memahami patch lanjutan. Jangan menjalankan fondasi atau script reset untuk memasang audit ini.
+Vercel memasang alat build/tes melalui `npm ci --include=dev`, kemudian
+menjalankan `npm run verify && npm run build` dan hanya menyajikan `dist/`
+sebagai file statis. `api/` berisi adapter singkat untuk implementasi server di
+`pos/server/`; kode server dan SQL tidak disalin ke output publik.
+
+## Konfigurasi server
+
+Environment Vercel: `POS_SUPABASE_URL`, `POS_SUPABASE_PUBLISHABLE_KEY`, dan
+`POS_SUPABASE_SERVICE_ROLE_KEY`. Service role hanya boleh dipakai server.
+Jangan memasukkan `.env`, token, data produksi, atau laporan yang memuat data
+karyawan/pelanggan ke Git.
+
+Editor katalog berada di `web/menu/`. Draf menu tetap lokal di browser dan diekspor
+sebagai JSON; tidak otomatis mengubah master POS. SQL fondasi dan patch historis
+masih menjadi dependensi rantai fungsi aktif. Jangan menghapus atau menjalankan
+ulang SQL lama untuk memasang pembaruan. Baca panduan database sebelum migrasi.
+
+Script staging/push patch lama dan panduan pemasangan yang telah digantikan sudah
+dihapus dari tree aktif. Riwayatnya tetap tersedia melalui Git. Gunakan satu
+alur branch → verifikasi → tinjau perubahan → integrasi untuk pembaruan berikutnya.

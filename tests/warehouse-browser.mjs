@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID as id } from "node:crypto";
-import { money } from "../pos/core.mjs";
+import { money } from "../pos/sistem/core.mjs";
 import { chromium } from "playwright";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 import { warehouseDatabase } from "./helpers/warehouse-db.mjs";
@@ -135,6 +135,7 @@ try {
     }
     const file = path.join(
       root,
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: "" });
@@ -410,7 +411,9 @@ try {
   await reject.locator('[name="durpas500_qty"]').fill("1");
   await reject.locator('[name="coral_qty"]').fill("0,5");
   for (const key of ["reject", "durpas500", "coral"]) {
-    await reject.locator(`[data-proof-file="${key}"]`).setInputFiles("assets/logo.png");
+    await reject
+      .locator(`[data-proof-file="${key}"]`)
+      .setInputFiles("shared/assets/logo.png");
     await reject
       .locator(`[data-proof-status="${key}"]`)
       .filter({ hasText: /Foto siap disimpan/ })

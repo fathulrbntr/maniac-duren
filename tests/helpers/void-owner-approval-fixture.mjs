@@ -154,6 +154,7 @@ export async function voidOwnerApprovalFixture({ stockCorrections = false } = {}
         }
         const file = path.resolve(
           root,
+          "dist",
           "." + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname),
         );
         if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {

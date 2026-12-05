@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
-import { orderMargins } from "../pos/finance.mjs";
+import { orderMargins } from "../pos/transaksi/finance.mjs";
 import { PGlite } from "@electric-sql/pglite";
 for (const install of process.env.POS_TEST_SQL ? ["fresh"] : ["fresh", "upgrade"]) {
   const db = new PGlite();

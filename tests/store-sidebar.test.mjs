@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { Node } from "./variant-dom.mjs";
-import { navigation, visibleSections } from "../pos/navigation.mjs";
-import { storePageTitles } from "../pos/workspaces.mjs";
-import { opsPage, bindOps } from "../pos/operations-ui.mjs";
+import { navigation, visibleSections } from "../pos/sistem/navigation.mjs";
+import { storePageTitles } from "../pos/sistem/workspaces.mjs";
+import { opsPage, bindOps } from "../pos/cashier/operations-ui.mjs";
 
 const access = {
   workspace: "store",

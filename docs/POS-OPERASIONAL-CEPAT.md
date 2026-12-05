@@ -48,6 +48,12 @@ laporannya. Pembacaan otomatis bukan janji latensi jaringan waktu nyata.
 
 ## Cetak dan rekap harian
 
+Pada aturan kasir 160, dua perangkat pada satu cabang menerima pembayaran saat
+online dan menunggu konfirmasi server sebelum keberhasilan atau struk ditampilkan.
+Internet putus menahan pembayaran baru dengan keranjang tetap tersedia.
+Catatan yang belum mendapat balasan diperiksa memakai ID yang sama; status
+tertunda bukan alasan meminta pembayaran pelanggan untuk kedua kalinya.
+
 Pengaturan printer bawaan membuat dua salinan berlabel **SALINAN PELANGGAN**
 dan **ARSIP KASIR** dalam satu pekerjaan cetak. Printer & Scanner menyediakan
 pilihan satu atau dua salinan. Cetak ulang menggunakan transaksi yang sama dan
@@ -70,7 +76,14 @@ fisik, margin driver dan pemotong kertas perlu diperiksa pada POS-80C outlet.
 
 ## Pembaruan saat operasional
 
-Pasang SQL baru yang kompatibel dengan klien lama sebelum frontend baru.
+Urutan pemasangan harus mengikuti kontrak migrasi. Pembaruan 160 mengharuskan
+bukti perangkat yang tidak dimiliki klien 149: frontend baru dapat diterbitkan
+dengan feature gate sebelum database 160 diaktifkan, lalu kasir membuka kembali
+POS pada jeda transaksi. Setelah 160 aktif, klien lama ditolak untuk pembayaran
+baru sampai diperbarui. Catatan pembayaran lama tetap dipulihkan dengan ID asal.
+Tab lama yang sepenuhnya offline belum dapat menerima kebijakan baru sampai
+perangkat tersambung dan memuat rilis baru.
+
 Service worker menyimpan satu rilis aplikasi dan tidak memakai `skipWaiting`;
 rilis baru tidak mengambil alih modul pada kasir yang sedang aktif. Selesaikan
 pekerjaan, pastikan tidak ada antrean tertunda, lalu tutup seluruh tab POS dan

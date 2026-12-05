@@ -1,5 +1,6 @@
 import { acceptConfirmations } from "./helpers/browser-confirmation.mjs";
 import { selectOrderTab } from "./helpers/browser-order-tabs.mjs";
+import { fixture } from "./stock-demo-fixture.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -17,7 +18,7 @@ try {
   await acceptConfirmations(page);
   const styles = [
     ...fs
-      .readFileSync("pos/index.html", "utf8")
+      .readFileSync("dist/pos/index.html", "utf8")
       .matchAll(/<link rel="stylesheet" href="([^"]+)"[^>]*>/g),
   ]
     .map((x) => `<link rel="stylesheet" href="/pos/${x[1]}">`)
@@ -29,7 +30,7 @@ try {
         contentType: "text/html",
         body: `<!doctype html><html data-theme="dark"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>body{padding:20px}main{margin:0!important;padding:0!important;width:100%;min-width:0}</style><body><main></main><p id="toast"></p></body></html>`,
       });
-    const file = path.join(root, u.pathname);
+    const file = path.join(root, "dist", u.pathname);
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: "" });
     return r.fulfill({
       body: fs.readFileSync(file),
@@ -41,9 +42,8 @@ try {
     });
   });
   await page.goto("https://test.invalid/fixture");
-  await page.evaluate(async () => {
-    const { fixture } = await import("/tests/stock-demo-fixture.mjs"),
-      { createStockDemo, applyStockDemoAction: apply } =
+  await page.evaluate(async (initialFixture) => {
+    const { createStockDemo, applyStockDemoAction: apply } =
         await import("/pos/stock-demo.mjs?v=83"),
       { readShiftsDemo } = await import("/pos/cashier-shifts.mjs?v=83"),
       ui = await import("/pos/cashier-shifts-ui.mjs?v=83"),
@@ -55,7 +55,7 @@ try {
     const settings = defaultDeviceSettings();
     settings.printer.autoPrint = false;
     saveDeviceSettings(settings);
-    window.f = fixture();
+    window.f = initialFixture;
     f.state.me.name = "Siti <Kasir>";
     window.state = createStockDemo(f.state);
     window.view = "shifts";
@@ -95,7 +95,7 @@ try {
       }
     };
     render();
-  });
+  }, fixture());
   await page.locator("[data-shift-open]").click();
   await page.locator("[name=openingCash]").fill("100000");
   await page.locator("dialog[open] [type=submit]").click();

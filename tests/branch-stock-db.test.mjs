@@ -6,7 +6,7 @@ import {
   inventorySnapshot,
   inventoryHistory,
   inventoryTotals,
-} from "../pos/office-inventory.mjs";
+} from "../pos/inventory/office-inventory.mjs";
 import { warehouseDatabase } from "./helpers/warehouse-db.mjs";
 
 const db = await warehouseDatabase();

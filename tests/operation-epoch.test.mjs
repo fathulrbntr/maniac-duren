@@ -9,8 +9,8 @@ import {
   retryStatus,
   setRetryScope,
   withRetryLock,
-} from "../pos/retry.mjs";
-import { loadWorkflowPending, saveWorkflow } from "../pos/warehouse-workflow.mjs";
+} from "../pos/sistem/retry.mjs";
+import { loadWorkflowPending, saveWorkflow } from "../pos/sistem/warehouse-workflow.mjs";
 
 const prefix = "maniac-pos-pending-operation-v1:";
 function storage() {

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState, applyAction, money as formatMoney } from "../pos/core.mjs";
-import { normalizeProduct } from "../pos/catalog.mjs";
-import { productDialog } from "../pos/product-dialog.mjs";
-import { inventoryPanel } from "../pos/inventory-ui.mjs";
+import { emptyState, applyAction, money as formatMoney } from "../pos/sistem/core.mjs";
+import { normalizeProduct } from "../pos/produk/catalog.mjs";
+import { productDialog } from "../pos/produk/product-dialog.mjs";
+import { inventoryPanel } from "../pos/inventory/inventory-ui.mjs";
 import { Node, FormDataAdapter, makeModal } from "./variant-dom.mjs";
 
 const money = (value) => formatMoney(value).replace(/^Rp\s*/, "Rp");

@@ -3,7 +3,7 @@ import test from "node:test";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
 import { commitMutation } from "../pos/data/mutations.mjs";
-import { visibleSections } from "../pos/navigation.mjs";
+import { visibleSections } from "../pos/sistem/navigation.mjs";
 import {
   addOpnameBarcode,
   canApproveStockOpname,
@@ -11,12 +11,12 @@ import {
   stockOpnameCount,
   stockOpnameSummary,
   stockOpnameStores,
-} from "../pos/stock-opname.mjs";
+} from "../pos/inventory/stock-opname.mjs";
 import {
   openStockOpname,
   openStockOpnameLine,
   stockOpnamePage,
-} from "../pos/stock-opname-ui.mjs";
+} from "../pos/inventory/stock-opname-ui.mjs";
 
 const fruit = {
   lotId: "fruit-batch",

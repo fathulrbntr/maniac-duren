@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { id, today } from "../pos/core.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
 import {
   opsPage,
   bindOps,
   clearOrderDraft,
   hasOrderDraft,
-} from "../pos/operations-ui.mjs";
+} from "../pos/cashier/operations-ui.mjs";
 import { fixture } from "./stock-demo-fixture.mjs";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
 

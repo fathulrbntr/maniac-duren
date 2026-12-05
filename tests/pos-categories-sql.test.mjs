@@ -6,8 +6,8 @@ import {
   categoryPayload,
   defaultPosCategories,
   posCategoryIds,
-} from "../pos/pos-categories.mjs";
-import { posMenuEntries, posProductCards } from "../pos/pos-menu.mjs";
+} from "../pos/produk/pos-categories.mjs";
+import { posMenuEntries, posProductCards } from "../pos/cashier/pos-menu.mjs";
 const db = new PGlite(),
   migration = fs.readFileSync("database/pos-menu-categories.sql", "utf8");
 try {

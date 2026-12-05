@@ -4,17 +4,29 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { moduleSpecifiers } from "./lib/architecture.mjs";
+import { publicFiles, validatePublicFiles } from "./lib/public-build.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 await import("./check-architecture.mjs");
 if (process.exitCode) process.exit(process.exitCode);
+const published = publicFiles(root).files;
+validatePublicFiles(published);
+const publicAssetExists = (ref) => {
+  const name = ref.replace(/^\//, "").split(/[?#]/)[0];
+  return published.has(name) || published.has(name.replace(/\/$/, "") + "/index.html");
+};
 const failures = [],
   sources = [];
 const walk = (directory) => {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     if (
-      [".git", "node_modules", "backup", "test-results", "playwright-report"].includes(
-        entry.name,
-      ) ||
+      [
+        ".git",
+        "node_modules",
+        "backup",
+        "dist",
+        "test-results",
+        "playwright-report",
+      ].includes(entry.name) ||
       entry.name.startsWith("maniac-foto-")
     )
       continue;
@@ -53,13 +65,14 @@ for (const file of sources) {
         ref.startsWith("/") ? root : path.dirname(file),
         ref.replace(/^\//, "").split(/[?#]/)[0],
       );
-      if (!fs.existsSync(target)) failures.push(relative + ": missing asset " + ref);
+      if (!fs.existsSync(target) && !(ref.startsWith("/") && publicAssetExists(ref)))
+        failures.push(relative + ": missing asset " + ref);
     }
 }
 for (const [file, versions] of identities)
   if (versions.size > 1)
     failures.push(path.relative(root, file) + ": multiple module URL identities");
-const { sections } = await import("../pos/navigation.mjs");
+const { sections } = await import("../pos/sistem/navigation.mjs");
 const pages = sections.flatMap((s) => s.pages);
 if (new Set(pages).size !== pages.length) failures.push("Duplicate sidebar page");
 const html = fs.readFileSync(path.join(root, "pos/index.html"), "utf8");
@@ -79,32 +92,45 @@ for (const file of sources.filter((name) => name.endsWith(".css"))) {
       ref.startsWith("/") ? root : path.dirname(file),
       ref.replace(/^\//, "").split(/[?#]/)[0],
     );
-    if (!fs.existsSync(target))
+    if (!fs.existsSync(target) && !(ref.startsWith("/") && publicAssetExists(ref)))
       failures.push(path.relative(root, file) + ": missing CSS asset " + ref);
   }
 }
-const menu = JSON.parse(fs.readFileSync(path.join(root, "menu/menu.json"), "utf8"));
+const menu = JSON.parse(fs.readFileSync(path.join(root, "web/menu/menu.json"), "utf8"));
 for (const product of Array.isArray(menu) ? menu : menu.products) {
   if (
     product.image?.startsWith("/") &&
     !product.image.startsWith("//") &&
-    !fs.existsSync(path.join(root, product.image))
+    !publicAssetExists(product.image)
   )
     failures.push("Missing menu photo: " + product.image);
 }
-const ignored = fs.readFileSync(path.join(root, ".vercelignore"), "utf8").split(/\r?\n/);
-for (const folder of [
-  "database/",
-  "supabase/",
-  "tests/",
-  "scripts/",
-  "docs/",
-  "test-results/",
-  "maniac-foto-*/",
-])
-  if (!ignored.includes(folder)) failures.push("Missing deployment exclusion: " + folder);
+const deployment = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
+if (
+  deployment.outputDirectory !== "dist" ||
+  deployment.installCommand !== "npm ci --include=dev" ||
+  deployment.buildCommand !== "npm run verify && npm run build"
+)
+  failures.push(
+    "Deployment must validate source and serve only the generated dist output",
+  );
+for (const name of published.keys())
+  if (
+    /^(api|database|supabase|tests|scripts|docs)\//.test(name) ||
+    name.startsWith("pos/server/") ||
+    /(^|\/)\.env/.test(name)
+  )
+    failures.push("Private development/server file in public output: " + name);
 // These copies have existing CLI migration identities; never silently fork their SQL.
 for (const [source, migration] of [
+  ["checkout-device-proof-160.sql", "20261205100857_checkout_device_proof_160.sql"],
+  ["wholesale-units-161.sql", "20261205101427_wholesale_units_161.sql"],
+  [
+    "wholesale-branch-deposits-162.sql",
+    "20261205101434_wholesale_branch_deposits_162.sql",
+  ],
+  ["wholesale-branch-repair-158.sql", "20261205095250_wholesale_branch_repair_158.sql"],
+  ["attendance-read-access-159.sql", "20261205095257_attendance_read_access_159.sql"],
   ["wholesale-branch-stock-157.sql", "20261205093000_wholesale_branch_stock_157.sql"],
   ["read-memory-156.sql", "20261205073736_read_memory_156.sql"],
   ["supply-read-performance-155.sql", "20261205071708_supply_read_performance_155.sql"],

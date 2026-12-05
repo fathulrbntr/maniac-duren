@@ -4,8 +4,8 @@ import {
   createStockDemo,
   applyStockDemoAction,
   readStockDemo,
-} from "../pos/stock-demo.mjs";
-import { documentsPage, bindDocuments } from "../pos/documents-ui.mjs";
+} from "../pos/demo/stock-demo.mjs";
+import { documentsPage, bindDocuments } from "../pos/laporan/documents-ui.mjs";
 import { Node, makeModal, FormDataAdapter } from "./variant-dom.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 const f = fixture();

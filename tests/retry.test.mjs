@@ -12,8 +12,8 @@ import {
   reconcileRetry,
   pendingRetry,
   setRetryScope,
-} from "../pos/retry.mjs";
-import { demoState, applyAction } from "../pos/core.mjs";
+} from "../pos/sistem/retry.mjs";
+import { demoState, applyAction } from "../pos/sistem/core.mjs";
 const memory = new Map();
 globalThis.sessionStorage = {
   getItem: (k) => memory.get(k) || null,

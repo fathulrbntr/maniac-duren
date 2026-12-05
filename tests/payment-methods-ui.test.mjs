@@ -10,14 +10,14 @@ import {
   paymentSettingsFor,
   requireEnabledPayment,
   savePaymentSettingsDemo,
-} from "../pos/payment-methods.mjs";
+} from "../pos/pengaturan/payment-methods.mjs";
 import {
   bindPayments,
   paymentInfo,
   paymentOptions,
   paymentsPage,
-} from "../pos/payment-methods-ui.mjs";
-import { validPayment } from "../pos/cashier.mjs";
+} from "../pos/pengaturan/payment-methods-ui.mjs";
+import { validPayment } from "../pos/cashier/cashier.mjs";
 
 const store = "outlet";
 const banks = ["bca", "bri", "bni", "mandiri", "cimb", "permata", "bsi"];

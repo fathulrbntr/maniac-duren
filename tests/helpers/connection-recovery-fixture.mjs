@@ -10,12 +10,14 @@ export async function connectionRecoveryFixture({
   operationEpoch = false,
   lineDiscounts = false,
   checkoutOutbox = false,
+  checkoutOnline = false,
   deferCheckoutUpgrade = false,
   cashRounding = false,
   deferCashRoundingUpgrade = false,
   salePrice = 10000,
   loginRole = "cashier",
 } = {}) {
+  if (checkoutOnline) cashRounding = true;
   if (cashRounding) checkoutOutbox = true;
   const db = await warehouseDatabase();
   const root = process.cwd();
@@ -61,6 +63,7 @@ export async function connectionRecoveryFixture({
 
     const owner = id(),
       cashier = id(),
+      secondCashier = checkoutOnline ? id() : null,
       store = id(),
       supplier = id(),
       product = id(),
@@ -85,10 +88,11 @@ export async function connectionRecoveryFixture({
     for (const [user, role] of [
       [owner, "owner"],
       [cashier, "cashier"],
+      ...(secondCashier ? [[secondCashier, "cashier"]] : []),
     ]) {
       await db.query("insert into auth.users values($1,$2)", [
         user,
-        `${role}@connection.fixture`,
+        `${role}${user === secondCashier ? "-2" : ""}@connection.fixture`,
       ]);
       await db.query("insert into md_pos_staff values($1)", [user]);
       await db.query(
@@ -210,6 +214,14 @@ export async function connectionRecoveryFixture({
       storeId: store,
       openingCash: 0,
     });
+    if (secondCashier) {
+      await as(secondCashier);
+      await mutation("pos_cashier_shift_mutate", "cashier_shift_open", {
+        id: id(),
+        storeId: store,
+        openingCash: 0,
+      });
+    }
 
     let epoch = null;
     if (operationEpoch) {
@@ -236,6 +248,18 @@ export async function connectionRecoveryFixture({
       if (!deferCashRoundingUpgrade)
         await db.exec(fs.readFileSync("database/cash-rounding-down500-153.sql", "utf8"));
     }
+    if (checkoutOnline) {
+      for (const name of [
+        "read-performance-154",
+        "supply-read-performance-155",
+        "read-memory-156",
+        "wholesale-branch-stock-157",
+        "wholesale-branch-repair-158",
+        "attendance-read-access-159",
+        "checkout-device-proof-160",
+      ])
+        await db.exec(fs.readFileSync("database/" + name + ".sql", "utf8"));
+    }
     const loginUser = loginRole === "owner" ? owner : cashier;
     await as(loginUser);
     const control = {
@@ -259,11 +283,11 @@ export async function connectionRecoveryFixture({
       serial = result.catch(() => {});
       return result;
     };
-    const token = () => ({
-      access_token: loginUser,
-      refresh_token: loginUser,
+    const token = (user = loginUser) => ({
+      access_token: user,
+      refresh_token: user,
       expires_in: 3600,
-      user: { id: loginUser },
+      user: { id: user },
     });
     server = http.createServer(async (req, res) => {
       const json = (value, status = 200) => {
@@ -277,8 +301,19 @@ export async function connectionRecoveryFixture({
         const url = new URL(req.url, origin);
         if (url.pathname === "/api/pos-config")
           return json({ configured: true, url: origin, key: "local-fixture" });
-        if (["/api/pos-login", "/auth/v1/token"].includes(url.pathname))
-          return json(token());
+        if (["/api/pos-login", "/auth/v1/token"].includes(url.pathname)) {
+          if (!checkoutOnline) return json(token());
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+          return json(
+            token(
+              body.identifier === "cashier2" || body.refresh_token === secondCashier
+                ? secondCashier
+                : loginUser,
+            ),
+          );
+        }
         if (url.pathname.startsWith("/rest/v1/rpc/")) {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
@@ -298,6 +333,15 @@ export async function connectionRecoveryFixture({
           const dropping = body.action === "order_create" ? control.drop : "";
           if (dropping === "before") return req.socket.destroy();
           const result = await queue(async () => {
+            if (checkoutOnline) {
+              const user = String(req.headers.authorization || "").replace(
+                /^Bearer /i,
+                "",
+              );
+              if (![loginUser, secondCashier].includes(user))
+                throw Error("Invalid fixture session");
+              await as(user);
+            }
             if (rpc === "pos_read")
               return (await db.query("select public.pos_read() s")).rows[0].s;
             if (
@@ -329,6 +373,7 @@ export async function connectionRecoveryFixture({
         }
         const file = path.resolve(
           root,
+          "dist",
           "." + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname),
         );
         if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
@@ -363,6 +408,7 @@ export async function connectionRecoveryFixture({
       barcode,
       weightBarcode,
       cashier,
+      secondCashier,
       store,
       product,
       control,
@@ -370,6 +416,15 @@ export async function connectionRecoveryFixture({
       errors,
       epoch,
       releaseCheckouts,
+      async setUnitQuantity(quantity) {
+        if (!checkoutOnline) throw Error("Online checkout fixture is disabled");
+        return queue(() =>
+          db.query(
+            "update md_pos_unit_lots set qty=$1 where store_id=$2 and product_id=$3",
+            [quantity, store, product],
+          ),
+        );
+      },
       async applyCheckoutUpgrade() {
         if (!checkoutOutbox) throw Error("Checkout upgrade fixture is disabled");
         return queue(async () => {

@@ -2,21 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
-import { today } from "../pos/core.mjs";
+import { today } from "../pos/sistem/core.mjs";
 import {
   addOpeningStockBarcode,
   canOpeningStock,
   openingStockAcknowledged,
   openingStockBarcodes,
   openingStockDraft,
-} from "../pos/opening-stock.mjs";
+} from "../pos/inventory/opening-stock.mjs";
 import {
   openNewOpeningStock,
   openOpeningStockDetail,
   openOpeningStocks,
-} from "../pos/opening-stock-ui.mjs";
-import { officeInventoryPage } from "../pos/office-inventory-ui.mjs";
-import { stockOpnamePage } from "../pos/stock-opname-ui.mjs";
+} from "../pos/inventory/opening-stock-ui.mjs";
+import { officeInventoryPage } from "../pos/inventory/office-inventory-ui.mjs";
+import { stockOpnamePage } from "../pos/inventory/stock-opname-ui.mjs";
 
 const codes = ["92010312260000010013002000", "92010312260000020013003000"];
 function fixture(t) {

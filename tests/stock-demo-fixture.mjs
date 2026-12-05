@@ -1,5 +1,5 @@
-import { emptyState, today, id } from "../pos/core.mjs";
-import { defaultPosCategories } from "../pos/pos-categories.mjs";
+import { emptyState, today, id } from "../pos/sistem/core.mjs";
+import { defaultPosCategories } from "../pos/produk/pos-categories.mjs";
 export const day = today();
 export function fixture() {
   const p = (name, itemType, stockUnit, salePrice) => ({

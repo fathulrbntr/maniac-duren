@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createCheckoutSync } from "../pos/checkout-sync.mjs";
+import { createCheckoutSync } from "../pos/cashier/checkout-sync.mjs";
 
 const app = readFileSync(new URL("../pos/app.js", import.meta.url), "utf8");
 const source = app.slice(

@@ -2,7 +2,7 @@ import {
   paymentMethods,
   paymentGroups,
   defaultPaymentSettings,
-} from "../pos/payment-methods.mjs";
+} from "../pos/pengaturan/payment-methods.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";

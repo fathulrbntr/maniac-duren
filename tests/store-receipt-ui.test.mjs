@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { emptyState } from "../pos/core.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
 import {
   storeProfile,
   storeLogo,
   receiptHeader,
   loadStoreLogo,
-} from "../pos/store-profile.mjs";
-import { storesPage, storeDialog } from "../pos/store-settings.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
-import { showReceipt } from "../pos/cashier-ui.mjs";
-import { printReceipt, waitForReceiptImages } from "../pos/receipt-printer.mjs";
+} from "../pos/pengaturan/store-profile.mjs";
+import { storesPage, storeDialog } from "../pos/pengaturan/store-settings.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
+import { showReceipt } from "../pos/cashier/cashier-ui.mjs";
+import { printReceipt, waitForReceiptImages } from "../pos/perangkat/receipt-printer.mjs";
 import { makeModal, Node } from "./variant-dom.mjs";
 import { printDocument } from "./receipt-print-dom.mjs";
 const logo =

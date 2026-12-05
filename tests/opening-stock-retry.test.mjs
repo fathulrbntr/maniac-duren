@@ -7,7 +7,7 @@ import {
   reconcileRetry,
   setRetryScope,
   settleRetry,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 
 const epoch = "current-dataset";
 const create = (id = "opening-1") => ({

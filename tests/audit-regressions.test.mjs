@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRequire } from "node:module";
-import { WirelessDisplayHost } from "../pos/customer-display-wireless-host.mjs";
+import { WirelessDisplayHost } from "../pos/perangkat/customer-display-wireless-host.mjs";
 import { commitMutation } from "../pos/data/mutations.mjs";
 
-const accountHandler = createRequire(import.meta.url)("../api/pos-employee.js");
+const accountHandler = createRequire(import.meta.url)("../pos/server/pos-employee.js");
 const deferred = () => {
   let resolve;
   const promise = new Promise((done) => {

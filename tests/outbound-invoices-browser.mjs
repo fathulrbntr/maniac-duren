@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { emptyState, money } from "../pos/core.mjs";
+import { emptyState, money } from "../pos/sistem/core.mjs";
 import { invoiceFixture } from "./helpers/outbound-invoices-fixture.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 const state = { ...emptyState(), ...invoiceFixture(), opsVersion: 19 },
@@ -41,6 +41,7 @@ try {
     }
     const file = path.join(
       process.cwd(),
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });

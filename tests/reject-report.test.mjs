@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stockReport, reportSheets } from "../pos/reports.mjs";
-import { reportPrint, workbook } from "../pos/report-export.mjs";
+import { stockReport, reportSheets } from "../pos/laporan/reports.mjs";
+import { reportPrint, workbook } from "../pos/laporan/report-export.mjs";
 import { rejectReportFixture, period } from "./reject-report-fixture.mjs";
 const fruit = (r) => r.rows.find((x) => x.productId === "fruit" && x.storeId === "a");
 const close = (a, b) => assert(Math.abs(a - b) < 1e-8, `${a} != ${b}`);

@@ -21,7 +21,7 @@ try {
         contentType: "text/html",
         body: '<!doctype html><html data-theme="dark"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/pos/pos.css"><link rel="stylesheet" href="/pos/ui-tokens.css"><link rel="stylesheet" href="/pos/ui-system.css"><link rel="stylesheet" href="/pos/receipt-shipment.css"><body></body></html>',
       });
-    const file = path.join(root, u.pathname);
+    const file = path.join(root, "dist", u.pathname);
     return r.fulfill({
       body: fs.readFileSync(file),
       contentType: file.endsWith(".css") ? "text/css" : "text/javascript",

@@ -6,7 +6,7 @@ import {
   buildVariantRows,
   variantPayload,
   variantSourceSnapshot,
-} from "../pos/product-variants.mjs";
+} from "../pos/produk/product-variants.mjs";
 const db = new PGlite();
 const migration = fs.readFileSync("database/product-variants.sql", "utf8");
 try {

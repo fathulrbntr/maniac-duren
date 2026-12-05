@@ -4,10 +4,10 @@ import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { openingStockDatabase } from "./helpers/opening-stock-db.mjs";
 
-import { barcodeProduct } from "../pos/barcode-scanner.mjs";
-import { fruitSaleLine } from "../pos/fruit-stock.mjs";
-import { pricesForBranch } from "../pos/branch-prices.mjs";
-import { openingStockAcknowledged } from "../pos/opening-stock.mjs";
+import { barcodeProduct } from "../pos/perangkat/barcode-scanner.mjs";
+import { fruitSaleLine } from "../pos/inventory/fruit-stock.mjs";
+import { pricesForBranch } from "../pos/produk/branch-prices.mjs";
+import { openingStockAcknowledged } from "../pos/inventory/opening-stock.mjs";
 
 const migration = fs.readFileSync("database/opening-stock-144.sql", "utf8");
 const dateFor = async (f) =>

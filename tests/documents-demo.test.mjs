@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { id, today } from "../pos/core.mjs";
+import { id, today } from "../pos/sistem/core.mjs";
 import {
   createStockDemo,
   applyStockDemoAction as apply,
   readStockDemo as read,
-} from "../pos/stock-demo.mjs";
-import { documentPrint, documentsPage } from "../pos/documents-ui.mjs";
-import { salesReport, expenseReport, stockReport } from "../pos/reports.mjs";
+} from "../pos/demo/stock-demo.mjs";
+import { documentPrint, documentsPage } from "../pos/laporan/documents-ui.mjs";
+import { salesReport, expenseReport, stockReport } from "../pos/laporan/reports.mjs";
 import { fixture, qty } from "./stock-demo-fixture.mjs";
 const setup = () => {
   const f = fixture();
@@ -350,7 +350,8 @@ test("letterhead snapshots, permissions, reset, UI enabling and unsupported RPC 
 });
 
 test("document examples use an enabled payment method when cash is disabled", async () => {
-  const { defaultPaymentSettings } = await import("../pos/payment-methods.mjs");
+  const { defaultPaymentSettings } =
+    await import("../pos/pengaturan/payment-methods.mjs");
   const f = setup();
   const config = defaultPaymentSettings();
   config.groups.cash = false;

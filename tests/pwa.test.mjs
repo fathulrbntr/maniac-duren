@@ -26,7 +26,7 @@ for (const [size, purpose] of [
   assert.equal(bytes.readUInt32BE(16), size);
   assert.equal(bytes.readUInt32BE(20), size);
 }
-assert(existsSync(new URL("pos/pwa.css", root)));
+assert(existsSync(new URL("pos/sistem/pwa.css", root)));
 console.log(
   "PASS manifest links, POS scope, standalone display and actual icon dimensions",
 );
@@ -91,7 +91,8 @@ const freshOffer = () => {
   return { event, choose: (outcome) => resolveChoice({ outcome }) };
 };
 try {
-  const { startPWA, bindInstall, installButton } = await import("../pos/pwa.mjs?unit");
+  const { startPWA, bindInstall, installButton } =
+    await import("../pos/sistem/pwa.mjs?unit");
   assert.match(installButton(), /type="button"/);
   assert(startPWA());
   assert.equal(startPWA(), false);

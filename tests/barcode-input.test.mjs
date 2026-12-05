@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { Node } from "./variant-dom.mjs";
-import { bindBarcodeInput, prepareBarcodeInput } from "../pos/barcode-scanner.mjs";
-import { defaultDeviceSettings } from "../pos/device-settings.mjs";
+import {
+  bindBarcodeInput,
+  prepareBarcodeInput,
+} from "../pos/perangkat/barcode-scanner.mjs";
+import { defaultDeviceSettings } from "../pos/perangkat/device-settings.mjs";
 const input = new Node("input"),
   settings = defaultDeviceSettings(),
   scanned = [],

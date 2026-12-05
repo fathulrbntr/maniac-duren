@@ -1,0 +1,371 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID as id } from "node:crypto";
+import { chromium } from "playwright";
+import { openingStockDatabase } from "./helpers/opening-stock-db.mjs";
+import { openSidebar } from "./helpers/browser-sidebar.mjs";
+
+// Exercise the shipped UI against the real branch/wholesale RPCs. Keep the
+// legacy outbound browser fixture intact so both server contracts stay covered.
+const f = await openingStockDatabase({ seed: true });
+let browser;
+try {
+  for (const patch of [
+    "line-discounts-146",
+    "per-kg-discounts-148",
+    "checkout-outbox-149",
+    "void-owner-approval-150",
+    "receipt-finish-performance-151",
+    "void-stock-correction-152",
+    "cash-rounding-down500-153",
+    "read-performance-154",
+    "supply-read-performance-155",
+    "read-memory-156",
+    "wholesale-branch-stock-157",
+    "wholesale-branch-repair-158",
+    "attendance-read-access-159",
+    "wholesale-units-161",
+    "wholesale-branch-deposits-162",
+  ])
+    await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
+  const epoch = id();
+  await f.db.query(
+    "update md_supply.operation_epoch set epoch=$1,reset_at=now() where singleton",
+    [epoch],
+  );
+  const day = (
+    await f.one("select (now() at time zone 'Asia/Jakarta')::date::text today")
+  ).today;
+  const users = { owner: f.owner, worker: f.worker, cashier: f.cashier, other: f.other };
+  const mutations = [],
+    errors = [],
+    rpcErrors = [];
+  let queue = Promise.resolve();
+  // Auth claims are connection-scoped in PGlite; serialize complete RPCs so
+  // concurrent UI reads cannot change the actor of a mutation.
+  const serial = (run) => {
+    const result = queue.then(run);
+    queue = result.catch(() => {});
+    return result;
+  };
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.BROWSER_EXECUTABLE || undefined,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", async (route) => {
+    const request = route.request(),
+      url = new URL(request.url()),
+      json = (value) => route.fulfill({ json: value });
+    if (url.pathname === "/api/pos-config")
+      return json({ configured: true, url: "https://test.invalid", key: "fixture" });
+    if (url.pathname === "/api/pos-login") {
+      const actor = users[request.postDataJSON().identifier];
+      assert(actor, "Only fixture accounts can sign in");
+      return json({
+        access_token: actor,
+        refresh_token: actor,
+        expires_in: 3600,
+        user: { id: actor },
+      });
+    }
+    if (url.pathname === "/auth/v1/logout") return json({});
+    if (url.pathname.startsWith("/rest/v1/rpc/")) {
+      return serial(async () => {
+        const actor = request.headers().authorization?.replace("Bearer ", ""),
+          rpc = url.pathname.split("/").at(-1),
+          params = request.postDataJSON();
+        try {
+          await f.as(actor);
+          let result;
+          if (rpc === "pos_read") result = await f.read();
+          else if (rpc === "pos_warehouse_mutate")
+            result = await f.mutate(params.action, params.payload);
+          else if (rpc === "pos_cash_deposit_mutate")
+            result = (
+              await f.one("select public.pos_cash_deposit_mutate($1,$2::jsonb) s", [
+                params.action,
+                JSON.stringify(params.payload),
+              ])
+            ).s;
+          else if (rpc === "pos_cash_deposits_read")
+            result = (
+              await f.one("select public.pos_cash_deposits_read($1::jsonb) s", [
+                JSON.stringify(params.filters),
+              ])
+            ).s;
+          else if (rpc === "pos_product_photos") result = [];
+          else if (rpc === "pos_store_logo") result = { logo: null };
+          else throw Error("Unexpected RPC " + rpc);
+          if (params.action)
+            mutations.push({
+              actor,
+              action: params.action,
+              payload: params.payload,
+              result,
+            });
+          return json(result);
+        } catch (error) {
+          rpcErrors.push(`${rpc}: ${error.message}`);
+          return route.fulfill({
+            status: 400,
+            json: { message: error.message, code: error.code || "P0001" },
+          });
+        }
+      });
+    }
+    const file = path.join(
+      process.cwd(),
+      "dist",
+      url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname,
+    );
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({
+      body: fs.readFileSync(file),
+      contentType: /\.m?js$/.test(file)
+        ? "text/javascript"
+        : file.endsWith(".css")
+          ? "text/css"
+          : file.endsWith(".html")
+            ? "text/html"
+            : "image/png",
+    });
+  });
+  const login = async (role) => {
+    await page.goto("https://test.invalid/pos/");
+    await page.locator("#login-form, #pos-main").waitFor({ state: "visible" });
+    if (await page.locator("#pos-main").count()) {
+      await openSidebar(page);
+      await page.locator("#logout").click();
+    }
+    await page.locator("[name=identifier]").fill(role);
+    await page.locator("[name=password]").fill("fixture");
+    await page.locator("#login-form [type=submit]").click();
+    await openSidebar(page);
+  };
+  const nav = async (name) => {
+    await openSidebar(page);
+    const button = page.locator(`#pos-navigation [data-view="${name}"]`),
+      group = button.locator("xpath=ancestor::details");
+    if (await group.count()) {
+      if ((await group.getAttribute("open")) === null)
+        await group.locator("summary").click();
+    }
+    await button.click();
+  };
+  const submit = () => page.locator("dialog[open] [type=submit]").click();
+  const detail = page.locator("dialog[open] [data-outbound-detail]");
+  const completed = (action) => mutations.findLast((row) => row.action === action);
+  const summary = () =>
+    serial(
+      async () => (await f.one("select public.pos_deposit_summary($1) s", [f.store])).s,
+    );
+
+  await login("owner");
+  await page.locator("[data-workspace=backoffice]").click();
+  await nav("transfers");
+  await page.getByLabel("Tindakan transfer lainnya", { exact: true }).click();
+  const create = page.locator('[data-outbound-new="wholesale"]');
+  assert.equal(await create.count(), 1, "Transfer exposes one wholesale creation action");
+  assert.equal(await create.isVisible(), true);
+  await create.click();
+  await page.locator("[name=sourceId]").selectOption(f.store);
+  await page.locator("[name=buyerName]").fill("Pembeli campuran browser");
+  await page.locator("[name=carrier]").fill("Kurir cabang");
+  const fruitRow = page.locator('[data-rate-row="0"]');
+  await fruitRow.locator("[data-rate-product]").selectOption(f.fruit);
+  await fruitRow.locator("[data-rate-batch]").selectOption(f.fruitLot);
+  assert.match(await fruitRow.locator("[data-batch-cost]").innerText(), /50\.000/);
+  await fruitRow.locator("[data-rate-price]").fill("70000");
+  await page.locator("[data-rate-add]").click();
+  const unitRow = page.locator('[data-rate-row="1"]');
+  await unitRow.locator("[data-rate-product]").selectOption(f.unit);
+  await unitRow.locator("[data-rate-batch]").selectOption(f.unitLot);
+  const quantity = unitRow.locator("[data-rate-qty]");
+  assert.equal(
+    await quantity.isVisible(),
+    true,
+    "Nonfruit wholesale exposes quantity input",
+  );
+  assert.equal(await quantity.getAttribute("step"), "1");
+  assert.equal(await quantity.getAttribute("max"), "10");
+  assert.match(await unitRow.locator("[data-batch-cost]").innerText(), /1\.000/);
+  await quantity.fill("4");
+  await unitRow.locator("[data-rate-price]").fill("1500");
+  await submit();
+  await detail.waitFor();
+  const orderId = completed("outbound_save").payload.orderId;
+  assert.equal(completed("outbound_save").payload.storeId, f.store);
+  assert.equal(completed("outbound_save").payload.rates[1].qty, 4);
+  await submit();
+
+  await login("other");
+  await nav("transfers");
+  assert.equal(
+    await page.locator(`[data-outbound-open="${orderId}"]`).count(),
+    0,
+    "A worker assigned to another location cannot see the branch order",
+  );
+
+  await login("worker");
+  await nav("transferPrep");
+  assert.equal(await page.locator("[data-outbound-new]").count(), 0);
+  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  assert(!/Rp|Modal|Harga khusus/.test(await detail.innerText()));
+  assert.equal(
+    await page
+      .locator("[data-outbound-edit], [data-outbound-issue], [data-outbound-pay]")
+      .count(),
+    0,
+  );
+  await page.locator("[data-outbound-code]").fill(f.barcodes[0]);
+  await page.locator("[data-outbound-code]").press("Enter");
+  await detail.getByText(f.barcodes[0], { exact: true }).waitFor();
+  await page.locator("[data-outbound-ready]").click();
+  await page.locator(`[data-packed-lot="${f.unitLot}"]`).fill("4");
+  await submit();
+  await detail.waitFor();
+  assert.equal(
+    await page.locator("[data-outbound-ready], [data-outbound-issue]").count(),
+    0,
+  );
+  assert.equal(completed("outbound_ready").actor, f.worker);
+  await submit();
+
+  await login("owner");
+  await page.locator("[data-workspace=backoffice]").click();
+  await nav("transfers");
+  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  await page.locator("[data-outbound-issue]").click();
+  await page.locator("[data-wholesale-payment-mode]").selectOption("pending");
+  assert.equal(
+    await page.locator("[data-wholesale-recipient] b").innerText(),
+    "Toko opname",
+  );
+  await submit();
+  await page.locator("[data-outbound-pay]").waitFor();
+  assert.match(await detail.innerText(), /146\.000/);
+  assert.equal(
+    (await summary()).pending,
+    0,
+    "Unpaid invoice does not create deposit obligations",
+  );
+  await submit();
+
+  await login("worker");
+  await nav("transferPrep");
+  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  await page.locator("[data-outbound-dispatch]").click();
+  await page
+    .getByRole("alertdialog", { name: "Konfirmasi tindakan" })
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
+  await page.locator("[data-outbound-dispatch]").waitFor({ state: "detached" });
+  assert.equal(completed("outbound_dispatch").actor, f.worker);
+  await submit();
+
+  await login("owner");
+  await page.locator("[data-workspace=backoffice]").click();
+  await nav("transfers");
+  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  await page.locator("[data-outbound-pay]").click();
+  assert.match(
+    await page.locator("[data-wholesale-recipient]").innerText(),
+    /diterima cabang.*Toko opname.*ikut setoran ke PT/s,
+  );
+  await page.locator('dialog[open] [name="date"]').fill(day);
+  await page.locator('dialog[open] [name="method"]').selectOption("cash");
+  await page.locator('dialog[open] [name="reference"]').fill("Diterima kasir cabang");
+  await page.locator('dialog[open] [name="amount"]').fill("15000");
+  await page.locator('dialog[open] [name="paymentConfirmed"]').check();
+  await submit();
+  await detail.waitFor();
+  assert.match(await detail.innerText(), /131\.000/);
+  const collected = await summary();
+  assert.equal(collected.wholesaleCollected, 15000);
+  assert.equal(collected.netSales, 0);
+  assert.equal(collected.pending, 15000);
+  assert.equal(
+    completed("outbound_payment").result.cashDepositSummary.find(
+      (row) => row.storeId === f.store,
+    ).pending,
+    15000,
+  );
+  await submit();
+
+  await login("cashier");
+  await nav("home");
+  await page.locator(`[data-cash-deposit="${f.store}"]`).click();
+  const deposit = page.locator("dialog[open].cash-deposit-dialog");
+  assert.match(await deposit.locator(".deposit-balance").innerText(), /15\.000/);
+  assert.equal(await deposit.locator('[name="amount"]').getAttribute("max"), "15000");
+  await deposit.locator('[name="amount"]').fill("15000");
+  await deposit.locator('[name="bank"]').fill("Bank Mandiri");
+  await deposit.locator('[name="proof"]').setInputFiles({
+    name: "bukti-setoran.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1UAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+  await deposit
+    .locator("[data-proof-status]")
+    .filter({ hasText: "Bukti siap" })
+    .waitFor();
+  await submit();
+  await deposit.waitFor({ state: "detached" });
+  assert.equal(completed("cash_deposit_save").actor, f.cashier);
+  assert.equal(completed("cash_deposit_save").payload.dataEpoch, epoch);
+  await page.close();
+  await queue;
+
+  await f.as(f.owner);
+  const sums = await summary();
+  assert.equal(sums.pending, 0);
+  assert.equal(sums.deposited, 15000);
+  assert.equal(sums.receiptsTotal, 15000);
+  assert.equal(sums.netSales, 0);
+  const state = await f.read();
+  const order = state.outboundOrders.find((row) => row.id === orderId);
+  assert.equal(order.total, 146000);
+  assert.equal(order.paid, 15000);
+  assert.equal(state.unitLots.find((row) => row.id === f.unitLot).qty, 6);
+  assert.equal(state.lots.find((row) => row.id === f.fruitLot).kg, 3);
+  const unitSale = state.sales
+    .find((row) => row.id === orderId)
+    .lines.find((row) => row.kind === "unit");
+  assert.equal(unitSale.qty, 4);
+  assert.equal(unitSale.unitCost, 1000);
+  assert.deepEqual(
+    await f.one(
+      "select sum(revenue)::float8 revenue,sum(cost)::float8 cost from md_pos_money_journal where category='sale'",
+    ),
+    { revenue: 146000, cost: 104000 },
+    "Collection and deposit never duplicate sale income or HPP",
+  );
+  const flow = (
+    await f.one("select public.pos_cash_flow_read($1::jsonb) s", [
+      JSON.stringify({ store: f.store, from: day, to: day }),
+    ])
+  ).s;
+  assert.equal(flow.receivables.branch_wholesale, 131000);
+  for (const kind of ["branch_wholesale_collection", "deposit"])
+    assert.equal(
+      flow.rows
+        .filter((row) => row.kind === kind)
+        .reduce((sum, row) => sum + row.amount, 0),
+      15000,
+    );
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rpcErrors, []);
+  console.log(
+    "Wholesale mixed UI → branch packing → invoice → collection → PT deposit: passed",
+  );
+} finally {
+  await browser?.close();
+  await f.db.close();
+}

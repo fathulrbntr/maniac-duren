@@ -20,7 +20,7 @@ const { chromium } = require("playwright");
           contentType: "text/html",
           body: '<!doctype html><html lang="id" data-theme="light"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/pos/pos.css"><link rel="stylesheet" href="/pos/employees.css"><main id="test"></main></html>',
         });
-      const file = path.join(root, url.pathname);
+      const file = path.join(root, "dist", url.pathname);
       return route.fulfill({
         body: fs.readFileSync(file),
         contentType: file.endsWith(".css") ? "text/css" : "text/javascript",

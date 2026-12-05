@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { barcodeProduct } from "../pos/barcode-scanner.mjs";
-import { receiptBarcode } from "../pos/receipt-barcode.mjs";
+import { barcodeProduct } from "../pos/perangkat/barcode-scanner.mjs";
+import { receiptBarcode } from "../pos/perangkat/receipt-barcode.mjs";
 const sql = fs.readFileSync(
   new URL("../database/fruit-barcode-mapping-102.sql", import.meta.url),
   "utf8",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
-import { recoverPos } from "../pos-recovery.mjs";
+import { recoverPos } from "../pos/pemeliharaan/pos-recovery.mjs";
 let removed = [],
   unregistered = [];
 const registration = (scope) => ({

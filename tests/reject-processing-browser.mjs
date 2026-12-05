@@ -113,6 +113,7 @@ try {
       }
       const file = path.resolve(
         root,
+        "dist",
         "." + (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname),
       );
       if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
@@ -234,7 +235,9 @@ try {
   await dialog.locator("#form-error").filter({ hasText: /foto/i }).waitFor();
   assert.equal(calls.length, 0, "missing proof cannot create any inventory movement");
   for (const key of ["reject", "durpas500", "durpas1000", "coral"]) {
-    await dialog.locator(`[data-proof-file="${key}"]`).setInputFiles("assets/logo.png");
+    await dialog
+      .locator(`[data-proof-file="${key}"]`)
+      .setInputFiles("shared/assets/logo.png");
     await dialog
       .locator(`[data-proof-status="${key}"]`)
       .filter({ hasText: /siap disimpan/ })

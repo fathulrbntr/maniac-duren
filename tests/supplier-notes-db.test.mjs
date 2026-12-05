@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { warehouseDatabase } from "./helpers/warehouse-db.mjs";
-import { noteBalance, noteUnitCosts } from "../pos/supplier-notes.mjs";
-import { batchReports } from "../pos/batch-report.mjs";
+import { noteBalance, noteUnitCosts } from "../pos/barang-masuk/supplier-notes.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
 const db = await warehouseDatabase();
 try {
   const owner = id(),

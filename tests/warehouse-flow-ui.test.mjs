@@ -16,16 +16,16 @@ import {
   cuttingPage,
   servicePage,
   supplierNotesPage,
-} from "../pos/warehouse-ui.mjs";
+} from "../pos/sistem/warehouse-ui.mjs";
 import {
   applySupplyResponse,
   transferDocument,
   scanForDispatch,
   batchLocationRows,
-} from "../pos/warehouse-flow.mjs";
-import { workspaceGroups } from "../pos/workspaces.mjs";
-import { stockReport } from "../pos/reports.mjs";
-import { batchReports } from "../pos/batch-report.mjs";
+} from "../pos/sistem/warehouse-flow.mjs";
+import { workspaceGroups } from "../pos/sistem/workspaces.mjs";
+import { stockReport } from "../pos/laporan/reports.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
 globalThis.FormData = FormDataAdapter;
 const match = Node.prototype.matches;
 Node.prototype.matches = function (s) {

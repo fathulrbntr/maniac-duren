@@ -34,6 +34,7 @@ try {
     if (u.pathname === "/rest/v1/rpc/pos_read") return r.fulfill({ json: s });
     const file = path.join(
       root,
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: "Not found" });

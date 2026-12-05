@@ -12,18 +12,18 @@ import {
   buildVariantRows,
   variantPayload,
   saveVariantProducts,
-} from "../pos/product-variants.mjs";
-import { productDialog } from "../pos/product-dialog.mjs";
-import { variantGroupDialog } from "../pos/variant-editor.mjs";
-import { inventoryPanel } from "../pos/inventory-ui.mjs";
-import { emptyState } from "../pos/core.mjs";
+} from "../pos/produk/product-variants.mjs";
+import { productDialog } from "../pos/produk/product-dialog.mjs";
+import { variantGroupDialog } from "../pos/produk/variant-editor.mjs";
+import { inventoryPanel } from "../pos/inventory/inventory-ui.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
 import {
   setRetryScope,
   prepareRetry,
   settleRetry,
   reconcileRetry,
   pendingRetry,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 import { FormDataAdapter, makeModal } from "./variant-dom.mjs";
 const common = {
   name: "Durpas Musang King",

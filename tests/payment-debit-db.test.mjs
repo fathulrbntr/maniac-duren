@@ -7,7 +7,7 @@ import {
   defaultPaymentSettings,
   paymentMethods,
   paymentSettingsFor,
-} from "../pos/payment-methods.mjs";
+} from "../pos/pengaturan/payment-methods.mjs";
 
 test("debit bank migration preserves transfer history, retries, settings and the active epoch guard", async () => {
   const f = await stockOpnameDatabase();

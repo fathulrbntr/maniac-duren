@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <script src="/pos/standalone-theme.js" defer></script>
+    <title>Periksa &amp; bersihkan POS · Maniac Duren</title>
+    <link rel="stylesheet" href="/pos/ui-tokens.css?v=141" />
+    <link rel="stylesheet" href="/pos/maintenance.css?v=128" />
+  </head>
+  <body>
+    <main class="recovery">
+      <small>MANIAC DUREN · POS</small>
+      <h1>Periksa lalu mulai bersih</h1>
+      <p>
+        Periksa transaksi lokal terlebih dahulu. Pembersihan hanya membuang cache aplikasi
+        dan salinan data yang sudah aman dibuang.
+      </p>
+      <p id="status" role="status" aria-live="polite">
+        Tekan Periksa transaksi untuk melihat antrean pada perangkat ini.
+      </p>
+      <div class="actions">
+        <button type="button" id="inspect" class="secondary">Periksa transaksi</button
+        ><button type="button" id="recover">Bersihkan cache</button>
+      </div>
+      <section id="pending" class="notice" hidden>
+        <strong>Data lokal tetap disimpan</strong>
+        <p id="pending-detail"></p>
+        <button type="button" id="backup" class="secondary" hidden>
+          Unduh cadangan transaksi
+        </button>
+      </section>
+      <p>
+        <small
+          >Pemeriksaan antrean offline berlaku untuk browser dan domain ini. Catatan kirim
+          ulang hanya terbaca di tab yang sama; buka halaman ini dari tab POS yang
+          bermasalah. Tidak memeriksa status pesanan di server atau perangkat lain.</small
+        >
+      </p>
+      <p>
+        <small
+          >Sebelum membersihkan, selesaikan transaksi dan tutup tab/PWA POS lainnya. Data
+          karyawan, stok, dan penjualan di server tetap tersimpan.</small
+        >
+      </p>
+      <div class="actions" id="done" hidden>
+        <a id="open-pos" class="button" href="/pos/">Buka POS</a>
+      </div>
+      <noscript
+        ><p>Aktifkan JavaScript untuk memeriksa dan membersihkan POS.</p></noscript
+      >
+    </main>
+    <script type="module">
+      import {recoverPos,inspectPending,inspectRetries} from './pos-recovery.mjs?v=027-fresh-1';
+      const button=document.getElementById('recover'),check=document.getElementById('inspect'),status=document.getElementById('status');
+      const backupButton=document.getElementById('backup');let backup;
+      function showPending(result){
+        const retry=result.retry||{count:0,retries:[]};
+        backup={format:'maniac-pos-pending-backup-v1',exportedAt:new Date().toISOString(),origin:location.origin,accounts:result.backup,retries:retry.retries};
+        const count=result.pending+retry.count;
+        document.getElementById('pending').hidden=!(count||result.protectedAccounts);
+        document.getElementById('pending-detail').textContent=
+          `${result.pending} antrean offline dan ${retry.count} catatan pengiriman yang perlu diperiksa tetap disimpan. `+
+          (result.protectedAccounts?`${result.protectedAccounts} penyimpanan yang formatnya belum dikenali juga dipertahankan. `:'')+
+          'Antrean kasir tetap berada di perangkat. Buka kembali POS dengan akun kasir yang sama untuk melanjutkan sinkronisasi. Pembersihan cache tidak menghapus transaksi. Cadangan di sini hanya mencakup catatan pengiriman lama.';
+        backupButton.hidden=!(result.pending-(result.checkoutPending||0)+retry.count);
+      }
+      backupButton.onclick=()=>{
+        const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
+        const link=document.createElement('a');link.href=url;link.download='maniac-pos-transaksi-perlu-diperiksa.json';
+        document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      };
+      check.onclick=async()=>{
+        check.disabled=button.disabled=true;status.textContent='Memeriksa transaksi lokal…';
+        try{
+          const result=await inspectPending({indexedDB:globalThis.indexedDB,sessionStorage:globalThis.sessionStorage});
+          showPending(result);
+          status.textContent=result.checked?
+            `Ditemukan ${result.pending} antrean offline dan ${result.retry.count} catatan kirim ulang pada tab ini.`+
+              (result.protectedAccounts?' Sebagian data belum dapat dikenali.':''):
+            'Penyimpanan offline tidak dapat diperiksa di browser ini.';
+        }catch(error){status.textContent='Pemeriksaan belum berhasil: '+error.message;}
+        finally{check.disabled=button.disabled=false;}
+      };
+      button.onclick=async()=>{
+        check.disabled=button.disabled=true;status.textContent='Memeriksa transaksi dan membersihkan cache…';
+        document.getElementById('done').hidden=true;
+        try{
+          const retry=inspectRetries(globalThis.sessionStorage);
+          const result=await recoverPos({origin:location.origin,serviceWorker:navigator.serviceWorker,
+            cacheStorage:globalThis.caches,indexedDB:globalThis.indexedDB,localStorage:globalThis.localStorage,locks:navigator.locks});
+          showPending({...result,retry});let httpRequested=false;
+          try{
+            const response=await fetch('/api/pos-clean-cache',{method:'POST',cache:'no-store',
+              headers:{'X-POS-Cache-Reset':'1'},signal:AbortSignal.timeout(10000)});
+            httpRequested=response.ok&&(await response.json()).ok===true;
+          }catch{}
+          status.textContent=`Selesai: ${result.assets} cache aplikasi dan ${result.snapshots} salinan data outlet dibersihkan.`+
+            (httpRequested?' Buka POS untuk mengambil data terbaru.':' Pembersihan cache jaringan belum terkonfirmasi. Sambungkan internet, lalu coba lagi.');
+          document.getElementById('open-pos').href='/pos/?fresh='+Date.now();
+          document.getElementById('done').hidden=false;
+        }catch(error){status.textContent=error.message||'Belum berhasil. Coba sekali lagi.';}
+        finally{check.disabled=button.disabled=false;}
+      };
+    </script>
+  </body>
+</html>

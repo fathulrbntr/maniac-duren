@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID as id } from "node:crypto";
 import { warehouseDatabase } from "./helpers/warehouse-db.mjs";
-import { noteBalance } from "../pos/supplier-notes.mjs";
+import { noteBalance } from "../pos/barang-masuk/supplier-notes.mjs";
 
 const db = await warehouseDatabase();
 try {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { voidDecisionAcknowledged } from "../pos/cashier.mjs";
+import { voidDecisionAcknowledged } from "../pos/cashier/cashier.mjs";
 import { commitMutation } from "../pos/data/mutations.mjs";
 import {
   prepareRetry,
@@ -8,11 +8,11 @@ import {
   setRetryScope,
   settleRetry,
   reconcileRetry,
-} from "../pos/retry.mjs";
-import { homePage } from "../pos/home-ui.mjs";
-import { historyRows } from "../pos/history-ui.mjs";
-import { resetDashboard } from "../pos/dashboard-ui.mjs";
-import { emptyState } from "../pos/core.mjs";
+} from "../pos/sistem/retry.mjs";
+import { homePage } from "../pos/ui/home-ui.mjs";
+import { historyRows } from "../pos/transaksi/history-ui.mjs";
+import { resetDashboard } from "../pos/laporan/dashboard-ui.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
 import { Node } from "./variant-dom.mjs";
 
 const payload = () => ({

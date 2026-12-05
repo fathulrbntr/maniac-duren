@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { createSessionManager } from "../pos/session.mjs";
+import { createSessionManager } from "../pos/sistem/session.mjs";
 
 const app = fs.readFileSync(new URL("../pos/app.js", import.meta.url), "utf8");
 const begin = app.indexOf("async function createAccount("),

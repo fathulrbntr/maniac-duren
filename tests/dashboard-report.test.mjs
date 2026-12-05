@@ -1,14 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyState, today } from "../pos/core.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
 import {
   dashboardReport,
   inventoryAssets,
   loadReportCash,
   cashReport,
-} from "../pos/dashboard-report.mjs";
-import { dashboardPrintHTML } from "../pos/dashboard-print.mjs";
-import { dashboardPage, bindDashboard, resetDashboard } from "../pos/dashboard-ui.mjs";
+} from "../pos/laporan/dashboard-report.mjs";
+import { dashboardPrintHTML } from "../pos/laporan/dashboard-print.mjs";
+import {
+  dashboardPage,
+  bindDashboard,
+  resetDashboard,
+} from "../pos/laporan/dashboard-ui.mjs";
 import { Node } from "./variant-dom.mjs";
 
 const date = today(),

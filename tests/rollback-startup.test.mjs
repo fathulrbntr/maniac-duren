@@ -73,7 +73,7 @@ globalThis.FormData = class {
 let calls = 0,
   reads = 0,
   accepted = false;
-const { emptyState } = await import("../pos/core.mjs");
+const { emptyState } = await import("../pos/sistem/core.mjs");
 const state = {
   ...emptyState(),
   me: { id: "test", name: "Test", role: "owner" },

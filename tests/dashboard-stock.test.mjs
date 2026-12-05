@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyState } from "../pos/core.mjs";
-import { defaultPosCategories } from "../pos/pos-categories.mjs";
-import { dashboardStock, filterDashboardStock } from "../pos/dashboard-data.mjs";
+import { emptyState } from "../pos/sistem/core.mjs";
+import { defaultPosCategories } from "../pos/produk/pos-categories.mjs";
+import { dashboardStock, filterDashboardStock } from "../pos/laporan/dashboard-data.mjs";
 import {
   dashboardPage,
   bindDashboard,
   resetDashboard,
   followDashboardStore,
-} from "../pos/dashboard-ui.mjs";
+} from "../pos/laporan/dashboard-ui.mjs";
 import { Node } from "./variant-dom.mjs";
 function fixture() {
   const cats = defaultPosCategories(),

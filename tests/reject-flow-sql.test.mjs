@@ -1,9 +1,9 @@
-import { batchMetrics, batchStockCosts } from "../pos/batch-metrics.mjs";
+import { batchMetrics, batchStockCosts } from "../pos/inventory/batch-metrics.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { stockReport } from "../pos/reports.mjs";
-import { batchReports } from "../pos/batch-report.mjs";
-import { menuStatus } from "../pos/order-stock.mjs";
+import { stockReport } from "../pos/laporan/reports.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import { menuStatus } from "../pos/cashier/order-stock.mjs";
 import { randomUUID as id } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 const db = new PGlite(),

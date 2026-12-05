@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyState, today } from "../pos/core.mjs";
-import { dashboardPage, resetDashboard } from "../pos/dashboard-ui.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
+import { dashboardPage, resetDashboard } from "../pos/laporan/dashboard-ui.mjs";
 import { Node } from "./variant-dom.mjs";
 function state() {
   const s = {

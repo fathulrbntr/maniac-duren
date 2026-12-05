@@ -1,4 +1,4 @@
-import { dashboardReport } from "../pos/dashboard-report.mjs";
+import { dashboardReport } from "../pos/laporan/dashboard-report.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,9 +10,9 @@ import {
   expenseReport,
   periodRange,
   reportSheets,
-} from "../pos/reports.mjs";
-import { createStockDemo } from "../pos/stock-demo.mjs";
-import { workbook } from "../pos/report-export.mjs";
+} from "../pos/laporan/reports.mjs";
+import { createStockDemo } from "../pos/demo/stock-demo.mjs";
+import { workbook } from "../pos/laporan/report-export.mjs";
 const basic = {
   stores: [
     { id: "a", name: "Depok" },

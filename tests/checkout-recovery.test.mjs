@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { IDBFactory } from "fake-indexeddb";
-import { inspectCheckoutPending, inspectPending, recoverPos } from "../pos-recovery.mjs";
+import {
+  inspectCheckoutPending,
+  inspectPending,
+  recoverPos,
+} from "../pos/pemeliharaan/pos-recovery.mjs";
 
 const indexedDB = new IDBFactory();
 const name = "maniac-pos-checkout-v1";

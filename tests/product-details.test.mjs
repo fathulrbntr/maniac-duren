@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { applyAction, emptyState, demoState } from "../pos/core.mjs";
-import { productStock } from "../pos/product-stock.mjs";
-import { photoValue, MAX_PHOTO_BYTES } from "../pos/product-details.mjs";
-import { catalogPanel } from "../pos/catalog-ui.mjs";
+import { applyAction, emptyState, demoState } from "../pos/sistem/core.mjs";
+import { productStock } from "../pos/inventory/product-stock.mjs";
+import { photoValue, MAX_PHOTO_BYTES } from "../pos/produk/product-details.mjs";
+import { catalogPanel } from "../pos/produk/catalog-ui.mjs";
 let s = emptyState();
 s.stores = [
   { id: "a", name: "A" },

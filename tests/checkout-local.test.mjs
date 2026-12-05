@@ -4,13 +4,13 @@ import {
   localCheckoutReceipt,
   prepareLocalCheckout,
   projectCheckoutState,
-} from "../pos/checkout-local.mjs";
-import { availableStock, checkOrder } from "../pos/order-stock.mjs";
-import { cashierQuote } from "../pos/cashier.mjs";
-import { memberReceipt } from "../pos/crm-ui.mjs";
-import { saleReceiptTable } from "../pos/receipt-layout.mjs";
-import { dailySettlement } from "../pos/settlement.mjs";
-import { today } from "../pos/core.mjs";
+} from "../pos/cashier/checkout-local.mjs";
+import { availableStock, checkOrder } from "../pos/cashier/order-stock.mjs";
+import { cashierQuote } from "../pos/cashier/cashier.mjs";
+import { memberReceipt } from "../pos/crm/crm-ui.mjs";
+import { saleReceiptTable } from "../pos/perangkat/receipt-layout.mjs";
+import { dailySettlement } from "../pos/cashier/settlement.mjs";
+import { today } from "../pos/sistem/core.mjs";
 
 const terminal = "terminal-one";
 const barcode = "92010312260000010013002500";

@@ -7,15 +7,18 @@ globalThis.localStorage = {
 };
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
-import { shipmentTotals, validateShipment } from "../pos/receipt-shipment.mjs";
-import { createStockDemo, applyStockDemoAction } from "../pos/stock-demo.mjs";
-import { emptyState, today } from "../pos/core.mjs";
+import {
+  shipmentTotals,
+  validateShipment,
+} from "../pos/barang-keluar/receipt-shipment.mjs";
+import { createStockDemo, applyStockDemoAction } from "../pos/demo/stock-demo.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
 import {
   prepareRetry,
   reconcileRetry,
   pendingRetry,
   setRetryScope,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 const state = {
   ...emptyState(),
   stores: [{ id: "store", name: "Depok" }],

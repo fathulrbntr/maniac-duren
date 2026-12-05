@@ -8,9 +8,9 @@ import {
   outboundInvoiceView,
   saveInvoiceFilters,
   loadInvoiceFilters,
-} from "../pos/warehouse-workflow.mjs";
-import { outboundPage, bindOutboundPage } from "../pos/outbound-ui.mjs";
-import { money } from "../pos/core.mjs";
+} from "../pos/sistem/warehouse-workflow.mjs";
+import { outboundPage, bindOutboundPage } from "../pos/barang-keluar/outbound-ui.mjs";
+import { money } from "../pos/sistem/core.mjs";
 const day = "2026-11-16",
   filters = { period: "custom", from: day, to: day, payment: "all" };
 let s = invoiceFixture();

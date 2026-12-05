@@ -1,5 +1,125 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Dua perangkat kasir online dan bukti perangkat (160)
+
+Migrasi 160 disiapkan sebagai tambahan setelah 159, tanpa reset. Sumbernya
+adalah `checkout-device-proof-160.sql` dan mirror CLI
+`20261205100857_checkout_device_proof_160.sql`. Jalur rilis gabungan memakai
+urutan **160 → 161 → 162**; jangan memasang ulang 158–159 pada produksi yang
+sudah mempunyai versi tersebut.
+
+Setiap browser memperoleh identitas online dan rahasia acak yang tersimpan
+lokal per backend. Server menyimpan hash, memeriksa bukti setiap operasi baru,
+dan membuang bukti transport sebelum mencatat payload bisnis. Beberapa
+perangkat boleh aktif pada cabang sama; izin akun, cabang, epoch, dan shift
+tetap diperiksa. Pelepasan satu perangkat tidak menghapus perangkat lain.
+
+Frontend 160 menyimpan niat pengiriman untuk retry yang tetap, lalu menunggu
+pengakuan server. Niat tersebut belum menjadi struk atau penjualan berbayar
+pada layar. Internet terputus menolak pembayaran baru. Balasan hilang dipulihkan
+dengan ID dan payload semula. Penolakan bisnis yang pasti disimpan sebagai
+hasil akhir ID tersebut; stok yang kemudian bertambah tidak menghidupkan
+kembali pembayaran yang telah ditolak. Keranjang dapat diperbaiki untuk
+transaksi baru setelah penolakan terkonfirmasi.
+
+Antrean 149 mempertahankan payload, akun, shift, dan identitas terminal lamanya.
+Perangkat yang sudah diperbarui memulihkannya melalui envelope bukti baru;
+catatan pembayaran lama tidak dibuang atau ditandai gagal hanya karena timeout.
+Server 149 dahulu tidak menyimpan bukti rahasia perangkat, sehingga migrasi
+tidak mengklaim bukti kriptografis historis yang tidak pernah ada.
+
+Frontend baru dapat diterbitkan terlebih dahulu dengan gate versi server,
+kemudian 160 diaktifkan dan kasir membuka kembali aplikasi di jeda transaksi.
+Klien lama yang tetap terbuka ditolak untuk pembayaran baru setelah aktivasi
+160; tab offline lama perlu tersambung dan memuat versi baru. Jangan memaksa
+reload atau menghapus IndexedDB saat masih ada pembayaran yang belum pasti.
+
+Regresi baru meliputi proof salah, perbedaan akun/cabang, dua perangkat, retry,
+antrean lama, respons hilang, penolakan final, dan upgrade IndexedDB.
+Browser menjalankan dua akun dengan shift berbeda pada aplikasi hasil build.
+Pengujian PostgreSQL 17.11 dengan koneksi terpisah memverifikasi perebutan stok
+terakhir/barcode, retry bersamaan, dan transaksi cabang berbeda. Pengujian
+tersebut memeriksa integritas pada kasus yang diuji, bukan kapasitas produksi.
+
+## Wholesale barang satuan dan penerimaan cabang (161–162)
+
+Pada database yang telah memasang 159, pasang `wholesale-units-161.sql`, lalu
+`wholesale-branch-deposits-162.sql`. Perbaikan kasir 160 independen dari validator
+wholesale, dan dapat dipasang terlebih dahulu. Keduanya migrasi tambahan tanpa
+reset atau pengubahan nominal transaksi yang sudah ada.
+
+| Versi | Sumber | Salinan migrasi CLI |
+| --- | --- | --- |
+| 161 | `wholesale-units-161.sql` | `20261205101427_wholesale_units_161.sql` |
+| 162 | `wholesale-branch-deposits-162.sql` | `20261205101434_wholesale_branch_deposits_162.sql` |
+
+161 mengizinkan barang stok satuan dan nota campuran dalam jalur wholesale yang
+sama: pilih batch/harga → toko konfirmasi jumlah fisik dan scan buah → invoice →
+penyerahan. Reservasi, izin, dan pengurangan stok tetap memakai mesin barang keluar.
+Baris nonbuah dibaca dari rincian invoice yang terkunci; modal penjualan mengikuti
+jurnal stok penyerahan. Tidak dibuat baris buah palsu untuk barang satuan.
+
+162 menerapkan keputusan bahwa uang wholesale diterima cabang asal dan ikut
+setoran ke PT. Altara Rasa Nusantara. Sumber penerimaan adalah baris pembayaran
+yang sudah tersimpan, menurut tanggal pembayaran dan metode. Saldo wajib setor =
+penerimaan retail bersih + pembayaran wholesale yang diterima − setoran aktif.
+Piutang belum dibayar tidak menambah kewajiban setoran. Omzet/HPP dicatat satu
+kali saat penyerahan; pelunasan tidak mencatat penjualan atau HPP baru. Saldo PT
+hanya bertambah saat setoran cabang tercatat. Wholesale gudang historis tetap
+terpisah. Pembatalan invoice tetap terbatas pada dokumen belum dibayar dan belum
+dikirim; pembatalan setoran mempertahankan bukti dan jejak audit.
+
+Snapshot menambahkan `wholesaleUnitVersion:161`, `wholesaleDepositVersion:162`,
+serta komponen setoran `wholesaleCollected`, `wholesaleToday`, `receiptsTotal`,
+dan `receiptsToday`. `netSales` dan `salesToday` tetap penerimaan retail bersih;
+`pending` mencakup pembayaran wholesale. Delta pembayaran langsung membawa saldo
+setoran cabang yang diperbarui. 162 juga memperbaiki validator setoran lama agar
+menerima field `dataEpoch` yang telah diperiksa wrapper 142; tanggal dan aktor
+tetap ditetapkan server, dan epoch basi tetap ditolak.
+
+Regresi `wholesale-completion-db.test.mjs` mereproduksi kedua kegagalan lama,
+memeriksa pemasangan ulang tanpa mutasi data, privasi modal, stok/HPP, retry,
+pembayaran beda tanggal, batas setoran/void setoran, invoice campuran/barang
+satuan, serta pemisahan gudang historis. Tes UI dan laporan memeriksa formulir
+nonbuah, penerima cabang, jejak modal hasil reject, dan penggabungan delta saldo.
+
+## Perbaikan audit menyeluruh (158–159)
+
+**Status audit 5 Desember 2026: 158 dan 159 telah terpasang dan diverifikasi pada
+database produksi. Jangan memasangnya ulang.** Nama berkas di bawah mengikuti
+identitas riwayat pemasangan aktual dan isinya telah dicocokkan.
+
+Pada database yang sudah memakai 157, pasang **158 lalu 159**, masing-masing satu
+kali melalui jalur migrasi yang sesuai. Keduanya menggunakan transaksi, lock,
+prasyarat versi dan pemeriksaan definisi fungsi; definisi yang tidak cocok
+menyebabkan rollback. Jangan mengulang fondasi atau melakukan reset.
+
+Audit riwayat menemukan sebagian identitas migrasi CLI lama berbeda dari nama
+berkas Git, serta pemasangan historis yang tidak tercatat pada ledger CLI.
+Jangan menjalankan `supabase db push` atau `migration repair` secara menyeluruh
+untuk memasang audit ini. Baca versi/definisi aktif terlebih dahulu, lalu pasang
+hanya 158 dan 159 melalui jalur migrasi terpilih. Rekonsiliasi identitas lama
+harus dilakukan tersendiri berdasarkan isi SQL dan bukti pemasangannya.
+
+| Versi | Sumber                            | Migrasi CLI                                                          | Perubahan                                                                                                                               |
+| ----- | --------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 158   | `wholesale-branch-repair-158.sql` | `supabase/migrations/20261205095250_wholesale_branch_repair_158.sql` | Membuka wholesale cabang yang terblokir 132, mempertahankan invoice gudang lama, membenarkan filter/catatan arus kas wholesale cabang   |
+| 159   | `attendance-read-access-159.sql`  | `supabase/migrations/20261205095257_attendance_read_access_159.sql`  | Membatasi data akun absensi saja, memperbaiki retry absensi setelah fungsi berganti nama, mencabut grant metadata yang tidak diperlukan |
+
+Kedua patch mempertahankan data stok, penjualan, pembayaran, permission bisnis
+lain, dan pengaturan fungsi pembaca aktif. Salinan SQL/CLI diperiksa oleh
+`npm run check`. Regresi 158 mengeksekusi alur invoice, pembayaran, penyerahan,
+HPP, retry dan isolasi cabang. Regresi 159 memeriksa 12 lingkup operasional,
+absensi melalui `pos_mutate_027`, akses anonim/nonaktif, serta pemasangan ulang.
+
+Wholesale cabang ditampilkan terpisah dari distribusi historis. Patch 158 sendiri
+belum memasukkan penerimaan ke setoran. Keputusan penerimaan cabang diterapkan
+oleh 162 di atas tanpa membuat penjualan ulang atau entry shift kasir.
+Frontend lama belum mengenali kategori laporan wholesale cabang yang baru.
+Sesudah database dan frontend diperbarui, selesaikan pekerjaan aktif dan buka
+kembali POS agar laporan memakai versi baru. Jangan menghapus jurnal pembayaran
+tertunda atau memaksa pergantian versi di tengah pembayaran.
+
 ### Wholesale dari stok cabang (157)
 
 Pasang `wholesale-branch-stock-157.sql` setelah 156. Salinan CLI adalah
@@ -92,7 +212,7 @@ Pemasangan menambah kemampuan dan field tanpa menilai ulang penjualan atau
 menjalankan mutasi stok. Pasang SQL sebelum frontend dan biarkan tab aktif
 menyelesaikan pekerjaan dengan versi semula.
 
-Lihat [kontrak pembulatan 153](../docs/PATCH-153-PEMBULATAN-TUNAI.md).
+Lihat [kontrak pembulatan 153](../docs/ALUR-PENGGUNA.md).
 
 ### Koreksi kondisi barang setelah void (152)
 
@@ -110,10 +230,10 @@ refund, kas dan poin pelanggan. Retry memakai ID dan payload asli. Barang yang
 telah dipakai atau disesuaikan setelah void harus diperiksa sebelum koreksi;
 server menolak pembalikan yang dapat menggandakan stok.
 
-Lihat [kontrak koreksi 152](../docs/PATCH-152-KOREKSI-STOK-VOID.md) dan
+Lihat [kontrak koreksi 152](../docs/ALUR-PENGGUNA.md) dan
 [alur operasional cepat](../docs/POS-OPERASIONAL-CEPAT.md).
 
-**Audit 110 tidak menambah migrasi SQL dan tidak memerlukan reset database.** `pos.sql` adalah fondasi historis, bukan instalasi lengkap fitur POS terbaru. `npm run db:build` hanya membangun ulang fondasi dari bagian yang terdaftar dalam `scripts/build-database.mjs`; `npm run check` memastikan hasilnya tidak menyimpang.
+**Audit struktur tidak memerlukan reset database. Perbaikan tambahan 158–159 mengikuti urutan di atas.** `pos.sql` adalah fondasi historis, bukan instalasi lengkap fitur POS terbaru. `npm run db:build` hanya membangun ulang fondasi dari bagian yang terdaftar dalam `scripts/build-database.mjs`; `npm run check` memastikan hasilnya tidak menyimpang.
 
 ## Database aktif
 
@@ -125,28 +245,28 @@ Jangan menjalankan kembali `pos.sql`, `upgrade.sql`, `rollback-027-compat.sql`, 
 
 Tabel ini menjelaskan dependensi, bukan perintah untuk mengulang semua SQL pada database aktif. Beberapa patch membungkus `pos_read`, `pos_mutate`, dan `pos_mutate_027` dengan mengganti nama implementasi sebelumnya. Mengulang patch lama setelah patch lebih baru dapat menimpa pintu masuk fitur terbaru meskipun tabelnya masih ada.
 
-| Urutan | Berkas / prasyarat | Tujuan |
-|---|---|---|
-| Dasar | `pos.sql` | Tabel dan operasi dasar; sudah memuat kompatibilitas 027 |
-| 041 | `compress-pos-photos.sql` | Foto terpisah dari pembacaan utama |
-| Master | Master durian dan turunannya, dengan harga yang valid | Prasyarat relasi reject |
-| 043 | `link-durian-reject.sql` | Hubungan produk durian dan hasil olahan |
-| 045 | `product-variants.sql` | Metadata/penyimpanan varian |
-| 052 | `pos-menu-categories.sql` | Kategori kasir |
-| 054 | `pos-cashier-controls.sql` | Diskon, persetujuan, dan pembatalan |
-| 060 | `product-single-variant.sql` | Produk dengan satu varian |
-| 063 | `reject-flow-063.sql` | Reject, olahan, waste, dan jurnal |
-| 064 | `store-receipt-064.sql` | Profil toko/header struk |
-| 070 | `employee-details-070.sql` | Rincian karyawan |
-| 071 | `reports-admin-071.sql` | Laporan dan dokumen admin |
-| 077 | `product-buy-piece-077.sql` | Harga beli per butir |
-| 082 | `receipt-shipment-082.sql` | Biaya/penerimaan satu kiriman |
-| 083 | `cashier-shifts-083.sql` | Shift dan rekonsiliasi kas |
-| 084 | `payment-methods-084.sql` | Pengaturan metode pembayaran |
-| 085 | `crm-loyalty-085.sql` | Member dan poin |
-| 092 | `cash-deposits-092.sql` | Setoran tunai kasir, bukti bank, dan saldo cash per outlet |
+| Urutan | Berkas / prasyarat                                    | Tujuan                                                     |
+| ------ | ----------------------------------------------------- | ---------------------------------------------------------- |
+| Dasar  | `pos.sql`                                             | Tabel dan operasi dasar; sudah memuat kompatibilitas 027   |
+| 041    | `compress-pos-photos.sql`                             | Foto terpisah dari pembacaan utama                         |
+| Master | Master durian dan turunannya, dengan harga yang valid | Prasyarat relasi reject                                    |
+| 043    | `link-durian-reject.sql`                              | Hubungan produk durian dan hasil olahan                    |
+| 045    | `product-variants.sql`                                | Metadata/penyimpanan varian                                |
+| 052    | `pos-menu-categories.sql`                             | Kategori kasir                                             |
+| 054    | `pos-cashier-controls.sql`                            | Diskon, persetujuan, dan pembatalan                        |
+| 060    | `product-single-variant.sql`                          | Produk dengan satu varian                                  |
+| 063    | `reject-flow-063.sql`                                 | Reject, olahan, waste, dan jurnal                          |
+| 064    | `store-receipt-064.sql`                               | Profil toko/header struk                                   |
+| 070    | `employee-details-070.sql`                            | Rincian karyawan                                           |
+| 071    | `reports-admin-071.sql`                               | Laporan dan dokumen admin                                  |
+| 077    | `product-buy-piece-077.sql`                           | Harga beli per butir                                       |
+| 082    | `receipt-shipment-082.sql`                            | Biaya/penerimaan satu kiriman                              |
+| 083    | `cashier-shifts-083.sql`                              | Shift dan rekonsiliasi kas                                 |
+| 084    | `payment-methods-084.sql`                             | Pengaturan metode pembayaran                               |
+| 085    | `crm-loyalty-085.sql`                                 | Member dan poin                                            |
+| 092    | `cash-deposits-092.sql`                               | Setoran tunai kasir, bukti bank, dan saldo cash per outlet |
 
-Patch 092 dipasang setelah rantai fitur sampai 085. Dashboard 091 dan dock 090 tidak memiliki SQL tambahan. Jangan mengulang SQL lama sesudah 092. Panduan pemasangan dan definisi saldo ada di `docs/PASANG-PATCH-092.md`. `tests/cash-deposits-db.test.mjs` menguji rantai lengkap, tanggal/identitas dari server, batas saldo, hak akses, bukti, retry, pembatalan, dan pemasangan ulang 092.
+Patch 092 dipasang setelah rantai fitur sampai 085. Dashboard 091 dan dock 090 tidak memiliki SQL tambahan. Jangan mengulang SQL lama sesudah 092. Panduan pemasangan dan definisi saldo ada di `docs/ALUR-PENGGUNA.md`. `tests/cash-deposits-db.test.mjs` menguji rantai lengkap, tanggal/identitas dari server, batas saldo, hak akses, bukti, retry, pembatalan, dan pemasangan ulang 092.
 
 `seeds/import-durian-dan-turunan.sql` adalah bahan seed historis, bukan installer siap jalan: baris buah memiliki harga `null`, sementara fondasi mensyaratkan harga positif. Harga nyata perlu ditentukan sebelum dipakai untuk instalasi baru. Pengujian mengisi harga contoh hanya dalam database fixture; audit tidak mengubah harga produk operasional.
 
@@ -160,22 +280,24 @@ Fixture autentikasi lokal tidak menggantikan pemeriksaan konfigurasi Supabase, J
 
 ## Fitur setelah 092
 
-| Urutan | Sumber | Peran |
-|---|---|---|
-| 101 | `fruit-tracking-101.sql` | Identitas barcode per buah dan jejak batch |
-| 102 | `fruit-barcode-mapping-102.sql` | Alat pemetaan barcode; bukan installer wajib otomatis |
-| 103 | `../supabase/migrations/20261108022503_wireless_customer_display.sql` | Pairing tablet dan payload layar pelanggan |
-| 105 | `fruit-stock-barcode-105.sql` | Transfer/reject berdasarkan buah berbarcode |
-| 106 | `fruit-batch-strict-scan-106.sql` | Barcode wajib sesuai batch asal |
-| 107 | `warehouse-flow-107.sql` | Gudang, outlet, surat jalan, penerimaan, peran divisi |
-| 109 | `reset-operasional-109.sql` | Alat penghapusan operasional, **bukan langkah instalasi** |
-| 112 | `supplier-notes-112.sql` | Detail nota supplier, pembayaran nota/ongkir terpisah, koreksi owner |
+| Urutan | Sumber                                                                | Peran                                                                |
+| ------ | --------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 101    | `fruit-tracking-101.sql`                                              | Identitas barcode per buah dan jejak batch                           |
+| 102    | `fruit-barcode-mapping-102.sql`                                       | Alat pemetaan barcode; bukan installer wajib otomatis                |
+| 103    | `../supabase/migrations/20261108022503_wireless_customer_display.sql` | Pairing tablet dan payload layar pelanggan                           |
+| 105    | `fruit-stock-barcode-105.sql`                                         | Transfer/reject berdasarkan buah berbarcode                          |
+| 106    | `fruit-batch-strict-scan-106.sql`                                     | Barcode wajib sesuai batch asal                                      |
+| 107    | `warehouse-flow-107.sql`                                              | Gudang, outlet, surat jalan, penerimaan, peran divisi                |
+| 109    | `reset-operasional-109.sql`                                           | Alat penghapusan operasional, **bukan langkah instalasi**            |
+| 112    | `supplier-notes-112.sql`                                              | Detail nota supplier, pembayaran nota/ongkir terpisah, koreksi owner |
 
 Patch 108 hanya mengubah tampilan lokasi. Rantai fondasi sampai 107 dan wireless 103 diuji bersama secara lokal. Berkas 105/106 di `database/` memiliki salinan dengan identitas migrasi CLI di `supabase/migrations/`; keduanya dipertahankan dan diperiksa identik oleh `npm run check`. Menghapus riwayat migrasi dapat mengganggu database yang telah memakai CLI.
 
-`.vercelignore` mengecualikan **kedua** folder SQL. Gunakan salah satu jalur pemasangan yang sesuai riwayat database; jangan menjalankan ulang kedua salinan atau patch lama untuk merapikan kode.
+Kedua folder SQL diperlukan oleh pengujian saat build, tetapi tidak disalin ke
+output publik `dist/`. Gunakan salah satu jalur pemasangan yang sesuai riwayat
+database; jangan menjalankan ulang kedua salinan atau patch lama untuk merapikan kode.
 
-Patch 112 dipasang setelah 107; patch 109 tidak diperlukan. Baca `docs/PATCH-112-NOTA-SUPPLIER.md`. Salinan CLI `supabase/migrations/20261116112253_supplier_note_payments_112.sql` identik dengan sumber 112 dan ikut diperiksa oleh `npm run check`. Gunakan satu jalur instalasi sesuai riwayat proyek.
+Patch 112 dipasang setelah 107; patch 109 tidak diperlukan. Baca `docs/ALUR-PENGGUNA.md`. Salinan CLI `supabase/migrations/20261116112253_supplier_note_payments_112.sql` identik dengan sumber 112 dan ikut diperiksa oleh `npm run check`. Gunakan satu jalur instalasi sesuai riwayat proyek.
 
 Patch **114** (`warehouse-workflow-114.sql`) dipasang **setelah 112**. Patch ini
 menambah kg/butir nota supplier, sesi scan yang tersimpan, penguncian/pembukaan ulang,
@@ -183,7 +305,7 @@ reservasi barcode, transfer dengan harga per dokumen dan invoice wholesale denga
 pembayaran terpisah. Tidak menjalankan reset. Salinan CLI
 `supabase/migrations/20261116130125_warehouse_receiving_wholesale_114.sql` identik
 serta diperiksa oleh `npm run check`. Baca
-`docs/PATCH-114-PENERIMAAN-WHOLESALE.md`; gunakan salah satu jalur pemasangan.
+`docs/ALUR-PENGGUNA.md`; gunakan salah satu jalur pemasangan.
 
 Tabel baru di schema `md_supply` memakai RLS dan tidak memberi akses langsung pada
 `anon`/`authenticated`. Mutasi masuk melalui `pos_warehouse_mutate` yang memeriksa
@@ -217,7 +339,7 @@ Ekstrak patch ke folder proyek Maniac Duren. Setelah SQL 123, jalankan
 `database/outbound-batches-126.sql` di SQL Editor Supabase, atau pasang salinan
 CLI `20261126160000_outbound_batches_126.sql` melalui alur migrasi proyek.
 Gunakan satu jalur. Dari PowerShell di folder proyek, jalankan
-`.\scripts\windows\push-patch-126.cmd` untuk pengujian, commit, dan push.
+`npm run verify` untuk pengujian, commit, dan push.
 Muat ulang POS setelah frontend terpasang.
 
 Di Back Office → Pengiriman & Tagihan → Transaksi barang keluar, pilih produk
@@ -238,7 +360,7 @@ Dari proyek yang sudah memakai patch 126, ekstrak berkas patch 127. Di SQL Edito
 Supabase jalankan `database/cash-flow-127.sql`. Jika memakai migrasi CLI, gunakan
 `20261126220000_cash_flow_127.sql` melalui jalur migrasi proyek. Pilih satu jalur.
 Untuk pengujian, commit dan push dari folder proyek Windows jalankan
-`.\scripts\windows\push-patch-127.cmd` di PowerShell. Muat ulang POS setelah frontend terpasang.
+`npm run verify` di PowerShell. Muat ulang POS setelah frontend terpasang.
 
 Buka **Back Office → Laporan → Arus kas** dengan akun owner atau admin keuangan.
 Filter **Semua toko** mencakup wholesale, supplier, serta operasional gudang.
@@ -266,7 +388,7 @@ Klasifikasi ini mengalokasikan pembayaran pada tanggal pengeluaran aslinya.
 
 Setelah patch 127, jalankan `database/cashier-expenses-128.sql` di SQL Editor Supabase.
 Untuk alur migrasi CLI gunakan `20261126230000_cashier_expenses_128.sql` sebagai gantinya.
-Ekstrak patch ke folder utama proyek, jalankan `.\scripts\windows\push-patch-128.cmd`
+Ekstrak patch ke folder utama proyek, jalankan `npm run verify`
 di PowerShell dari folder tersebut, lalu muat ulang POS setelah frontend terpasang.
 
 Di **Toko → Kasir → Pengeluaran Toko**, isi kategori, nominal, cara bayar, dan keterangan.
@@ -294,7 +416,7 @@ Setelah patch 131, jalankan `database/branch-stock-132.sql` atau migrasi
 masuk saat penerimaan selesai. Mutasi cabang menerbitkan surat jalan, membawa modal
 batch, dan menambah stok tujuan setelah jumlah fisik cocok. Pembayaran supplier
 untuk nota cabang masuk arus kas Retail. Lihat
-[petunjuk patch 132](../docs/PATCH-132-ALUR-CABANG.md).
+[petunjuk patch 132](../docs/ALUR-PENGGUNA.md).
 
 Patch **133** (`office-stock-transfers-133.sql`) dipasang setelah 132. RPC pengiriman
 antarcabang mewajibkan akses Back Office. Ketentuan ini juga berlaku saat mengirim
@@ -316,7 +438,6 @@ Patch **139** (`company-name-139.sql`) memperbarui nama perusahaan pada pesan va
 
 Patch **140** (`store-receiving-access-140.sql`) dipasang setelah 139. Kasir dapat melihat stok cabangnya dan memindai barang untuk penjualan. Petugas dengan izin Stok dapat memindai dan mengonfirmasi kiriman di cabang penugasannya.
 
-
 ### Stock opname dan pengaman reset (141–142)
 
 Pasang `stock-opname-141.sql` setelah 140, lalu `operation-epoch-142.sql`.
@@ -330,7 +451,7 @@ sampai reset pemeliharaan yang diizinkan pemilik memutarnya. Reset operasional
 terbaru berada di `reset-operasional-current.sql`; file ini **bukan migrasi** dan
 tidak dijalankan otomatis. Data sebelum reset tidak dapat dikirim ulang ke
 generasi baru. Jurnal perangkat tetap tersedia untuk pemeriksaan Back Office.
-Lihat [alur, pemasangan dan pengujian](../docs/PATCH-141-STOCK-OPNAME.md).
+Lihat [alur, pemasangan dan pengujian](../docs/ALUR-PENGGUNA.md).
 
 ### Transfer tunggal dan pilihan bank debit (143)
 
@@ -342,7 +463,7 @@ Kartu Debit / Kredit. Owner perlu mengaktifkan metode debit yang dipakai outlet.
 Patch mempertahankan label transaksi, konfigurasi tersimpan, audit, retry, refund,
 dan pengaman generasi data 142. Label transfer bank lama tetap ada sebagai referensi
 riwayat, tetapi tidak dapat dipilih untuk penjualan baru. Pemasangan tidak melakukan
-reset data. Lihat [kontrak dan pengujian 143](../docs/PATCH-143-PAYMENT-TRANSFER-DEBIT.md).
+reset data. Lihat [kontrak dan pengujian 143](../docs/ALUR-PENGGUNA.md).
 
 ### Input stok awal dengan harga modal (144)
 
@@ -357,7 +478,7 @@ Sumber tersebut dapat dijual, dipindahkan, direject, dan dihitung dalam stock op
 Pembatalan hanya berlaku bagi batch yang masih utuh dan belum dipakai atau
 direservasi. Pengaman asal nota supplier 122 dan generasi data 142 tetap berlaku.
 Pemasangan tidak membuat nota supplier, utang, arus kas, penjualan, atau reset.
-Lihat [kontrak dan pengujian stok awal](../docs/PATCH-144-OPENING-STOCK.md).
+Lihat [kontrak dan pengujian stok awal](../docs/ALUR-PENGGUNA.md).
 
 ### Koreksi supplier stok awal (145)
 
@@ -394,6 +515,9 @@ kemudian dikalikan dengan berat penjualan. POS menyimpan versi promo dan total p
 di baris transaksi. Promo nominal tetap dan persentase memakai perhitungan sebelumnya.
 
 ### Penyimpanan kasir dan pengiriman latar belakang (149)
+
+Bagian ini mencatat kontrak historis 149 dan pemulihan antreannya. Kebijakan
+pembayaran aktif setelah pemasangan 160 mengikuti bagian kasir online di atas.
 
 Pasang `checkout-outbox-149.sql` setelah 148, lalu frontend yang mendukung
 `checkoutVersion: 149`. Pemasangan tidak membuat penjualan, menetapkan perangkat,
@@ -495,7 +619,7 @@ ID deterministik dari ID keputusan, sementara `details.decisionEventId` dan
 `void_meta.decisionEventId` menghubungkan keputusan dengan hasilnya. Dispatcher
 dan rekonsiliasi perangkat baru mengakui persetujuan setelah permintaan digunakan
 dan pesanan benar-benar dibatalkan oleh owner yang sama. Baca
-[kontrak, operasional, dan pengujian 150](../docs/PATCH-150-VOID-OWNER.md).
+[kontrak, operasional, dan pengujian 150](../docs/ALUR-PENGGUNA.md).
 
 ### Penyelesaian penerimaan besar tanpa pembacaan berulang (151)
 

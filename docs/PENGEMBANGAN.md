@@ -1,30 +1,34 @@
 # Panduan pembaruan kode
 
-Gunakan kode sumber audit 111 sebagai dasar pembaruan berikutnya. Nomor audit
-menandai paket pemeriksaan, bukan migrasi database. Aturan untuk asisten coding
+Gunakan branch utama terbaru sebagai dasar pembaruan. Struktur source aktif
+tercantum pada `STRUKTUR-PROYEK.md`; hasil audit terbaru ada pada
+`AUDIT-SISTEM-20261205.md`. Nomor audit bukan migrasi database. Aturan untuk asisten coding
 dan pengembang berada di `AGENTS.md` di root proyek.
 
 ## Peta tanggung jawab
 
-| Perubahan                               | Tempat utama                                             | Hindari                                    |
-| --------------------------------------- | -------------------------------------------------------- | ------------------------------------------ |
-| Startup, login, pergantian halaman      | `pos/app.js`, `pos/session.mjs`, `pos/navigation.mjs`    | Menambah entry point POS kedua             |
-| Memilih RPC dan mengolah respons mutasi | `pos/data/mutations.mjs`                                 | Fetch transaksi langsung dari komponen     |
-| Retry dan rekonsiliasi                  | `pos/retry.mjs`                                          | ID baru untuk pengiriman yang belum pasti  |
-| Perhitungan/validasi fitur              | Modul fitur yang sudah terdaftar di `STRUKTUR-PROYEK.md` | Menyalin rumus di UI dan laporan           |
-| Tampilan dan event                      | `pos/*-ui.mjs` dan CSS fitur                             | Menambah logika fitur besar ke `app.js`    |
-| Fitur baru dengan beberapa file         | `pos/features/<fitur>/` bila dibutuhkan                  | Membuat struktur paralel untuk fitur lama  |
-| Backend HTTP                            | `api/`                                                   | Memasukkan service role ke browser         |
-| Aturan database                         | Ikuti `database/README.md`                               | Menjalankan ulang seluruh patch historis   |
-| Fungsi lintas POS/menu                  | `shared/`                                                | Mengimpor aplikasi dari shared             |
-| Tes dan fixture                         | `tests/`, `tests/helpers/`                               | Fixture di folder runtime                  |
-| Pemeriksaan proyek                      | `scripts/`, `scripts/lib/`                               | Script sekali pakai di root                |
-| Panduan terbaru/riwayat                 | `docs/`, `docs/archive/`                                 | Dua panduan aktif yang saling bertentangan |
+| Perubahan                               | Tempat utama                                                        | Hindari                                    |
+| --------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------ |
+| Startup, login, pergantian halaman      | `pos/app.js`, `pos/sistem/session.mjs`, `pos/sistem/navigation.mjs` | Menambah entry point POS kedua             |
+| Memilih RPC dan mengolah respons mutasi | `pos/data/mutations.mjs`                                            | Fetch transaksi langsung dari komponen     |
+| Retry dan rekonsiliasi                  | `pos/sistem/retry.mjs`                                              | ID baru untuk pengiriman yang belum pasti  |
+| Perhitungan/validasi fitur              | Modul fitur yang sudah terdaftar di `STRUKTUR-PROYEK.md`            | Menyalin rumus di UI dan laporan           |
+| Tampilan dan event                      | `pos/<fitur>/*-ui.mjs` dan CSS fitur                                | Menambah logika fitur besar ke `app.js`    |
+| Fitur baru dengan beberapa file         | Folder fitur pada `STRUKTUR-PROYEK.md`                              | Membuat struktur paralel untuk fitur lama  |
+| Backend HTTP                            | `pos/server/`, adapter `api/`                                       | Memasukkan service role ke browser         |
+| Aturan database                         | Ikuti `database/README.md`                                          | Menjalankan ulang seluruh patch historis   |
+| Fungsi lintas POS/menu                  | `shared/`                                                           | Mengimpor aplikasi dari shared             |
+| Tes dan fixture                         | `tests/`, `tests/helpers/`                                          | Fixture di folder runtime                  |
+| Pemeriksaan proyek                      | `scripts/`, `scripts/lib/`                                          | Script sekali pakai di root                |
+| Panduan terbaru/riwayat                 | `docs/`, riwayat Git                                                | Dua panduan aktif yang saling bertentangan |
 
-Folder aktif yang lama tidak dipindahkan massal karena aplikasi menyajikan modul
-langsung melalui URL. Perapian dilakukan dengan menentukan pemilik logika dan
-menegakkan batas impor. Bila suatu modul perlu dipindah, ubah semua import,
-HTML, tes, dan referensi aset dalam perubahan yang sama, lalu verifikasi.
+Source sudah dipisahkan ke `web/` dan folder fitur `pos/`. Build memetakan source
+ke URL publik lama agar perangkat terpasang tetap kompatibel. Perubahan lokasi
+harus memperbarui impor source, HTML, tes dan referensi aset; build menolak
+URL publik yang bertabrakan. Jalankan `npm run shell:build` setelah perubahan
+runtime, lalu `npm run verify`, `npm run build` dan `npm run test:browser`.
+Output `dist/` tidak diedit atau disimpan di Git. Implementasi server berada
+di `pos/server/`; adapter root `api/` diperlukan Vercel.
 
 ## Urutan mengerjakan pembaruan
 
@@ -177,7 +181,7 @@ nominal akhir tersimpan tanpa mengurangkan pembulatan untuk kedua kalinya.
 
 ## Pembuatan akun karyawan setelah reset
 
-`api/pos-employee.js` memeriksa target akun melalui `pos_account_target`, lalu
+`pos/server/pos-employee.js` memeriksa target akun melalui `pos_account_target`, lalu
 membaca `pos_read` dengan sesi pemanggil sebelum mengubah Auth. Penyambungan
 `employee_link` membawa `dataEpoch` dari pembacaan tersebut. Jika reset terjadi
 di tengah proses, biarkan pengaman menolak; jangan mengganti epoch otomatis.
@@ -205,12 +209,36 @@ menguji formulir asli, endpoint akun/login, serta database fixture sampai patch
 142; penyedia Auth memakai pengganti lokal. Pengujian mencakup pembuatan akun,
 login dari sesi baru, dan pemulihan setelah Auth berhasil tetapi link terputus.
 
-## Antrean pembayaran lokal 149
+## Kasir online 160 dan pemulihan antrean 149
 
-Pembayaran baru disimpan atomik melalui modul checkout sebelum struk dibuka.
-Jangan memanggil fetch dari komponen, menunggu respons server pada alur cetak,
-mengganti ID saat retry, atau menganggap catatan lokal sebagai jurnal FIFO resmi.
-Konfirmasi server diperiksa terhadap akun, ID, aksi, epoch, dan nominal asal.
+Keputusan operasional terbaru mewajibkan pembayaran online dan membolehkan beberapa
+perangkat kasir dalam satu cabang. Pembayaran baru disimpan sebagai **permintaan**
+atomik di IndexedDB, kemudian dikirim melalui dispatcher. Keberhasilan, pengosongan
+keranjang, dan struk hanya boleh muncul setelah server mengonfirmasi transaksi.
+Saat internet terputus, hentikan pembayaran baru dan pertahankan keranjang.
+Catatan 149 yang sudah menerima pembayaran tetap dipulihkan dengan payload asli.
+Jangan memanggil fetch dari komponen, mengganti ID saat retry, atau menganggap
+catatan lokal sebagai jurnal FIFO resmi. Konfirmasi server diperiksa terhadap akun,
+ID, aksi, epoch, dan nominal asal. Timeout tetap berarti status belum pasti.
+
+Perangkat online mempunyai ID baru serta rahasia acak di metadata IndexedDB yang
+terikat pada backend dan dibagi oleh akun pada perangkat yang sama. Bukti dikirim
+sebagai envelope, bukan payload immutable. Server menyimpan hash dan menghapus
+bukti sebelum event/jurnal bisnis; snapshot, struk dan ekspor antrean tidak memuat
+rahasia. Pelepasan mempertahankan tombstone identitas agar ID yang diketahui tidak
+bisa didaftarkan ulang memakai rahasia lain. Tabel perangkat dan penolakan privat
+memakai RLS tanpa grant langsung ke klien.
+
+Penolakan bisnis yang telah di-rollback server mengembalikan konfirmasi penolakan
+bersama tombstone operasi. ID yang ditolak tidak boleh berubah menjadi penjualan
+saat stok bertambah atau pengiriman duplikat terlambat tiba. Status lokal `rejected`
+tidak diproyeksikan sebagai lunas, tidak dicetak, tidak dikirim otomatis lagi, dan
+tidak menahan pembayaran baru. Error jaringan, permission, atau respons yang tidak
+lengkap tetap mempertahankan permintaan untuk pemeriksaan; jangan menyimpulkan
+penolakan final hanya dari timeout. IndexedDB versi 2 mempertahankan seluruh row
+versi 1 dan mengganti indeks pesanan menjadi nonunik; penjagaan atomik masih
+menolak dua pembayaran untuk pesanan yang sama kecuali percobaan sebelumnya
+sudah memperoleh penolakan final dari server.
 Snapshot resmi dan proyeksi transaksi lokal harus tetap terpisah agar stok tidak
 dikurangi dua kali. Perubahan sesi atau epoch tidak boleh diselesaikan oleh
 respons jaringan lama. Pelepasan perangkat memerlukan antrean terselesaikan.
@@ -232,7 +260,7 @@ bukan proyeksi pembayaran lokal. Delta tidak memperbarui umur data checkout atau
 membuktikan bahwa pembayaran lokal sudah masuk dalam snapshot server.
 
 Pembaruan manual, pemulihan koneksi, dan polling memakai koordinator pembacaan
-di `pos/live-data.mjs`. Gabungkan seluruh proses baca sampai penerimaan snapshot
+di `pos/sistem/live-data.mjs`. Gabungkan seluruh proses baca sampai penerimaan snapshot
 untuk sesi/revisi yang sama; jangan hanya berbagi respons HTTP dengan token
 snapshot baru. Revisi setelah mutasi harus membaca ulang. Polling yang gagal
 berulang memakai jeda maksimum 60 detik, sementara pembaruan manual dapat segera

@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { batchReports } from "../pos/batch-report.mjs";
+import { batchReports } from "../pos/inventory/batch-report.mjs";
 import {
   batchMetrics,
   batchStockCosts,
   formatPercent,
   percentOf,
-} from "../pos/batch-metrics.mjs";
-import { batchReportSheets } from "../pos/reports.mjs";
-import { reportPrint, workbook } from "../pos/report-export.mjs";
+} from "../pos/inventory/batch-metrics.mjs";
+import { batchReportSheets } from "../pos/laporan/reports.mjs";
+import { reportPrint, workbook } from "../pos/laporan/report-export.mjs";
 import { batchMetricsFixture } from "./batch-metrics-fixture.mjs";
 const near = (a, b) => assert(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
 const report = (s) => batchReports(s).find((r) => r.root.id === "original");

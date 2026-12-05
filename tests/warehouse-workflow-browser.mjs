@@ -155,6 +155,7 @@ try {
     }
     const file = path.join(
       root,
+      "dist",
       u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname,
     );
     if (!fs.existsSync(file)) return r.fulfill({ status: 404, body: "" });

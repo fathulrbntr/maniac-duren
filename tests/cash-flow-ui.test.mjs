@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Node } from "./variant-dom.mjs";
-import { reportsPage, bindReports, selectReportTab } from "../pos/reports-ui.mjs";
-import { cashFlowSheets } from "../pos/cash-flow.mjs";
+import { reportsPage, bindReports, selectReportTab } from "../pos/laporan/reports-ui.mjs";
+import { cashFlowSheets } from "../pos/transaksi/cash-flow.mjs";
 import { commitMutation } from "../pos/data/mutations.mjs";
 
 const s = {

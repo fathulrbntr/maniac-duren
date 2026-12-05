@@ -7,15 +7,18 @@ globalThis.localStorage = {
 };
 import assert from "node:assert/strict";
 import { Node, FormDataAdapter } from "./variant-dom.mjs";
-import { storeExpensesPage, bindStoreExpenses } from "../pos/store-expenses-ui.mjs";
-import { visibleSections } from "../pos/navigation.mjs";
+import {
+  storeExpensesPage,
+  bindStoreExpenses,
+} from "../pos/transaksi/store-expenses-ui.mjs";
+import { visibleSections } from "../pos/sistem/navigation.mjs";
 import { commitMutation } from "../pos/data/mutations.mjs";
 import {
   prepareRetry,
   reconcileRetry,
   pendingRetry,
   setRetryScope,
-} from "../pos/retry.mjs";
+} from "../pos/sistem/retry.mjs";
 const a = { workspace: "store", sell: true, cashierExpenses: true };
 assert.deepEqual(visibleSections(a).find((g) => g.id === "cashier").pages, [
   "orders",

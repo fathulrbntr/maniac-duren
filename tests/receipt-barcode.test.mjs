@@ -1,9 +1,12 @@
 import { answerConfirmations } from "./helpers/confirmation-ui.mjs";
 import assert from "node:assert/strict";
-import { receiptBarcode } from "../pos/receipt-barcode.mjs";
-import { openWeighingReceipt } from "../pos/receipt-weighing.mjs";
-import { systemDock } from "../pos/system-dock.mjs";
-import { defaultDeviceSettings, deviceSettingsKey } from "../pos/device-settings.mjs";
+import { receiptBarcode } from "../pos/perangkat/receipt-barcode.mjs";
+import { openWeighingReceipt } from "../pos/barang-masuk/receipt-weighing.mjs";
+import { systemDock } from "../pos/ui/system-dock.mjs";
+import {
+  defaultDeviceSettings,
+  deviceSettingsKey,
+} from "../pos/perangkat/device-settings.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 
 const products = [
