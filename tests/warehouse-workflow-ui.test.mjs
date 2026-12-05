@@ -425,6 +425,78 @@ const ctx = {
   dialog.close();
 }
 // Live list updates retain an unfinished filter and the open receiving dialog.
+for (const status of ["completed", "paused"]) {
+  let receiptState = structuredClone(s);
+  const dialog = openReceivingSession(receiptState, p.id, {
+    ...ctx,
+    getState: () => receiptState,
+  });
+  const finish = dialog.querySelector("[data-session-finish]");
+  const pause = dialog.querySelector("[data-session-pause]");
+  const remove = dialog.querySelector("[data-session-remove]");
+  const scanner = dialog.querySelector("[data-session-code]");
+  document.activeElement = finish;
+  receiptState = structuredClone(receiptState);
+  receiptState.receiptPlans[0].receiving.status = status;
+  receiptState.receiptPlans[0].receiving.revision++;
+  for (const update of dialog.listeners["pos-data-refresh"] || [])
+    update({ detail: receiptState });
+  assert.equal(dialog.querySelector("[data-session-finish]"), finish);
+  assert.equal(finish.disabled, true, `finish locks immediately when ${status}`);
+  assert.equal(pause.disabled, true, `pause locks immediately when ${status}`);
+  assert.equal(remove.disabled, true, `remove locks immediately when ${status}`);
+  assert.equal(scanner.disabled, true, `scanner locks immediately when ${status}`);
+  delete document.activeElement;
+  dialog.close();
+}
+{
+  let receiptState = structuredClone(s);
+  receiptState.receiptPlans[0].receiving.scans = [];
+  const operations = [];
+  const liveCtx = {
+    ...ctx,
+    getState: () => receiptState,
+    mutate: async (action, payload) => {
+      operations.push({ action, payload });
+      assert.equal(payload.expectedSessionRevision, 2);
+      receiptState = applySupplyResponse(receiptState, {
+        supplyDelta: true,
+        planId: p.id,
+        receiving: {
+          ...receiptState.receiptPlans[0].receiving,
+          revision: 3,
+          status: "completed",
+        },
+        event: { id: payload.id, action },
+      });
+    },
+  };
+  const dialog = openReceivingSession(receiptState, p.id, liveCtx);
+  const scanner = dialog.querySelector("[data-session-code]");
+  const finish = dialog.querySelector("[data-session-finish]");
+  assert.equal(finish.disabled, true);
+  scanner.value = "9201";
+  scanner.focus();
+  receiptState = structuredClone(receiptState);
+  receiptState.receiptPlans[0].receiving = {
+    status: "open",
+    revision: 2,
+    scans: structuredClone(p.receiving.scans),
+  };
+  for (const update of dialog.listeners["pos-data-refresh"] || [])
+    update({ detail: receiptState });
+  assert.equal(dialog.querySelector("[data-session-code]"), scanner);
+  assert.equal(scanner.value, "9201", "live acknowledgements preserve typed labels");
+  assert.equal(finish.disabled, false, "another terminal's scan enables completion");
+  await finish.fire("click");
+  assert.equal(operations.length, 0, "an unqueued label cannot be silently discarded");
+  assert.match(dialog.querySelector("#form-error").textContent, /belum.*antrean/);
+  scanner.value = "";
+  await finish.fire("click");
+  assert.equal(operations[0].action, "receipt_finish");
+  assert.equal(operations[0].payload.expectedSessionRevision, 2);
+  dialog.close();
+}
 {
   const page = new Node("main");
   page.innerHTML = receivingPage(s, "wh", "backoffice");

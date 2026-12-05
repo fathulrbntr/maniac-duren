@@ -122,3 +122,46 @@ const mixed = openReceivingSession(state, plan.id, ctx);
 assert(mixed.querySelector("[data-session-code]"));
 assert.equal(mixed.querySelectorAll("[data-session-quantity]").length, 1);
 assert(mixed.querySelector("[data-session-finish]").disabled);
+
+// The quantity dialog survives unrelated scans on another terminal. A new
+// submission uses the latest revision; an uncertain retry preserves its first
+// exact revision, payload and operation ID even if a newer read arrives.
+{
+  let current = structuredClone(state);
+  const attempts = [];
+  const quantityCtx = {
+    ...ctx,
+    getState: () => current,
+    mutate: async (action, payload) => {
+      attempts.push({ action, payload: structuredClone(payload) });
+      if (attempts.length === 1) throw Error("response lost after commit");
+    },
+  };
+  const parent = openReceivingSession(current, plan.id, quantityCtx);
+  await parent.querySelector("[data-session-quantity]").fire("click");
+  const quantityDialog = adapter.latest;
+  const quantityForm = quantityDialog.querySelector("form");
+  const qty = quantityForm.querySelector('[name="qty"]');
+  qty.value = "950";
+  Object.defineProperty(quantityForm, "elements", {
+    value: { qty, expiry: quantityForm.querySelector('[name="expiry"]') },
+  });
+  current = structuredClone(current);
+  current.receiptPlans[0].receiving.revision = 7;
+  await quantityForm.fire("submit");
+  assert.equal(attempts[0].action, "receipt_quantity");
+  assert.equal(attempts[0].payload.expectedSessionRevision, 7);
+  assert.equal(attempts[0].payload.qty, 950);
+  assert.equal(quantityDialog.open, true);
+  current = structuredClone(current);
+  current.receiptPlans[0].receiving.revision = 8;
+  qty.value = "940";
+  await quantityForm.fire("submit");
+  assert.equal(attempts.length, 1, "editing must not replace an uncertain payload");
+  assert.match(quantityDialog.querySelector("#form-error").textContent, /belum pasti/);
+  qty.value = "950";
+  await quantityForm.fire("submit");
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.equal(quantityDialog.open, false);
+}

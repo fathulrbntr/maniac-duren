@@ -711,7 +711,7 @@ export function openWarehouseReceipt(s, store, ctx) {
 function openTransfer(s, t, ctx, receiving) {
   const internal = s.branchStockVersion >= 132 && t.invoiceNo === null;
   const finance = !internal && (!workflowReady(s) || backOffice(s, ctx.workspace));
-  const canReceive = receiving && s.access?.receive && t.status === "in_transit";
+  let canReceive = receiving && s.access?.receive && t.status === "in_transit";
   const expectedPieces = t.lines.reduce(
     (sum, l) => sum + (l.kind === "fruit" ? Number(l.pieces) : 0),
     0,
@@ -801,6 +801,40 @@ function openTransfer(s, t, ctx, receiving) {
   const submit = d.querySelector('[type="submit"]');
   if (canReceive) submit.disabled = !allScanned();
   let scanQueue;
+  const updateReceiveControls = ({ pending = false } = scanQueue?.status() || {}) => {
+    submit.disabled = pending || (canReceive && !allScanned());
+    submit.textContent = canReceive ? "Konfirmasi penerimaan lengkap" : "Tutup";
+    d.querySelectorAll(
+      '[data-receive-unit],[name="confirmed"],[data-transfer-cancel]',
+    ).forEach((node) => {
+      node.disabled = pending || !canReceive;
+    });
+    d.querySelectorAll("[data-receive-code],[data-receive-add]").forEach((node) => {
+      node.disabled = !canReceive;
+    });
+  };
+  const updateReceipt = (fresh) => {
+    const current = fresh.transfers.find((row) => row.id === t.id);
+    if (!current) return;
+    t = current;
+    canReceive = receiving && fresh.access?.receive && t.status === "in_transit";
+    d.querySelector("[data-transfer-stage]").innerHTML = transferBadge(t, receiving);
+    const list = d.querySelector("[data-receive-list]");
+    const rows = list.querySelector("[data-receive-rows]");
+    // Preserve the expanded details and its focused summary while refreshing
+    // only barcode statuses. Quantity fields and confirmation stay untouched.
+    if (rows) rows.innerHTML = receiptItemTable(t);
+    else list.innerHTML = receiptItems(t);
+    const progressLabel = d.querySelector("[data-receive-progress]");
+    if (progressLabel) progressLabel.textContent = progress();
+    if (matched() || t.status !== "in_transit")
+      d.querySelector("[data-transfer-cancel]")?.remove();
+    updateReceiveControls();
+  };
+  if (canReceive)
+    bindLiveData(d, s, (fresh) => {
+      if (d.open) updateReceipt(fresh);
+    });
   if (scanField) {
     const input = d.querySelector("[data-receive-code]"),
       msg = d.querySelector("[data-receive-message]");
@@ -837,32 +871,16 @@ function openTransfer(s, t, ctx, receiving) {
         }
       },
       saved: () => {
-        t = ctx.getState().transfers.find((row) => row.id === tid);
-        if (!t) return;
+        updateReceipt(ctx.getState());
         msg.textContent = progress() + " barcode cocok";
         msg.className = "positive";
-        d.querySelector("[data-transfer-stage]").innerHTML = transferBadge(t, receiving);
-        const previousDetails = d.querySelector("[data-receive-list] details");
-        const expanded = previousDetails?.open;
-        d.querySelector("[data-receive-list]").innerHTML = receiptItems(t);
-        const nextDetails = d.querySelector("[data-receive-list] details");
-        if (nextDetails && expanded) nextDetails.open = true;
-        d.querySelector("[data-receive-progress]").textContent = progress();
-        d.querySelector("[data-transfer-cancel]")?.remove();
         d.dataset.dirty = String(
           [...d.querySelectorAll("[data-receive-unit]")].some(
             (node) => node.value !== "",
           ) || d.querySelector('[name="confirmed"]').checked,
         );
       },
-      changed: ({ pending }) => {
-        submit.disabled = pending || !allScanned();
-        d.querySelectorAll(
-          '[data-receive-unit],[name="confirmed"],[data-transfer-cancel]',
-        ).forEach((node) => {
-          node.disabled = pending;
-        });
-      },
+      changed: updateReceiveControls,
     });
     prepareBarcodeInput(input);
     const add = async () => {
@@ -897,12 +915,17 @@ function openTransfer(s, t, ctx, receiving) {
   }
   const request = id();
   savingForm(d, async (f) => {
+    updateReceipt(ctx.getState());
     if (!canReceive) {
       d.close();
       return;
     }
     if (scanQueue?.status().pending)
       throw Error("Tunggu seluruh antrean scan dikonfirmasi server.");
+    if (d.querySelector("[data-receive-code]")?.value.trim())
+      throw Error(
+        "Barcode di kolom scan belum masuk antrean. Tekan Enter atau Scan, atau kosongkan kolom sebelum menyelesaikan penerimaan.",
+      );
     if (!allScanned())
       throw Error("Masih ada barcode belum dipindai. Stok toko belum bertambah.");
     const units = [...d.querySelectorAll("[data-receive-unit]")].map((x) => ({
@@ -991,7 +1014,10 @@ function openTransfer(s, t, ctx, receiving) {
   return d;
 }
 function receiptItems(t) {
-  return `<details ${t.status === "in_transit" ? "open" : ""}><summary>Daftar barcode (${t.items.length})</summary>${recordTable(
+  return `<details ${t.status === "in_transit" ? "open" : ""}><summary>Daftar barcode (${t.items.length})</summary><div data-receive-rows>${receiptItemTable(t)}</div></details>`;
+}
+function receiptItemTable(t) {
+  return recordTable(
     ["Barcode", "Berat", "Pemeriksaan"],
     t.items.map((i) => {
       const progress =
@@ -1017,7 +1043,7 @@ function receiptItems(t) {
         ],
       };
     }),
-  )}</details>`;
+  );
 }
 function noteDialog(s, ctx) {
   const autoNumber = s.supplierNoteProofVersion >= 137 && !s.stockDemo;

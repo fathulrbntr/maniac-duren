@@ -100,8 +100,6 @@ export function prepareLocalCheckout(state, action, input, terminalId, now = Dat
       discount: totals.discount,
       total: totals.total,
       ...cashRoundingFields(totals),
-      member_id: payload.memberId || null,
-      member_name: payload.memberName || null,
       consumption: [],
       reserved: {},
       cost: null,
@@ -112,8 +110,11 @@ export function prepareLocalCheckout(state, action, input, terminalId, now = Dat
   }
   Object.assign(order, {
     paid: Number(payload.paid),
+    paid_date: payload.date,
     payment: payload.payment,
     payment_status: "paid",
+    member_id: payload.memberId || null,
+    member_name: payload.memberName || null,
     cashierId: state.me.id,
     cashierName: state.me.name,
     cashierShiftId: shift.id,
@@ -122,6 +123,18 @@ export function prepareLocalCheckout(state, action, input, terminalId, now = Dat
     localPaidAt: new Date(now).toISOString(),
   });
   return { id: payload.id, action, payload, order };
+}
+
+export function localCheckoutReceipt(record) {
+  // Older outbox rows omitted payment date/member fields on order_pay. Derive
+  // their display from the frozen payload without rewriting its journal record.
+  return {
+    ...structuredClone(record.order),
+    paid_date: record.payload.date,
+    member_id: record.payload.memberId || null,
+    member_name: record.payload.memberName || null,
+    localSync: record.status,
+  };
 }
 
 function reserveLocally(state, order) {
@@ -182,7 +195,7 @@ export function projectCheckoutState(base, records) {
       }
       continue;
     }
-    const order = { ...structuredClone(record.order), localSync: record.status };
+    const order = localCheckoutReceipt(record);
     if (record.action === "order_create" && !known) reserveLocally(state, order);
     if (index >= 0) state.orders[index] = order;
     else state.orders.push(order);

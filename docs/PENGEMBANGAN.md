@@ -231,6 +231,19 @@ Gabungkan delta gudang hanya dengan snapshot resmi yang diambil bersama token,
 bukan proyeksi pembayaran lokal. Delta tidak memperbarui umur data checkout atau
 membuktikan bahwa pembayaran lokal sudah masuk dalam snapshot server.
 
+Pembaruan manual, pemulihan koneksi, dan polling memakai koordinator pembacaan
+di `pos/live-data.mjs`. Gabungkan seluruh proses baca sampai penerimaan snapshot
+untuk sesi/revisi yang sama; jangan hanya berbagi respons HTTP dengan token
+snapshot baru. Revisi setelah mutasi harus membaca ulang. Polling yang gagal
+berulang memakai jeda maksimum 60 detik, sementara pembaruan manual dapat segera
+dicoba. Penguncian polling dan koneksi terikat pada sesi, dan penerimaan snapshot
+memeriksa kembali controller/sesi/mode setelah operasi penyimpanan async.
+
+Struk lokal mengambil tanggal pembayaran dan member dari payload transaksi yang
+telah dibekukan, termasuk untuk antrean versi lama. Ini hanya proyeksi tampilan;
+jangan mengubah jurnal atau payload asal. Poin member baru dinyatakan final saat
+snapshot resmi mengonfirmasinya.
+
 Setelah semua perubahan aset runtime, jalankan `node scripts/build-pos-shell.mjs`
 sebelum `npm run verify`. Tes browser `checkout-outbox-browser.mjs` memakai
 aplikasi asli dan database fixture; jalankan bersama seluruh suite browser.
