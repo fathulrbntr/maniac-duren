@@ -468,6 +468,8 @@ export function bindReports(s, store, ctx) {
       ]);
       intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || `<button id="add-expense" ${s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice" ? "hidden" : ""} class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button>`}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
     }
+    if (a?.rounding)
+      intro += `<div class="flat-metrics">${stat("Pembulatan tunai", money(a.rounding))}</div>${reportInfo("Pembulatan tersimpan sudah termasuk dalam penjualan bersih dan alokasi produk. Terpisah dari diskon promosi dan selisih kas.")}`;
     const max = Math.max(0, Math.ceil(rows.length / 50) - 1);
     page = Math.min(page, max);
     const renderTable = table;

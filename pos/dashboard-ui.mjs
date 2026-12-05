@@ -185,7 +185,7 @@ function recentTransactions(a, s, workspace) {
 }
 function transactionPanel(a, s, f, workspace) {
   const m = financeAccess(s) ? dashboardReport(s, f).financial : null;
-  return `<div class="dash-metrics dash-summary-metrics">${metric("Omzet", money(a.total), [], "Penjualan setelah diskon")}${metric("Transaksi", num(a.tx.length), [], "Transaksi penjualan aktif")}${metric("Rata-rata transaksi", money(a.tx.length ? a.total / a.tx.length : 0), [], "Omzet ÷ transaksi")}${m ? financialMetrics(m) : ""}</div><div class="dash-sales-grid">${salesChart(a)}${topProducts(a, s)}</div><div class="dash-insights">${paymentPanel(a)}${stockOverview(s, f, workspace)}${m ? financeOverview(m) : ""}</div>${recentTransactions(a, s, workspace)}`;
+  return `<div class="dash-metrics dash-summary-metrics">${metric("Omzet", money(a.total), a.rounding ? [["Pembulatan", money(a.rounding)]] : [], "Penjualan setelah diskon dan pembulatan")}${metric("Transaksi", num(a.tx.length), [], "Transaksi penjualan aktif")}${metric("Rata-rata transaksi", money(a.tx.length ? a.total / a.tx.length : 0), [], "Omzet ÷ transaksi")}${m ? financialMetrics(m) : ""}</div><div class="dash-sales-grid">${salesChart(a)}${topProducts(a, s)}</div><div class="dash-insights">${paymentPanel(a)}${stockOverview(s, f, workspace)}${m ? financeOverview(m) : ""}</div>${recentTransactions(a, s, workspace)}`;
 }
 function stockPanel(s, f, workspace) {
   const a = dashboardStock(s, f.store),

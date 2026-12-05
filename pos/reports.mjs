@@ -1,4 +1,6 @@
 import { lineNet } from "./line-discounts.mjs";
+import { storedCashRounding } from "./cash-rounding.mjs";
+import { sumProducts } from "./decimal-totals.mjs";
 import { invoiceDate } from "./warehouse-workflow.mjs";
 import { batchLocationRows, transferStatus } from "./warehouse-flow.mjs";
 import { fruitStatus } from "./scale-label.mjs";
@@ -63,6 +65,7 @@ export function transactions(s) {
       });
     }
   for (const t of rows) {
+    t.rounding = storedCashRounding(t.order || t);
     const gross = t.lines.reduce((a, l) => a + n(l.total), 0);
     let allocated = 0;
     t.lines = t.lines.map((l, i) => {
@@ -199,6 +202,7 @@ export function salesReport(s, f) {
     tx,
     payments: [...payments.values()].sort((a, b) => b.total - a.total),
     total: tx.reduce((a, t) => a + t.total, 0),
+    rounding: sumProducts(tx.map((t) => [t.rounding])),
     products: [...products.values()].sort((a, b) => b.revenue - a.revenue),
     stores: [...stores.values()].sort((a, b) => b.total - a.total),
     days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
@@ -637,6 +641,28 @@ export function reportSheets(s, f, selected = "summary") {
           t.payment,
           t.total,
         ]),
+      );
+    if (a.rounding)
+      add(
+        "Pembulatan tunai",
+        [
+          "Tanggal",
+          "ID transaksi",
+          "Toko",
+          "Sebelum pembulatan",
+          "Pembulatan",
+          "Penjualan bersih",
+        ],
+        a.tx
+          .filter((t) => t.rounding)
+          .map((t) => [
+            t.date,
+            t.id,
+            label(s, "stores", t.storeId),
+            sumProducts([[t.total], [-t.rounding]]),
+            t.rounding,
+            t.total,
+          ]),
       );
   }
   if (

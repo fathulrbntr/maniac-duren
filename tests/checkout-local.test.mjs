@@ -215,6 +215,68 @@ test("local receipt freezes branch price and cashier fields without claiming FIF
   );
 });
 
+test("new cash checkout freezes rounding separately from discounts and reserves stock once", () => {
+  const state = fixture();
+  state.cashRoundingVersion = 153;
+  state.branchPrices[0].salePrice = 512321;
+  const input = {
+    ...payload("rounded", [{ productId: "water", qty: 1, price: 512321 }], 600000),
+    cashDown500: true,
+  };
+  const row = make(state, input);
+  assert.equal(row.payload.cashDown500, true);
+  assert.equal(row.order.subtotal, 512321);
+  assert.equal(row.order.total, 512000);
+  assert.equal(row.order.cash_rounding, -321);
+  assert.equal(row.order.cash_rounding_rule, "down500");
+  assert.equal(row.order.discount, null);
+  assert.equal(row.order.paid - row.order.total, 88000);
+  const projected = projectCheckoutState(state, [row]);
+  assert.equal(stock(projected, "product:water"), stock(state, "product:water") - 1);
+  assert.equal(projected.cashierShiftEntries[0].amount, 512000);
+  input.cashDown500 = false;
+  input.paid = 999999;
+  state.branchPrices[0].salePrice = 900000;
+  assert.equal(row.payload.cashDown500, true);
+  assert.equal(row.order.total, 512000);
+  assert.equal(row.order.paid, 600000);
+});
+
+test("cash capability never annotates legacy or noncash local payloads", () => {
+  const state = fixture();
+  state.cashRoundingVersion = 153;
+  state.branchPrices[0].salePrice = 512321;
+  for (const payment of ["Tunai", "QRIS"]) {
+    const input = {
+      ...payload(payment, [{ productId: "water", qty: 1, price: 512321 }], 512321),
+      payment,
+      paymentConfirmed: true,
+    };
+    const row = make(state, input);
+    assert.equal(row.order.total, 512321);
+    assert.equal(Object.hasOwn(row.payload, "cashDown500"), false);
+    assert.equal(Object.hasOwn(row.order, "cash_rounding"), false);
+  }
+  assert.throws(
+    () =>
+      make(state, {
+        ...payload("invalid", [{ productId: "water", qty: 1, price: 512321 }], 512321),
+        payment: "QRIS",
+        paymentConfirmed: true,
+        cashDown500: true,
+      }),
+    /hanya untuk pembayaran tunai/,
+  );
+  state.branchPrices[0].salePrice = 321;
+  const free = make(state, {
+    ...payload("small", [{ productId: "water", qty: 1, price: 321 }], 0),
+    cashDown500: true,
+  });
+  assert.equal(free.order.total, 0);
+  assert.equal(free.order.cash_rounding, -321);
+  assert.equal(free.order.payment_status, "paid");
+});
+
 test("local checkout validates account, branch, terminal, shift, date, and payment", () => {
   for (const transform of [
     (s) => {
@@ -535,6 +597,57 @@ test("paying an existing order preserves its original price and stock reservatio
       /sudah dibayar/,
     );
   }
+});
+
+test("rounded local payment of an existing order keeps its promotion and reservation", () => {
+  const state = fixture();
+  state.cashRoundingVersion = 153;
+  const existing = {
+    id: "existing-rounded",
+    store_id: "a",
+    business_date: today(),
+    status: "queued",
+    payment_status: "unpaid",
+    subtotal: 520321,
+    total: 512321,
+    discount: { amount: 8000 },
+    lines: [{ productId: "water", itemType: "direct", qty: 1, price: 520321 }],
+    reserved: { "product:water": { qty: 1, pieces: 0 } },
+  };
+  state.orders.push(existing);
+  const row = make(
+    state,
+    {
+      ...payload("pay-rounded", [], 512000),
+      orderId: existing.id,
+      cashDown500: true,
+    },
+    "order_pay",
+  );
+  assert.equal(row.order.total, 512000);
+  assert.equal(row.order.cash_rounding, -321);
+  assert.equal(row.order.cash_rounding_rule, "down500");
+  assert.deepEqual(row.order.discount, existing.discount);
+  assert.deepEqual(row.order.lines, existing.lines);
+  assert.deepEqual(row.order.reserved, existing.reserved);
+  const projected = projectCheckoutState(state, [row]);
+  assert.equal(stock(projected, "product:water"), stock(state, "product:water"));
+  assert.equal(projected.cashierShiftEntries[0].amount, 512000);
+  assert.equal(existing.total, 512321);
+  delete existing.subtotal;
+  delete existing.discount;
+  const legacy = make(
+    state,
+    {
+      ...payload("pay-legacy-base", [], 512000),
+      orderId: existing.id,
+      cashDown500: true,
+    },
+    "order_pay",
+  );
+  assert.equal(legacy.order.subtotal, 512321);
+  assert.equal(legacy.order.total, 512000);
+  assert.equal(legacy.order.cash_rounding, -321);
 });
 
 test("review transactions retain stock reservation and cannot silently disappear from local totals", () => {

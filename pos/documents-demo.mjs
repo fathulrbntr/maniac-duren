@@ -307,6 +307,8 @@ function issue(s, d) {
       subtotal: sumProducts(tx.lines.map((l) => [l.qty, l.price])),
       shipping: 0,
       payment: tx.payment,
+      cash_rounding: tx.rounding,
+      cash_rounding_rule: tx.order?.cash_rounding_rule || null,
       sourceLabel: tx.order?.receipt_no || tx.id,
     };
     total = tx.total;

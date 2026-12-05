@@ -31,6 +31,7 @@ import { saleReceiptTable } from "./receipt-layout.mjs";
 import { printReceipt } from "./receipt-printer.mjs";
 import { receiptHeader, fillReceiptLogo, cachedStoreLogo } from "./store-profile.mjs";
 import { readDeviceSettings } from "./device-settings.mjs";
+import { cashPaymentTotals, cashRoundingAvailable } from "./cash-rounding.mjs";
 const statusName = {
   pending: "Menunggu owner",
   approved: "Disetujui",
@@ -363,12 +364,13 @@ function paymentContext(ctx) {
   };
 }
 function paymentDialog(ctx, p, t, onSaved) {
-  const s = ctx.getState();
+  const s = ctx.getState(),
+    roundCash = cashRoundingAvailable(s);
   if (!availablePayments(s, p.storeId).length)
     return ctx.toast("Tidak ada metode pembayaran aktif. Hubungi owner.");
   const d = ctx.modal(
     "Pembayaran pesanan",
-    `<h3>${money(t.total)}</h3><p>${e(tableLabel(p.tableNo))}</p>${p.orderId ? memberFields(s) : `<p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p>`}<label class="field">Metode pembayaran<select name="payment" required>${paymentOptions(s, p.storeId)}</select></label><label class="field">Uang diterima<input type="number" name="paid" min="${t.total}" step="any" value="${t.total}" required></label><p id="payment-change"></p><p class="payment-account-info" data-payment-info></p>${paymentQRFields(!!s.stockDemo)}<label class="payment-receive-confirm" data-receive-label hidden><input type="checkbox" name="paymentConfirmed"><span>Saya sudah memeriksa dan memastikan pembayaran berhasil di aplikasi / mesin EDC.</span></label><p class="muted">${s.stockDemo ? "Simulasi pembayaran demo." : "Pembayaran non-tunai dicatat manual setelah diverifikasi kasir."}</p>`,
+    `<h3 data-payment-total>${money(t.total)}</h3><p data-cash-rounding hidden></p><p>${e(tableLabel(p.tableNo))}</p>${p.orderId ? memberFields(s) : `<p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p>`}<label class="field">Metode pembayaran<select name="payment" required>${paymentOptions(s, p.storeId)}</select></label><label class="field">Uang diterima<input type="number" name="paid" min="${t.total}" step="any" value="${t.total}" required></label><p id="payment-change"></p><p class="payment-account-info" data-payment-info></p>${paymentQRFields(!!s.stockDemo)}<label class="payment-receive-confirm" data-receive-label hidden><input type="checkbox" name="paymentConfirmed"><span>Saya sudah memeriksa dan memastikan pembayaran berhasil di aplikasi / mesin EDC.</span></label><p class="muted">${s.stockDemo ? "Simulasi pembayaran demo." : "Pembayaran non-tunai dicatat manual setelah diverifikasi kasir."}</p>`,
     "Lanjut konfirmasi",
   );
   const picker = p.orderId ? bindMemberPicker(ctx, d, () => p.lines) : null;
@@ -376,12 +378,24 @@ function paymentDialog(ctx, p, t, onSaved) {
     method = f.elements.namedItem("payment"),
     amount = f.elements.namedItem("paid");
   let advanced = false,
-    cancelled = false;
+    cancelled = false,
+    selectedTotals = t;
+  const selectedPayment = () => ({
+    ...p,
+    payment: method.value,
+    ...(roundCash && method.value === "Tunai" ? { cashDown500: true } : {}),
+  });
   const isCurrent = paymentContext(ctx);
   const display = (phase = "payment", qr = null) => {
     if (isCurrent() && !(advanced && phase === "payment"))
       publishCustomer(
-        customerSnapshot(ctx.getState(), { ...p, payment: method.value }, t, phase, qr),
+        customerSnapshot(
+          ctx.getState(),
+          selectedPayment(),
+          phase === "cart" ? t : selectedTotals,
+          phase,
+          qr,
+        ),
       );
   };
   const qrUI = bindPaymentQR(d, {
@@ -408,12 +422,21 @@ function paymentDialog(ctx, p, t, onSaved) {
   });
   const update = () => {
     amount.readOnly = method.value !== "Tunai";
-    if (amount.readOnly) amount.value = t.total;
+    if (amount.readOnly) amount.value = selectedTotals.total;
     d.querySelector("#payment-change").textContent =
-      "Kembalian: " + money(Math.max(0, Number(amount.value) - t.total));
+      "Kembalian: " + money(Math.max(0, Number(amount.value) - selectedTotals.total));
   };
   const received = f.elements.namedItem("paymentConfirmed");
   const methodChanged = () => {
+    selectedTotals = { ...t, ...cashPaymentTotals(s, selectedPayment(), t.total) };
+    amount.value = selectedTotals.total;
+    amount.min = selectedTotals.total;
+    d.querySelector("[data-payment-total]").textContent = money(selectedTotals.total);
+    const rounding = d.querySelector("[data-cash-rounding]");
+    rounding.hidden = !selectedTotals.cashRoundingRule;
+    rounding.textContent = selectedTotals.cashRoundingRule
+      ? `Sebelum pembulatan: ${money(t.total)}. Pembulatan tunai ke bawah (kelipatan Rp500): −${money(-selectedTotals.cashRounding)}.`
+      : "";
     qrUI.setMethod(method.value);
     received.checked = false;
     received.required = method.value !== "Tunai";
@@ -447,22 +470,21 @@ function paymentDialog(ctx, p, t, onSaved) {
     if (!isCurrent()) return;
     try {
       const payment = {
-        ...p,
+        ...selectedPayment(),
         ...(picker
           ? { memberId: picker.get()?.id || null, memberName: picker.get()?.name || null }
           : {}),
-        payment: method.value,
         paid: amount.value,
         paymentConfirmed: method.value === "Tunai" || received.checked,
       };
       requireEnabledPayment(ctx.getState(), p.storeId, method.value);
       if (method.value !== "Tunai" && !received.checked)
         throw Error("Periksa dan konfirmasi pembayaran terlebih dahulu");
-      validPayment(payment, t.total);
+      validPayment(payment, selectedTotals.total);
       advanced = true;
       d.close();
       display("confirming");
-      confirmPayment(ctx, payment, t, onSaved);
+      confirmPayment(ctx, payment, selectedTotals, onSaved);
     } catch (error) {
       err(d, error);
     }
@@ -471,11 +493,12 @@ function paymentDialog(ctx, p, t, onSaved) {
 function confirmPayment(ctx, p, t, onSaved) {
   // Keep the confirmed payment independent of later edits to the displayed cart.
   p = structuredClone(p);
+  t = structuredClone(t);
   const autoPrint = readDeviceSettings().printer.autoPrint;
   const s = ctx.getState(),
     d = ctx.modal(
       "Konfirmasi pembayaran",
-      `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)}${l.lineDiscount ? ` · ${e(l.lineDiscount.name)}${l.lineDiscount.kind === "per_kg" ? " · " + discountRateLabel(l.lineDiscount) : ""} (−${money(productDiscountAmount(l))})` : ""} <b>${money(lineNet(l))}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>−${money(t.discountAmount)}</b></p><p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
+      `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)}${l.lineDiscount ? ` · ${e(l.lineDiscount.name)}${l.lineDiscount.kind === "per_kg" ? " · " + discountRateLabel(l.lineDiscount) : ""} (−${money(productDiscountAmount(l))})` : ""} <b>${money(lineNet(l))}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>−${money(t.discountAmount)}</b></p>${t.cashRoundingRule ? `<p>Pembulatan tunai ke bawah (Rp500) <b>−${money(-t.cashRounding)}</b></p>` : ""}<p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
       autoPrint ? "Konfirmasi & cetak struk" : "Konfirmasi pembayaran",
     );
   const isCurrent = paymentContext(ctx);
@@ -579,11 +602,15 @@ function confirmPayment(ctx, p, t, onSaved) {
         )
           throw Error("Pesanan sudah dibayar atau dibatalkan");
         const current = existing
-          ? { total: existing.total }
+          ? cashPaymentTotals(ctx.getState(), p, existing.total)
           : checkoutTotals(ctx.getState(), p);
         validPayment(p, current.total);
         requireEnabledPayment(ctx.getState(), p.storeId, p.payment);
-        if (current.total !== t.total)
+        if (
+          current.total !== t.total ||
+          current.cashRounding !== t.cashRounding ||
+          current.cashRoundingRule !== t.cashRoundingRule
+        )
           throw Error("Total berubah. Tutup dan periksa kembali pesanan");
       }
       display("confirming");

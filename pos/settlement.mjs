@@ -108,7 +108,8 @@ export function dailySettlement(
     ),
     ...source.sales.filter((row) => row.voided && row.date === date),
   ];
-  const total = sum(rows.map((row) => row.total));
+  const total = sum(rows.map((row) => row.total)),
+    rounding = sum(rows.map((row) => row.rounding));
   return {
     date,
     asOf,
@@ -137,7 +138,8 @@ export function dailySettlement(
     fruitPieces: sum([...products.values()].map((product) => product.pieces)),
     payments: [...payments.values()].sort((a, b) => a.name.localeCompare(b.name)),
     gross,
-    discounts: sum([gross, -total]),
+    discounts: sum([gross, rounding, -total]),
+    rounding,
     total,
     voidCount: voided.length,
     voidTotal: sum(voided.map((row) => amount(row.total))),

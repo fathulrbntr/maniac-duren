@@ -110,11 +110,11 @@ export function dashboardPrintHTML(s, r) {
       ) +
       (r.cashError ? `<p class="dr-warning">${text(r.cashError)}</p>` : "") +
       footer(
-        "Penjualan dihitung setelah diskon. Transaksi yang telah dibatalkan dikeluarkan dari periode penjualan asal. Void dan refund tidak dikurangkan dua kali.",
+        "Penjualan dihitung setelah diskon dan pembulatan tunai. Transaksi yang telah dibatalkan dikeluarkan dari periode penjualan asal. Void dan refund tidak dikurangkan dua kali.",
       ),
   );
   pages.push(
-    header("Diskon, loyalitas & produk") +
+    header("Diskon, pembulatan, loyalitas & produk") +
       section(
         "Ringkasan Diskon",
         table(
@@ -129,6 +129,17 @@ export function dashboardPrintHTML(s, r) {
           ],
         ),
       ) +
+      (r.rounding
+        ? section(
+            "Pembulatan tunai",
+            table(
+              ["Penyesuaian tersimpan", "Jumlah transaksi"],
+              [[rupiah(r.rounding), num(r.roundingCount)]],
+              [0, 1],
+            ),
+            "Sudah termasuk dalam penjualan bersih. Dicatat terpisah dari diskon promosi dan selisih kas.",
+          )
+        : "") +
       section(
         "Ringkasan Loyalty Point",
         table(

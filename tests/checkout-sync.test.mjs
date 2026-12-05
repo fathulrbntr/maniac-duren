@@ -236,6 +236,130 @@ test("same-ID UI retry ignores generated fields but rejects changed contents", a
   env.close();
 });
 
+test("upgrading to cash rounding preserves an old pending payload, amount and operation ID", async () => {
+  const env = await environment();
+  try {
+    env.initial.products[0].salePrice = 512321;
+    await env.controller.acceptServer(env.initial);
+    const input = {
+      ...payload("legacy-cash"),
+      paid: 600000,
+      lines: [{ productId: "water", price: 512321, qty: 1 }],
+    };
+    await env.controller.submit("order_create", input);
+    const before = (await env.outbox.list())[0];
+    env.initial.cashRoundingVersion = 153;
+    await env.controller.acceptServer(env.initial);
+    env.controller.close();
+    const reopened = await env.open();
+    await reopened.controller.submit("order_create", structuredClone(input));
+    const retained = (await reopened.outbox.list())[0];
+    assert.deepEqual(retained.payload, before.payload);
+    assert.deepEqual(retained.order, before.order);
+    assert.equal(retained.order.total, 512321);
+    assert.equal(Object.hasOwn(retained.payload, "cashDown500"), false);
+    env.online(true);
+    await reopened.controller.flush();
+    const saved = (await reopened.outbox.list())[0];
+    assert.equal(saved.status, "synced");
+    assert.equal(env.calls.length, 1);
+    assert.deepEqual(env.calls[0].payload, before.payload);
+    assert.equal(saved.ack.order.total, 512321);
+  } finally {
+    env.close();
+  }
+});
+
+test("a rounded pending receipt survives reload and retries its exact snapshot after timeout", async () => {
+  const env = await environment();
+  try {
+    env.initial.cashRoundingVersion = 153;
+    env.initial.products[0].salePrice = 512321;
+    await env.controller.acceptServer(env.initial);
+    const input = {
+      ...payload("rounded-cash"),
+      paid: 600000,
+      cashDown500: true,
+      lines: [{ productId: "water", price: 512321, qty: 1 }],
+    };
+    await env.controller.submit("order_create", input);
+    const before = (await env.outbox.list())[0];
+    assert.equal(before.order.total, 512000);
+    assert.equal(before.order.cash_rounding, -321);
+    env.respond(async () => {
+      throw Error("response lost");
+    });
+    env.online(true);
+    await env.controller.flush();
+    assert.equal((await env.outbox.list())[0].status, "pending");
+    env.controller.close();
+    const reopened = await env.open();
+    env.initial.products[0].salePrice = 900000;
+    await reopened.controller.acceptServer(env.initial);
+    await assert.rejects(
+      reopened.controller.submit("order_create", { ...input, cashDown500: false }),
+      /sudah digunakan/,
+    );
+    await reopened.controller.submit("order_create", structuredClone(input));
+    env.respond(async (action, p) => {
+      const ack = acknowledgment(action, p);
+      Object.assign(ack.order, {
+        total: 512000,
+        cash_rounding: -321,
+        cash_rounding_rule: "down500",
+      });
+      return ack;
+    });
+    await reopened.controller.flush();
+    const saved = (await reopened.outbox.list())[0];
+    assert.equal(saved.status, "synced");
+    assert.deepEqual(saved.payload, before.payload);
+    assert.deepEqual(saved.order, before.order);
+    assert.equal(env.calls.length, 2);
+    assert.deepEqual(env.calls[0].payload, env.calls[1].payload);
+    assert.equal((await reopened.outbox.list()).length, 1);
+  } finally {
+    env.close();
+  }
+});
+
+test("rounded ACKs must confirm the saved adjustment and rule even if final total matches", async () => {
+  for (const fields of [
+    {},
+    { cash_rounding: 0, cash_rounding_rule: "down500" },
+    { cash_rounding: -321 },
+    { cash_rounding: -321, cash_rounding_rule: "nearest500" },
+  ]) {
+    const env = await environment();
+    try {
+      env.initial.cashRoundingVersion = 153;
+      env.initial.products[0].salePrice = 512321;
+      await env.controller.acceptServer(env.initial);
+      await env.controller.submit("order_create", {
+        ...payload("rounded-ack"),
+        paid: 600000,
+        cashDown500: true,
+        lines: [{ productId: "water", price: 512321, qty: 1 }],
+      });
+      env.respond(async (action, p) => {
+        const ack = acknowledgment(action, p);
+        Object.assign(ack.order, { total: 512000, ...fields });
+        return ack;
+      });
+      env.online(true);
+      await env.controller.flush();
+      const saved = (await env.outbox.list())[0];
+      assert.equal(saved.status, "review");
+      assert.equal(saved.order.cash_rounding, -321);
+      assert.equal(saved.order.total, 512000);
+      await env.controller.flush();
+      assert.equal(env.calls.length, 1);
+    } finally {
+      env.close();
+    }
+  }
+});
+
 test("session change during queue reload prevents dispatch before any network call", async () => {
   const env = await environment();
   await env.controller.submit("order_create", payload());

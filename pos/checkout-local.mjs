@@ -3,6 +3,7 @@ import { requireShift } from "./cashier-shifts.mjs";
 import { checkOrder, requirements } from "./order-stock.mjs";
 import { requireEnabledPayment } from "./payment-methods.mjs";
 import { today } from "./core.mjs";
+import { cashPaymentTotals, cashRoundingFields } from "./cash-rounding.mjs";
 
 export const localCheckoutActions = new Set(["order_create", "order_pay"]);
 export const checkoutSnapshotMaxAge = 12 * 60 * 60 * 1000;
@@ -45,8 +46,16 @@ export function prepareLocalCheckout(state, action, input, terminalId, now = Dat
       existing.localOperationId
     )
       throw Error("Pesanan sudah dibayar, dibatalkan, atau menunggu sinkronisasi.");
-    validPayment(payload, existing.total);
-    order = structuredClone(existing);
+    const totals = cashPaymentTotals(state, payload, existing.total);
+    validPayment(payload, totals.total);
+    order = {
+      ...structuredClone(existing),
+      ...(payload.cashDown500 === true
+        ? { subtotal: existing.subtotal ?? existing.total }
+        : {}),
+      total: totals.total,
+      ...cashRoundingFields(totals),
+    };
   } else {
     const totals = checkoutTotals(state, payload);
     validPayment(payload, totals.total);
@@ -90,6 +99,7 @@ export function prepareLocalCheckout(state, action, input, terminalId, now = Dat
       subtotal: totals.subtotal,
       discount: totals.discount,
       total: totals.total,
+      ...cashRoundingFields(totals),
       member_id: payload.memberId || null,
       member_name: payload.memberName || null,
       consumption: [],

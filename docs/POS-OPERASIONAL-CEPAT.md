@@ -83,5 +83,20 @@ ID operasi dan konfirmasi server terlebih dahulu. Catatan yang tidak pasti
 dicoba ulang dengan identitas sama; perubahan kode diuji pada fixture terpisah.
 Waktu perbaikan bug bergantung pada sumber masalah dan validasi yang diperlukan.
 
-Kebijakan pembulatan tunai memerlukan keputusan owner tentang kelipatan dan
-arah pembulatan. Perubahan ini belum mengubah nominal penjualan tunai.
+## Pembulatan pembayaran tunai
+
+Pembayaran tunai baru dibulatkan **turun ke kelipatan Rp500**, setelah diskon
+produk dan diskon transaksi. Contoh: Rp512.321 menjadi Rp512.000. Bila pelanggan
+memberikan Rp600.000, kembaliannya Rp88.000. Penyesuaian −Rp321 tercatat sebagai
+**Pembulatan**, terpisah dari diskon promosi dan selisih kasir.
+
+Pemilihan Tunai menampilkan total akhir dan penyesuaian sebelum konfirmasi.
+Mengganti metode ke nontunai memulihkan nominal tanpa pembulatan. Kas yang
+seharusnya, penjualan bersih, struk, rekap dan refund mengikuti nominal akhir
+yang disimpan, tanpa membulatkan ulang saat cetak atau refund. Total yang sudah
+merupakan kelipatan Rp500 tetap sama; total di bawah Rp500 menjadi Rp0.
+
+Transaksi lama dan antrean pembayaran yang sudah disimpan mempertahankan ID,
+metode serta nominal aslinya meskipun aplikasi atau database diperbarui. Fitur
+baru dipakai setelah server mendukung patch153; pembaruan tidak mengubah
+harga produk atau kuantitas stok.

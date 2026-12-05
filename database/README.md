@@ -1,5 +1,24 @@
 # Struktur dan urutan SQL Maniac Duren
 
+### Pembulatan tunai turun Rp500 (153)
+
+Pasang `cash-rounding-down500-153.sql` setelah 152. Salinan CLI adalah
+`supabase/migrations/20261205033152_cash_rounding_down500_153.sql`.
+Frontend memakai kemampuan `cashRoundingVersion:153` untuk pembayaran tunai baru.
+Server membulatkan total setelah diskon ke bawah pada kelipatan Rp500 dan
+menyimpan `cash_rounding` bertanda negatif, terpisah dari diskon promosi.
+Total akhir menjadi dasar penerimaan kas, omzet dan refund; pembulatan tidak
+dikurangkan sekali lagi saat menghitung selisih kas.
+
+Transaksi lama, payload tertunda tanpa penanda `cashDown500:true`, serta metode
+nontunai mempertahankan nominal asal. Retry menggunakan penanda, ID dan payload
+yang sama. Nilai di bawah Rp500 menjadi Rp0 menurut aturan yang dipilih owner.
+Pemasangan menambah kemampuan dan field tanpa menilai ulang penjualan atau
+menjalankan mutasi stok. Pasang SQL sebelum frontend dan biarkan tab aktif
+menyelesaikan pekerjaan dengan versi semula.
+
+Lihat [kontrak pembulatan 153](../docs/PATCH-153-PEMBULATAN-TUNAI.md).
+
 ### Koreksi kondisi barang setelah void (152)
 
 Pasang `void-stock-correction-152.sql` setelah 151. Salinan CLI adalah

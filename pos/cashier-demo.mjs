@@ -1,5 +1,6 @@
 import { id, today } from "./core.mjs";
 import { requireShift } from "./cashier-shifts.mjs";
+import { cashRoundingFields } from "./cash-rounding.mjs";
 import {
   isOwner,
   cashierQuote,
@@ -188,6 +189,7 @@ export function cashierDemo(s, action, p, createOrder) {
       subtotal: t.subtotal,
       discount: t.discount,
       total: t.total,
+      ...cashRoundingFields(t),
       paid,
     });
     if (p.discountApprovalId)

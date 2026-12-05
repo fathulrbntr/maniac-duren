@@ -22,6 +22,7 @@ export function customerSnapshot(state, payment, totals, phase = "cart", qr = nu
     })),
     subtotal: Number(totals.subtotal ?? totals.total),
     discount: Number(totals.discountAmount || 0),
+    rounding: Number(totals.cashRounding || 0),
     total: Number(totals.total || 0),
     payment: clip(payment.payment, 60),
     qr: phase === "payment" && !state.stockDemo && qr ? { ...qr } : null,
