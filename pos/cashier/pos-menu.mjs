@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { productPhoto } from "../produk/product-photos.mjs";
@@ -43,12 +44,9 @@ export function posMenuEntries(state, category = "all", query = "") {
     .filter(
       (entry) =>
         !q ||
-        entry.name.toLowerCase().includes(q) ||
+        matchesSearchWords(entry.name, q) ||
         entry.products.some((p) =>
-          [p.name, p.sku, p.barcode, p.variant, variantLabel(p)]
-            .join(" ")
-            .toLowerCase()
-            .includes(q),
+          matchesSearchWords([p.name, p.sku, p.barcode, p.variant, variantLabel(p)], q),
         ),
     )
     .sort(
@@ -280,10 +278,7 @@ export function posVariantDialog({
         .filter(
           (p) =>
             !search?.value ||
-            [p.name, p.sku, variantLabel(p)]
-              .join(" ")
-              .toLowerCase()
-              .includes(search.value.trim().toLowerCase()),
+            matchesSearchWords([p.name, p.sku, variantLabel(p)], search.value),
         )
         .map((p) => {
           const status = posProductStatus(state, store, p, getDraft(), today());

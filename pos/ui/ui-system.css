@@ -1283,6 +1283,8 @@ button:not(.primary):not(.danger):not(:disabled):hover {
 }
 
 select:not([multiple]):not([size]),
+input[data-select-search],
+input[data-product][data-product-suggestions],
 .product-entry-modal .product-category-info > summary {
   appearance: none;
   padding-right: 36px;

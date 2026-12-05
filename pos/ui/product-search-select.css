@@ -23,3 +23,33 @@ input[data-select-search] {
 .store-select-wrap input[data-select-search] {
   padding-inline-start: 38px;
 }
+
+.pos-search-results {
+  position: fixed;
+  inset: auto;
+  z-index: 10000;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: start;
+  font: var(--text-body)/1.4 var(--font-ui);
+}
+.pos-search-results > div {
+  padding: 9px 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.pos-search-results [role="option"] {
+  cursor: pointer;
+}
+.pos-search-results [role="option"]:hover,
+.pos-search-results [aria-selected="true"] {
+  background: var(--surface-raised);
+}

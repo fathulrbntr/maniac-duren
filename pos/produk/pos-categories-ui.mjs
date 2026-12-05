@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "./product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { categoryIcon } from "../ui/ui-icons.mjs";
 import { itemTypes } from "./catalog.mjs";
@@ -18,10 +19,7 @@ const field = (label, html) => `<label class="field">${label}${html}</label>`;
 const sorted = (products) =>
   products.slice().sort((a, b) => a.name.localeCompare(b.name, "id"));
 const searchMatch = (p, q) =>
-  [p.name, p.sku, p.barcode, p.variant, p.variantGroupName]
-    .join(" ")
-    .toLowerCase()
-    .includes(q);
+  matchesSearchWords([p.name, p.sku, p.barcode, p.variant, p.variantGroupName], q);
 const priceNote = (p) =>
   (p.stockUnit === "kg_butir" ? p.priceKg > 0 && p.pricePiece > 0 : hasPosPrice(p))
     ? ""

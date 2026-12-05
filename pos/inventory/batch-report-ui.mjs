@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { openFruitHistory } from "../perangkat/fruit-history-ui.mjs";
 import { batchLocationRows } from "../sistem/warehouse-flow.mjs";
@@ -131,15 +132,15 @@ export function bindBatchReport(s, store, ctx) {
         (!from || r.root.date >= from) &&
         (!to || r.root.date <= to) &&
         (!q ||
-          [
-            name(s, "products", r.root.productId),
-            s.products.find((p) => p.id === r.root.productId)?.sku,
-            r.root.note,
-            r.root.id,
-          ]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)),
+          matchesSearchWords(
+            [
+              name(s, "products", r.root.productId),
+              s.products.find((p) => p.id === r.root.productId)?.sku,
+              r.root.note,
+              r.root.id,
+            ],
+            q,
+          )),
     );
     page = Math.min(page, Math.max(0, Math.ceil(rows.length / 25) - 1));
     document.querySelector("#batch-results").innerHTML = table(

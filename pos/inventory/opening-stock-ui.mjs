@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction, requestReason } from "../../shared/confirmation.mjs";
 import {
@@ -83,16 +84,16 @@ export function openOpeningStocks(s, storeId, ctx) {
             (!store.value || row.storeId === store.value) &&
             (!status.value || row.status === status.value) &&
             (!query ||
-              [
-                openingStockReference(row),
-                p?.name,
-                p?.sku,
-                row.note,
-                locationName(current, row.storeId),
-              ]
-                .join(" ")
-                .toLowerCase()
-                .includes(query))
+              matchesSearchWords(
+                [
+                  openingStockReference(row),
+                  p?.name,
+                  p?.sku,
+                  row.note,
+                  locationName(current, row.storeId),
+                ],
+                query,
+              ))
           );
         })
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));

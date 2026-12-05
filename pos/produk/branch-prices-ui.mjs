@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "./product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, money, num, id } from "../sistem/core.mjs";
 import { categoryEligible } from "./pos-categories.mjs";
@@ -63,16 +64,15 @@ function saleSummary(s, product, location) {
 }
 function matchingCatalog(s, location, query, kind) {
   const q = query.trim().toLowerCase();
-  const matches = (value) =>
-    String(value ?? "")
-      .toLowerCase()
-      .includes(q);
   return costCatalog(s, location).filter(
     ({ product, batches }) =>
       (!kind || productDefaults(product).itemType === kind) &&
       (!q ||
-        [product.name, product.sku, product.variant, product.barcode].some(matches) ||
-        batches.some((b) => [b.supplier, b.invoice, b.lot.id].some(matches))),
+        matchesSearchWords(
+          [product.name, product.sku, product.variant, product.barcode],
+          q,
+        ) ||
+        batches.some((b) => matchesSearchWords([b.supplier, b.invoice, b.lot.id], q))),
   );
 }
 function priceCards(s, location, query = "", kind = "") {

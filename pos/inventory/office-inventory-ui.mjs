@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, num } from "../sistem/core.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
@@ -246,8 +247,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
         const p = productDefaults(row.product),
           b = balanceAt(row, place.value);
         return (
-          (!q ||
-            [p.name, p.sku, p.variant, p.barcode].join(" ").toLowerCase().includes(q)) &&
+          (!q || matchesSearchWords([p.name, p.sku, p.variant, p.barcode], q)) &&
           (!filters.itemType || p.itemType === filters.itemType) &&
           (!filters.category || inPosCategory(s, p, filters.category)) &&
           (!filters.status ||

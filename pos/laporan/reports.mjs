@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { lineNet } from "../cashier/line-discounts.mjs";
 import { storedCashRounding } from "../cashier/cash-rounding.mjs";
 import { sumProducts } from "../sistem/decimal-totals.mjs";
@@ -859,10 +860,15 @@ export function batchReportSheets(s, f = {}) {
       (!f.to || r.root.date <= f.to) &&
       (!f.status || r.status === f.status) &&
       (!f.query ||
-        [label(s, "products", r.root.productId), r.root.note, r.root.id]
-          .join(" ")
-          .toLowerCase()
-          .includes(f.query.toLowerCase())),
+        matchesSearchWords(
+          [
+            label(s, "products", r.root.productId),
+            s.products.find((p) => p.id === r.root.productId)?.sku,
+            r.root.note,
+            r.root.id,
+          ],
+          f.query,
+        )),
   );
   const finance = !s.access || s.access.finance;
   const sheets = [

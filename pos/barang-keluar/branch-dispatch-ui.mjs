@@ -1,4 +1,4 @@
-import { productLabel } from "../ui/searchable-product-select.mjs";
+import { bindProductFilter, productLabel } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
   bindBarcodeInput,
@@ -34,7 +34,6 @@ export function openBranchDispatch(s, ctx) {
   );
   const request = id();
   const products = s.products.filter((p) => p.stockUnit === "kg_butir" || scalar(p));
-  const listId = "dispatch-products-" + request;
   const senders = employees(s).sort((a, b) => a.name.localeCompare(b.name, "id"));
   const dialog = ctx.modal(
     "Buat pengiriman toko",
@@ -44,7 +43,6 @@ export function openBranchDispatch(s, ctx) {
       ${field("Toko tujuan", `<select name="toStoreId" aria-label="Toko tujuan" disabled required><option value="">Pilih toko</option></select>`)}
       ${field("Pengirim", `<select name="senderId" aria-label="Pengirim" required><option value="">Pilih karyawan</option>${options(senders)}</select>`)}
     </div>
-    <datalist id="${listId}">${products.map((p) => `<option value="${e(productLabel(p))}"></option>`).join("")}</datalist>
     <div class="branch-dispatch-lines" data-lines></div>
     <button type="button" data-add-line>+ Tambah barang</button>
     ${field("Catatan", '<textarea name="note" maxlength="500" rows="2"></textarea>')}
@@ -118,7 +116,7 @@ export function openBranchDispatch(s, ctx) {
     const el = document.createElement("section");
     el.className = "branch-dispatch-line";
     el.innerHTML = `<div class="branch-dispatch-grid">
-      ${field("Nama barang / SKU", `<input data-product list="${listId}" autocomplete="off" placeholder="Ketik nama atau SKU" required>`)}
+      ${field("Nama barang / SKU", `<input data-product autocomplete="off" placeholder="Ketik nama atau SKU" required>`)}
       <div data-quantity hidden>${field("Jumlah kirim", '<input data-qty type="number" min="0.000001" step="any" inputmode="decimal">')}</div>
       <div data-fruit-count hidden><span>Jumlah kirim</span><strong data-count></strong></div>
       <button type="button" data-remove-line aria-label="Hapus baris barang">Hapus</button>
@@ -143,6 +141,7 @@ export function openBranchDispatch(s, ctx) {
       stock: get("[data-stock]"),
       error: get("[data-line-error]"),
     };
+    bindProductFilter(row.productInput, () => products, productLabel);
     rows.add(row);
     const result = get("[data-scan-result]");
     row.productInput.oninput = () => {

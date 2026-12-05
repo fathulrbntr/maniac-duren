@@ -1,4 +1,6 @@
-// Use the transfer note’s native datalist; each feature retains its own options and submitted value.
+import { bindSuggestions } from "./search-suggestions.mjs";
+
+// Each feature retains its own options and submitted value.
 const productSelects = [
   "select[data-product]",
   "select[data-rate-product]",
@@ -22,34 +24,36 @@ const fold = (text) =>
     .toLowerCase();
 export const productLabel = (p) => [p.sku, p.name].filter(Boolean).join(" · ");
 
-function listFor(input) {
-  const list = document.createElement("datalist");
-  list.id = "sku-options-" + ++sequence;
-  input.setAttribute("list", list.id);
-  input.after(list);
-  return list;
-}
-
-// Text filters keep accepting partial queries and barcodes. Selecting a full
-// suggestion feeds the SKU back into the feature's existing filter.
-export function bindProductFilter(input, products) {
-  if (!input?.after || !input.ownerDocument?.createElement || input.list) return;
-  const list = listFor(input);
-  let queries = new Map();
-  const refresh = () => {
-    queries = new Map(products().map((p) => [productLabel(p), p.sku || p.name]));
-    list.replaceChildren(
-      ...Array.from(queries.keys(), (label) => new Option(label, label)),
-    );
-  };
-  input.addEventListener("focus", refresh);
-  input.addEventListener(
-    "input",
-    () => {
-      if (queries.has(input.value)) input.value = queries.get(input.value);
+// Search filters keep their raw query. Transfer rows use the full display label.
+export function bindProductFilter(input, products, valueFor) {
+  if (
+    !input?.after ||
+    !input.ownerDocument?.createElement ||
+    input.dataset.productSuggestions
+  )
+    return;
+  input.dataset.productSuggestions = "true";
+  const choices = () =>
+    products().map((p) => ({
+      product: p,
+      label: productLabel(p),
+      barcode: p.barcode,
+      variant: p.variant,
+    }));
+  const picker = bindSuggestions(
+    input,
+    choices,
+    ({ product }) => {
+      input.value = valueFor ? valueFor(product) : product.sku || product.name;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     },
-    true,
+    { freeText: !valueFor },
   );
+  input.addEventListener("input", () => {
+    if (input.value.trim()) picker.show();
+    else picker.close();
+  });
 }
 
 function selectChoices(select, state) {
@@ -87,6 +91,8 @@ function selectChoices(select, state) {
         label,
         sku: p?.sku,
         name: p?.name,
+        barcode: p?.barcode,
+        variant: p?.variant,
         group: o.closest("optgroup")?.label,
       };
     });
@@ -121,8 +127,7 @@ function bindSelect(select, getState) {
   for (const attr of ["aria-labelledby", "aria-describedby", "title", "form"])
     if (select.hasAttribute(attr)) input.setAttribute(attr, select.getAttribute(attr));
   select.before(input);
-  const list = listFor(input);
-  input.id = list.id + "-input";
+  input.id = "pos-select-input-" + ++sequence;
   for (const l of labels) if (l.htmlFor === select.id && select.id) l.htmlFor = input.id;
   select.dataset.searchInput = input.id;
   select.tabIndex = -1;
@@ -132,7 +137,17 @@ function bindSelect(select, getState) {
     editing = false,
     choices = [];
 
+  const picker = bindSuggestions(
+    input,
+    () => choices,
+    (choice) => {
+      input.value = choice.label;
+      commit(true);
+    },
+  );
+
   function sync() {
+    picker.close();
     editing = false;
     committed = select.value;
     const option = select.selectedOptions[0];
@@ -149,7 +164,7 @@ function bindSelect(select, getState) {
   }
   function rebuild() {
     choices = selectChoices(select, product ? getState() : null);
-    list.replaceChildren(...choices.map((c) => new Option(c.label, c.label)));
+
     input.disabled = select.disabled;
     input.required = select.required;
     input.hidden = select.hidden;
@@ -158,6 +173,7 @@ function bindSelect(select, getState) {
       // Replacing options can select the first item while a search is incomplete.
       select.selectedIndex = -1;
       if (!choices.some((c) => c.id === committed)) committed = "";
+      picker.refresh();
     }
   }
   function commit(allowShort) {
@@ -191,25 +207,20 @@ function bindSelect(select, getState) {
     }
     return true;
   }
-  input.addEventListener("focus", () => {
+  function startQuery() {
     if (editing) return;
-    sync();
     input.placeholder = input.value || input.placeholder;
     input.value = "";
+  }
+  input.addEventListener("focus", () => {
+    if (!editing) sync();
+    startQuery();
   });
-  input.addEventListener("click", (event) => {
-    if (event.isTrusted && !editing) {
-      try {
-        input.showPicker?.();
-      } catch {
-        /* The native arrow remains available. */
-      }
-    }
-  });
+  input.addEventListener("click", startQuery, true);
   input.addEventListener("input", (event) => {
     event.stopPropagation();
     editing = true;
-    commit(event.inputType === "insertReplacementText");
+    if (!commit(event.inputType === "insertReplacementText")) picker.show();
   });
   input.addEventListener("change", (event) => {
     event.stopPropagation();
@@ -242,6 +253,7 @@ function bindSelect(select, getState) {
   select.addEventListener("change", sync);
   select.addEventListener("select-sync", sync);
   rebuild();
+  if (document.activeElement === select) input.focus({ preventScroll: true });
   return {
     rebuild,
     sync,

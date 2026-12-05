@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
   bindBarcodeInput,
@@ -99,8 +100,7 @@ export function openBranchEstimate(s, ctx) {
   const products = s.products.filter(
     (p) => p.itemType !== "recipe" && (p.stockUnit === "kg_butir" || scalar(p)),
   );
-  const request = id(),
-    listId = "branch-skus-" + request;
+  const request = id();
   const d = noteDialog(
     ctx,
     "Buat nota transfer",
@@ -108,7 +108,7 @@ export function openBranchEstimate(s, ctx) {
     ${field("Toko asal", `<select name="fromStoreId" required><option value="">Pilih toko asal</option>${options(stores)}</select>`)}
     ${field("Toko tujuan", '<select name="toStoreId" required disabled><option value="">Pilih toko tujuan</option></select>')}
     ${field("Pengirim", `<select name="senderId" required><option value="">Pilih karyawan</option>${options(senders)}</select>`)}
-    </div><datalist id="${listId}">${products.map((p) => `<option value="${e(productLabel(p))}"></option>`).join("")}</datalist>
+    </div>
     <div class="branch-dispatch-lines" data-lines></div><button type="button" data-add-line>+ Tambah barang</button>
     ${field("Catatan", '<textarea name="note" maxlength="500" rows="2"></textarea>')}`,
     "Terbitkan nota transfer",
@@ -141,7 +141,7 @@ export function openBranchEstimate(s, ctx) {
   function addRow() {
     const el = document.createElement("section");
     el.className = "branch-dispatch-line";
-    el.innerHTML = `<div class="branch-dispatch-grid">${field("Nama barang / SKU", `<input data-product list="${listId}" required autocomplete="off" placeholder="Ketik nama atau SKU">`)}
+    el.innerHTML = `<div class="branch-dispatch-grid">${field("Nama barang / SKU", `<input data-product required autocomplete="off" placeholder="Ketik nama atau SKU">`)}
     <label class="field"><span data-label>Jumlah diminta</span><input data-qty type="number" min="0.000001" step="any" required></label>
     <button type="button" data-remove>Hapus</button></div><small data-stock></small>`;
     form.querySelector("[data-lines]").append(el);
@@ -151,6 +151,7 @@ export function openBranchEstimate(s, ctx) {
       label: el.querySelector("[data-label]"),
       stock: el.querySelector("[data-stock]"),
     };
+    bindProductFilter(r.product, () => products, productLabel);
     rows.add(r);
     r.product.oninput = () => describe(r);
     r.product.onchange = () => {
