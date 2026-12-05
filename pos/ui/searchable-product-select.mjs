@@ -327,7 +327,13 @@ function enhance(select, getState, widgets) {
 }
 
 export function installProductSearchSelects(root, getState) {
-  if (!root || typeof getState !== "function") return;
+  if (
+    !root ||
+    typeof root.querySelectorAll !== "function" ||
+    typeof root.contains !== "function" ||
+    typeof getState !== "function"
+  )
+    return;
   let registry = roots.get(root);
   if (!registry) {
     registry = { getState, widgets: new Set(), observer: null };
