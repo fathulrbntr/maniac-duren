@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, id, num, money, receiptCode } from "../sistem/core.mjs";
 import {
   crmAdmin,
@@ -170,13 +171,15 @@ export function crmPage(s) {
   const ready = s.crmVersion >= 85;
   return `<section class="crm-page"><header class="crm-heading"><div><h2>Member & Poin</h2><p class="muted">Kenali pelanggan, lihat pembelian, dan atur poin loyalitas.</p></div><button type="button" id="crm-new" class="primary" ${ready ? "" : "disabled"}>+ Member baru</button></header>${ready ? "" : '<p class="notice">Pasang database/crm-loyalty-085.sql lalu muat ulang.</p>'}<div class="crm-tabs segmented-control" role="group" aria-label="Tampilan CRM"><button data-crm-tab="members" aria-pressed="true">Database member</button>${s.me.role === "owner" || (s.pettyCashVersion >= 130 && s.me.role === "admin") ? '<button data-crm-tab="rules" aria-pressed="false">Aturan poin produk</button>' : ""}<button data-crm-tab="whatsapp" aria-pressed="false">Promosi WhatsApp</button></div><section data-crm-panel="members"><div class="panel"><div class="crm-toolbar filter-fields filter-row"><label class="filter-field">Cari member<input id="crm-query" placeholder="Nama / nomor telepon" autocomplete="off"></label><label class="crm-consent"><input type="checkbox" id="crm-optin"><span>Setuju promosi saja</span></label><div class="filter-actions"><button id="crm-search" type="button" ${ready ? "" : "disabled"}>Cari</button></div></div><div id="crm-members" aria-live="polite"></div><div class="crm-pagination"><button id="crm-prev" type="button">Sebelumnya</button><span id="crm-page-label"></span><button id="crm-next" type="button">Berikutnya</button></div></div></section><section data-crm-panel="rules" hidden>${rulesBody(s)}</section><section data-crm-panel="whatsapp" hidden><article class="panel"><span class="pill">Belum terhubung ke WhatsApp</span><h3>Kontak promosi dengan persetujuan</h3><p>Ekspor member aktif yang setuju menerima promosi. Nomor tersimpan dalam format internasional, misalnya 62812…</p><p>Untuk broadcast otomatis, hubungkan WhatsApp Business Platform / penyedia API resmi, template promosi yang disetujui, dan webhook status serta berhenti berlangganan.</p><p class="muted">Ekspor ini tidak mengirim pesan. Perbarui persetujuan sebelum kampanye; daftar lama mungkin memuat pelanggan yang sudah berhenti.</p><button type="button" id="crm-export" ${ready ? "" : "disabled"}>Ekspor kontak promosi CSV</button><p data-export-status role="status"></p></article></section><p id="crm-error" class="error" role="alert"></p></section>`;
 }
+const ruleProducts = (s) =>
+  s.products.filter((p) => !["raw", "prep"].includes(p.itemType));
 function rulesBody(s) {
-  const products = s.products.filter((p) => !["raw", "prep"].includes(p.itemType));
-  return `<article class="panel"><h3>Poin per produk / varian</h3><p class="muted">Belum diatur = 0 poin. Jumlah produk yang sama dijumlahkan dalam satu transaksi, lalu dibulatkan ke bawah per kelipatan. Poin hanya masuk untuk member setelah lunas; void membatalkan poin semula. Belum termasuk penukaran poin.</p><label class="field">Cari produk<input id="crm-rule-query" placeholder="Nama produk / varian"></label><div class="crm-rule-list">${
+  const products = ruleProducts(s);
+  return `<article class="panel"><h3>Poin per produk / varian</h3><p class="muted">Belum diatur = 0 poin. Jumlah produk yang sama dijumlahkan dalam satu transaksi, lalu dibulatkan ke bawah per kelipatan. Poin hanya masuk untuk member setelah lunas; void membatalkan poin semula. Belum termasuk penukaran poin.</p><label class="field">Cari produk<input id="crm-rule-query" placeholder="Ketik nama atau SKU" autocomplete="off"></label><div class="crm-rule-list">${
     products
       .map((p) => {
         const r = s.pointRules?.find((r) => r.productId === p.id);
-        return `<div class="crm-rule-row" data-rule-name="${e(p.name.toLowerCase())}"><div><b>${e(p.name)}</b><small>${r && r.active ? `${num(r.points)} poin / ${num(r.stepQty)} ${e(r.unit)}` : "Tidak menghasilkan poin"}</small></div><button type="button" data-point-rule="${e(p.id)}" ${s.crmVersion >= 85 ? "" : "disabled"}>Atur poin</button></div>`;
+        return `<div class="crm-rule-row" data-rule-name="${e([p.name, p.sku, p.variant].join(" ").toLowerCase())}"><div><b>${e(p.name)}</b><small>${r && r.active ? `${num(r.points)} poin / ${num(r.stepQty)} ${e(r.unit)}` : "Tidak menghasilkan poin"}</small></div><button type="button" data-point-rule="${e(p.id)}" ${s.crmVersion >= 85 ? "" : "disabled"}>Atur poin</button></div>`;
       })
       .join("") || "<p>Belum ada produk.</p>"
   }</div></article>`;
@@ -355,6 +358,7 @@ export function bindCrm(ctx) {
     .querySelectorAll("[data-point-rule]")
     .forEach((b) => (b.onclick = () => ruleDialog(ctx, b.dataset.pointRule)));
   const rq = root.querySelector("#crm-rule-query");
+  bindProductFilter(rq, () => ruleProducts(ctx.getState()));
   if (rq)
     rq.oninput = () =>
       root

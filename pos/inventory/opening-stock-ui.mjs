@@ -1,3 +1,4 @@
+import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction, requestReason } from "../../shared/confirmation.mjs";
 import {
   bindBarcodeInput,
@@ -58,6 +59,19 @@ export function openOpeningStocks(s, storeId, ctx) {
     search = dialog.querySelector("[data-opening-search]"),
     status = dialog.querySelector("[data-opening-status]"),
     list = dialog.querySelector("[data-opening-history]");
+  bindProductFilter(search, () => {
+    const s = ctx.getState();
+    const ids = new Set(
+      (s.openingStocks || [])
+        .filter(
+          (r) =>
+            (!store.value || r.storeId === store.value) &&
+            (!status.value || r.status === status.value),
+        )
+        .map((r) => r.productId),
+    );
+    return s.products.filter((p) => ids.has(p.id));
+  });
   function draw() {
     const current = ctx.getState();
     if (!writable(current, ctx)) return dialog.close();
