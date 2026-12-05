@@ -29,6 +29,7 @@ Mulai dari tabel berikut ketika mencari kode. Modul fitur tetap menggunakan loka
 | Stock opname per cabang dan batch             | `pos/stock-opname.mjs`, `pos/stock-opname-ui.mjs`, `pos/stock-opname.css`, `database/stock-opname-141.sql`                 |
 | Stok awal dan modal per batch                 | `pos/opening-stock.mjs`, `pos/opening-stock-ui.mjs`, `pos/opening-stock.css`, `database/opening-stock-144.sql`             |
 | Reject, olahan, dan analisis batch            | `pos/reject*.mjs`, `pos/batch*.mjs`, `pos/reject-flow.css`                                                                 |
+| Nota transfer dan penjualan wholesale          | `pos/branch-notes-ui.mjs`, `pos/outbound-ui.mjs`, `pos/warehouse-ui.mjs`, `database/wholesale-branch-stock-157.sql`      |
 | Dokumen admin dan laporan                     | `pos/documents*.mjs`, `pos/reports*.mjs`, `pos/reports-admin.css`                                                          |
 | CRM, member, aturan poin                      | `pos/crm*.mjs`, `pos/crm.css`                                                                                              |
 | Karyawan dan absensi                          | `pos/employees*.mjs`, `pos/employees.css`                                                                                  |
@@ -460,3 +461,19 @@ hasil nol seluruhnya memerlukan konfirmasi waste total dan membukukan kerugian.
 Harga jual tidak digunakan sebagai dasar alokasi modal. Nilai modal hanya
 ditampilkan pada akun yang mempunyai izin biaya. Pembaruan alur ini tidak
 memerlukan migrasi SQL baru atau reset data.
+
+## Wholesale cabang melalui Transfer Stok 157
+
+Wholesale tampil pada menu **Transfer Stok** yang sama dengan transfer antar
+cabang. Back Office memilih cabang asal, pelanggan, batch FIFO, dan harga jual
+khusus; harga modal batch terlihat untuk menentukan margin. Cabang asal membuka
+nota dan menyiapkan buah dengan memindai barcode. Setelah penyiapan selesai,
+Back Office menerbitkan invoice dan memilih pembayaran langsung atau piutang.
+Cabang mengonfirmasi penyerahan. Saat itu stok keluar mengikuti batch aktual,
+penjualan dan HPP masuk ke ledger wholesale, serta piutang tetap terlihat sampai
+dilunasi. Transfer antar cabang tidak berubah.
+
+UI berada di `pos/outbound-ui.mjs`, `pos/branch-notes-ui.mjs`, dan
+`pos/warehouse-ui.mjs`. Patch database 157 mengizinkan stok wholesale berasal
+dari cabang dan menampilkan dokumen kepada cabang asal saja. Pasang
+`database/wholesale-branch-stock-157.sql` setelah 156 sebelum memakai frontend.

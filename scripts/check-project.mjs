@@ -105,6 +105,7 @@ for (const folder of [
   if (!ignored.includes(folder)) failures.push("Missing deployment exclusion: " + folder);
 // These copies have existing CLI migration identities; never silently fork their SQL.
 for (const [source, migration] of [
+  ["wholesale-branch-stock-157.sql", "20261205093000_wholesale_branch_stock_157.sql"],
   ["read-memory-156.sql", "20261205073736_read_memory_156.sql"],
   ["supply-read-performance-155.sql", "20261205071708_supply_read_performance_155.sql"],
   ["read-performance-154.sql", "20261205070730_read_performance_154.sql"],
