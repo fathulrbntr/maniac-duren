@@ -191,7 +191,7 @@ export function attachFruitScanSelection(
         ))
       ) {
         source.value = chosen;
-        source.dispatchEvent(new Event("sku-sync"));
+        source.dispatchEvent(new Event("select-sync"));
         return;
       }
       chosen = source.value;

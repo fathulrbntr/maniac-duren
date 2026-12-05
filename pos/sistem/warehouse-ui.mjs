@@ -1066,7 +1066,7 @@ function noteDialog(s, ctx) {
           p.itemType !== "recipe" &&
           ["kg", "g", "ml", "pcs", "porsi"].includes(p.stockUnit)),
     ),
-    rows = [{ productId: products[0]?.id, purchaseCost: "" }];
+    rows = [{ productId: "", purchaseCost: "" }];
   if ((branch ? !branches.length : !wh) || !products.length) {
     ctx.toast(
       branch
@@ -1087,7 +1087,7 @@ function noteDialog(s, ctx) {
     list.innerHTML = rows
       .map(
         (r, i) =>
-          `<div class="form-grid" data-note-line="${i}">${field("Produk", `<select data-note-product>${opts(products, r.productId)}</select>`)}${field("Total harga produk di nota (Rp)", `<input data-note-cost type="number" min="0.01" step="any" value="${e(r.purchaseCost)}" required>`)}${unitOf(r) !== "kg_butir" ? field(`Jumlah pada nota (${e(unitOf(r))})`, `<input data-note-qty type="number" min="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" step="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" value="${e(r.expectedQty || "")}" required>`) : workflowReady(s) ? field("Berat pada nota (kg)", `<input data-note-kg type="number" min="0.001" max="9000000" step="0.001" value="${e(r.expectedKg || "")}" required>`) + field("Butir pada nota", `<input data-note-pieces type="number" min="1" max="9000000" step="1" value="${e(r.expectedPieces || "")}" required>`) : ""}${rows.length > 1 ? `<button type="button" data-note-remove="${i}">Hapus</button>` : ""}</div>`,
+          `<div class="form-grid" data-note-line="${i}">${field("Produk", `<select data-note-product required><option value="">Ketik nama atau SKU</option>${opts(products, r.productId)}</select>`)}${field("Total harga produk di nota (Rp)", `<input data-note-cost type="number" min="0.01" step="any" value="${e(r.purchaseCost)}" required>`)}${!r.productId ? "" : unitOf(r) !== "kg_butir" ? field(`Jumlah pada nota (${e(unitOf(r))})`, `<input data-note-qty type="number" min="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" step="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" value="${e(r.expectedQty || "")}" required>`) : workflowReady(s) ? field("Berat pada nota (kg)", `<input data-note-kg type="number" min="0.001" max="9000000" step="0.001" value="${e(r.expectedKg || "")}" required>`) + field("Butir pada nota", `<input data-note-pieces type="number" min="1" max="9000000" step="1" value="${e(r.expectedPieces || "")}" required>`) : ""}${rows.length > 1 ? `<button type="button" data-note-remove="${i}">Hapus</button>` : ""}</div>`,
       )
       .join("");
     list.querySelectorAll("[data-note-line]").forEach((el) => {
@@ -1124,16 +1124,12 @@ function noteDialog(s, ctx) {
   };
   d.querySelector("[data-note-add]").onclick = () => {
     if (rows.length >= 50) return;
-    rows.push({
-      productId:
-        products.find((p) => !rows.some((r) => r.productId === p.id))?.id ||
-        products[0].id,
-      purchaseCost: "",
-    });
+    rows.push({ productId: "", purchaseCost: "" });
     draw();
   };
   const request = id();
   savingForm(d, async (f) => {
+    if (rows.some((r) => !r.productId)) throw Error("Pilih produk pada setiap baris.");
     if (new Set(rows.map((r) => r.productId)).size !== rows.length)
       throw Error("Produk tidak boleh terduplikasi.");
     const numberAndProof = autoNumber

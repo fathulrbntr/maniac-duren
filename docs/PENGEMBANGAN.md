@@ -301,3 +301,12 @@ dialog, isian yang diedit, operasi simpan dan antrean yang belum dikonfirmasi se
 Halaman dan cabang dipulihkan untuk sesi yang sama. Perangkat dengan worker lama
 memerlukan satu kali menutup semua jendela POS lalu membuka aplikasi kembali
 setelah pekerjaan selesai. Pembaruan berikutnya memakai alur otomatis.
+
+## Pilihan yang bisa dicari di POS
+
+Dropdown pilihan tunggal menggunakan input dengan daftar saran native seperti nota
+transfer. Fitur mengisi opsi dan membaca nilai dari `select` aslinya. Pemilih produk
+menampilkan SKU dan nama, sedangkan pemilih cabang, supplier, pembayaran, dan filter
+menampilkan label dari opsinya. Opsi yang dinonaktifkan tidak bisa dipilih.
+Untuk mengembalikan pilihan secara asinkron setelah konfirmasi dibatalkan,
+kirim event `select-sync` setelah mengatur nilai.

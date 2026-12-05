@@ -344,8 +344,10 @@ export function bindDashboard(s, activeStore, ctx) {
       if (!ev.target.value && !ctx.workspace) {
         allStores = true;
         ctx.render();
-      } else if (!(await ctx.changeStore(ev.target.value)))
+      } else if (!(await ctx.changeStore(ev.target.value))) {
         ev.target.value = filter(s, activeStore, ctx.workspace).store;
+        ev.target.dispatchEvent(new Event("select-sync"));
+      }
     };
   if (!$("#dash-period")) return;
   document.querySelectorAll("[data-dash-stock-category]").forEach(

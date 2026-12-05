@@ -92,7 +92,7 @@ import { systemDock, bindDockSettings } from "./ui/system-dock.mjs";
 import { installMoneyInputs } from "./sistem/money-input.mjs";
 import {
   bindProductFilter,
-  installProductSearchSelects,
+  installSearchableSelects,
 } from "./ui/searchable-product-select.mjs";
 import {
   openWeighingReceipt,
@@ -295,7 +295,7 @@ let state = emptyState(),
   cart = [],
   busy = false,
   lastSale = null;
-installProductSearchSelects(document.body, () => state);
+installSearchableSelects(document.body, () => state);
 let checkoutSync = null,
   checkoutInitError = null,
   checkoutAutoClaim = "";
@@ -1874,7 +1874,10 @@ function render() {
   const picker = document.querySelector("#office-branch");
   if (picker)
     picker.onchange = async () => {
-      if (!(await changeOfficeBranch(picker.value))) picker.value = officeBranch;
+      if (!(await changeOfficeBranch(picker.value))) {
+        picker.value = officeBranch;
+        picker.dispatchEvent(new Event("select-sync"));
+      }
     };
   if (view === "orders" || view === "cashier") {
     const banner = document.createElement("div");
@@ -1962,7 +1965,10 @@ function render() {
   const activePicker = document.querySelector("#active-store");
   if (activePicker)
     activePicker.onchange = async (ev) => {
-      if (!(await changeStore(ev.target.value))) ev.target.value = store;
+      if (!(await changeStore(ev.target.value))) {
+        ev.target.value = store;
+        ev.target.dispatchEvent(new Event("select-sync"));
+      }
     };
   if (view === "home")
     bindDashboard(state, pageStore, {

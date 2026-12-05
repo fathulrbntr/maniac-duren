@@ -400,7 +400,7 @@
   font-weight: var(--weight-medium);
   line-height: 1.4;
 }
-.home-scope .dash-store select {
+.home-scope .dash-store :is(select, input[data-select-search]) {
   height: var(--control-height);
   min-height: var(--control-height);
   padding: 10px 36px 10px 14px;

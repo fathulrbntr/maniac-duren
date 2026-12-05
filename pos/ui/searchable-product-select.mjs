@@ -1,6 +1,5 @@
-// The same native datalist as the transfer note. The feature still owns the
-// select, its scoped options, and the product or lot ID submitted to the server.
-const selector = [
+// Use the transfer note’s native datalist; each feature retains its own options and submitted value.
+const productSelects = [
   "select[data-product]",
   "select[data-rate-product]",
   "select[data-note-product]",
@@ -53,152 +52,248 @@ export function bindProductFilter(input, products) {
   );
 }
 
+function selectChoices(select, state) {
+  const products = new Map((state?.products || []).map((p) => [p.id, p]));
+  const lots = new Map(
+    [...(state?.lots || []), ...(state?.unitLots || [])].map((lot) => [lot.id, lot]),
+  );
+  const recipes =
+    select.name === "recipeId"
+      ? new Map((state?.recipes || []).map((r) => [r.id, r]))
+      : null;
+  const choices = Array.from(select.options)
+    .filter(
+      (o) =>
+        !o.matches(":disabled, [hidden]") &&
+        !o.closest("optgroup[hidden]") &&
+        (o.value || !select.required),
+    )
+    .map((o) => {
+      const lot = lots.get(o.value);
+      const recipe = recipes?.get(o.value);
+      const p = products.get(recipe?.outputId || lot?.productId || o.value);
+      let label = p ? productLabel(p) : o.label;
+      if ((recipe || lot) && p) {
+        const details = o.text
+          .replace(p.name, "")
+          .replace(/^\s*·\s*|\s*·\s*$/g, "")
+          .trim();
+        if (details) label += " · " + details;
+        if (lot && !o.text.includes(lot.id.slice(0, 8)))
+          label += " · " + lot.id.slice(0, 8);
+      }
+      return {
+        id: o.value,
+        label,
+        sku: p?.sku,
+        name: p?.name,
+        group: o.closest("optgroup")?.label,
+      };
+    });
+  const seen = new Set(),
+    duplicates = new Set();
+  for (const c of choices) {
+    if (seen.has(fold(c.label))) duplicates.add(fold(c.label));
+    seen.add(fold(c.label));
+  }
+  for (const c of choices)
+    if (duplicates.has(fold(c.label)))
+      c.label += " · " + (c.group ? c.group + " · " : "") + c.id;
+  return choices;
+}
+
 function bindSelect(select, getState) {
+  const product = select.matches(productSelects);
   const input = document.createElement("input");
-  input.dataset.skuInput = "";
+  input.dataset.selectSearch = "";
+  if (product) input.dataset.skuInput = "";
   input.type = "text";
   input.autocomplete = "off";
-  input.placeholder = "Ketik nama atau SKU";
-  const label =
-    select.labels?.[0] || select.closest(".field")?.querySelector("label, span");
-  input.setAttribute(
-    "aria-label",
+  const labels = Array.from(select.labels || []);
+  const label = labels[0] || select.closest(".field")?.querySelector("label, span");
+  const caption =
     select.getAttribute("aria-label") ||
-      label?.firstChild?.textContent?.trim() ||
-      "Nama barang / SKU",
-  );
+    label?.firstChild?.textContent?.trim() ||
+    label?.querySelector("span")?.textContent?.trim() ||
+    select.title ||
+    (product ? "Nama barang / SKU" : "Pilih opsi");
+  input.setAttribute("aria-label", caption);
+  for (const attr of ["aria-labelledby", "aria-describedby", "title", "form"])
+    if (select.hasAttribute(attr)) input.setAttribute(attr, select.getAttribute(attr));
   select.before(input);
   const list = listFor(input);
+  input.id = list.id + "-input";
+  for (const l of labels) if (l.htmlFor === select.id && select.id) l.htmlFor = input.id;
+  select.dataset.searchInput = input.id;
   select.tabIndex = -1;
   select.setAttribute("aria-hidden", "true");
   select.classList.add("sku-select-source");
-  let committed = select.value;
-  let choices = [],
-    editing = false;
-  const selected = () => choices.find((c) => c.id === select.value);
-  const sync = () => {
+  let committed = select.value,
+    editing = false,
+    choices = [];
+
+  function sync() {
     editing = false;
     committed = select.value;
-    input.value = selected()?.label || "";
-    input.placeholder = "Ketik nama atau SKU";
+    const option = select.selectedOptions[0];
+    input.value =
+      choices.find((c) => c.id === committed)?.label ||
+      (option?.value ? option.label : "");
+    input.defaultValue = input.value;
+    input.placeholder = product
+      ? "Ketik nama atau SKU"
+      : select.options[0]?.value === ""
+        ? select.options[0].label
+        : "Ketik atau pilih";
     input.setCustomValidity("");
-  };
-  const rebuild = () => {
-    const state = getState();
-    const products = new Map((state.products || []).map((p) => [p.id, p]));
-    const lots = new Map(
-      [...(state.lots || []), ...(state.unitLots || [])].map((lot) => [lot.id, lot]),
-    );
-    const recipes = new Map((state.recipes || []).map((r) => [r.id, r]));
-    choices = Array.from(select.options)
-      .filter((o) => o.value && !o.disabled)
-      .map((o) => {
-        const lot = lots.get(o.value);
-        const recipe = select.name === "recipeId" ? recipes.get(o.value) : null;
-        const p = products.get(recipe?.outputId || lot?.productId || o.value);
-        let label = p ? productLabel(p) : o.text;
-        if ((recipe || lot) && p) {
-          const details = o.text
-            .replace(p.name, "")
-            .replace(/^\s*·\s*|\s*·\s*$/g, "")
-            .trim();
-          if (details) label += " · " + details;
-          if (lot && !o.text.includes(lot.id.slice(0, 8)))
-            label += " · " + lot.id.slice(0, 8);
-        }
-        return { id: o.value, label, sku: p?.sku, name: p?.name };
-      });
-    const seen = new Set(),
-      duplicates = new Set();
-    for (const c of choices) {
-      if (seen.has(c.label)) duplicates.add(c.label);
-      seen.add(c.label);
-    }
-    for (const c of choices) if (duplicates.has(c.label)) c.label += " · " + c.id;
+  }
+  function rebuild() {
+    choices = selectChoices(select, product ? getState() : null);
     list.replaceChildren(...choices.map((c) => new Option(c.label, c.label)));
-    input.required = select.required;
     input.disabled = select.disabled;
-    if (!editing) sync();
-  };
-  const invalid = () => input.setCustomValidity("Pilih barang dari daftar SKU.");
+    input.required = select.required;
+    input.hidden = select.hidden;
+    if (!editing || select.disabled) sync();
+    else {
+      // Replacing options can select the first item while a search is incomplete.
+      select.selectedIndex = -1;
+      if (!choices.some((c) => c.id === committed)) committed = "";
+    }
+  }
   function commit(allowShort) {
     const q = fold(input.value);
-    let matches = q ? choices.filter((c) => fold(c.label) === q) : [];
+    let matches = choices.filter((c) => (q ? fold(c.label) === q : c.id === ""));
     if (!matches.length && q && allowShort)
       matches = choices.filter((c) => [c.sku, c.name].some((v) => v && fold(v) === q));
     if (matches.length !== 1) {
       select.selectedIndex = -1;
-      invalid();
+      input.setCustomValidity(
+        product ? "Pilih barang dari daftar SKU." : "Pilih salah satu opsi dalam daftar.",
+      );
       return false;
     }
-    const id = matches[0].id;
-    const changed = committed !== id;
-    select.value = id;
+    // Typing "1" must not select table 1 while the operator is entering "12".
+    if (
+      !allowShort &&
+      choices.some((c) => fold(c.label) !== q && fold(c.label).startsWith(q))
+    ) {
+      select.selectedIndex = -1;
+      input.setCustomValidity("Selesaikan pilihan dari daftar.");
+      return false;
+    }
+    const changed = committed !== matches[0].id;
+    select.value = matches[0].id;
     sync();
-    if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+    if (changed) {
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      sync();
+    }
     return true;
   }
   input.addEventListener("focus", () => {
     if (editing) return;
-    input.placeholder = selected()?.label || "Ketik nama atau SKU";
+    sync();
+    input.placeholder = input.value || input.placeholder;
     input.value = "";
   });
-  input.addEventListener("input", () => {
+  input.addEventListener("click", (event) => {
+    if (event.isTrusted && !editing) {
+      try {
+        input.showPicker?.();
+      } catch {
+        /* The native arrow remains available. */
+      }
+    }
+  });
+  input.addEventListener("input", (event) => {
+    event.stopPropagation();
     editing = true;
-    if (
-      !input.value &&
-      !select.required &&
-      Array.from(select.options).some((o) => !o.value)
-    ) {
-      select.value = "";
-      sync();
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    } else commit(false);
+    commit(event.inputType === "insertReplacementText");
+  });
+  input.addEventListener("change", (event) => {
+    event.stopPropagation();
+    if (editing) commit(true);
   });
   input.addEventListener("blur", () => {
-    if (editing) commit(true);
-    else sync();
+    if (!editing) return sync();
+    if (!commit(true) && !select.form) {
+      // Standalone filters have no form validation. Restore the last applied filter.
+      select.value = committed;
+      sync();
+    }
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && editing) {
       event.preventDefault();
+      event.stopPropagation();
       select.value = committed;
       sync();
-    }
-    if (event.key === "Enter" && editing) {
+    } else if (event.key === "Enter" && editing) {
       event.preventDefault();
       commit(true);
     }
   });
+  select.addEventListener("focus", () => input.focus());
+  select.addEventListener("invalid", (event) => {
+    event.preventDefault();
+    input.focus();
+  });
   select.addEventListener("change", sync);
-  select.addEventListener("sku-sync", sync);
-  select.addEventListener("invalid", () => input.focus());
+  select.addEventListener("select-sync", sync);
   rebuild();
-  return rebuild;
+  return {
+    rebuild,
+    sync,
+    syncChanged() {
+      if (!editing && select.value !== committed) sync();
+    },
+  };
 }
 
-export function installProductSearchSelects(root, getState) {
+export function installSearchableSelects(root, getState) {
   if (!root?.querySelectorAll || typeof MutationObserver !== "function") return;
   const bound = new WeakMap();
+  const selector = "select:not([multiple])";
   const bind = (select) => {
-    if (!bound.has(select)) bound.set(select, bindSelect(select, getState));
+    if (select.size <= 1 && !bound.has(select))
+      bound.set(select, bindSelect(select, getState));
   };
   root.querySelectorAll(selector).forEach(bind);
+  // Features can reset related filters or choose defaults when an action completes.
+  const reflectChanges = () => {
+    for (const source of root.querySelectorAll("select[data-search-input]"))
+      bound.get(source)?.syncChanged();
+  };
+  root.addEventListener("change", () => queueMicrotask(reflectChanges));
+  root.addEventListener("click", (event) => {
+    if (event.target.closest?.("button")) queueMicrotask(reflectChanges);
+  });
+  root.addEventListener("reset", (event) => {
+    queueMicrotask(() =>
+      Array.from(event.target.elements || []).forEach((el) => bound.get(el)?.sync()),
+    );
+  });
   new MutationObserver((records) => {
     const changed = new Set();
     for (const record of records) {
-      const select = record.target.closest?.("select");
+      const select =
+        record.target.closest?.("select") ||
+        record.target.parentElement?.closest("select");
       if (select && bound.has(select)) changed.add(select);
+      if (record.type !== "childList") continue;
       for (const node of record.addedNodes) {
+        if (!node.isConnected) continue;
         if (node.matches?.(selector)) bind(node);
         node.querySelectorAll?.(selector).forEach(bind);
       }
     }
-    for (const select of changed) if (select.isConnected) bound.get(select)();
+    for (const select of changed) if (select.isConnected) bound.get(select).rebuild();
   }).observe(root, {
     childList: true,
     subtree: true,
+    characterData: true,
     attributes: true,
-    attributeFilter: ["disabled", "required", "selected"],
+    attributeFilter: ["disabled", "required", "selected", "hidden", "value", "label"],
   });
 }
