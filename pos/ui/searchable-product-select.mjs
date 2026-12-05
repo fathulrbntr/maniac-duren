@@ -45,6 +45,19 @@ function labelFor(option, state) {
   return text(option.textContent);
 }
 
+function isProductSelect(select, state) {
+  if (select.matches(SELECTOR)) return true;
+  const productIds = new Set((state.products || []).map((row) => row.id));
+  const lotIds = new Set(
+    [...(state.lots || []), ...(state.unitLots || [])].map((row) => row.id),
+  );
+  const values = [...select.options].map((option) => option.value).filter(Boolean);
+  return (
+    values.length > 0 &&
+    values.every((value) => productIds.has(value) || lotIds.has(value))
+  );
+}
+
 function dispatchChange(select) {
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -301,10 +314,19 @@ export function installProductSearchSelects(root, getState) {
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (!(node instanceof Element)) continue;
-          if (node.matches(selector)) enhance(node, registry.getState, registry.widgets);
-          node.querySelectorAll?.(selector).forEach((select) =>
-            enhance(select, registry.getState, registry.widgets),
-          );
+          const candidates = [];
+          if (node instanceof HTMLSelectElement) candidates.push(node);
+          node.querySelectorAll?.("select").forEach((select) => candidates.push(select));
+          candidates.forEach((select) => {
+            if (isProductSelect(select, registry.getState()))
+              enhance(select, registry.getState, registry.widgets);
+          });
+        }
+        if (record.target instanceof HTMLSelectElement) {
+          const select = record.target;
+          if (isProductSelect(select, registry.getState()))
+            enhance(select, registry.getState, registry.widgets);
+        }
         }
       }
       for (const widget of registry.widgets) {
@@ -319,7 +341,8 @@ export function installProductSearchSelects(root, getState) {
     registry.getState = getState;
   }
 
-  root.querySelectorAll(SELECTOR).forEach((select) =>
-    enhance(select, registry.getState, registry.widgets),
-  );
+  root.querySelectorAll("select").forEach((select) => {
+    if (isProductSelect(select, registry.getState()))
+      enhance(select, registry.getState, registry.widgets);
+  });
 }
