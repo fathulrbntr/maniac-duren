@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon as icon } from "../ui/ui-icons.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
@@ -104,10 +105,10 @@ function filtered(rows, f, state) {
       const { p, expired } = row;
       return (
         (!q ||
-          [p.name, p.variantGroupName, p.sku, p.variant, p.barcode]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)) &&
+          matchesSearchWords(
+            [p.name, p.variantGroupName, p.sku, p.variant, p.barcode],
+            q,
+          )) &&
         (!f.itemType || p.itemType === f.itemType) &&
         (!category || inPosCategory(state, p, category)) &&
         statusMatches(row, f.status) &&

@@ -304,8 +304,9 @@ setelah pekerjaan selesai. Pembaruan berikutnya memakai alur otomatis.
 
 ## Pilihan yang bisa dicari di POS
 
-Dropdown pilihan tunggal menggunakan input dengan daftar saran native seperti nota
-transfer. Fitur mengisi opsi dan membaca nilai dari `select` aslinya. Pemilih produk
+Nota supplier, transfer dan dropdown pilihan tunggal memakai daftar hasil yang
+berubah setiap ketikan. Kata dapat dicari dalam urutan apa pun melalui nama, SKU
+dan barcode yang tersedia. Klik hasil atau gunakan panah dan Enter. Fitur mengisi opsi dan membaca nilai dari `select` aslinya. Pemilih produk
 menampilkan SKU dan nama, sedangkan pemilih cabang, supplier, pembayaran, dan filter
 menampilkan label dari opsinya. Opsi yang dinonaktifkan tidak bisa dipilih.
 Untuk mengembalikan pilihan secara asinkron setelah konfirmasi dibatalkan,

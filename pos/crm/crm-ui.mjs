@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, id, num, money, receiptCode } from "../sistem/core.mjs";
 import {
@@ -363,9 +364,7 @@ export function bindCrm(ctx) {
     rq.oninput = () =>
       root
         .querySelectorAll("[data-rule-name]")
-        .forEach(
-          (r) => (r.hidden = !r.dataset.ruleName.includes(rq.value.trim().toLowerCase())),
-        );
+        .forEach((r) => (r.hidden = !matchesSearchWords(r.dataset.ruleName, rq.value)));
   root.querySelector("#crm-export").onclick = async (ev) => {
     const btn = ev.currentTarget,
       status = root.querySelector("[data-export-status]");

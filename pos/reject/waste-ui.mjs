@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
@@ -470,15 +471,15 @@ export function bindWaste(view, s, store, ctx) {
         (!kind || r.kind === kind) &&
         (!status || (status === "void") === r.voided) &&
         (!q ||
-          [
-            r.sourceName,
-            sourceProducts.get(r.sourceProductId)?.sku,
-            r.reason,
-            lookup(s, "suppliers", r.supplierId),
-          ]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)),
+          matchesSearchWords(
+            [
+              r.sourceName,
+              sourceProducts.get(r.sourceProductId)?.sku,
+              r.reason,
+              lookup(s, "suppliers", r.supplierId),
+            ],
+            q,
+          )),
     );
     page = Math.min(page, Math.max(0, Math.ceil(filtered.length / 30) - 1));
     target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Tanggal / proses</th><th>Asal / petugas</th><th>Jumlah / hasil</th><th>Status</th><th>Detail</th></tr></thead><tbody>${

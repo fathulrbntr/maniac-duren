@@ -540,10 +540,11 @@ try {
   const batch = primaryRow.getByLabel("Batch asal gudang");
   async function pickBatch(row, invoiceNo, lotId) {
     const input = row.getByLabel("Batch asal gudang");
-    await input.focus();
-    const labels = await input.evaluate((el) =>
-      Array.from(el.list.options, (o) => o.value),
-    );
+    await input.click();
+    const labels = await page
+      .getByRole("listbox", { name: "Hasil pencarian" })
+      .getByRole("option")
+      .allTextContents();
     const matches = labels.filter(
       (label) => label.includes(invoiceNo) && label.includes(lotId.slice(0, 8)),
     );

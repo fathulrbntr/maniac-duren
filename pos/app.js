@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "./produk/product-search.mjs";
 import { historyPage, bindHistory } from "./transaksi/history-ui.mjs";
 import { uiIcon } from "./ui/ui-icons.mjs";
 import { accountProfile } from "./sistem/account-profile.mjs";
@@ -2108,7 +2109,7 @@ function render() {
       const q = search.value.trim().toLowerCase();
       document.querySelectorAll("button[data-product]").forEach((button) => {
         const p = state.products.find((item) => item.id === button.dataset.product);
-        button.hidden = ![p?.name, p?.sku].some((v) => v?.toLowerCase().includes(q));
+        button.hidden = !matchesSearchWords([p?.name, p?.sku], q);
       });
     });
     document

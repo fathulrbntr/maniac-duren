@@ -179,7 +179,15 @@ try {
     const { installSearchableSelects } =
       await import("/pos/searchable-product-select.mjs");
     installSearchableSelects(document.body, () => state);
-    let state = { access: { master: true }, suppliers: [] };
+    let state = {
+      access: { master: true },
+      suppliers: [],
+      products: [
+        { id: "air", name: "Air Galon", sku: "BB-AIR-GALON", barcode: "0000712" },
+        { id: "mineral", name: "Air Mineral", sku: "BB-AIR-MIN" },
+        { id: "beras", name: "Beras Ketan", sku: "BB-BERAS" },
+      ],
+    };
     window.supplierCalls = [];
     window.failSupplier = false;
     const ctx = {
@@ -252,10 +260,19 @@ try {
   const outlet = page.getByRole("combobox", { name: "Cabang", exact: true });
   await page.locator("#choices label[for]").click();
   assert(await outlet.evaluate((el) => document.activeElement === el));
-  assert.deepEqual(
-    await outlet.evaluate((el) => [...el.list.options].map((o) => o.value)),
-    ["Semua cabang", "Harapan Indah", "Jababeka"],
-  );
+  await outlet.click();
+  const results = page.getByRole("listbox", { name: "Hasil pencarian" });
+  assert.deepEqual(await results.getByRole("option").allTextContents(), [
+    "Semua cabang",
+    "Harapan Indah",
+    "Jababeka",
+  ]);
+  await outlet.pressSequentially("ind har");
+  assert.deepEqual(await results.getByRole("option").allTextContents(), [
+    "Harapan Indah",
+  ]);
+  await results.getByRole("option", { name: "Harapan Indah" }).click();
+  assert.equal(await page.locator("#outlet").inputValue(), "hi");
   await outlet.fill("harapan indah");
   await outlet.press("Tab");
   assert.equal(await page.locator("#outlet").inputValue(), "hi");
@@ -276,6 +293,41 @@ try {
   await page.locator("#choices").evaluate((f) => f.reset());
   assert.equal(await outlet.inputValue(), "Semua cabang");
   assert.equal(await table.inputValue(), "3");
+  await page.evaluate(() => {
+    const form = document.querySelector("#choices");
+    form.insertAdjacentHTML(
+      "beforeend",
+      '<label>Produk nota<select data-note-product required><option value="">Ketik nama atau SKU</option><option value="air">Air Galon</option><option value="mineral">Air Mineral</option><option value="beras" disabled>Beras Ketan</option></select></label>',
+    );
+  });
+  const sku = page.getByRole("combobox", { name: "Produk nota" });
+  const productId = page.locator("[data-note-product]");
+  await sku.click();
+  await sku.pressSequentially("ai");
+  assert.deepEqual(await results.getByRole("option").allTextContents(), [
+    "BB-AIR-GALON · Air Galon",
+    "BB-AIR-MIN · Air Mineral",
+  ]);
+  await sku.pressSequentially(" ga");
+  assert.deepEqual(await results.getByRole("option").allTextContents(), [
+    "BB-AIR-GALON · Air Galon",
+  ]);
+  assert.equal(await productId.inputValue(), "");
+  await sku.press("ArrowDown");
+  await sku.press("Enter");
+  assert.equal(await productId.inputValue(), "air");
+  await sku.fill("min bb");
+  await results.getByRole("option", { name: "BB-AIR-MIN · Air Mineral" }).click();
+  assert.equal(await productId.inputValue(), "mineral");
+  await sku.fill("00007");
+  assert.deepEqual(await results.getByRole("option").allTextContents(), [
+    "BB-AIR-GALON · Air Galon",
+  ]);
+  await sku.fill("ketan");
+  assert.equal(await results.getByRole("option").count(), 0);
+  assert.equal(await productId.inputValue(), "");
+  await sku.press("Escape");
+  assert.equal(await productId.inputValue(), "mineral");
   assert.deepEqual(errors, []);
   console.log(
     "PASS numeric inputs: grouping, zero removal, decimals, payloads, dynamic forms, validation, reset, identifier exclusions; barcode replacement, Enter/Tab, focus and async guard.",

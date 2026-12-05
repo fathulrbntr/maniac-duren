@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "./product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, money, num } from "../sistem/core.mjs";
 import { costCatalog } from "./cost-prices.mjs";
@@ -38,15 +39,11 @@ export function costPriceSummary(batches) {
   return { price, source };
 }
 function rows(catalog, query = "") {
-  const matches = (value) =>
-    String(value ?? "")
-      .toLowerCase()
-      .includes(query);
   const products = catalog.filter(
     ({ product, batches }) =>
       !query ||
-      [product.name, product.sku, product.variant].some(matches) ||
-      batches.some((b) => [b.supplier, b.invoice, b.lot.id].some(matches)),
+      matchesSearchWords([product.name, product.sku, product.variant], query) ||
+      batches.some((b) => matchesSearchWords([b.supplier, b.invoice, b.lot.id], query)),
   );
   if (!products.length) return '<p class="muted">Produk tidak ditemukan.</p>';
   return table(

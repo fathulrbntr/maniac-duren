@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { itemTypes } from "../produk/catalog.mjs";
@@ -233,7 +234,7 @@ export function bindProduction(view, s, store, ctx) {
       const status = document.querySelector("#recipe-status")?.value || "all";
       document.querySelectorAll("[data-recipe-card]").forEach((card) => {
         card.hidden =
-          (q && !card.dataset.recipeSearch.includes(q)) ||
+          (q && !matchesSearchWords(card.dataset.recipeSearch, q)) ||
           (status !== "all" && card.dataset.recipeStatus !== status);
       });
     };
@@ -264,7 +265,7 @@ export function bindProduction(view, s, store, ctx) {
     const status = document.querySelector("#production-status")?.value || "all";
     document.querySelectorAll("[data-production-card]").forEach((card) => {
       card.hidden =
-        (q && !card.dataset.productionSearch.includes(q)) ||
+        (q && !matchesSearchWords(card.dataset.productionSearch, q)) ||
         (status !== "all" && card.dataset.productionStatus !== status);
     });
   };
