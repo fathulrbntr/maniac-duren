@@ -1,10 +1,9 @@
-npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 name: POS quality gate
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/searchable-product-pickers-verified]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,8 +20,6 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: npm run shell:build
-      - run: cat pos/shell-assets.js
       - run: npm run check
       - run: npm run lint
         if: success() || failure()
@@ -52,7 +49,6 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - run: npm run shell:build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4
