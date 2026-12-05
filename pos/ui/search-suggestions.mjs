@@ -129,6 +129,8 @@ export function bindSuggestions(input, choices, choose, { freeText = false } = {
     visible = choices().filter((choice) =>
       matchesSearchWords([choice.label, choice.barcode, choice.variant], input.value),
     );
+    // Free text can still match an invoice, supplier or scan outside the SKU suggestions.
+    if (freeText && !visible.length) return close();
     selected = -1;
     input.removeAttribute("aria-activedescendant");
     const nodes = visible.map((choice, index) => {

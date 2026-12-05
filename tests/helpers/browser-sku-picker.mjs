@@ -21,7 +21,14 @@ export async function pickSku(row, selector, product, by = "sku") {
     "",
     "an unmatched query cannot reuse the last ID",
   );
-  await input.fill(product[by]);
-  await input.press("Enter");
+  await input.fill("");
+  const fragments = product[by]
+    .trim()
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .reverse()
+    .slice(0, 2);
+  await input.pressSequentially(fragments.map((part) => part.slice(0, 4)).join(" "));
+  await input.page().getByRole("option", { name: label, exact: true }).click();
   assert.equal(await select.inputValue(), product.id);
 }
