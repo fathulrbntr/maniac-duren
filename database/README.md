@@ -2,8 +2,10 @@
 
 ## Persetujuan wholesale cabang (164)
 
-Pasang `wholesale-branch-approval-164.sql` setelah 163, tanpa reset.
-Salinan CLI ada di `20261206070747_wholesale_branch_approval_164.sql`.
+Produksi telah memakai 164 sejak 6 Desember 2026, tanpa reset. Untuk database
+yang masih memakai 163, pasang `wholesale-branch-approval-164.sql` satu kali.
+Salinan CLI `20261206073740_wholesale_branch_approval_164.sql` sesuai dengan
+identitas dan isi SQL pada riwayat pemasangan produksi.
 Publikasikan antarmuka lebih dahulu. `pos_read` mengaktifkan alur baru
 melalui `wholesaleApprovalVersion` bernilai 164.
 
