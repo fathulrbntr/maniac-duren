@@ -30,6 +30,23 @@ export function pendingWorkItems(s, store, space) {
     );
     tasks.push(["supplierNotes", "Nota menunggu penerimaan", open.length, open]);
   }
+  if (
+    s.wholesaleApprovalVersion >= 164 &&
+    (central || (s.access?.stock && !s.access?.backoffice))
+  ) {
+    const orders = (s.outboundOrders || []).filter(
+      (o) =>
+        o.kind === "wholesale" &&
+        places.has(o.sourceId) &&
+        o.status === (central ? "ready" : "packing"),
+    );
+    tasks.push([
+      central ? "transfers" : "transferPrep",
+      central ? "Wholesale menunggu persetujuan" : "Wholesale perlu disiapkan",
+      orders.length,
+      orders,
+    ]);
+  }
   if (s.branchNoteVersion >= 135 && (central || s.access?.stock)) {
     const pending = (s.branchNotes || []).filter(
       (n) =>

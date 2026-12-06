@@ -1,6 +1,8 @@
 import { bindBarcodeCamera } from "../perangkat/barcode-camera.mjs";
 import { bindBarcodeInput, normalizeBarcode } from "../perangkat/barcode-scanner.mjs";
-import { escape as e, num } from "../sistem/core.mjs";
+import { num } from "../sistem/core.mjs";
+import { outboundInventory } from "../sistem/warehouse-workflow.mjs";
+import { wholesaleScan } from "./wholesale-scan.mjs";
 
 export function wholesaleScanner() {
   return `<section class="wholesale-scan">
@@ -9,56 +11,64 @@ export function wholesaleScanner() {
     <p class="lookup-status" role="status"></p>
     <div class="lookup-input"><input id="wholesale-barcode" data-wholesale-scan autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode"><button type="button" data-wholesale-add>Tambah</button></div>
     <p data-scan-result role="status"></p>
-    <small>Buah mengikuti label per butir. Barang satuan mengikuti batch FIFO.</small>
-    <details hidden><summary data-scan-total></summary><div class="supply-scan-list" data-scan-list></div></details>
+    <small>Scan buah per butir. Barcode buah tersimpan otomatis. Untuk barang satuan, periksa jumlah fisik sebelum mengirim ke admin.</small>
   </section>`;
 }
-export function bindWholesaleScanner(d, add, remove) {
+// Keep one camera and input for the entire dialog, including across scan responses.
+export function bindWholesaleScanner(d, getState, getOrder, save) {
   const root = d.querySelector(".wholesale-scan");
   const input = root.querySelector("[data-wholesale-scan]");
   const result = root.querySelector("[data-scan-result]");
-  const list = root.querySelector("[data-scan-list]");
-  const total = root.querySelector("[data-scan-total]");
   const status = root.querySelector(".lookup-status");
-  let grams = 0;
-  const summary = () => {
-    total.parentElement.hidden = !list.childElementCount;
-    total.textContent = `Scan baru · ${num(list.childElementCount)} butir · ${num(grams / 1000)} kg`;
-    d.dataset.dirty = "true";
-  };
+  const counts = new Map();
   const onError = (message) => {
     result.className = "error";
     result.textContent = message;
   };
-  const accept = (code) => {
-    const { product, lot, scan, qty } = add(code);
-    input.value = "";
-    status.textContent = "";
+  const accept = async (code) => {
+    const s = getState(),
+      o = getOrder();
+    const stock = outboundInventory(s, o.sourceId, o.id);
+    // Restrict packaged scans to the quantities reserved on this order.
+    stock.batches = stock.batches.flatMap((lot) => {
+      if (lot.available.qty == null) return [lot];
+      const row = o.rates.find((r) => r.kind === "unit" && r.sourceLotId === lot.id);
+      return row
+        ? [{ ...lot, available: { qty: Math.min(row.qty, lot.available.qty) } }]
+        : [];
+    });
+    const { product, lot, scan, qty } = wholesaleScan(
+      code,
+      stock,
+      s.products,
+      [...counts].map(([sourceLotId, qty]) => ({ sourceLotId, qty })),
+      new Set(o.items.map((i) => i.barcode)),
+    );
+    if (
+      !o.rates.some(
+        (r) => r.productId === product.id && (!r.sourceLotId || r.sourceLotId === lot.id),
+      )
+    )
+      throw Error("Produk atau batch tidak tercantum di nota ini.");
+    if (scan) {
+      result.className = "muted";
+      result.textContent = "Menyimpan barcode…";
+      if (!(await save(scan.barcode))) {
+        onError("Scan belum dikonfirmasi. Periksa pesan dan daftar barcode.");
+        return false;
+      }
+    } else if (qty) counts.set(lot.id, qty);
     result.className = "positive";
     result.textContent = [
       product.name,
       scan
-        ? num(scan.grams / 1000) + " kg"
+        ? num(scan.grams / 1000) + " kg · Tersimpan"
         : qty
-          ? num(qty) + " " + lot.unit
-          : "Isi jumlah kirim",
+          ? num(qty) + " " + lot.unit + " · Konfirmasi saat selesai"
+          : "Periksa jumlah fisik saat selesai",
       "Batch " + (lot.invoiceNo || lot.id.slice(0, 8)),
     ].join(" · ");
-    d.dataset.dirty = "true";
-    if (!scan) return;
-    const row = document.createElement("div");
-    row.innerHTML = `<span>${e(product.name)} · ${num(scan.grams / 1000)} kg<code>${e(code)}</code></span><button type="button" aria-label="Hapus barcode ${e(code)}">Hapus</button>`;
-    row.querySelector("button").onclick = () => {
-      remove(scan);
-      grams -= scan.grams;
-      row.remove();
-      result.textContent = "";
-      summary();
-    };
-    list.prepend(row);
-    list.scrollTop = 0;
-    grams += scan.grams;
-    summary();
+    return true;
   };
   const camera = bindBarcodeCamera(d, {
     camera: root.querySelector("[data-wholesale-camera]"),
@@ -68,34 +78,27 @@ export function bindWholesaleScanner(d, add, remove) {
       result.textContent = "";
     },
     onCode(code) {
-      try {
-        accept(code);
-      } catch (err) {
-        onError(err.message);
-      }
+      accept(code).catch((err) => onError(err.message));
     },
   });
   const scan = bindBarcodeInput(input, {
     onScan(raw, settings) {
       camera.stop();
-      accept(normalizeBarcode(raw, settings));
+      return accept(normalizeBarcode(raw, settings));
     },
     onError,
   });
-  // Never let the scanner's Enter key submit a financial document.
   input.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") ev.preventDefault();
   });
   root.querySelector("[data-wholesale-add]").onclick = scan;
   return {
-    reset() {
-      camera.stop();
-      input.value = status.textContent = result.textContent = "";
-    },
-    check() {
-      if (input.value.trim())
-        throw Error("Tambahkan atau kosongkan barcode di kolom scan terlebih dahulu.");
-      camera.stop();
+    counts,
+    root,
+    input,
+    stop: camera.stop,
+    clear() {
+      result.textContent = "";
     },
   };
 }

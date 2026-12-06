@@ -1349,23 +1349,15 @@ dialog.clean-detail-dialog [data-receive-list] summary::-webkit-details-marker {
 .wholesale-scan .toolbar {
   justify-content: space-between;
 }
-.wholesale-scan [data-scan-result],
-.wholesale-scan details {
+.wholesale-scan [data-scan-result] {
   margin: 0;
 }
 .wholesale-scan [data-scan-result]:empty {
   display: none;
 }
-.wholesale-scan code {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.wholesale-scan .supply-scan-list span {
-  min-width: 0;
+.wholesale-scan[hidden] {
+  display: none;
 }
 .wholesale-scan small {
   color: var(--muted);
-}
-[data-rate-scan-count] {
-  grid-column: 1 / -1;
 }

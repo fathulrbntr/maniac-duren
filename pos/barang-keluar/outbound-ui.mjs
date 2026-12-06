@@ -1,4 +1,4 @@
-import { wholesaleScan } from "./wholesale-scan.mjs";
+import { wholesaleRates, wholesaleRateRows } from "./wholesale-scan.mjs";
 import { wholesaleScanner, bindWholesaleScanner } from "./wholesale-scan-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
@@ -8,7 +8,7 @@ import {
   backOffice,
   outboundStatuses,
   shipmentProgress,
-  outboundInventory,
+  outboundBatches,
   outboundRateRows,
   outboundBalance,
   saveWorkflow,
@@ -41,6 +41,23 @@ function invoiceScope(s, store, space, kind = null) {
     ),
   };
 }
+function branchWholesale(s, o) {
+  return (
+    s.wholesaleApprovalVersion >= 164 &&
+    o.kind === "wholesale" &&
+    (s.locations || s.stores).some(
+      (place) => place.id === o.sourceId && place.locationType === "store",
+    )
+  );
+}
+function statusLabel(s, o) {
+  if (branchWholesale(s, o)) {
+    if (o.status === "packing") return "Disiapkan cabang";
+    if (o.status === "ready") return "Menunggu persetujuan admin";
+    if (o.status === "dispatched") return "Barang keluar";
+  }
+  return outboundStatuses[o.status] || o.status;
+}
 function outboundContents(o) {
   const parts = [];
   if (o.items.length || !o.rates?.some((r) => r.kind === "unit"))
@@ -64,7 +81,7 @@ function invoiceTable(s, rows, bo, group) {
         ? "Dibatalkan"
         : transfer?.status === "received"
           ? "Diterima toko"
-          : outboundStatuses[o.status] || o.status;
+          : statusLabel(s, o);
       const progress = shipmentProgress(o.status, {
         transferStatus: cancelled ? "cancelled" : transfer?.status,
         hasPacking: o.items.length,
@@ -84,6 +101,7 @@ function invoiceTable(s, rows, bo, group) {
         title,
         detail: [
           destination,
+          branchWholesale(s, o) ? name(s, "locations", o.sourceId) : "",
           invoiceDate(group === "issued" ? o.issuedAt : o.createdAt),
           o.deliveryNo || o.id.slice(0, 8),
         ]
@@ -275,28 +293,10 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     );
     return;
   }
+  const bySku =
+    branchStock && s.wholesaleApprovalVersion >= 164 && (!o || o.kind === "wholesale");
   let sourceId = o?.sourceId || wh.id;
-  let inventoryState = s;
-  let inventory = outboundInventory(s, sourceId, o?.id);
-  let batches = inventory.batches;
-  const canScan =
-    branchStock &&
-    s.wholesaleScanVersion >= 163 &&
-    (!o || (o.kind === "wholesale" && o.status === "packing"));
-  const saved = o?.items || [];
-  const seen = new Set(saved.map((x) => x.barcode));
-  const scans = new Map();
-  const autoRows = new Set();
-  const counts = new Map();
-  function adjustCount(item, direction) {
-    const lotId = item.sourceLotId;
-    const count = counts.get(lotId) || { grams: 0, pieces: 0 };
-    count.grams += direction * Number(item.grams);
-    count.pieces += direction;
-    if (count.pieces) counts.set(lotId, count);
-    else counts.delete(lotId);
-  }
-  if (canScan) for (const item of saved) adjustCount(item, 1);
+  let batches = outboundBatches(s, sourceId, o?.id);
   const isFruit = (product) => product.stockUnit === "kg_butir";
   const newRow = (p) => ({
     productId: p.id,
@@ -318,7 +318,11 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     formProducts.find((p) => batches.some((l) => l.productId === p.id)) ||
     formProducts[0];
   const key = o?.id || id(),
-    rows = o ? outboundRateRows(o) : canScan ? [] : [newRow(initialProduct)];
+    rows = o
+      ? bySku
+        ? wholesaleRateRows(o.rates)
+        : outboundRateRows(o)
+      : [newRow(initialProduct)];
   const d = ctx.modal(
     o
       ? "Edit dokumen & harga"
@@ -335,7 +339,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
             )}</select>`,
           )
         : ""
-    }${field("Jenis transaksi", `<select name="kind">${branchStock ? `<option value="wholesale" selected>Penjualan wholesale</option>` : `<option value="transfer" ${(o?.kind || defaultKind) !== "wholesale" ? "selected" : ""}>Transfer ke toko Maniac Duren</option><option value="wholesale" ${(o?.kind || defaultKind) === "wholesale" ? "selected" : ""}>Penjualan wholesale</option>`}</select>`)}${field("Toko tujuan", `<select name="targetId">${options(stores, o?.targetId)}</select>`)}${field("Nama pembeli wholesale", `<input name="buyerName" maxlength="150" value="${e(o?.buyer?.name || "")}">`)}${field("Telepon pembeli", `<input name="phone" maxlength="50" value="${e(o?.buyer?.phone || "")}">`)}${field("Alamat pembeli", `<textarea name="address" maxlength="500">${e(o?.buyer?.address || "")}</textarea>`)}${field("Pengantar / kendaraan", `<input name="carrier" maxlength="150" value="${e(o?.carrier || "")}" required>`)}${branchStock ? '<input type="hidden" name="paymentMode" value="pending">' : field("Pilihan pembayaran", `<select name="paymentMode"><option value="pending" ${o?.paymentMode !== "paid" ? "selected" : ""}>Gantung invoice / piutang</option><option value="paid" ${o?.paymentMode === "paid" ? "selected" : ""}>Bayar langsung saat invoice terbit</option></select>`)}</div>${canScan ? wholesaleScanner() : ""}<h3>Batch dan harga transaksi</h3><div data-outbound-rates></div><button type="button" data-rate-add>${canScan ? "+ Pilih produk manual" : "+ Produk / batch"}</button>${field("Catatan", `<textarea name="note" maxlength="500">${e(o?.note || "")}</textarea>`)}<p class="muted">${canScan ? "Isi harga khusus tiap batch. Barcode disimpan bersama nota. Toko memeriksa barang dan menyelesaikan penyiapan." : "Pilih batch FIFO untuk melihat harga modal, lalu isi harga jual wholesale. Toko menyiapkan dan memindai barang."} Saat invoice diterbitkan, Back Office memilih pembayaran langsung atau menggantung invoice.</p>`,
+    }${field("Jenis transaksi", `<select name="kind">${branchStock ? `<option value="wholesale" selected>Penjualan wholesale</option>` : `<option value="transfer" ${(o?.kind || defaultKind) !== "wholesale" ? "selected" : ""}>Transfer ke toko Maniac Duren</option><option value="wholesale" ${(o?.kind || defaultKind) === "wholesale" ? "selected" : ""}>Penjualan wholesale</option>`}</select>`)}${field("Toko tujuan", `<select name="targetId">${options(stores, o?.targetId)}</select>`)}${field("Nama pembeli wholesale", `<input name="buyerName" maxlength="150" value="${e(o?.buyer?.name || "")}">`)}${field("Telepon pembeli", `<input name="phone" maxlength="50" value="${e(o?.buyer?.phone || "")}">`)}${field("Alamat pembeli", `<textarea name="address" maxlength="500">${e(o?.buyer?.address || "")}</textarea>`)}${field("Pengantar / kendaraan", `<input name="carrier" maxlength="150" value="${e(o?.carrier || "")}" required>`)}${branchStock ? '<input type="hidden" name="paymentMode" value="pending">' : field("Pilihan pembayaran", `<select name="paymentMode"><option value="pending" ${o?.paymentMode !== "paid" ? "selected" : ""}>Gantung invoice / piutang</option><option value="paid" ${o?.paymentMode === "paid" ? "selected" : ""}>Bayar langsung saat invoice terbit</option></select>`)}</div><h3>${bySku ? "Produk dan harga jual" : "Batch dan harga transaksi"}</h3><div data-outbound-rates></div><button type="button" data-rate-add>${bySku ? "+ Produk" : "+ Produk / batch"}</button>${field("Catatan", `<textarea name="note" maxlength="500">${e(o?.note || "")}</textarea>`)}<p class="muted">${bySku ? "Isi harga jual buah per kg. Cabang memindai setiap butir untuk menentukan berat dan batch. Setelah admin menyetujui, stok keluar dan invoice terbit." : "Pilih batch asal dan isi harga jual. Petugas menyiapkan barang sesuai dokumen."}</p>`,
   );
   d.classList.add("supply-modal");
   const f = d.querySelector("form"),
@@ -376,15 +380,8 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
   };
   if (sourceSelect)
     sourceSelect.onchange = () => {
-      if (o || scans.size || autoRows.size) {
-        sourceSelect.value = sourceId;
-        return;
-      }
-      scanner?.reset();
       sourceId = sourceSelect.value;
-      inventoryState = ctx.getState();
-      inventory = outboundInventory(inventoryState, sourceId, o?.id);
-      batches = inventory.batches;
+      batches = outboundBatches(ctx.getState(), sourceId, o?.id);
       rows.forEach((row) => {
         row.sourceLotId = "";
         row.qty = "";
@@ -397,23 +394,44 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     batches.filter(
       (l) =>
         l.productId === productId &&
-        !rows.some((other) => other !== row && other.sourceLotId === l.id),
+        !rows.some(
+          (other) =>
+            other !== row &&
+            (bySku ? other.productId === productId : other.sourceLotId === l.id),
+        ),
     );
-  const updateCount = (el, row) => {
-    const count = counts.get(row.sourceLotId);
-    const label = el.querySelector("[data-rate-scan-count]");
-    if (label && count)
-      label.textContent = `${num(count.pieces)} butir · ${num(count.grams / 1000)} kg`;
-  };
   const refreshBatches = () => {
     list.querySelectorAll("[data-rate-row]").forEach((el, index) => {
       const row = rows[index];
       const choices = availableFor(row.productId, row);
+      if (bySku) {
+        const qty = el.querySelector("[data-rate-qty]");
+        const costs = choices
+          .map((l) => (qty ? l.unitCost : fruitBatchCosts(l).perKg))
+          .filter((c) => c != null);
+        const range = [
+          ...new Set(costs.length ? [Math.min(...costs), Math.max(...costs)] : []),
+        ]
+          .map(money)
+          .join(" – ");
+        const amount = Number(
+          choices
+            .reduce(
+              (n, l) => n + (qty ? Number(l.available.qty) : l.available.grams / 1000),
+              0,
+            )
+            .toFixed(6),
+        );
+        if (qty) qty.max = amount;
+        el.querySelector("[data-batch-cost]").textContent = choices.length
+          ? `Modal/${row.unit} ${range || "belum tersedia"} · Tersedia ${num(amount)} ${row.unit}`
+          : rows.some((other) => other !== row && other.productId === row.productId)
+            ? "SKU sudah dipilih"
+            : "Stok cabang tidak tersedia";
+        return;
+      }
       const selected = choices.find((l) => l.id === row.sourceLotId);
       const select = el.querySelector("[data-rate-batch]");
-      const locked = counts.has(row.sourceLotId) || autoRows.has(row);
-      el.querySelector("[data-rate-product]").disabled = select.disabled = locked;
-      updateCount(el, row);
       const hint = choices.length ? "Pilih batch asal" : "Tidak ada batch siap dikirim";
       select.innerHTML =
         `<option value="">${hint}</option>` +
@@ -441,11 +459,10 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       rows.length >= 50 || !visibleProducts().some((p) => availableFor(p.id).length);
   };
   const draw = () => {
-    if (sourceSelect) sourceSelect.disabled = Boolean(o || scans.size || autoRows.size);
     list.innerHTML = rows
       .map(
         (r, i) =>
-          `<div class="form-grid" data-rate-row="${i}">${counts.has(r.sourceLotId) ? "<strong data-rate-scan-count></strong>" : ""}${field("Produk", `<select data-rate-product>${options(visibleProducts(), r.productId)}</select>`)}${field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp)" : "Harga khusus (Rp)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}${(canScan || rows.length > 1) && !counts.has(r.sourceLotId) ? `<button type="button" data-rate-remove="${i}">Hapus baris</button>` : ""}</div>`,
+          `<div class="form-grid" data-rate-row="${i}">${field("Produk", `<select data-rate-product>${options(visibleProducts(), r.productId)}</select>`)}${bySku ? "" : field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : bySku ? "" : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp)" : bySku ? "Harga jual per kg (Rp)" : "Harga khusus (Rp)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}${rows.length > 1 ? `<button type="button" data-rate-remove="${i}">Hapus baris</button>` : ""}</div>`,
       )
       .join("");
     refreshBatches();
@@ -475,8 +492,8 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
         rows[index] = newRow(products.find((p) => p.id === ev.target.value));
         draw();
       };
-      el.querySelector("[data-rate-batch]").onchange = (ev) =>
-        changeBatch(ev.target.value);
+      const batch = el.querySelector("[data-rate-batch]");
+      if (batch) batch.onchange = (ev) => changeBatch(ev.target.value);
       const unit = el.querySelector("[data-rate-unit]");
       if (unit)
         unit.onchange = (ev) => {
@@ -489,57 +506,11 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     list.querySelectorAll("[data-rate-remove]").forEach(
       (b) =>
         (b.onclick = () => {
-          const [removed] = rows.splice(Number(b.dataset.rateRemove), 1);
-          autoRows.delete(removed);
+          rows.splice(Number(b.dataset.rateRemove), 1);
           draw();
         }),
     );
   };
-  const scanner = canScan
-    ? bindWholesaleScanner(
-        d,
-        (code) => {
-          // A refreshed snapshot may invalidate a previously available barcode.
-          const state = ctx.getState();
-          if (state !== inventoryState) {
-            inventory = outboundInventory(state, sourceId, o?.id);
-            batches = inventory.batches;
-            inventoryState = state;
-          }
-          const selection = wholesaleScan(code, inventory, visibleProducts(), rows, seen);
-          const { lot, product, scan, qty } = selection;
-          let row = rows.find((r) => r.sourceLotId === lot.id);
-          const sameBatch = counts.has(lot.id);
-          if (!row) {
-            if (rows.length >= 50) throw Error("Maksimal 50 batch dalam satu nota.");
-            row = { ...newRow(product), sourceLotId: lot.id };
-            rows.push(row);
-            autoRows.add(row);
-          }
-          if (scan) {
-            scans.set(code, scan);
-            seen.add(code);
-            adjustCount(scan, 1);
-          } else row.qty = qty;
-          if (scan && sameBatch)
-            updateCount(
-              list.querySelector(`[data-rate-row="${rows.indexOf(row)}"]`),
-              row,
-            );
-          else draw();
-          return selection;
-        },
-        (scan) => {
-          scans.delete(scan.barcode);
-          seen.delete(scan.barcode);
-          adjustCount(scan, -1);
-          const row = rows.find((r) => r.sourceLotId === scan.sourceLotId);
-          if (!counts.has(scan.sourceLotId) && autoRows.delete(row))
-            rows.splice(rows.indexOf(row), 1);
-          draw();
-        },
-      )
-    : null;
   d.querySelector("[data-rate-add]").onclick = () => {
     if (rows.length < 50) {
       const p = visibleProducts().find((p) => availableFor(p.id).length);
@@ -554,31 +525,28 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     ctx,
     key,
     "outbound_save",
-    (f) => {
-      scanner?.check();
-      if (!rows.length) throw Error("Scan barang atau pilih produk terlebih dahulu.");
-      return {
-        orderId: key,
-        ...(scans.size ? { fruitScans: [...scans.values()] } : {}),
-        expectedRevision: o?.revision,
-        storeId: sourceId,
-        kind: f.elements.kind.value,
-        targetId: f.elements.kind.value === "transfer" ? f.elements.targetId.value : null,
-        buyer: {
-          name: f.elements.buyerName.value.trim(),
-          phone: f.elements.phone.value.trim(),
-          address: f.elements.address.value.trim(),
-        },
-        carrier: f.elements.carrier.value.trim(),
-        note: f.elements.note.value.trim(),
-        paymentMode: f.elements.paymentMode.value,
-        rates: rows.map((r) => ({
-          ...r,
-          price: Number(r.price),
-          ...(r.kind === "unit" ? { qty: Number(r.qty) } : {}),
-        })),
-      };
-    },
+    (f) => ({
+      orderId: key,
+      expectedRevision: o?.revision,
+      storeId: sourceId,
+      kind: f.elements.kind.value,
+      targetId: f.elements.kind.value === "transfer" ? f.elements.targetId.value : null,
+      buyer: {
+        name: f.elements.buyerName.value.trim(),
+        phone: f.elements.phone.value.trim(),
+        address: f.elements.address.value.trim(),
+      },
+      carrier: f.elements.carrier.value.trim(),
+      note: f.elements.note.value.trim(),
+      paymentMode: f.elements.paymentMode.value,
+      rates: bySku
+        ? wholesaleRates(rows, batches, products)
+        : rows.map((r) => ({
+            ...r,
+            price: Number(r.price),
+            ...(r.kind === "unit" ? { qty: Number(r.qty) } : {}),
+          })),
+    }),
     () => openOutbound(ctx.getState(), key, ctx),
   );
   bindRecovery(d, ctx, key, () => openOutbound(ctx.getState(), key, ctx));
@@ -592,6 +560,9 @@ export function openOutbound(s, oid, ctx) {
   if (!o) return;
   const bo = backOffice(s, ctx.workspace),
     key = o.id;
+  const modern = branchWholesale(s, o);
+  const canPack = !bo && (!modern || (!s.access?.backoffice && s.access?.stock));
+  const showScanner = modern && canPack && o.status === "packing";
   const collectionNotice =
     o.collectionAccount === "branch"
       ? `<p class="muted" data-wholesale-recipient>Pembayaran diterima cabang <b>${e(name(s, "locations", o.collectionStoreId || o.sourceId))}</b> dan ikut setoran ke PT. Altara Rasa Nusantara. Piutang belum dibayar belum menjadi kewajiban setoran.</p>`
@@ -599,14 +570,14 @@ export function openOutbound(s, oid, ctx) {
   const d = sessionDialog(
       ctx,
       o.invoiceNo || "Penyiapan pengiriman",
-      "<div data-outbound-detail></div>",
+      `${showScanner ? wholesaleScanner() : ""}<div data-outbound-detail></div>`,
     ),
     body = d.querySelector("[data-outbound-detail]");
   let working = false;
   const reopen = () => openOutbound(ctx.getState(), oid, ctx),
     recovery = bindRecovery(d, ctx, key, reopen);
   const perform = async (action, extra = {}) => {
-    if (working) return;
+    if (working) return false;
     working = true;
     try {
       await saveWorkflow(ctx.getState(), key, ctx, action, {
@@ -616,20 +587,35 @@ export function openOutbound(s, oid, ctx) {
         ...extra,
       });
       o = ctx.getState().outboundOrders.find((x) => x.id === oid);
+      if (action === "outbound_scan_remove") scanner?.clear();
       d.dataset.dirty = "false";
       d.querySelector("#form-error").textContent = "";
       draw();
+      return true;
     } catch (err) {
       d.querySelector("#form-error").textContent = err.message;
       recovery();
+      return false;
     } finally {
       working = false;
       readyBarcodeInput(body.querySelector("[data-outbound-code]"));
     }
   };
+  const scanner = showScanner
+    ? bindWholesaleScanner(
+        d,
+        () => ctx.getState(),
+        () => o,
+        (barcode) => perform("outbound_scan", { barcode }),
+      )
+    : null;
   const confirmForm = (action, title, html, extras) => {
     d.close();
-    const next = ctx.modal(title, html, "Simpan");
+    const next = ctx.modal(
+      title,
+      html,
+      modern && action === "outbound_issue" ? "Setujui & keluarkan barang" : "Simpan",
+    );
     next.classList.add("supply-modal");
     const paymentMode = next.querySelector("[data-wholesale-payment-mode]"),
       paymentDetails = next.querySelector("[data-wholesale-payment-details]");
@@ -655,8 +641,9 @@ export function openOutbound(s, oid, ctx) {
   };
   const draw = () => {
     const balance = outboundBalance(o),
-      packing = !bo && o.status === "packing",
-      canDispatch = s.branchStockVersion >= 132 && o.kind === "transfer" ? bo : !bo,
+      packing = canPack && o.status === "packing",
+      canDispatch =
+        modern || (s.branchStockVersion >= 132 && o.kind === "transfer") ? bo : !bo,
       units = o.rates.filter((r) => r.kind === "unit"),
       hasFruit = o.rates.some((r) => r.kind !== "unit");
     const transfer = ctx.getState().transfers?.find((t) => t.id === o.id);
@@ -669,22 +656,45 @@ export function openOutbound(s, oid, ctx) {
       .filter(Boolean)
       .map(e)
       .join(" · ");
-    body.innerHTML = `<p><b>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</b> · ${e(o.kind === "transfer" ? name(ctx.getState(), "locations", o.targetId) : o.buyer?.name)}</p>${metadata ? `<p class="muted">${metadata}</p>` : ""}<p>${e(o.carrier)} · ${e(outboundStatuses[o.status])}</p>${bo ? `<div class="notice">${e(balance.label)}${o.total != null ? ` · Total ${money(balance.total)} · Dibayar ${money(balance.paid)} · Sisa ${money(balance.remaining)}` : ""}</div>` : ""}${recordTable(
-      ["Produk", "Batch asal", ...(bo ? ["Harga khusus"] : [])],
-      o.rates.map((r) => {
+    if (scanner && !packing) {
+      scanner.stop();
+      scanner.root.hidden = true;
+    }
+    const reviewed = modern && o.lines?.length > 0;
+    const displayRows = reviewed ? o.lines : o.rates;
+    body.innerHTML = `<p><b>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</b> · ${e(o.kind === "transfer" ? name(ctx.getState(), "locations", o.targetId) : o.buyer?.name)}</p>${metadata ? `<p class="muted">${metadata}</p>` : ""}<p>${modern ? e(name(s, "locations", o.sourceId)) + " · " : ""}${e(o.carrier)} · ${e(statusLabel(s, o))}</p>${bo ? `<div class="notice">${e(balance.label)}${o.total != null ? ` · Total ${money(balance.total)} · Dibayar ${money(balance.paid)} · Sisa ${money(balance.remaining)}` : ""}</div>` : ""}${recordTable(
+      [
+        "Produk",
+        "Batch asal",
+        ...(bo ? ["Harga jual"] : []),
+        ...(bo && reviewed ? ["Subtotal"] : []),
+      ],
+      displayRows.map((r) => {
         const lot = (
           r.kind === "unit" ? ctx.getState().unitLots : ctx.getState().lots
         )?.find((l) => l.id === r.sourceLotId);
         const batch = lot
           ? batchLabel(ctx.getState(), lot)
-          : r.sourceLotId || "Mengikuti barcode (dokumen lama)";
+          : r.sourceLotId ||
+            (modern ? "Sesuai scan cabang" : "Mengikuti barcode (dokumen lama)");
+        const scans =
+          modern && !reviewed ? o.items.filter((i) => i.productId === r.productId) : [];
+        const qty =
+          r.kind === "unit"
+            ? `${num(r.qty)} ${e(r.unit)}`
+            : reviewed
+              ? `${num(r.pieces)} butir · ${num(r.kg)} kg`
+              : modern
+                ? `${num(scans.length)} butir · ${num(scans.reduce((n, i) => n + i.grams, 0) / 1000)} kg`
+                : "";
         return [
           e(name(ctx.getState(), "products", r.productId)),
-          `${e(batch)}${r.kind === "unit" ? `<small>${num(r.qty)} ${e(r.unit)}</small>` : ""}`,
+          `${e(batch)}${qty ? `<small>${qty}</small>` : ""}`,
           ...(bo ? [`${money(r.price)} / ${e(r.unit)}`] : []),
+          ...(bo && reviewed ? [money(r.total)] : []),
         ];
       }),
-    )}<p><b>${outboundContents(o)}</b></p>${packing && hasFruit ? '<div class="supply-scan"><input data-outbound-code aria-label="Scan barcode pengiriman" placeholder="Scan barcode barang yang disiapkan" maxlength="26" autocomplete="off"><button type="button" data-outbound-add>Simpan</button></div><p class="muted">Scan tersimpan otomatis. Dokumen ini dapat ditutup dan dilanjutkan dari daftar pengiriman.</p>' : ""}<div class="toolbar">${bo && ["packing", "ready"].includes(o.status) ? '<button type="button" data-outbound-edit>Edit dokumen & harga</button>' : ""}${bo && o.status === "ready" ? '<button type="button" data-outbound-repack>Buka ulang penyiapan</button><button type="button" class="primary" data-outbound-issue>Terbitkan invoice & surat jalan</button>' : ""}${packing ? '<button type="button" class="primary" data-outbound-ready>Selesaikan penyiapan</button>' : ""}${canDispatch && o.status === "approved" ? '<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>' : ""}${bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled" ? '<button type="button" data-outbound-pay>Catat pembayaran</button>' : ""}${bo && ["packing", "ready", "approved"].includes(o.status) && !o.paid ? '<button type="button" data-outbound-cancel>Batalkan dokumen</button>' : ""}${o.invoiceNo ? `${bo ? '<button type="button" data-outbound-print="invoice">Cetak invoice</button>' : ""}<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>` : ""}</div>${
+    )}<p><b>${outboundContents(o)}</b></p>${packing && hasFruit && !modern ? '<div class="supply-scan"><input data-outbound-code aria-label="Scan barcode pengiriman" placeholder="Scan barcode barang yang disiapkan" maxlength="26" autocomplete="off"><button type="button" data-outbound-add>Simpan</button></div><p class="muted">Scan tersimpan otomatis. Dokumen ini dapat ditutup dan dilanjutkan dari daftar pengiriman.</p>' : ""}<div class="toolbar">${bo && (o.status === "packing" || (!modern && o.status === "ready")) ? '<button type="button" data-outbound-edit>Edit dokumen & harga</button>' : ""}${bo && o.status === "ready" ? `<button type="button" data-outbound-repack>Buka ulang penyiapan</button><button type="button" class="primary" data-outbound-issue>${modern ? "Setujui & keluarkan barang" : "Terbitkan invoice & surat jalan"}</button>` : ""}${packing ? `<button type="button" class="primary" data-outbound-ready>${modern ? "Ajukan ke admin" : "Selesaikan penyiapan"}</button>` : ""}${canDispatch && o.status === "approved" ? '<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>' : ""}${bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled" ? '<button type="button" data-outbound-pay>Catat pembayaran</button>' : ""}${bo && ["packing", "ready", "approved"].includes(o.status) && !o.paid ? '<button type="button" data-outbound-cancel>Batalkan dokumen</button>' : ""}${o.invoiceNo ? `${bo ? '<button type="button" data-outbound-print="invoice">Cetak invoice</button>' : ""}<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>` : ""}</div>${
       hasFruit
         ? `<details open><summary>Barcode dalam dokumen</summary>${recordTable(
             ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
@@ -694,7 +704,7 @@ export function openOutbound(s, oid, ctx) {
               `${num(i.grams / 1000)} kg`,
               ...(packing
                 ? [
-                    `<button type="button" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
+                    `<button type="button" aria-label="Hapus barcode ${e(i.barcode)}" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
                   ]
                 : []),
             ]),
@@ -733,6 +743,20 @@ export function openOutbound(s, oid, ctx) {
             perform("outbound_scan_remove", { barcode: b.dataset.outboundRemove })),
       );
     body.querySelector("[data-outbound-ready]")?.addEventListener("click", async () => {
+      if (working) return;
+      if (scanner?.input.value.trim()) {
+        ctx.toast("Tambahkan atau kosongkan barcode terlebih dahulu.");
+        return;
+      }
+      if (
+        modern &&
+        o.rates.some(
+          (r) => r.kind !== "unit" && !o.items.some((i) => i.productId === r.productId),
+        )
+      ) {
+        ctx.toast("Scan setiap SKU buah pada nota sebelum mengajukan ke admin.");
+        return;
+      }
       if (units.length) {
         confirmForm(
           "outbound_ready",
@@ -741,7 +765,7 @@ export function openOutbound(s, oid, ctx) {
             .map((r) =>
               field(
                 `${name(s, "products", r.productId)} · batch ${r.sourceLotId.slice(0, 8)} · ${num(r.qty)} ${r.unit}`,
-                `<input type="number" data-packed-lot="${e(r.sourceLotId)}" min="0.000001" step="any" required placeholder="Jumlah yang disiapkan">`,
+                `<input type="number" data-packed-lot="${e(r.sourceLotId)}" value="${e(scanner?.counts.get(r.sourceLotId) ?? "")}" min="0.000001" step="any" required placeholder="Jumlah yang disiapkan">`,
               ),
             )
             .join(""),
@@ -782,14 +806,15 @@ export function openOutbound(s, oid, ctx) {
         o.kind === "wholesale";
       confirmForm(
         "outbound_issue",
-        "Terbitkan invoice wholesale",
-        `<p>Total ${money(o.total)}. Harga dan rincian barang akan dikunci.</p>${chooseWholesalePayment ? `${field("Pembayaran", '<select name="paymentMode" data-wholesale-payment-mode><option value="pending">Gantung invoice / piutang</option><option value="paid">Bayar langsung</option></select>')}<div data-wholesale-payment-details>${paymentFields(undefined, collectionNotice)}</div>` : o.paymentMode === "paid" ? paymentFields(undefined, collectionNotice) : "<p>Pembayaran ditangguhkan. Pelunasan dicatat terpisah setelah uang diterima.</p>"}`,
+        modern ? "Setujui penjualan wholesale" : "Terbitkan invoice wholesale",
+        `${modern ? `<p>${e(name(s, "locations", o.sourceId))} → ${e(o.buyer?.name)} · ${outboundContents(o)}</p><p>Total <b>${money(o.total)}</b>. Stok cabang langsung berkurang sesuai barang yang disiapkan. Invoice dan surat jalan terbit bersamaan.</p>` : `<p>Total ${money(o.total)}. Harga dan rincian barang akan dikunci.</p>`}${chooseWholesalePayment ? `${field("Pembayaran", '<select name="paymentMode" data-wholesale-payment-mode><option value="pending">Gantung invoice / piutang</option><option value="paid">Bayar langsung</option></select>')}<div data-wholesale-payment-details>${paymentFields(undefined, collectionNotice)}</div>` : o.paymentMode === "paid" ? paymentFields(undefined, collectionNotice) : "<p>Pembayaran ditangguhkan. Pelunasan dicatat terpisah setelah uang diterima.</p>"}`,
         (f) => {
           const mode = chooseWholesalePayment
             ? f.elements.paymentMode.value
             : o.paymentMode;
           return {
             ...(chooseWholesalePayment ? { paymentMode: mode } : {}),
+            ...(modern ? { approveDispatch: true } : {}),
             ...(mode === "paid"
               ? {
                   date: f.elements.date.value,
@@ -835,6 +860,6 @@ export function openOutbound(s, oid, ctx) {
   };
   draw();
   d.addEventListener("close", () => ctx.render());
-  readyBarcodeInput(body.querySelector("[data-outbound-code]"));
+  readyBarcodeInput(scanner?.input || body.querySelector("[data-outbound-code]"));
   return d;
 }

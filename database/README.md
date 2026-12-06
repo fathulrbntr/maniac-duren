@@ -1,6 +1,26 @@
 # Struktur dan urutan SQL Maniac Duren
 
-## Scan pada nota wholesale cabang (163)
+## Persetujuan wholesale cabang (164)
+
+Pasang `wholesale-branch-approval-164.sql` setelah 163, tanpa reset.
+Salinan CLI ada di `20261206070747_wholesale_branch_approval_164.sql`.
+Publikasikan antarmuka lebih dahulu. `pos_read` mengaktifkan alur baru
+melalui `wholesaleApprovalVersion` bernilai 164.
+
+- Admin menyimpan satu harga per kg untuk setiap SKU buah tanpa batch
+  atau `fruitScans`. Barang satuan tetap memakai alokasi FIFO.
+- Hanya petugas stok cabang asal yang bisa memindai, menghapus scan
+  dan mengajukan nota. Setiap SKU buah harus sudah dipindai.
+- Admin dapat membuka ulang penyiapan untuk koreksi. `outbound_issue`
+  memerlukan `approveDispatch` bernilai benar dan pilihan pembayaran.
+  Persetujuan, pembayaran langsung bila ada, invoice, surat jalan, jurnal
+  dan stok keluar menggunakan satu transaksi dan satu ID operasi.
+  Hanya nota lama yang sudah berstatus `approved` masih perlu pengeluaran
+  terpisah oleh admin. Nota gudang dan transfer memakai alur semula.
+- Uji dengan `node --test tests/wholesale-branch-approval-db.test.mjs`
+  dan `node tests/wholesale-completion-browser.mjs` setelah build.
+
+## Riwayat scan pada nota wholesale cabang (163, digantikan 164)
 
 Migrasi 163 sudah terpasang pada produksi pada 6 Desember 2026, tanpa reset.
 Sumber `wholesale-invoice-scans-163.sql` dan salinan CLI

@@ -29,6 +29,7 @@ try {
     "wholesale-units-161",
     "wholesale-branch-deposits-162",
     "wholesale-invoice-scans-163",
+    "wholesale-branch-approval-164",
   ])
     await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
   const epoch = id();
@@ -180,11 +181,72 @@ try {
   const fruitRow = page.locator('[data-rate-row="0"]');
   const product = (id) =>
     f.one("select id, sku, name from public.md_pos_products where id=$1", [id]);
-  // Manual entry stays available even on branches using the new scanner.
-  await page.locator("[data-rate-add]").click();
   await pickSku(fruitRow, "[data-rate-product]", await product(f.fruit));
-  await fruitRow.locator("[data-rate-batch]").selectOption(f.fruitLot);
-  await fruitRow.locator("[data-rate-remove]").click();
+  assert.equal(
+    await page
+      .locator("[data-wholesale-scan], [data-rate-batch], [data-rate-unit]")
+      .count(),
+    0,
+  );
+  assert.match(await fruitRow.innerText(), /Harga jual per kg/);
+  assert.match(await fruitRow.locator("[data-batch-cost]").innerText(), /50\.000/);
+  await fruitRow.locator("[data-rate-price]").fill("70000");
+  assert.equal(mutations.filter((x) => x.action === "outbound_save").length, 0);
+  await page.locator("[data-rate-add]").click();
+  const unitRow = page.locator('[data-rate-row="1"]');
+  await pickSku(unitRow, "[data-rate-product]", await product(f.unit), "name");
+  assert.equal(await unitRow.locator("[data-rate-batch]").count(), 0);
+  const quantity = unitRow.locator("[data-rate-qty]");
+  assert.equal(
+    await quantity.isVisible(),
+    true,
+    "Nonfruit wholesale exposes quantity input",
+  );
+  assert.equal(await quantity.getAttribute("step"), "1");
+  assert.equal(await quantity.getAttribute("max"), "10");
+  assert.match(await unitRow.locator("[data-batch-cost]").innerText(), /1\.000/);
+  await quantity.fill("4");
+  await unitRow.locator("[data-rate-price]").fill("1500");
+  await submit();
+  await detail.waitFor();
+  const orderId = completed("outbound_save").payload.orderId;
+  assert.equal(completed("outbound_save").payload.storeId, f.store);
+  assert.equal(completed("outbound_save").payload.rates[1].qty, 4);
+  assert.equal(completed("outbound_save").payload.fruitScans, undefined);
+  assert.deepEqual(completed("outbound_save").payload.rates[0], {
+    productId: f.fruit,
+    unit: "kg",
+    price: 70000,
+  });
+  assert.equal(completed("outbound_save").payload.rates[1].sourceLotId, f.unitLot);
+  assert.deepEqual(completed("outbound_save").result.outbound.items, []);
+  assert.equal(
+    await page
+      .locator("[data-wholesale-scan],[data-outbound-code],[data-outbound-ready]")
+      .count(),
+    0,
+  );
+  await submit();
+
+  await login("other");
+  await nav("transfers");
+  assert.equal(
+    await page.locator(`[data-outbound-open="${orderId}"]`).count(),
+    0,
+    "A worker assigned to another location cannot see the branch order",
+  );
+
+  await login("worker");
+  await nav("transferPrep");
+  assert.equal(await page.locator("[data-outbound-new]").count(), 0);
+  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  assert(!/Rp|Modal|Harga khusus/.test(await detail.innerText()));
+  assert.equal(
+    await page
+      .locator("[data-outbound-edit], [data-outbound-issue], [data-outbound-pay]")
+      .count(),
+    0,
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   const scanner = page.locator("[data-wholesale-scan]");
   const addCode = async (code) => {
@@ -192,23 +254,13 @@ try {
     await scanner.press("Enter");
   };
   await addCode("0013");
-  assert.match(
-    await page.locator(".wholesale-scan [data-scan-result]").innerText(),
-    /26 digit/,
-  );
-  assert.equal(await page.locator("[data-rate-row]").count(), 0);
+  const scanResult = page.locator(".wholesale-scan [data-scan-result]");
+  await scanResult.filter({ hasText: "26 digit" }).waitFor({ timeout: 3000 });
   await addCode(f.barcodes[0]);
-  assert.equal(await fruitRow.locator("[data-rate-product]").inputValue(), f.fruit);
-  assert.equal(await fruitRow.locator("[data-rate-batch]").inputValue(), f.fruitLot);
-  assert(await fruitRow.locator("[data-rate-batch]").isDisabled());
-  assert(await page.locator("[name=sourceId]").isDisabled());
-  assert.match(await fruitRow.locator("[data-batch-cost]").innerText(), /50\.000/);
-  await fruitRow.locator("[data-rate-price]").fill("70000");
+  await detail.getByText(f.barcodes[0], { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(completed("outbound_scan").actor, f.worker);
   await addCode(f.barcodes[0]);
-  assert.match(
-    await page.locator(".wholesale-scan [data-scan-result]").innerText(),
-    /sudah ada/,
-  );
+  await scanResult.filter({ hasText: "sudah ada" }).waitFor({ timeout: 3000 });
   await scanner.fill("");
   // Code 128 C encoding of the second tracking label, decoded by the shipped reader.
   await page.evaluate((bits) => {
@@ -236,87 +288,20 @@ try {
     });
   }, "1101001110010101111000110011011001001001100010110011100111001001101101100110011011001100110011001101101100110010011011100110110011001101101100011011001100100001001101100011101011");
   await page.locator("[data-wholesale-camera]").click();
-  await page
-    .locator("[data-scan-total]")
-    .filter({ hasText: "2 butir · 5 kg" })
-    .waitFor({ timeout: 10000 });
+  await detail.getByText(f.barcodes[1], { exact: true }).waitFor({ timeout: 10000 });
+  assert.match(await detail.innerText(), /2 butir · 5 kg/);
   assert.equal(await page.evaluate(() => window.wholesaleTrack.readyState), "ended");
-  assert.equal(await page.locator("[data-rate-row]").count(), 1);
-  assert.equal(
-    await fruitRow.locator("[data-rate-price]").evaluate((el) => el.valueAsNumber),
-    70000,
-  );
-  await page.locator("[data-scan-total]").click();
   assert(
     await page
       .locator("dialog[open]")
       .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   );
   await page.getByRole("button", { name: "Hapus barcode " + f.barcodes[1] }).click();
-  assert.match(
-    await fruitRow.locator("[data-rate-scan-count]").innerText(),
-    /1 butir · 2 kg/,
-  );
-  assert.equal(
-    await fruitRow.locator("[data-rate-price]").evaluate((el) => el.valueAsNumber),
-    70000,
-  );
-  assert.equal(mutations.filter((x) => x.action === "outbound_save").length, 0);
+  await detail.getByText(f.barcodes[1], { exact: true }).waitFor({ state: "detached" });
+  assert.match(await detail.innerText(), /1 butir · 2 kg/);
+  assert.equal(mutations.filter((x) => x.action === "outbound_scan").length, 2);
+  assert.equal(completed("outbound_scan_remove").actor, f.worker);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.locator("[data-rate-add]").click();
-  const unitRow = page.locator('[data-rate-row="1"]');
-  await pickSku(unitRow, "[data-rate-product]", await product(f.unit), "name");
-  await unitRow.locator("[data-rate-batch]").selectOption(f.unitLot);
-  const quantity = unitRow.locator("[data-rate-qty]");
-  assert.equal(
-    await quantity.isVisible(),
-    true,
-    "Nonfruit wholesale exposes quantity input",
-  );
-  assert.equal(await quantity.getAttribute("step"), "1");
-  assert.equal(await quantity.getAttribute("max"), "10");
-  assert.match(await unitRow.locator("[data-batch-cost]").innerText(), /1\.000/);
-  await quantity.fill("4");
-  await unitRow.locator("[data-rate-price]").fill("1500");
-  await submit();
-  await detail.waitFor();
-  const orderId = completed("outbound_save").payload.orderId;
-  assert.equal(completed("outbound_save").payload.storeId, f.store);
-  assert.equal(completed("outbound_save").payload.rates[1].qty, 4);
-  assert.deepEqual(completed("outbound_save").payload.fruitScans, [
-    { barcode: f.barcodes[0], productId: f.fruit, sourceLotId: f.fruitLot, grams: 2000 },
-  ]);
-  assert.equal(
-    completed("outbound_save").result.outbound.items[0].barcode,
-    f.barcodes[0],
-  );
-  await submit();
-
-  await login("other");
-  await nav("transfers");
-  assert.equal(
-    await page.locator(`[data-outbound-open="${orderId}"]`).count(),
-    0,
-    "A worker assigned to another location cannot see the branch order",
-  );
-
-  await login("worker");
-  await nav("transferPrep");
-  assert.equal(await page.locator("[data-outbound-new]").count(), 0);
-  await page.locator(`[data-outbound-open="${orderId}"]`).click();
-  assert(!/Rp|Modal|Harga khusus/.test(await detail.innerText()));
-  assert.equal(
-    await page
-      .locator("[data-outbound-edit], [data-outbound-issue], [data-outbound-pay]")
-      .count(),
-    0,
-  );
-  assert.equal(
-    mutations.filter((x) => x.action === "outbound_scan").length,
-    0,
-    "Saved label reaches the branch without another scan",
-  );
-  await detail.getByText(f.barcodes[0], { exact: true }).waitFor();
   await page.locator("[data-outbound-ready]").click();
   await page.locator(`[data-packed-lot="${f.unitLot}"]`).fill("4");
   await submit();
@@ -332,6 +317,14 @@ try {
   await page.locator("[data-workspace=backoffice]").click();
   await nav("transfers");
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  await detail.waitFor();
+  assert.match(await detail.innerText(), /Menunggu persetujuan admin/);
+  assert.match(await detail.innerText(), /146\.000/);
+  assert.equal(await page.locator("[data-outbound-edit]").count(), 0);
+  assert.match(
+    await page.locator("[data-outbound-issue]").innerText(),
+    /Setujui & keluarkan barang/,
+  );
   await page.locator("[data-outbound-issue]").click();
   await page.locator("[data-wholesale-payment-mode]").selectOption("pending");
   assert.equal(
@@ -351,13 +344,15 @@ try {
   await login("worker");
   await nav("transferPrep");
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
-  await page.locator("[data-outbound-dispatch]").click();
-  await page
-    .getByRole("alertdialog", { name: "Konfirmasi tindakan" })
-    .getByRole("button", { name: "Konfirmasi", exact: true })
-    .click();
-  await page.locator("[data-outbound-dispatch]").waitFor({ state: "detached" });
-  assert.equal(completed("outbound_dispatch").actor, f.worker);
+  await detail.waitFor();
+  assert.equal(
+    await page.locator("[data-outbound-dispatch], [data-wholesale-scan]").count(),
+    0,
+  );
+  assert.match(await detail.innerText(), /Barang keluar/);
+  assert.equal(completed("outbound_dispatch"), undefined);
+  assert.equal(completed("outbound_issue").actor, f.owner);
+  assert.equal(completed("outbound_issue").payload.approveDispatch, true);
   await submit();
 
   await login("owner");
