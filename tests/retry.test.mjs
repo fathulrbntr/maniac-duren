@@ -114,3 +114,48 @@ assert(
   "Reconcile profile save even without trace permission",
 );
 assert.equal(pendingRetry(), null);
+
+// Recovery on another device can satisfy a fruit dispatch without the tablet's request ID.
+for (const action of ["branch_note_pack", "branch_note_draft"]) {
+  setRetryScope("manifest-" + action);
+  const saved = {
+    id: "retry-nt",
+    noteId: "nt",
+    revision: 0,
+    dataEpoch: "epoch",
+    barcodes: ["001", "002"],
+    quantities: [],
+  };
+  prepareRetry(action, saved);
+  settleRetry(action, true, saved.id);
+  const note = {
+    id: "nt",
+    status: "ready",
+    revision: 1,
+    items: [{ barcode: "002" }, { barcode: "001" }],
+    lines: [{ kind: "fruit" }],
+  };
+  const read = (changes = {}, dataEpoch = "epoch") =>
+    reconcileRetry({ dataEpoch, branchNotes: [{ ...note, ...changes }] });
+  assert.equal(read({}, "previous"), false);
+  for (const changes of [
+    { id: "wrong" },
+    { revision: 0 },
+    { status: "packing" },
+    { status: "cancelled" },
+    { items: [{ barcode: "001" }, { barcode: "003" }] },
+    { items: [{ barcode: "001" }, { barcode: "001" }] },
+    { lines: [{ kind: "unit" }] },
+  ])
+    assert.equal(read(changes), false);
+  assert.deepEqual(pendingRetry().payload, saved);
+  assert.equal(read(), true);
+  assert.equal(pendingRetry(), null);
+  prepareRetry(action, {
+    ...saved,
+    id: "mixed",
+    quantities: [{ productId: "q", qty: 2 }],
+  });
+  assert.equal(read(), false);
+  assert.equal(pendingRetry().id, "mixed");
+}

@@ -62,7 +62,7 @@ export function branchNoteList(s, store) {
   )}</section>`;
 }
 export function branchPreparationPage(s, store) {
-  return `<section class="supply-workspace"><div class="supply-hero"><div><h2>Nota dari Back Office</h2><p>Siapkan transfer cabang dan pesanan wholesale dari stok toko ini.</p></div><button type="button" data-supply-refresh>Perbarui</button></div>${branchNoteList(s, store)}</section>${s.branchStockVersion >= 132 || s.branchNoteVersion >= 135 ? outboundPage(s, store, "store", "wholesale") : ""}`;
+  return `<section class="supply-workspace"><div class="supply-hero"><div><h2>Nota dari Back Office</h2><p>Siapkan transfer cabang dan pesanan wholesale dari stok toko ini.</p></div><div class="toolbar"><button type="button" data-transfer-check>Periksa transaksi</button><button type="button" data-supply-refresh>Perbarui</button></div></div>${branchNoteList(s, store)}</section>${s.branchStockVersion >= 132 || s.branchNoteVersion >= 135 ? outboundPage(s, store, "store", "wholesale") : ""}`;
 }
 function noteDialog(ctx, title, body, submit) {
   const d = ctx.modal(e(title), body, submit);
@@ -230,6 +230,7 @@ function openPacking(s, n, ctx) {
     ctx,
     "Siapkan " + n.number,
     noteHeading(n) +
+      '<div class="toolbar"><button type="button" class="small" data-pack-check>Periksa transaksi</button><span role="status" data-pack-status></span></div>' +
       (fruitRequested.size
         ? `<div class="supply-scan">${field("Scan barcode buah", '<input data-scan autocomplete="off" placeholder="Scan satu per satu">')}<button type="button" data-add-code>Tambah barcode</button></div><p data-scan-result role="status"></p>`
         : "") +
@@ -259,6 +260,38 @@ function openPacking(s, n, ctx) {
     const info = document.createElement("small");
     info.textContent = "Stok tersedia " + num(available) + " " + r.unit;
     input.after(info);
+  }
+  const check = form.querySelector("[data-pack-check]");
+  const status = form.querySelector("[data-pack-status]");
+  const initial = ctx.retryStatus().pending;
+  let revision = n.revision;
+  let draftId;
+  if (initial) {
+    status.textContent = "Ada transaksi tertunda di perangkat ini.";
+    const saved = initial.payload;
+    if (
+      ["branch_note_pack", "branch_note_draft"].includes(initial.action) &&
+      saved.noteId === n.id &&
+      saved.revision === revision &&
+      saved.dataEpoch === s.dataEpoch &&
+      Array.isArray(saved.barcodes) &&
+      saved.barcodes.every((code) =>
+        fruitRequested.has(stock.fruitByBarcode.get(code)?.productId),
+      ) &&
+      Array.isArray(saved.quantities) &&
+      saved.quantities.every((q) =>
+        n.requested.some((r) => r.productId === q.productId && r.unit !== "kg_butir"),
+      )
+    ) {
+      codes.clear();
+      for (const code of saved.barcodes) codes.set(code, stock.fruitByBarcode.get(code));
+      for (const input of form.querySelectorAll("[data-quantity]"))
+        input.value =
+          saved.quantities.find((q) => q.productId === input.dataset.quantity)?.qty ?? "";
+      if (initial.action === "branch_note_draft") draftId = initial.id;
+      status.textContent =
+        "Data tertunda dipulihkan dari perangkat. Periksa sebelum melanjutkan.";
+    }
   }
   const draft = document.createElement("button");
   draft.type = "submit";
@@ -317,7 +350,70 @@ function openPacking(s, n, ctx) {
     readyBarcodeInput(scan);
   }
   updateCodes();
+  const syncRevision = () => {
+    const state = ctx.getState();
+    const current = state.branchNotes?.find((x) => x.id === n.id);
+    if (!current || state.dataEpoch !== s.dataEpoch)
+      throw Error("Data nota berubah. Periksa ulang nota di cabang asal.");
+    if (current.status !== "packing") {
+      for (const el of form.querySelectorAll(
+        'input,button[type="submit"],[data-add-code],[data-remove-code]',
+      ))
+        el.disabled = true;
+      throw Error(
+        n.number +
+          " · " +
+          statusLabel(current) +
+          ". Tersimpan di server " +
+          current.items.length +
+          " barcode. Jangan ajukan ulang.",
+      );
+    }
+    if (current.revision === revision) return;
+    if (
+      current.revision === revision + 1 &&
+      draftId &&
+      state.supplyEvents?.some(
+        (event) => event.id === draftId && event.action === "branch_note_draft",
+      )
+    ) {
+      revision = current.revision;
+      draftId = null;
+      return;
+    }
+    throw Error(
+      "Nota di server telah berubah. Bandingkan hasil scan sebelum membuka ulang nota.",
+    );
+  };
+  check.onclick = async () => {
+    if (check.disabled) return;
+    check.disabled = true;
+    status.textContent = "Memeriksa transaksi…";
+    const error = form.querySelector("#form-error");
+    error.textContent = "";
+    try {
+      const message = await ctx.recoverPendingOperation({ packingNoteId: n.id });
+      if (!d.open) return;
+      syncRevision();
+      status.textContent = message || "Periksa kembali status transaksi.";
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      check.disabled = false;
+    }
+  };
   bindSubmit(d, ctx, async (ev) => {
+    if (check.disabled) return;
+    syncRevision();
+    if (ctx.retryStatus().pending) {
+      status.textContent =
+        "Periksa pengiriman sebelumnya untuk melanjutkan. Hasil scan tetap di sini.";
+      check.scrollIntoView({ block: "center" });
+      check.focus();
+      throw Error(
+        "Tekan Periksa transaksi untuk mengonfirmasi pengiriman sebelumnya. Hasil scan tetap di sini.",
+      );
+    }
     if (scan?.value.trim())
       throw Error("Tambahkan atau kosongkan barcode yang masih ada di kolom scan.");
     const quantities = [...form.querySelectorAll("[data-quantity]")]
@@ -335,12 +431,14 @@ function openPacking(s, n, ctx) {
       )
         return;
     }
+    const request = id();
+    if (draftOnly) draftId = request;
     return {
       action: draftOnly ? "branch_note_draft" : "branch_note_pack",
       payload: {
-        id: id(),
+        id: request,
         noteId: n.id,
-        revision: n.revision,
+        revision,
         barcodes: [...codes.keys()],
         quantities,
       },
@@ -444,6 +542,18 @@ function openReview(n, ctx, office) {
   return d;
 }
 export function bindBranchNotes(s, store, ctx) {
+  const check = document.querySelector("[data-transfer-check]");
+  if (check)
+    check.onclick = async () => {
+      if (check.disabled) return;
+      check.disabled = true;
+      try {
+        const message = await ctx.recoverPendingOperation();
+        if (message) ctx.toast(message);
+      } finally {
+        check.disabled = false;
+      }
+    };
   const office = ctx.workspace === "backoffice" && s.access?.backoffice;
   for (const b of document.querySelectorAll("[data-branch-note]")) {
     b.onclick = () => {

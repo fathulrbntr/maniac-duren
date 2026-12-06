@@ -444,6 +444,42 @@ export function archiveResetRetry(state, { scope: expectedScope = scope } = {}) 
   return true;
 }
 
+// A transfer may have been restored by the office while the scanner was offline.
+// Only a completed fruit manifest proves the result. Weight or count alone cannot.
+function sameSubmittedFruit(state, { action, payload }) {
+  if (!["branch_note_draft", "branch_note_pack"].includes(action)) return false;
+  const { barcodes, quantities, noteId, revision, dataEpoch } = payload;
+  if (
+    !dataEpoch ||
+    state.dataEpoch !== dataEpoch ||
+    !Number.isInteger(revision) ||
+    !Array.isArray(barcodes) ||
+    !barcodes.length ||
+    !Array.isArray(quantities) ||
+    quantities.length
+  )
+    return false;
+  const note = state.branchNotes?.find((n) => n.id === noteId);
+  if (
+    !note ||
+    note.revision <= revision ||
+    !Number.isInteger(note.revision) ||
+    !["ready", "approved", "dispatched"].includes(note.status) ||
+    !Array.isArray(note.lines) ||
+    !note.lines.length ||
+    note.lines.some((line) => line.kind !== "fruit") ||
+    note.items?.length !== barcodes.length
+  )
+    return false;
+  const labels = new Set(barcodes);
+  return (
+    labels.size === barcodes.length &&
+    note.items.every(
+      (item) => typeof item.barcode === "string" && labels.delete(item.barcode),
+    )
+  );
+}
+
 export function reconcileRetry(state, { scope: expectedScope = scope } = {}) {
   if (expectedScope !== scope) return false;
   retryStatus();
@@ -455,6 +491,8 @@ export function reconcileRetry(state, { scope: expectedScope = scope } = {}) {
     pending.payload.dataEpoch !== state.dataEpoch
   )
     return false;
+  if (sameSubmittedFruit(state, pending))
+    return settleRetry(pending.action, false, pending.id, scope, { confirmed: true });
   if (openingStockActions.has(pending.action)) {
     return openingStockAcknowledged(state, pending.action, pending.payload)
       ? settleRetry(pending.action, false, pending.id, scope, { confirmed: true })

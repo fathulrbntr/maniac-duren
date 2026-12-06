@@ -550,7 +550,11 @@ async function reconcilePendingOperation() {
           detail: { action: pending.action, id: pending.id },
         }),
       );
-      toast("Transaksi sebelumnya sudah tersimpan. Tidak perlu mengulang pembayaran.");
+      toast(
+        pending.action.startsWith("branch_note_")
+          ? "Nota transfer sudah tercatat di server."
+          : "Transaksi sebelumnya sudah tersimpan. Tidak perlu mengulang pembayaran.",
+      );
       updateConnectionBanner();
       return true;
     });
@@ -622,28 +626,38 @@ function showResetRetryArchive() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 }
-async function recoverPendingOperation() {
-  if (busy || connectionChecking) return;
+async function recoverPendingOperation({ packingNoteId } = {}) {
+  if (busy || connectionChecking) return "Tunggu pemeriksaan yang sedang berjalan.";
   const before = retryStatus(),
     sessionId = activeSessionId;
   try {
     if (navigator.onLine === false) throw disconnected();
-    await refresh();
+    if (!(await refresh())) return "Data berubah. Periksa transaksi kembali.";
     refreshVisibleData();
     const current = retryStatus();
-    if (
-      sessionId !== activeSessionId ||
-      current.scope !== before.scope ||
-      !current.pending ||
-      current.pending.id !== before.pending?.id
-    )
-      return;
-    if (
-      !(await confirmAction(
-        "Status belum terkonfirmasi. Kirim ulang data tersimpan yang sama? Ini hanya memeriksa atau menyimpan transaksi, bukan menagih pelanggan lagi.",
-      ))
-    )
-      return;
+    if (sessionId !== activeSessionId || current.scope !== before.scope) return;
+    if (current.error) throw current.error;
+    if (!current.pending) {
+      return before.pending
+        ? "Pemeriksaan selesai. Periksa status nota di server."
+        : "Tidak ada transaksi tertunda di akun dan perangkat ini.";
+    }
+    if (current.pending.id !== before.pending?.id)
+      return "Antrean berubah. Periksa transaksi kembali.";
+    const { action, payload } = current.pending;
+    const packing = ["branch_note_draft", "branch_note_pack"].includes(action);
+    const note = packing && state.branchNotes?.find((n) => n.id === payload.noteId);
+    if (packingNoteId && (!note || note.id !== packingNoteId))
+      return "Ada transaksi lain yang tertunda. Periksa dari halaman Siapkan transfer pada perangkat ini.";
+    if (packing && !note)
+      return "Nota tertunda tidak ditemukan di akun ini. Periksa akses cabang sebelum mengirim ulang.";
+    if (note && (note.status !== "packing" || note.revision !== payload.revision))
+      return `${note.number} sudah berubah di server. Isi yang berbeda tetap disimpan di perangkat dan tidak dikirim ulang.`;
+    const prompt = note
+      ? `${note.number} · ${payload.barcodes.length} barcode. Kirim ulang ${action === "branch_note_draft" ? "penyimpanan draf" : "pengajuan ke Back Office"} yang tertunda? Perubahan setelah upaya itu tidak ikut dikirim.`
+      : "Status belum terkonfirmasi. Kirim ulang data tersimpan yang sama? Ini hanya memeriksa atau menyimpan transaksi, bukan menagih pelanggan lagi.";
+    if (!(await confirmAction(prompt)))
+      return "Belum dikirim ulang. Data tertunda tetap tersimpan di perangkat.";
     const latest = retryStatus();
     if (
       sessionId !== activeSessionId ||
@@ -657,9 +671,14 @@ async function recoverPendingOperation() {
       if (pending.action === "order_create") clearOrderDraft();
       render();
       toast("Transaksi sudah terkonfirmasi. Data tersimpan satu kali.");
+      return "Transaksi sudah terkonfirmasi.";
     }
+    return "Belum terkonfirmasi. Periksa pesan penyimpanan dan coba kembali.";
   } catch (error) {
-    if (sessionId === activeSessionId) toast(error.message);
+    if (sessionId === activeSessionId) {
+      toast(error.message);
+      return error.message;
+    }
   } finally {
     updateConnectionBanner();
   }
@@ -1908,6 +1927,8 @@ function render() {
     },
   };
   const supplyContext = {
+    retryStatus,
+    recoverPendingOperation,
     readSupplierNoteProof: (planId) =>
       adminRpc("pos_supplier_note_proof", { plan_id: planId }),
     ...shiftContext,
