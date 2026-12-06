@@ -2,7 +2,10 @@
 
 ## Scan pada nota wholesale cabang (163)
 
-Pasang `wholesale-invoice-scans-163.sql` satu kali setelah 162, tanpa reset.
+Migrasi 163 sudah terpasang pada produksi pada 6 Desember 2026, tanpa reset.
+Sumber `wholesale-invoice-scans-163.sql` dan salinan CLI
+`20261206063931_wholesale_invoice_scans_163.sql` sama dengan SQL di riwayat
+produksi. Untuk database yang belum memakai 163, pasang satu kali setelah 162.
 `pos_read` menandai dukungan dengan `wholesaleScanVersion: 163`. Perangkat
 dengan snapshot lama tetap memakai formulir manual hingga memuat data baru.
 
