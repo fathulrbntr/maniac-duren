@@ -140,6 +140,68 @@ test("wholesale goods, collection dates and branch deposits share one ledger", a
       },
     );
 
+    await t.test(
+      "scan invoice saves exact labels atomically and keeps store confirmation",
+      async () => {
+        const sql = fs.readFileSync("database/wholesale-invoice-scans-163.sql", "utf8");
+        const before = await fingerprint();
+        await f.db.exec(sql);
+        await f.db.exec(sql);
+        assert.deepEqual(await fingerprint(), before);
+        assert.equal((await f.read()).wholesaleScanVersion, 163);
+        const scan = (index) => ({
+          barcode: f.barcodes[index],
+          productId: f.fruit,
+          sourceLotId: f.fruitLot,
+          grams: index ? 3000 : 2000,
+        });
+        const draft = (fruitScans) => create([mixed.rates[0]], { fruitScans });
+        for (const bad of [
+          [scan(0), scan(0)],
+          [scan(0), { ...scan(1), grams: 2000 }],
+          [{ ...scan(0), barcode: "92010312260000090013002000" }],
+          [{ ...scan(0), productId: f.unit }],
+          [{ ...scan(0), sourceLotId: id() }],
+        ])
+          await assert.rejects(f.mutate("outbound_save", draft(bad)), /Barcode/);
+        assert.deepEqual(await fingerprint(), before);
+        const doc = draft([scan(0)]);
+        await f.as(f.worker);
+        await assert.rejects(f.mutate("outbound_save", doc), /akses/i);
+        await f.as(f.owner);
+        const result = await f.mutate("outbound_save", doc);
+        assert.equal(result.outbound.status, "packing");
+        assert.equal(result.outbound.items[0].barcode, f.barcodes[0]);
+        const once = await fingerprint();
+        await f.mutate("outbound_save", doc);
+        await assert.rejects(
+          f.mutate("outbound_save", draft([scan(1), scan(0)])),
+          /Barcode/,
+        );
+        assert.deepEqual(await fingerprint(), once);
+        const extra = {
+          ...draft([scan(1)]),
+          orderId: doc.id,
+          expectedRevision: result.outbound.revision,
+        };
+        const updated = await f.mutate("outbound_save", extra);
+        assert.deepEqual(updated.outbound.items.map((i) => i.barcode).sort(), f.barcodes);
+        await f.as(f.worker);
+        await act("outbound_ready", doc.id);
+        await f.as(f.owner);
+        assert.equal((await order(doc.id)).total, 350000);
+        await assert.rejects(
+          f.mutate("outbound_save", {
+            ...draft([scan(1)]),
+            orderId: doc.id,
+            expectedRevision: (await order(doc.id)).revision,
+          }),
+          /penyiapan/,
+        );
+        await act("outbound_cancel", doc.id, { reason: "Batalkan nota uji barcode" });
+      },
+    );
+
     await t.test("batch quantity and common reservations remain enforced", async () => {
       await assert.rejects(
         f.mutate("outbound_save", create([{ ...unitRate, qty: 1.5 }])),

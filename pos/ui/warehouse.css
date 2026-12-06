@@ -1339,3 +1339,33 @@ dialog.clean-detail-dialog [data-receive-list] summary {
 dialog.clean-detail-dialog [data-receive-list] summary::-webkit-details-marker {
   display: none;
 }
+
+.wholesale-scan {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 16px 0;
+}
+.wholesale-scan .toolbar {
+  justify-content: space-between;
+}
+.wholesale-scan [data-scan-result],
+.wholesale-scan details {
+  margin: 0;
+}
+.wholesale-scan [data-scan-result]:empty {
+  display: none;
+}
+.wholesale-scan code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.wholesale-scan .supply-scan-list span {
+  min-width: 0;
+}
+.wholesale-scan small {
+  color: var(--muted);
+}
+[data-rate-scan-count] {
+  grid-column: 1 / -1;
+}

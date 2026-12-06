@@ -28,6 +28,7 @@ try {
     "attendance-read-access-159",
     "wholesale-units-161",
     "wholesale-branch-deposits-162",
+    "wholesale-invoice-scans-163",
   ])
     await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
   const epoch = id();
@@ -179,10 +180,89 @@ try {
   const fruitRow = page.locator('[data-rate-row="0"]');
   const product = (id) =>
     f.one("select id, sku, name from public.md_pos_products where id=$1", [id]);
+  // Manual entry stays available even on branches using the new scanner.
+  await page.locator("[data-rate-add]").click();
   await pickSku(fruitRow, "[data-rate-product]", await product(f.fruit));
   await fruitRow.locator("[data-rate-batch]").selectOption(f.fruitLot);
+  await fruitRow.locator("[data-rate-remove]").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scanner = page.locator("[data-wholesale-scan]");
+  const addCode = async (code) => {
+    await scanner.fill(code);
+    await scanner.press("Enter");
+  };
+  await addCode("0013");
+  assert.match(
+    await page.locator(".wholesale-scan [data-scan-result]").innerText(),
+    /26 digit/,
+  );
+  assert.equal(await page.locator("[data-rate-row]").count(), 0);
+  await addCode(f.barcodes[0]);
+  assert.equal(await fruitRow.locator("[data-rate-product]").inputValue(), f.fruit);
+  assert.equal(await fruitRow.locator("[data-rate-batch]").inputValue(), f.fruitLot);
+  assert(await fruitRow.locator("[data-rate-batch]").isDisabled());
+  assert(await page.locator("[name=sourceId]").isDisabled());
   assert.match(await fruitRow.locator("[data-batch-cost]").innerText(), /50\.000/);
   await fruitRow.locator("[data-rate-price]").fill("70000");
+  await addCode(f.barcodes[0]);
+  assert.match(
+    await page.locator(".wholesale-scan [data-scan-result]").innerText(),
+    /sudah ada/,
+  );
+  await scanner.fill("");
+  // Code 128 C encoding of the second tracking label, decoded by the shipped reader.
+  await page.evaluate((bits) => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 800;
+        canvas.height = 320;
+        const ctx = canvas.getContext("2d");
+        const stream = canvas.captureStream(12);
+        const [track] = stream.getVideoTracks();
+        window.wholesaleTrack = track;
+        const timer = setInterval(() => {
+          if (track.readyState === "ended") return clearInterval(timer);
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, 800, 320);
+          ctx.fillStyle = "black";
+          [...bits].forEach((bit, i) => {
+            if (bit === "1") ctx.fillRect(100 + i * 3, 18, 3, 284);
+          });
+        }, 80);
+        return stream;
+      },
+    });
+  }, "1101001110010101111000110011011001001001100010110011100111001001101101100110011011001100110011001101101100110010011011100110110011001101101100011011001100100001001101100011101011");
+  await page.locator("[data-wholesale-camera]").click();
+  await page
+    .locator("[data-scan-total]")
+    .filter({ hasText: "2 butir · 5 kg" })
+    .waitFor({ timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.wholesaleTrack.readyState), "ended");
+  assert.equal(await page.locator("[data-rate-row]").count(), 1);
+  assert.equal(
+    await fruitRow.locator("[data-rate-price]").evaluate((el) => el.valueAsNumber),
+    70000,
+  );
+  await page.locator("[data-scan-total]").click();
+  assert(
+    await page
+      .locator("dialog[open]")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await page.getByRole("button", { name: "Hapus barcode " + f.barcodes[1] }).click();
+  assert.match(
+    await fruitRow.locator("[data-rate-scan-count]").innerText(),
+    /1 butir · 2 kg/,
+  );
+  assert.equal(
+    await fruitRow.locator("[data-rate-price]").evaluate((el) => el.valueAsNumber),
+    70000,
+  );
+  assert.equal(mutations.filter((x) => x.action === "outbound_save").length, 0);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("[data-rate-add]").click();
   const unitRow = page.locator('[data-rate-row="1"]');
   await pickSku(unitRow, "[data-rate-product]", await product(f.unit), "name");
@@ -203,6 +283,13 @@ try {
   const orderId = completed("outbound_save").payload.orderId;
   assert.equal(completed("outbound_save").payload.storeId, f.store);
   assert.equal(completed("outbound_save").payload.rates[1].qty, 4);
+  assert.deepEqual(completed("outbound_save").payload.fruitScans, [
+    { barcode: f.barcodes[0], productId: f.fruit, sourceLotId: f.fruitLot, grams: 2000 },
+  ]);
+  assert.equal(
+    completed("outbound_save").result.outbound.items[0].barcode,
+    f.barcodes[0],
+  );
   await submit();
 
   await login("other");
@@ -224,8 +311,11 @@ try {
       .count(),
     0,
   );
-  await page.locator("[data-outbound-code]").fill(f.barcodes[0]);
-  await page.locator("[data-outbound-code]").press("Enter");
+  assert.equal(
+    mutations.filter((x) => x.action === "outbound_scan").length,
+    0,
+    "Saved label reaches the branch without another scan",
+  );
   await detail.getByText(f.barcodes[0], { exact: true }).waitFor();
   await page.locator("[data-outbound-ready]").click();
   await page.locator(`[data-packed-lot="${f.unitLot}"]`).fill("4");
