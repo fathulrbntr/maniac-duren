@@ -288,7 +288,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
   const estimates =
     bySku &&
     s.wholesaleEstimateVersion >= 165 &&
-    (!o || Object.hasOwn(o.rates[0], "estimateQty"));
+    (!o || Object.hasOwn(o.rates[0] || {}, "estimateQty"));
   const wh = branchStock
       ? locations.find(
           (x) => x.locationType === "store" && x.id === (o?.sourceId || store),
@@ -839,7 +839,7 @@ export function openOutbound(s, oid, ctx) {
               const step = ["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001";
               return field(
                 `${name(s, "products", r.productId)} · Aktual (${r.unit})`,
-                `${r.estimateQty != null ? `<small>Estimasi ${num(r.estimateQty)} ${e(r.unit)}</small>` : ""}<input type="number" data-actual-product="${e(r.productId)}" min="${step}" step="${step}" required value="${e(scanner?.countedFor(r.productId) || "")}" placeholder="Jumlah yang disiapkan">`,
+                `<input type="number" data-actual-product="${e(r.productId)}" min="${step}" step="${step}" required value="${e(scanner?.countedFor(r.productId) || "")}" placeholder="Jumlah yang disiapkan">${r.estimateQty != null ? `<small class="muted">Estimasi ${num(r.estimateQty)} ${e(r.unit)}</small>` : ""}`,
               );
             })
             .join("") +
