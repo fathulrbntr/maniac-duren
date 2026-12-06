@@ -1,5 +1,18 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Scan pada nota wholesale cabang (163)
+
+Pasang `wholesale-invoice-scans-163.sql` satu kali setelah 162, tanpa reset.
+`pos_read` menandai dukungan dengan `wholesaleScanVersion: 163`. Perangkat
+dengan snapshot lama tetap memakai formulir manual hingga memuat data baru.
+
+`outbound_save` menerima `fruitScans` opsional saat pembuatan atau pengeditan
+nota cabang berstatus `packing`. Hanya scan baru yang dikirim. Server mengunci
+barcode sesuai urutan, memeriksa cabang, produk, batch, berat, penerimaan dan
+reservasi sebelum menyimpan dalam transaksi nota yang sama. Kesalahan membatalkan
+seluruh penyimpanan. Retry mempertahankan ID dan payload. Penyiapan, penerbitan
+invoice, penyerahan, stok, HPP dan setoran tetap mengikuti alur sebelumnya.
+
 ## Dua perangkat kasir online dan bukti perangkat (160)
 
 **Status produksi 5 Desember 2026: migrasi 160–162 telah terpasang dan

@@ -58,3 +58,104 @@ export async function cameraDecoder() {
     }
   };
 }
+
+// Shared by item lookup and wholesale. Only read a frame while this dialog is open.
+export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart }) {
+  const video = preview.querySelector("video");
+  let stream,
+    timer,
+    generation = 0;
+  const stop = () => {
+    generation++;
+    clearTimeout(timer);
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+    video.srcObject = null;
+    preview.hidden = true;
+    camera.disabled = false;
+  };
+  const start = async () => {
+    stop();
+    const token = generation;
+    onStart?.();
+    status.textContent = "Menyiapkan kamera…";
+    camera.disabled = true;
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      if (token !== generation || !d.open) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = media;
+      video.srcObject = media;
+      preview.hidden = false;
+      const decode = await cameraDecoder();
+      if (token !== generation || !d.open) return;
+      await video.play();
+      if (token !== generation || !d.open) return;
+      camera.disabled = false;
+      camera.textContent = "Matikan kamera";
+      status.textContent = "Sejajarkan barcode dengan garis di tengah.";
+      const next = () => {
+        if (token !== generation || !d.open) return;
+        try {
+          const code = decode(video);
+          if (code) {
+            stop();
+            camera.textContent = "Pindai lagi";
+            status.textContent = "";
+            onCode(code);
+          } else timer = setTimeout(next, 200);
+        } catch {
+          stop();
+          camera.textContent = "Coba kamera lagi";
+          status.textContent =
+            "Kamera tidak dapat membaca gambar. Coba lagi atau masukkan kode.";
+        }
+      };
+      next();
+    } catch (error) {
+      if (token !== generation) return;
+      stop();
+      camera.textContent = "Coba kamera lagi";
+      status.textContent =
+        error.name === "NotAllowedError"
+          ? "Akses kamera belum diizinkan. Izinkan kamera atau masukkan kode."
+          : "Kamera tidak tersedia. Gunakan scanner atau masukkan kode.";
+    }
+  };
+  camera.onclick = () => {
+    if (!stream) return start();
+    stop();
+    camera.textContent = "Aktifkan kamera";
+    status.textContent = "";
+  };
+  const suspend = () => {
+    stop();
+    camera.textContent = "Aktifkan kamera";
+    status.textContent = "";
+  };
+  const onVisibility = () => {
+    if (document.hidden) suspend();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("pagehide", suspend);
+  d.addEventListener(
+    "close",
+    () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", suspend);
+    },
+    { once: true },
+  );
+  if (!navigator.mediaDevices?.getUserMedia) camera.hidden = true;
+  return { start, stop };
+}

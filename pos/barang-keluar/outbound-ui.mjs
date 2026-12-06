@@ -1,3 +1,5 @@
+import { wholesaleScan } from "./wholesale-scan.mjs";
+import { wholesaleScanner, bindWholesaleScanner } from "./wholesale-scan-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
 import { fruitBatchCosts } from "../barang-masuk/supplier-notes.mjs";
@@ -6,7 +8,7 @@ import {
   backOffice,
   outboundStatuses,
   shipmentProgress,
-  outboundBatches,
+  outboundInventory,
   outboundRateRows,
   outboundBalance,
   saveWorkflow,
@@ -274,7 +276,27 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     return;
   }
   let sourceId = o?.sourceId || wh.id;
-  let batches = outboundBatches(s, sourceId, o?.id);
+  let inventoryState = s;
+  let inventory = outboundInventory(s, sourceId, o?.id);
+  let batches = inventory.batches;
+  const canScan =
+    branchStock &&
+    s.wholesaleScanVersion >= 163 &&
+    (!o || (o.kind === "wholesale" && o.status === "packing"));
+  const saved = o?.items || [];
+  const seen = new Set(saved.map((x) => x.barcode));
+  const scans = new Map();
+  const autoRows = new Set();
+  const counts = new Map();
+  function adjustCount(item, direction) {
+    const lotId = item.sourceLotId;
+    const count = counts.get(lotId) || { grams: 0, pieces: 0 };
+    count.grams += direction * Number(item.grams);
+    count.pieces += direction;
+    if (count.pieces) counts.set(lotId, count);
+    else counts.delete(lotId);
+  }
+  if (canScan) for (const item of saved) adjustCount(item, 1);
   const isFruit = (product) => product.stockUnit === "kg_butir";
   const newRow = (p) => ({
     productId: p.id,
@@ -296,7 +318,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     formProducts.find((p) => batches.some((l) => l.productId === p.id)) ||
     formProducts[0];
   const key = o?.id || id(),
-    rows = o ? outboundRateRows(o) : [newRow(initialProduct)];
+    rows = o ? outboundRateRows(o) : canScan ? [] : [newRow(initialProduct)];
   const d = ctx.modal(
     o
       ? "Edit dokumen & harga"
@@ -313,7 +335,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
             )}</select>`,
           )
         : ""
-    }${field("Jenis transaksi", `<select name="kind">${branchStock ? `<option value="wholesale" selected>Penjualan wholesale</option>` : `<option value="transfer" ${(o?.kind || defaultKind) !== "wholesale" ? "selected" : ""}>Transfer ke toko Maniac Duren</option><option value="wholesale" ${(o?.kind || defaultKind) === "wholesale" ? "selected" : ""}>Penjualan wholesale</option>`}</select>`)}${field("Toko tujuan", `<select name="targetId">${options(stores, o?.targetId)}</select>`)}${field("Nama pembeli wholesale", `<input name="buyerName" maxlength="150" value="${e(o?.buyer?.name || "")}">`)}${field("Telepon pembeli", `<input name="phone" maxlength="50" value="${e(o?.buyer?.phone || "")}">`)}${field("Alamat pembeli", `<textarea name="address" maxlength="500">${e(o?.buyer?.address || "")}</textarea>`)}${field("Pengantar / kendaraan", `<input name="carrier" maxlength="150" value="${e(o?.carrier || "")}" required>`)}${branchStock ? '<input type="hidden" name="paymentMode" value="pending">' : field("Pilihan pembayaran", `<select name="paymentMode"><option value="pending" ${o?.paymentMode !== "paid" ? "selected" : ""}>Gantung invoice / piutang</option><option value="paid" ${o?.paymentMode === "paid" ? "selected" : ""}>Bayar langsung saat invoice terbit</option></select>`)}</div><h3>Batch dan harga transaksi</h3><div data-outbound-rates></div><button type="button" data-rate-add>+ Produk / batch</button>${field("Catatan", `<textarea name="note" maxlength="500">${e(o?.note || "")}</textarea>`)}<p class="muted">Pilih batch FIFO untuk melihat harga modal, lalu isi harga jual wholesale. Toko menyiapkan dan memindai barang. Saat invoice diterbitkan, Back Office memilih pembayaran langsung atau menggantung invoice.</p>`,
+    }${field("Jenis transaksi", `<select name="kind">${branchStock ? `<option value="wholesale" selected>Penjualan wholesale</option>` : `<option value="transfer" ${(o?.kind || defaultKind) !== "wholesale" ? "selected" : ""}>Transfer ke toko Maniac Duren</option><option value="wholesale" ${(o?.kind || defaultKind) === "wholesale" ? "selected" : ""}>Penjualan wholesale</option>`}</select>`)}${field("Toko tujuan", `<select name="targetId">${options(stores, o?.targetId)}</select>`)}${field("Nama pembeli wholesale", `<input name="buyerName" maxlength="150" value="${e(o?.buyer?.name || "")}">`)}${field("Telepon pembeli", `<input name="phone" maxlength="50" value="${e(o?.buyer?.phone || "")}">`)}${field("Alamat pembeli", `<textarea name="address" maxlength="500">${e(o?.buyer?.address || "")}</textarea>`)}${field("Pengantar / kendaraan", `<input name="carrier" maxlength="150" value="${e(o?.carrier || "")}" required>`)}${branchStock ? '<input type="hidden" name="paymentMode" value="pending">' : field("Pilihan pembayaran", `<select name="paymentMode"><option value="pending" ${o?.paymentMode !== "paid" ? "selected" : ""}>Gantung invoice / piutang</option><option value="paid" ${o?.paymentMode === "paid" ? "selected" : ""}>Bayar langsung saat invoice terbit</option></select>`)}</div>${canScan ? wholesaleScanner() : ""}<h3>Batch dan harga transaksi</h3><div data-outbound-rates></div><button type="button" data-rate-add>${canScan ? "+ Pilih produk manual" : "+ Produk / batch"}</button>${field("Catatan", `<textarea name="note" maxlength="500">${e(o?.note || "")}</textarea>`)}<p class="muted">${canScan ? "Isi harga khusus tiap batch. Barcode disimpan bersama nota. Toko memeriksa barang dan menyelesaikan penyiapan." : "Pilih batch FIFO untuk melihat harga modal, lalu isi harga jual wholesale. Toko menyiapkan dan memindai barang."} Saat invoice diterbitkan, Back Office memilih pembayaran langsung atau menggantung invoice.</p>`,
   );
   d.classList.add("supply-modal");
   const f = d.querySelector("form"),
@@ -354,8 +376,15 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
   };
   if (sourceSelect)
     sourceSelect.onchange = () => {
+      if (o || scans.size || autoRows.size) {
+        sourceSelect.value = sourceId;
+        return;
+      }
+      scanner?.reset();
       sourceId = sourceSelect.value;
-      batches = outboundBatches(ctx.getState(), sourceId, o?.id);
+      inventoryState = ctx.getState();
+      inventory = outboundInventory(inventoryState, sourceId, o?.id);
+      batches = inventory.batches;
       rows.forEach((row) => {
         row.sourceLotId = "";
         row.qty = "";
@@ -370,12 +399,21 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
         l.productId === productId &&
         !rows.some((other) => other !== row && other.sourceLotId === l.id),
     );
+  const updateCount = (el, row) => {
+    const count = counts.get(row.sourceLotId);
+    const label = el.querySelector("[data-rate-scan-count]");
+    if (label && count)
+      label.textContent = `${num(count.pieces)} butir · ${num(count.grams / 1000)} kg`;
+  };
   const refreshBatches = () => {
     list.querySelectorAll("[data-rate-row]").forEach((el, index) => {
       const row = rows[index];
       const choices = availableFor(row.productId, row);
       const selected = choices.find((l) => l.id === row.sourceLotId);
       const select = el.querySelector("[data-rate-batch]");
+      const locked = counts.has(row.sourceLotId) || autoRows.has(row);
+      el.querySelector("[data-rate-product]").disabled = select.disabled = locked;
+      updateCount(el, row);
       const hint = choices.length ? "Pilih batch asal" : "Tidak ada batch siap dikirim";
       select.innerHTML =
         `<option value="">${hint}</option>` +
@@ -403,10 +441,11 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       rows.length >= 50 || !visibleProducts().some((p) => availableFor(p.id).length);
   };
   const draw = () => {
+    if (sourceSelect) sourceSelect.disabled = Boolean(o || scans.size || autoRows.size);
     list.innerHTML = rows
       .map(
         (r, i) =>
-          `<div class="form-grid" data-rate-row="${i}">${field("Produk", `<select data-rate-product>${options(visibleProducts(), r.productId)}</select>`)}${field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp)" : "Harga khusus (Rp)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}${rows.length > 1 ? `<button type="button" data-rate-remove="${i}">Hapus baris</button>` : ""}</div>`,
+          `<div class="form-grid" data-rate-row="${i}">${counts.has(r.sourceLotId) ? "<strong data-rate-scan-count></strong>" : ""}${field("Produk", `<select data-rate-product>${options(visibleProducts(), r.productId)}</select>`)}${field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp)" : "Harga khusus (Rp)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}${(canScan || rows.length > 1) && !counts.has(r.sourceLotId) ? `<button type="button" data-rate-remove="${i}">Hapus baris</button>` : ""}</div>`,
       )
       .join("");
     refreshBatches();
@@ -450,11 +489,57 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     list.querySelectorAll("[data-rate-remove]").forEach(
       (b) =>
         (b.onclick = () => {
-          rows.splice(Number(b.dataset.rateRemove), 1);
+          const [removed] = rows.splice(Number(b.dataset.rateRemove), 1);
+          autoRows.delete(removed);
           draw();
         }),
     );
   };
+  const scanner = canScan
+    ? bindWholesaleScanner(
+        d,
+        (code) => {
+          // A refreshed snapshot may invalidate a previously available barcode.
+          const state = ctx.getState();
+          if (state !== inventoryState) {
+            inventory = outboundInventory(state, sourceId, o?.id);
+            batches = inventory.batches;
+            inventoryState = state;
+          }
+          const selection = wholesaleScan(code, inventory, visibleProducts(), rows, seen);
+          const { lot, product, scan, qty } = selection;
+          let row = rows.find((r) => r.sourceLotId === lot.id);
+          const sameBatch = counts.has(lot.id);
+          if (!row) {
+            if (rows.length >= 50) throw Error("Maksimal 50 batch dalam satu nota.");
+            row = { ...newRow(product), sourceLotId: lot.id };
+            rows.push(row);
+            autoRows.add(row);
+          }
+          if (scan) {
+            scans.set(code, scan);
+            seen.add(code);
+            adjustCount(scan, 1);
+          } else row.qty = qty;
+          if (scan && sameBatch)
+            updateCount(
+              list.querySelector(`[data-rate-row="${rows.indexOf(row)}"]`),
+              row,
+            );
+          else draw();
+          return selection;
+        },
+        (scan) => {
+          scans.delete(scan.barcode);
+          seen.delete(scan.barcode);
+          adjustCount(scan, -1);
+          const row = rows.find((r) => r.sourceLotId === scan.sourceLotId);
+          if (!counts.has(scan.sourceLotId) && autoRows.delete(row))
+            rows.splice(rows.indexOf(row), 1);
+          draw();
+        },
+      )
+    : null;
   d.querySelector("[data-rate-add]").onclick = () => {
     if (rows.length < 50) {
       const p = visibleProducts().find((p) => availableFor(p.id).length);
@@ -469,26 +554,31 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     ctx,
     key,
     "outbound_save",
-    (f) => ({
-      orderId: key,
-      expectedRevision: o?.revision,
-      storeId: sourceId,
-      kind: f.elements.kind.value,
-      targetId: f.elements.kind.value === "transfer" ? f.elements.targetId.value : null,
-      buyer: {
-        name: f.elements.buyerName.value.trim(),
-        phone: f.elements.phone.value.trim(),
-        address: f.elements.address.value.trim(),
-      },
-      carrier: f.elements.carrier.value.trim(),
-      note: f.elements.note.value.trim(),
-      paymentMode: f.elements.paymentMode.value,
-      rates: rows.map((r) => ({
-        ...r,
-        price: Number(r.price),
-        ...(r.kind === "unit" ? { qty: Number(r.qty) } : {}),
-      })),
-    }),
+    (f) => {
+      scanner?.check();
+      if (!rows.length) throw Error("Scan barang atau pilih produk terlebih dahulu.");
+      return {
+        orderId: key,
+        ...(scans.size ? { fruitScans: [...scans.values()] } : {}),
+        expectedRevision: o?.revision,
+        storeId: sourceId,
+        kind: f.elements.kind.value,
+        targetId: f.elements.kind.value === "transfer" ? f.elements.targetId.value : null,
+        buyer: {
+          name: f.elements.buyerName.value.trim(),
+          phone: f.elements.phone.value.trim(),
+          address: f.elements.address.value.trim(),
+        },
+        carrier: f.elements.carrier.value.trim(),
+        note: f.elements.note.value.trim(),
+        paymentMode: f.elements.paymentMode.value,
+        rates: rows.map((r) => ({
+          ...r,
+          price: Number(r.price),
+          ...(r.kind === "unit" ? { qty: Number(r.qty) } : {}),
+        })),
+      };
+    },
     () => openOutbound(ctx.getState(), key, ctx),
   );
   bindRecovery(d, ctx, key, () => openOutbound(ctx.getState(), key, ctx));
