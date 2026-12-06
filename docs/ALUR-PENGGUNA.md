@@ -37,14 +37,17 @@ keputusan. Lihat [alur dan pengaman void](POS-OPERASIONAL-CEPAT.md).
 
 1. Admin membuka **Transfer Stok → ⋯ → Nota wholesale**, memilih cabang,
    pembeli dan pengantar, lalu mencari produk berdasarkan nama atau SKU.
-   Isi **Harga jual per kg** untuk setiap SKU buah dan tekan **Simpan**.
-   Cabang menentukan berat dan batch melalui scan. Untuk barang nonbuah,
-   admin mengisi jumlah dan harga per satuan. Sistem mengalokasikan stok FIFO.
+   Isi **Harga jual** sesuai satuan produk. Kolom **Estimasi** boleh dikosongkan.
+   Gunakan **+ Produk** untuk menambahkan SKU lain dengan cara yang sama.
+   Estimasi membantu toko menyiapkan barang dan bisa disimpan saat stok nol.
+   Angka ini tidak mencadangkan stok atau menentukan nilai invoice.
 2. Petugas cabang asal membuka nota di menu penyiapan. Pindai label 26 digit
    setiap buah dengan pemindai atau kamera. Setiap scan yang tersimpan
    mencadangkan buah dan memperbarui berat serta jumlah butir. Hapus scan
-   yang salah sebelum memilih **Ajukan ke admin**. Untuk barang satuan,
-   konfirmasikan jumlah fisik per batch. Stok belum keluar pada langkah ini.
+   yang salah sebelum memilih **Ajukan ke admin**. Untuk produk nonbuah
+   seperti Coral Bawor, masukkan jumlah aktual per SKU. Sistem memeriksa
+   stok dan memilih batch FIFO secara otomatis. Jumlah aktual boleh lebih
+   kecil atau lebih besar dari estimasi selama stok cukup.
 3. Admin memeriksa berat aktual, batch, jumlah, harga dan total. Jika barang
    belum sesuai, pilih **Buka ulang penyiapan**. Jika sudah sesuai, pilih
    **Setujui & keluarkan barang**, tentukan **Bayar langsung** atau

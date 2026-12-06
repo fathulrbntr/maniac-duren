@@ -1,5 +1,20 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Estimasi penyiapan wholesale (165)
+
+Pasang `wholesale-estimates-165.sql` setelah 164 tanpa reset. Salinan CLI
+`20261206080053_wholesale_estimates_165.sql` identik dengan riwayat produksi.
+`pos_read` mengembalikan `wholesaleEstimateVersion` bernilai 165.
+
+- Nota baru menyimpan `estimateQty` per SKU, bernilai positif atau `null`.
+  Pembukaan nota tidak memesan batch. Nota lama tetap memakai aturan awal.
+- Saat `outbound_ready`, hasil scan menentukan berat dan batch buah.
+  Untuk produk nonbuah, cabang mengirim `unitActuals` per ID produk. Server
+  mengunci stok, memeriksa jumlah, lalu mencadangkan batch sesuai FIFO.
+- Membuka ulang penyiapan melepaskan alokasi nonbuah dan mengembalikan
+  estimasi per SKU. Persetujuan memakai jumlah aktual untuk stok, HPP,
+  total penjualan dan invoice. Jalankan kedua uji di bagian 164.
+
 ## Persetujuan wholesale cabang (164)
 
 Produksi telah memakai 164 sejak 6 Desember 2026, tanpa reset. Untuk database

@@ -30,8 +30,14 @@ try {
     "wholesale-branch-deposits-162",
     "wholesale-invoice-scans-163",
     "wholesale-branch-approval-164",
+    "wholesale-estimates-165",
   ])
     await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
+  const coral = id();
+  await f.db.query(
+    "insert into md_pos_products(id,sku,name,item_type,stock_unit,price_kg,price_piece,category) select $1,'CORAL-EST','Coral Bawor Uji','finished','kg',price_kg,price_piece,category from md_pos_products where id=$2",
+    [coral, f.unit],
+  );
   const epoch = id();
   await f.db.query(
     "update md_supply.operation_epoch set epoch=$1,reset_at=now() where singleton",
@@ -181,7 +187,27 @@ try {
   const fruitRow = page.locator('[data-rate-row="0"]');
   const product = (id) =>
     f.one("select id, sku, name from public.md_pos_products where id=$1", [id]);
-  await pickSku(fruitRow, "[data-rate-product]", await product(f.fruit));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pickSku(fruitRow, "[data-rate-product]", await product(coral));
+  assert.match(await fruitRow.innerText(), /Tersedia 0 kg/);
+  const estimate = fruitRow.locator("[data-rate-estimate]");
+  await estimate.fill("25,8");
+  await fruitRow.locator("[data-rate-price]").fill("75000");
+  assert.equal(await estimate.getAttribute("max"), null);
+  assert.equal(
+    await estimate.evaluate((el) => el.checkValidity() && el.valueAsNumber),
+    25.8,
+  );
+  await page.locator("[data-rate-add]").click();
+  const additional = page.locator('[data-rate-row="1"]');
+  await pickSku(additional, "[data-rate-product]", await product(f.fruit));
+  assert.match(await additional.innerText(), /Estimasi \(kg\)/);
+  await additional.locator("[data-rate-estimate]").fill("25,8");
+  await additional.locator("[data-rate-price]").fill("70000");
+  assert.equal(await estimate.evaluate((el) => el.valueAsNumber), 25.8);
+  await fruitRow.locator("[data-rate-remove]").click();
+  assert.equal(await estimate.evaluate((el) => el.valueAsNumber), 25.8);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   assert.equal(
     await page
       .locator("[data-wholesale-scan], [data-rate-batch], [data-rate-unit]")
@@ -203,22 +229,24 @@ try {
     "Nonfruit wholesale exposes quantity input",
   );
   assert.equal(await quantity.getAttribute("step"), "1");
-  assert.equal(await quantity.getAttribute("max"), "10");
+  assert.equal(await quantity.getAttribute("max"), null);
   assert.match(await unitRow.locator("[data-batch-cost]").innerText(), /1\.000/);
-  await quantity.fill("4");
+  await quantity.fill("20");
   await unitRow.locator("[data-rate-price]").fill("1500");
   await submit();
   await detail.waitFor();
   const orderId = completed("outbound_save").payload.orderId;
   assert.equal(completed("outbound_save").payload.storeId, f.store);
-  assert.equal(completed("outbound_save").payload.rates[1].qty, 4);
+  assert.equal(completed("outbound_save").payload.rates[1].estimateQty, 20);
+  assert.equal(completed("outbound_save").payload.rates[1].qty, undefined);
   assert.equal(completed("outbound_save").payload.fruitScans, undefined);
   assert.deepEqual(completed("outbound_save").payload.rates[0], {
     productId: f.fruit,
     unit: "kg",
+    estimateQty: 25.8,
     price: 70000,
   });
-  assert.equal(completed("outbound_save").payload.rates[1].sourceLotId, f.unitLot);
+  assert.equal(completed("outbound_save").payload.rates[1].sourceLotId, undefined);
   assert.deepEqual(completed("outbound_save").result.outbound.items, []);
   assert.equal(
     await page
@@ -245,7 +273,9 @@ try {
   await nav("transferPrep");
   assert.equal(await page.locator("[data-outbound-new]").count(), 0);
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
-  assert(!/Rp|Modal|Harga khusus/.test(await detail.innerText()));
+  assert(!/Rp|Modal|Harga khusus|NaN/.test(await detail.innerText()));
+  assert.match(await detail.innerText(), /Estimasi 25,8 kg/);
+  assert.match(await detail.innerText(), /Estimasi 20 pcs/);
   assert.equal(
     await page
       .locator("[data-outbound-edit], [data-outbound-issue], [data-outbound-pay]")
@@ -308,7 +338,9 @@ try {
   assert.equal(completed("outbound_scan_remove").actor, f.worker);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("[data-outbound-ready]").click();
-  await page.locator(`[data-packed-lot="${f.unitLot}"]`).fill("4");
+  const actual = page.locator(`[data-actual-product="${f.unit}"]`);
+  assert.equal(await actual.inputValue(), "");
+  await actual.fill("4");
   await submit();
   await detail.waitFor();
   assert.equal(

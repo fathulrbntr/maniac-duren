@@ -66,7 +66,8 @@ function outboundContents(o) {
     );
   const totals = new Map();
   for (const r of o.rates || [])
-    if (r.kind === "unit") totals.set(r.unit, (totals.get(r.unit) || 0) + Number(r.qty));
+    if (r.kind === "unit" && r.qty != null)
+      totals.set(r.unit, (totals.get(r.unit) || 0) + Number(r.qty));
   for (const [unit, qty] of totals) parts.push(`${num(qty)} ${e(unit)}`);
   return parts.join(" · ");
 }
@@ -282,6 +283,12 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     (s.branchStockVersion >= 132 || s.branchNoteVersion >= 135) &&
     (!o?.sourceId ||
       locations.find((place) => place.id === o.sourceId)?.locationType === "store");
+  const bySku =
+    branchStock && s.wholesaleApprovalVersion >= 164 && (!o || o.kind === "wholesale");
+  const estimates =
+    bySku &&
+    s.wholesaleEstimateVersion >= 165 &&
+    (!o || Object.hasOwn(o.rates[0], "estimateQty"));
   const wh = branchStock
       ? locations.find(
           (x) => x.locationType === "store" && x.id === (o?.sourceId || store),
@@ -294,7 +301,8 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
         p.stockUnit === "kg_butir" ||
         (s.outboundBatchVersion >= 131 &&
           ["kg", "g", "ml", "pcs", "porsi"].includes(p.stockUnit) &&
-          (p.itemType !== "recipe" ||
+          (estimates ||
+            p.itemType !== "recipe" ||
             s.unitLots?.some(
               (l) => l.storeId === wh?.id && l.productId === p.id && l.qty > 0,
             ))),
@@ -308,18 +316,19 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     );
     return;
   }
-  const bySku =
-    branchStock && s.wholesaleApprovalVersion >= 164 && (!o || o.kind === "wholesale");
   let sourceId = o?.sourceId || wh.id;
   let batches = outboundBatches(s, sourceId, o?.id);
   const isFruit = (product) => product.stockUnit === "kg_butir";
-  const newRow = (p) => ({
-    productId: p.id,
-    sourceLotId: "",
-    unit: isFruit(p) ? "kg" : p.stockUnit,
-    price: "",
-    ...(isFruit(p) ? {} : { kind: "unit", qty: "" }),
-  });
+  const newRow = (p) =>
+    p
+      ? {
+          productId: p.id,
+          sourceLotId: "",
+          unit: isFruit(p) ? "kg" : p.stockUnit,
+          price: "",
+          ...(isFruit(p) ? {} : { kind: "unit", qty: "" }),
+        }
+      : { productId: "", unit: "", price: "" };
   const supportsWholesaleUnits = s.wholesaleUnitVersion >= 161;
   const formProducts =
     (o?.kind || defaultKind) === "wholesale" && !supportsWholesaleUnits
@@ -337,7 +346,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       ? bySku
         ? wholesaleRateRows(o.rates)
         : outboundRateRows(o)
-      : [newRow(initialProduct)];
+      : [newRow(estimates ? null : initialProduct)];
   const d = ctx.modal(
     o
       ? "Edit dokumen & harga"
@@ -354,7 +363,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
             )}</select>`,
           )
         : ""
-    }${field("Jenis transaksi", `<select name="kind">${branchStock ? `<option value="wholesale" selected>Penjualan wholesale</option>` : `<option value="transfer" ${(o?.kind || defaultKind) !== "wholesale" ? "selected" : ""}>Transfer ke toko Maniac Duren</option><option value="wholesale" ${(o?.kind || defaultKind) === "wholesale" ? "selected" : ""}>Penjualan wholesale</option>`}</select>`)}${field("Toko tujuan", `<select name="targetId">${options(stores, o?.targetId)}</select>`)}${field("Nama pembeli wholesale", `<input name="buyerName" maxlength="150" value="${e(o?.buyer?.name || "")}">`)}${field("Telepon pembeli", `<input name="phone" maxlength="50" value="${e(o?.buyer?.phone || "")}">`)}${field("Alamat pembeli", `<textarea name="address" maxlength="500">${e(o?.buyer?.address || "")}</textarea>`)}${field("Pengantar / kendaraan", `<input name="carrier" maxlength="150" value="${e(o?.carrier || "")}" required>`)}${branchStock ? '<input type="hidden" name="paymentMode" value="pending">' : field("Pilihan pembayaran", `<select name="paymentMode"><option value="pending" ${o?.paymentMode !== "paid" ? "selected" : ""}>Gantung invoice / piutang</option><option value="paid" ${o?.paymentMode === "paid" ? "selected" : ""}>Bayar langsung saat invoice terbit</option></select>`)}</div><h3>${bySku ? "Produk dan harga jual" : "Batch dan harga transaksi"}</h3><div data-outbound-rates></div><button type="button" data-rate-add>${bySku ? "+ Produk" : "+ Produk / batch"}</button>${field("Catatan", `<textarea name="note" maxlength="500">${e(o?.note || "")}</textarea>`)}<p class="muted">${bySku ? "Isi harga jual buah per kg. Cabang memindai setiap butir untuk menentukan berat dan batch. Setelah admin menyetujui, stok keluar dan invoice terbit." : "Pilih batch asal dan isi harga jual. Petugas menyiapkan barang sesuai dokumen."}</p>`,
+    }${field("Jenis transaksi", `<select name="kind">${branchStock ? `<option value="wholesale" selected>Penjualan wholesale</option>` : `<option value="transfer" ${(o?.kind || defaultKind) !== "wholesale" ? "selected" : ""}>Transfer ke toko Maniac Duren</option><option value="wholesale" ${(o?.kind || defaultKind) === "wholesale" ? "selected" : ""}>Penjualan wholesale</option>`}</select>`)}${field("Toko tujuan", `<select name="targetId">${options(stores, o?.targetId)}</select>`)}${field("Nama pembeli wholesale", `<input name="buyerName" maxlength="150" value="${e(o?.buyer?.name || "")}">`)}${field("Telepon pembeli", `<input name="phone" maxlength="50" value="${e(o?.buyer?.phone || "")}">`)}${field("Alamat pembeli", `<textarea name="address" maxlength="500">${e(o?.buyer?.address || "")}</textarea>`)}${field("Pengantar / kendaraan", `<input name="carrier" maxlength="150" value="${e(o?.carrier || "")}" required>`)}${branchStock ? '<input type="hidden" name="paymentMode" value="pending">' : field("Pilihan pembayaran", `<select name="paymentMode"><option value="pending" ${o?.paymentMode !== "paid" ? "selected" : ""}>Gantung invoice / piutang</option><option value="paid" ${o?.paymentMode === "paid" ? "selected" : ""}>Bayar langsung saat invoice terbit</option></select>`)}</div><h3>${bySku ? "Produk dan harga jual" : "Batch dan harga transaksi"}</h3><div data-outbound-rates></div><button type="button" data-rate-add>${bySku ? "+ Produk" : "+ Produk / batch"}</button>${field("Catatan", `<textarea name="note" maxlength="500">${e(o?.note || "")}</textarea>`)}<p class="muted">${estimates ? "Estimasi hanya panduan untuk toko. Berat hasil scan dan jumlah aktual yang disiapkan menentukan nilai invoice dan stok keluar." : bySku ? "Isi harga jual buah per kg. Cabang memindai setiap butir untuk menentukan berat dan batch. Setelah admin menyetujui, stok keluar dan invoice terbit." : "Pilih batch asal dan isi harga jual. Petugas menyiapkan barang sesuai dokumen."}</p>`,
   );
   d.classList.add("supply-modal");
   const f = d.querySelector("form"),
@@ -398,6 +407,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       sourceId = sourceSelect.value;
       batches = outboundBatches(ctx.getState(), sourceId, o?.id);
       rows.forEach((row) => {
+        if (estimates) return;
         row.sourceLotId = "";
         row.qty = "";
         row.price = "";
@@ -415,14 +425,22 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
             (bySku ? other.productId === productId : other.sourceLotId === l.id),
         ),
     );
+  const productsFor = (row) =>
+    estimates
+      ? visibleProducts().filter(
+          (p) => !rows.some((other) => other !== row && other.productId === p.id),
+        )
+      : visibleProducts();
   const refreshBatches = () => {
     list.querySelectorAll("[data-rate-row]").forEach((el, index) => {
       const row = rows[index];
       const choices = availableFor(row.productId, row);
       if (bySku) {
+        if (!row.productId) return;
         const qty = el.querySelector("[data-rate-qty]");
+        const unitRow = row.kind === "unit";
         const costs = choices
-          .map((l) => (qty ? l.unitCost : fruitBatchCosts(l).perKg))
+          .map((l) => (unitRow ? l.unitCost : fruitBatchCosts(l).perKg))
           .filter((c) => c != null);
         const range = [
           ...new Set(costs.length ? [Math.min(...costs), Math.max(...costs)] : []),
@@ -432,17 +450,20 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
         const amount = Number(
           choices
             .reduce(
-              (n, l) => n + (qty ? Number(l.available.qty) : l.available.grams / 1000),
+              (n, l) =>
+                n + (unitRow ? Number(l.available.qty) : l.available.grams / 1000),
               0,
             )
             .toFixed(6),
         );
-        if (qty) qty.max = amount;
+        if (qty && !estimates) qty.max = amount;
         el.querySelector("[data-batch-cost]").textContent = choices.length
           ? `Modal/${row.unit} ${range || "belum tersedia"} · Tersedia ${num(amount)} ${row.unit}`
           : rows.some((other) => other !== row && other.productId === row.productId)
             ? "SKU sudah dipilih"
-            : "Stok cabang tidak tersedia";
+            : estimates
+              ? `Tersedia 0 ${row.unit} · Estimasi tetap bisa disimpan`
+              : "Stok cabang tidak tersedia";
         return;
       }
       const selected = choices.find((l) => l.id === row.sourceLotId);
@@ -471,13 +492,30 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       }
     });
     d.querySelector("[data-rate-add]").disabled =
-      rows.length >= 50 || !visibleProducts().some((p) => availableFor(p.id).length);
+      rows.length >= 50 ||
+      (estimates
+        ? rows.some((r) => !r.productId) || !productsFor(null).length
+        : !visibleProducts().some((p) => availableFor(p.id).length));
+  };
+  const estimateFields = (r) => {
+    if (!r.productId) return "";
+    const step = ["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001";
+    return (
+      field(
+        `Estimasi (${r.unit})`,
+        `<input data-rate-qty data-rate-estimate type="number" min="${step}" step="${step}" placeholder="Opsional" value="${e(r.estimateQty)}">`,
+      ) +
+      field(
+        `Harga jual per ${r.unit} (Rp)`,
+        `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`,
+      )
+    );
   };
   const draw = () => {
     list.innerHTML = rows
       .map(
         (r, i) =>
-          `<div class="form-grid" data-rate-row="${i}">${field("Produk", `<select data-rate-product>${options(visibleProducts(), r.productId)}</select>`)}${bySku ? "" : field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : bySku ? "" : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp)" : bySku ? "Harga jual per kg (Rp)" : "Harga khusus (Rp)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}${rows.length > 1 ? `<button type="button" data-rate-remove="${i}">Hapus baris</button>` : ""}</div>`,
+          `<div class="form-grid" data-rate-row="${i}">${field("Produk", `<select data-rate-product required>${estimates ? '<option value="">Ketik nama atau SKU</option>' : ""}${options(productsFor(r), r.productId)}</select>`)}${bySku ? "" : field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${estimates ? estimateFields(r) : `${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : bySku ? "" : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp)" : bySku ? "Harga jual per kg (Rp)" : "Harga khusus (Rp)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}`}${rows.length > 1 ? `<button type="button" data-rate-remove="${i}">Hapus baris</button>` : ""}</div>`,
       )
       .join("");
     refreshBatches();
@@ -487,7 +525,8 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       const qty = el.querySelector("[data-rate-qty]");
       if (qty)
         qty.oninput = () => {
-          r.qty = qty.value;
+          if (estimates) r.estimateQty = qty.value;
+          else r.qty = qty.value;
         };
       const changeBatch = (lotId) => {
         if (qty) {
@@ -514,9 +553,10 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
         unit.onchange = (ev) => {
           r.unit = ev.target.value;
         };
-      price.oninput = () => {
-        r.price = price.value;
-      };
+      if (price)
+        price.oninput = () => {
+          r.price = price.value;
+        };
     });
     list.querySelectorAll("[data-rate-remove]").forEach(
       (b) =>
@@ -528,6 +568,13 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
   };
   d.querySelector("[data-rate-add]").onclick = () => {
     if (rows.length < 50) {
+      if (estimates) {
+        rows.push(newRow(null));
+        draw();
+        const last = list.lastElementChild;
+        queueMicrotask(() => last.querySelector("[data-sku-input]")?.focus());
+        return;
+      }
       const p = visibleProducts().find((p) => availableFor(p.id).length);
       if (!p) return;
       rows.push(newRow(p));
@@ -555,7 +602,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       note: f.elements.note.value.trim(),
       paymentMode: f.elements.paymentMode.value,
       rates: bySku
-        ? wholesaleRates(rows, batches, products)
+        ? wholesaleRates(rows, batches, products, estimates)
         : rows.map((r) => ({
             ...r,
             price: Number(r.price),
@@ -676,6 +723,8 @@ export function openOutbound(s, oid, ctx) {
       scanner.root.hidden = true;
     }
     const reviewed = modern && o.lines?.length > 0;
+    const estimated = modern && Object.hasOwn(o.rates[0] || {}, "estimateQty");
+    const estimatesByProduct = new Map(o.rates.map((r) => [r.productId, r.estimateQty]));
     const displayRows = reviewed ? o.lines : o.rates;
     body.innerHTML = `<p><b>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</b> · ${e(o.kind === "transfer" ? name(ctx.getState(), "locations", o.targetId) : o.buyer?.name)}</p>${metadata ? `<p class="muted">${metadata}</p>` : ""}<p>${modern ? e(name(s, "locations", o.sourceId)) + " · " : ""}${e(o.carrier)} · ${e(statusLabel(s, o))}</p>${bo ? `<div class="notice">${e(balance.label)}${o.total != null ? ` · Total ${money(balance.total)} · Dibayar ${money(balance.paid)} · Sisa ${money(balance.remaining)}` : ""}</div>` : ""}${recordTable(
       [
@@ -691,20 +740,29 @@ export function openOutbound(s, oid, ctx) {
         const batch = lot
           ? batchLabel(ctx.getState(), lot)
           : r.sourceLotId ||
-            (modern ? "Sesuai scan cabang" : "Mengikuti barcode (dokumen lama)");
+            (estimated && r.kind === "unit"
+              ? "FIFO saat diajukan"
+              : modern
+                ? "Sesuai scan cabang"
+                : "Mengikuti barcode (dokumen lama)");
         const scans =
           modern && !reviewed ? o.items.filter((i) => i.productId === r.productId) : [];
         const qty =
           r.kind === "unit"
-            ? `${num(r.qty)} ${e(r.unit)}`
+            ? r.qty == null
+              ? "Belum disiapkan"
+              : `${num(r.qty)} ${e(r.unit)}`
             : reviewed
               ? `${num(r.pieces)} butir · ${num(r.kg)} kg`
               : modern
                 ? `${num(scans.length)} butir · ${num(scans.reduce((n, i) => n + i.grams, 0) / 1000)} kg`
                 : "";
         return [
-          e(name(ctx.getState(), "products", r.productId)),
-          `${e(batch)}${qty ? `<small>${qty}</small>` : ""}`,
+          e(name(ctx.getState(), "products", r.productId)) +
+            (estimatesByProduct.get(r.productId) != null && !reviewed
+              ? `<small>Estimasi ${num(estimatesByProduct.get(r.productId))} ${e(r.unit)}</small>`
+              : ""),
+          `${e(batch)}${qty ? `<small>${estimated && (reviewed || r.kind !== "unit") ? "Aktual " : ""}${qty}</small>` : ""}`,
           ...(bo ? [`${money(r.price)} / ${e(r.unit)}`] : []),
           ...(bo && reviewed ? [money(r.total)] : []),
         ];
@@ -770,6 +828,31 @@ export function openOutbound(s, oid, ctx) {
         )
       ) {
         ctx.toast("Scan setiap SKU buah pada nota sebelum mengajukan ke admin.");
+        return;
+      }
+      if (estimated && units.length) {
+        confirmForm(
+          "outbound_ready",
+          "Jumlah aktual toko",
+          units
+            .map((r) => {
+              const step = ["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001";
+              return field(
+                `${name(s, "products", r.productId)} · Aktual (${r.unit})`,
+                `${r.estimateQty != null ? `<small>Estimasi ${num(r.estimateQty)} ${e(r.unit)}</small>` : ""}<input type="number" data-actual-product="${e(r.productId)}" min="${step}" step="${step}" required value="${e(scanner?.countedFor(r.productId) || "")}" placeholder="Jumlah yang disiapkan">`,
+              );
+            })
+            .join("") +
+            '<p class="muted">Masukkan jumlah fisik. Batch dipilih otomatis sesuai stok FIFO.</p>',
+          (form) => ({
+            unitActuals: Object.fromEntries(
+              Array.from(form.querySelectorAll("[data-actual-product]"), (el) => [
+                el.dataset.actualProduct,
+                el.value,
+              ]),
+            ),
+          }),
+        );
         return;
       }
       if (units.length) {

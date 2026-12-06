@@ -214,7 +214,7 @@ export function outboundInventory(s, warehouseId, orderId) {
       )
         continue;
       for (const rate of order.rates || []) {
-        if (rate.kind === "unit")
+        if (rate.kind === "unit" && rate.sourceLotId && rate.qty != null)
           unitReserved.set(
             rate.sourceLotId,
             (unitReserved.get(rate.sourceLotId) || 0) + Number(rate.qty),

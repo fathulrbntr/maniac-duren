@@ -26,6 +26,8 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
       "wholesale-invoice-scans-163",
       "wholesale-branch-approval-164",
       "wholesale-branch-approval-164",
+      "wholesale-estimates-165",
+      "wholesale-estimates-165",
     ])
       await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
     const epoch = id();
@@ -38,7 +40,7 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
     ).today;
 
     assert.equal((await f.read()).wholesaleApprovalVersion, 164);
-    const orderId = id();
+    let orderId = id();
     const rate = { productId: f.fruit, unit: "kg", price: 70000 };
     const create = (rates = [rate], more = {}) =>
       f.mutate("outbound_save", {
@@ -71,6 +73,111 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
         ),
         { kg: 5, pieces: 2, sales: 0 },
       );
+    assert.equal((await f.read()).wholesaleEstimateVersion, 165);
+    // An estimated quantity is not a reservation, even if no batch exists yet.
+    const loose =
+      (await f.one("select id from md_pos_products where stock_unit='kg' limit 1"))?.id ||
+      f.unit;
+    const planned = {
+      kind: "unit",
+      productId: loose,
+      unit: "kg",
+      estimateQty: 25.8,
+      price: 75000,
+    };
+    const target = { ...rate, estimateQty: 0.5 };
+    if (loose === f.unit)
+      await f.db.query("update md_pos_products set stock_unit='kg' where id=$1", [loose]);
+    const plan = [target, planned];
+    await assert.rejects(create([planned, planned]), /satu baris/);
+    await assert.rejects(create([{ ...planned, estimateQty: -1 }]));
+    await assert.rejects(
+      create([{ ...planned, sourceLotId: f.unitLot }]),
+      /tanpa menentukan/,
+    );
+    await create(plan);
+    assert.deepEqual((await current()).rates, plan);
+    assert.equal((await current()).total, null);
+    await f.as(f.worker);
+    const staff = await current();
+    assert.equal(staff.rates[1].estimateQty, 25.8);
+    assert.equal(staff.rates[1].price, undefined);
+    await act("outbound_scan", { barcode: f.barcodes[0] });
+    await assert.rejects(act("outbound_ready"), /aktual/);
+    const prepare = (qty) => act("outbound_ready", { unitActuals: { [loose]: qty } });
+    await assert.rejects(prepare(1), /melebihi stok/);
+    assert.equal((await current()).status, "packing");
+    await f.as(f.owner);
+    for (const [date, qty] of [
+      ["2026-12-01", 1.75],
+      ["2026-12-02", 2.5],
+    ]) {
+      const pid = id();
+      await f.mutate("receipt_plan_save", {
+        id: pid,
+        dataEpoch: epoch,
+        storeId: f.store,
+        supplierId: f.supplier,
+        date,
+        shippingCost: 0,
+        lines: [{ productId: loose, purchaseCost: qty * 20000, expectedQty: qty }],
+      });
+      await f.mutate("receipt_quantity", {
+        id: id(),
+        dataEpoch: epoch,
+        planId: pid,
+        expectedSessionRevision: 0,
+        productId: loose,
+        qty,
+      });
+      await f.mutate("receipt_finish", {
+        id: id(),
+        dataEpoch: epoch,
+        planId: pid,
+        expectedSessionRevision: 1,
+        confirmed: true,
+      });
+    }
+    const held = async () =>
+      Number(
+        (
+          await f.one(
+            "select sum(md_supply.reserved_unit_qty(id,null)) held from md_pos_unit_lots where product_id=$1 and store_id=$2 and unit='kg'",
+            [loose, f.store],
+          )
+        ).held,
+      );
+    assert.equal(await held(), 0);
+    await f.as(f.worker);
+    await assert.rejects(prepare(4.26), /melebihi stok/);
+    await assert.rejects(
+      act("outbound_ready", { unitActuals: { [loose]: 1, [f.fruit]: 2 } }),
+      /tidak sesuai/,
+    );
+    assert.equal(await held(), 0);
+    await prepare(3.25);
+    await f.as(f.owner);
+    const packed = await current();
+    assert.deepEqual(
+      packed.rates.filter((r) => r.kind === "unit").map((r) => r.qty),
+      [1.75, 1.5],
+    );
+    assert.equal(packed.total, 2 * 70000 + 3.25 * 75000);
+    assert.equal(await held(), 3.25);
+    await act("outbound_repack");
+    assert.deepEqual((await current()).rates, plan);
+    assert.equal(await held(), 0);
+    await f.as(f.worker);
+    await prepare(2);
+    await f.as(f.owner);
+    assert.equal((await current()).total, 290000);
+    await act("outbound_cancel", { reason: "Selesai pengujian estimasi" });
+    assert.equal(await held(), 0);
+    if (loose === f.unit)
+      await f.db.query("update md_pos_products set stock_unit='pcs' where id=$1", [
+        loose,
+      ]);
+    orderId = id();
     const scan = { barcode: f.barcodes[0] };
     const confirm = {
       approveDispatch: true,
