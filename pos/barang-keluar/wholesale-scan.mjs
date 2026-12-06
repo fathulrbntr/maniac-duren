@@ -1,3 +1,4 @@
+import { allocateBranchUnits } from "../sistem/warehouse-flow.mjs";
 import { catalogCodeProduct } from "../perangkat/barcode-scanner.mjs";
 import { parseTrackingBarcode } from "../perangkat/scale-label.mjs";
 
@@ -52,4 +53,40 @@ export function wholesaleScan(code, stock, products, rows, seen) {
     }
   }
   throw Error("Stok produk di cabang asal tidak mencukupi.");
+}
+
+// One selling price per SKU. Only nonfruit goods reserve FIFO quantities at creation.
+export function wholesaleRateRows(rates) {
+  const rows = new Map();
+  for (const rate of rates) {
+    const row = rows.get(rate.productId);
+    if (!row)
+      rows.set(rate.productId, {
+        ...rate,
+        sourceLotId: "",
+        unit: rate.kind === "unit" ? rate.unit : "kg",
+        price: rate.unit === "butir" ? "" : rate.price,
+      });
+    else {
+      if (rate.kind === "unit") row.qty = Number((row.qty + rate.qty).toFixed(6));
+      if (row.price !== rate.price) row.price = "";
+    }
+  }
+  return [...rows.values()];
+}
+
+export function wholesaleRates(rows, batches, products) {
+  if (new Set(rows.map((r) => r.productId)).size !== rows.length)
+    throw Error("Gunakan satu harga per SKU.");
+  return rows.flatMap((r) => {
+    const product = products.find((p) => p.id === r.productId);
+    const rate = { productId: r.productId, unit: r.unit, price: Number(r.price) };
+    if (r.kind !== "unit") return [rate];
+    return allocateBranchUnits(batches, product, r.qty).map(({ lotId, qty }) => ({
+      ...rate,
+      kind: "unit",
+      sourceLotId: lotId,
+      qty,
+    }));
+  });
 }

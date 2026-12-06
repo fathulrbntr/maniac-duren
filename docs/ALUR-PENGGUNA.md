@@ -35,38 +35,34 @@ keputusan. Lihat [alur dan pengaman void](POS-OPERASIONAL-CEPAT.md).
 
 ## Wholesale di menu Transfer Stok
 
-Admin membuka **Transfer Stok → ⋯ → Nota wholesale**, memilih cabang asal
-dan mengisi data pembeli serta pengantar. Di **Scan barang**, gunakan scanner,
-ketik barcode lalu tekan **Tambah**, atau pilih **Aktifkan kamera**.
-
-- Pindai label 26 digit setiap buah. Produk, batch, jumlah butir dan berat muncul
-  otomatis. Buah dari batch yang sama digabung. Isi harga khusus per kg atau per butir.
-- Buka **Scan baru** untuk menghapus label yang salah sebelum menyimpan.
-  Buah yang sudah terjual, sedang dipesan, atau berada di cabang lain ditolak.
-- Untuk barang satuan, barcode master atau SKU memilih batch tersedia menurut
-  FIFO. Setiap scan pcs atau porsi menambah satu. Isi jumlah untuk kg, g atau ml.
-  **Pilih produk manual** tetap tersedia untuk barang yang belum dipindai.
-- Tekan **Simpan** untuk memesan barang. Toko memeriksa daftar buah yang sudah
-  masuk, tanpa wajib mengulang scan. Toko tetap bisa mengoreksi daftar selama
-  penyiapan, menambah scan pada batch di nota dan mengonfirmasi jumlah fisik
-  setiap batch nonbuah. Untuk batch baru, admin bisa mengedit nota saat penyiapan.
-
-Setelah toko menyelesaikan penyiapan, admin menerbitkan invoice
-dengan pilihan **Bayar langsung** atau **Gantung invoice / piutang**. Penyerahan
-barang mengurangi stok dan mencatat omzet serta HPP sekali. Pembayaran sebagian
-atau pelunasan berikutnya tetap dicatat pada invoice yang sama.
+1. Admin membuka **Transfer Stok → ⋯ → Nota wholesale**, memilih cabang,
+   pembeli dan pengantar, lalu mencari produk berdasarkan nama atau SKU.
+   Isi **Harga jual per kg** untuk setiap SKU buah dan tekan **Simpan**.
+   Cabang menentukan berat dan batch melalui scan. Untuk barang nonbuah,
+   admin mengisi jumlah dan harga per satuan. Sistem mengalokasikan stok FIFO.
+2. Petugas cabang asal membuka nota di menu penyiapan. Pindai label 26 digit
+   setiap buah dengan pemindai atau kamera. Setiap scan yang tersimpan
+   mencadangkan buah dan memperbarui berat serta jumlah butir. Hapus scan
+   yang salah sebelum memilih **Ajukan ke admin**. Untuk barang satuan,
+   konfirmasikan jumlah fisik per batch. Stok belum keluar pada langkah ini.
+3. Admin memeriksa berat aktual, batch, jumlah, harga dan total. Jika barang
+   belum sesuai, pilih **Buka ulang penyiapan**. Jika sudah sesuai, pilih
+   **Setujui & keluarkan barang**, tentukan **Bayar langsung** atau
+   **Gantung invoice / piutang**, lalu konfirmasi. Stok cabang berkurang,
+   penjualan dan HPP tercatat, invoice dan surat jalan terbit dalam satu
+   transaksi. Cabang bisa langsung menyerahkan barang sesuai surat jalan.
 
 Pembayaran diterima oleh **cabang asal stok** dan ikut **setoran ke PT. Altara
 Rasa Nusantara**. Kewajiban setoran hanya bertambah sebesar uang yang sudah
 diterima, sesuai tanggal pembayaran. Invoice yang belum dibayar masih menjadi
-piutang; pelunasan tidak menambah omzet atau HPP lagi. Halaman setoran memisahkan
+piutang. Pelunasan tidak menambah omzet atau HPP lagi. Halaman setoran memisahkan
 penerimaan wholesale dan penerimaan retail, sedangkan saldo PT bertambah saat
 cabang mencatat setoran yang benar-benar telah masuk ke rekening PT.
 
 Jika penyimpanan belum terkonfirmasi, gunakan **Coba lagi** pada nota yang sama.
-Jangan membuat pembayaran pengganti. Invoice hanya dapat dibatalkan sebelum
-dibayar dan sebelum barang diserahkan. Pembatalan setoran hanya membatalkan
-catatan yang keliru; bukti dan riwayatnya tetap ada.
+Jangan membuat pembayaran pengganti. Admin bisa membatalkan nota sebelum
+menyetujui pengeluaran barang. Pembatalan setoran hanya membatalkan
+catatan yang keliru. Bukti dan riwayatnya tetap ada.
 
 ## Reject setelah penerimaan
 
