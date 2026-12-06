@@ -126,7 +126,7 @@ for (const name of published.keys())
 for (const [source, migration] of [
   [
     "wholesale-branch-approval-164.sql",
-    "20261206070747_wholesale_branch_approval_164.sql",
+    "20261206073740_wholesale_branch_approval_164.sql",
   ],
   ["wholesale-invoice-scans-163.sql", "20261206063931_wholesale_invoice_scans_163.sql"],
   ["checkout-device-proof-160.sql", "20261205113359_checkout_device_proof_160.sql"],
