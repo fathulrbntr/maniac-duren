@@ -32,11 +32,14 @@ export function pendingWorkItems(s, store, space) {
   }
   if (
     s.wholesaleApprovalVersion >= 164 &&
-    (central || (s.access?.stock && !s.access?.backoffice))
+    (central || (space === "store" && s.access?.stock && !s.access?.backoffice))
   ) {
     const orders = (s.outboundOrders || []).filter(
       (o) =>
         o.kind === "wholesale" &&
+        (s.locations || s.stores)?.some(
+          (place) => place.id === o.sourceId && place.locationType === "store",
+        ) &&
         places.has(o.sourceId) &&
         o.status === (central ? "ready" : "packing"),
     );

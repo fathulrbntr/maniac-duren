@@ -79,10 +79,15 @@ function taskCard([view, label, count, documents]) {
   const group = `data-home-task-group="${e(view)}" data-home-task-key="${e(view + ":" + label)}"`;
   if (!documents)
     return `<button type="button" data-view="${e(view)}" data-home-task ${group} class="home-work-card" data-progress="pending">${body}</button>`;
-  const action = view === "supplierNotes" ? "note-open" : "branch-note";
+  const action =
+    view === "supplierNotes"
+      ? "note-open"
+      : documents[0]?.kind === "wholesale"
+        ? "outbound-open"
+        : "branch-note";
   if (documents.length === 1)
     return `<button type="button" data-${action}="${e(documents[0].id)}" ${group} class="home-work-card" data-progress="pending">${body}</button>`;
-  return `<details class="home-work-documents" ${group}><summary class="home-work-card" data-progress="pending">${body}</summary><ul>${documents.map((doc) => `<li><button type="button" data-${action}="${e(doc.id)}">${e(doc.invoiceNo || doc.number)}<small>${e(doc.origin?.name || doc.date || "")}${doc.destination ? " → " + e(doc.destination.name) : ""}</small></button></li>`).join("")}</ul></details>`;
+  return `<details class="home-work-documents" ${group}><summary class="home-work-card" data-progress="pending">${body}</summary><ul>${documents.map((doc) => `<li><button type="button" data-${action}="${e(doc.id)}">${e(doc.invoiceNo || doc.number || doc.buyer?.name || "Wholesale")}<small>${e(doc.origin?.name || doc.date || (doc.kind === "wholesale" ? doc.id.slice(0, 8) : ""))}${doc.destination ? " → " + e(doc.destination.name) : ""}</small></button></li>`).join("")}</ul></details>`;
 }
 
 export function homePage(s, store, access, titles, locations, hidden) {

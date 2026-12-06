@@ -237,6 +237,11 @@ try {
   );
 
   await login("worker");
+  await nav("home");
+  const task = page.locator(`.home-work [data-outbound-open="${orderId}"]`);
+  await task.click({ timeout: 4000 });
+  await page.locator("[data-wholesale-scan]").waitFor({ timeout: 4000 });
+  await submit();
   await nav("transferPrep");
   assert.equal(await page.locator("[data-outbound-new]").count(), 0);
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
@@ -315,9 +320,9 @@ try {
 
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();
-  await nav("transfers");
-  await page.locator(`[data-outbound-open="${orderId}"]`).click();
-  await detail.waitFor();
+  await nav("home");
+  await task.click({ timeout: 4000 });
+  await detail.waitFor({ timeout: 4000 });
   assert.match(await detail.innerText(), /Menunggu persetujuan admin/);
   assert.match(await detail.innerText(), /146\.000/);
   assert.equal(await page.locator("[data-outbound-edit]").count(), 0);

@@ -168,6 +168,21 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
   )}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<div class="filter-fields filter-field-wide">${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}</div><div class="filter-actions"><button type="button" data-invoice-reset>Reset filter</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode mengikuti tanggal terbit (WIB).${bo ? " Ringkasan mencakup seluruh invoice aktif dalam periode; filter pembayaran hanya menyaring tabel. Pembayaran di tanggal lain tetap dihitung untuk invoice yang sama." : ""}</p><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}</section>`;
 }
 export function bindOutboundPage(s, store, ctx) {
+  for (const button of document.querySelectorAll(".home-work [data-outbound-open]")) {
+    button.onclick = () => {
+      const state = ctx.getState();
+      const order = state.outboundOrders?.find(
+        (o) => o.id === button.dataset.outboundOpen,
+      );
+      if (!order || state.stockDemo || !branchWholesale(state, order)) return;
+      if (
+        !backOffice(state, ctx.workspace) &&
+        (ctx.workspace !== "store" || order.sourceId !== store || !state.access?.stock)
+      )
+        return;
+      openOutbound(state, order.id, ctx);
+    };
+  }
   const root = document.querySelector("[data-outbound-page]");
   if (!root) return;
   let filters = loadInvoiceFilters(s, store, ctx.workspace);
