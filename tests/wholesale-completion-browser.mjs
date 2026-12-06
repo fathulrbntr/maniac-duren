@@ -51,6 +51,8 @@ try {
     errors = [],
     rpcErrors = [];
   let queue = Promise.resolve();
+  const draftAttempts = [];
+  let losePackReply = true;
   // Auth claims are connection-scoped in PGlite; serialize complete RPCs so
   // concurrent UI reads cannot change the actor of a mutation.
   const serial = (run) => {
@@ -89,6 +91,10 @@ try {
           params = request.postDataJSON();
         try {
           await f.as(actor);
+          if (params.action === "branch_note_draft") {
+            draftAttempts.push(params.payload);
+            if (draftAttempts.length === 1) return route.abort("failed");
+          }
           let result;
           if (rpc === "pos_read") result = await f.read();
           else if (rpc === "pos_warehouse_mutate")
@@ -116,6 +122,10 @@ try {
               payload: params.payload,
               result,
             });
+          if (params.action === "branch_note_pack" && losePackReply) {
+            losePackReply = false;
+            return route.abort("failed");
+          }
           return json(result);
         } catch (error) {
           rpcErrors.push(`${rpc}: ${error.message}`);
@@ -172,6 +182,115 @@ try {
     serial(
       async () => (await f.one("select public.pos_deposit_summary($1) s", [f.store])).s,
     );
+
+  // A branch draft fails before reaching the server. Keep later scans visible
+  // while checking and replaying the earlier immutable request from the dialog.
+  const target = id(),
+    noteId = id();
+  await f.as(f.owner);
+  await f.db.query("insert into md_pos_stores(id,name) values($1,'Cabang tujuan uji')", [
+    target,
+  ]);
+  await f.mutate("branch_note_create", {
+    id: noteId,
+    dataEpoch: epoch,
+    storeId: f.store,
+    toStoreId: target,
+    senderEmployeeId: f.worker,
+    lines: [{ productId: f.fruit, qty: 5 }],
+  });
+  await login("worker");
+  await nav("transferPrep");
+  const checkPage = page.locator("[data-transfer-check]");
+  assert.equal(await checkPage.innerText(), "Periksa transaksi");
+  const openTransfer = async () => {
+    await page.locator(`[data-branch-note="${noteId}"]`).click();
+    await page.locator("[data-pack-check]").waitFor({ state: "visible", timeout: 5000 });
+  };
+  const label = async (code) => {
+    const input = page.locator("dialog[open] [data-scan]");
+    await input.fill(code);
+    await input.press("Enter");
+    await page
+      .locator(`[data-remove-code="${code}"]`)
+      .waitFor({ state: "attached", timeout: 5000 });
+  };
+  await openTransfer();
+  await label(f.barcodes[0]);
+  await page.locator("[data-draft]").click();
+  await page
+    .locator("dialog[open] #form-error")
+    .filter({ hasText: /belum terkonfirmasi/ })
+    .waitFor({ timeout: 5000 });
+  await page.reload();
+  await page.locator("#pos-main").waitFor({ state: "visible" });
+  await nav("transferPrep");
+  await openTransfer();
+  assert.equal(await page.locator("[data-remove-code]").count(), 1);
+  await label(f.barcodes[1]);
+  await page.locator("dialog[open] .primary[type=submit]").click();
+  await page
+    .locator("dialog[open] #form-error")
+    .filter({ hasText: "Periksa transaksi" })
+    .waitFor({ timeout: 3000 });
+  const checkPack = page.locator("[data-pack-check]");
+  await checkPack.click();
+  await page
+    .locator("#confirmation-message")
+    .filter({ hasText: "1 barcode" })
+    .waitFor({ timeout: 4000 });
+  await page.locator(".brand-confirmation [data-cancel]").click();
+  await page
+    .locator("[data-pack-status]")
+    .filter({ hasText: "Belum dikirim ulang" })
+    .waitFor({ timeout: 5000 });
+  assert.equal(draftAttempts.length, 1);
+  await checkPack.click();
+  await page.locator(".brand-confirmation [data-accept]").click();
+  await page
+    .locator("[data-pack-status]")
+    .filter({ hasText: "sudah terkonfirmasi" })
+    .waitFor({ timeout: 8000 });
+  assert.equal(draftAttempts.length, 2);
+  assert.deepEqual(draftAttempts[0], draftAttempts[1]);
+  assert.equal(await page.locator("[data-remove-code]").count(), 2);
+  await page.locator("dialog[open] .primary[type=submit]").click();
+  await page.locator(".brand-confirmation [data-accept]").click();
+  await page
+    .locator("dialog[open] #form-error")
+    .filter({ hasText: /belum terkonfirmasi/ })
+    .waitFor({ timeout: 8000 });
+  await checkPack.click();
+  await page
+    .locator("[data-pack-status]")
+    .filter({ hasText: "2 barcode" })
+    .waitFor({ timeout: 8000 });
+  assert.equal(
+    await page.locator("dialog[open] .primary[type=submit]").isDisabled(),
+    true,
+  );
+  assert.equal(mutations.filter((m) => m.action === "branch_note_pack").length, 1);
+  assert.equal(completed("branch_note_pack").payload.revision, 1);
+  assert.deepEqual(
+    completed("branch_note_pack").payload.barcodes,
+    f.barcodes.slice(0, 2),
+  );
+  assert.equal(
+    await page.evaluate(async () => (await import("/pos/retry.mjs")).pendingRetry()),
+    null,
+  );
+  await serial(async () => {
+    await f.as(f.owner);
+    await f.mutate("branch_note_cancel", {
+      id: id(),
+      dataEpoch: epoch,
+      noteId,
+      revision: 2,
+    });
+  });
+  console.log(
+    "PASS transfer recovery: lost request, reload, exact replay, preserved edits, lost acknowledgement",
+  );
 
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();

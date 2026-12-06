@@ -33,6 +33,18 @@ Jika koneksi terputus saat pengiriman, gunakan **Coba lagi** dengan permintaan y
 sama atau perbarui status. Riwayat void menyimpan alasan, pengaju, owner, dan tanggal
 keputusan. Lihat [alur dan pengaman void](POS-OPERASIONAL-CEPAT.md).
 
+## Memeriksa penyiapan transfer
+
+Jika penyimpanan atau pengajuan terputus, tekan **Periksa transaksi** di
+pop-up penyiapan atau di halaman **Siapkan transfer**. Gunakan akun dan
+perangkat yang dipakai untuk memindai. Periksa nomor nota dan jumlah barcode
+sebelum mengonfirmasi pengiriman ulang. Sistem mengirim kembali permintaan
+awal dengan ID yang sama. Scan tambahan tetap di formulir yang terbuka.
+
+Jika Back Office sudah menerima daftar buah yang sama, perangkat mencocokkan
+seluruh barcode dengan nota di server. Jika daftar berbeda, periksa bersama
+Back Office. Jangan menghapus data aplikasi.
+
 ## Wholesale di menu Transfer Stok
 
 1. Admin membuka **Transfer Stok → ⋯ → Nota wholesale**, memilih cabang,
