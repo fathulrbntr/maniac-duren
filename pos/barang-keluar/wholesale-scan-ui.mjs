@@ -29,9 +29,17 @@ export function bindWholesaleScanner(d, getState, getOrder, save) {
     const s = getState(),
       o = getOrder();
     const stock = outboundInventory(s, o.sourceId, o.id);
-    // Restrict packaged scans to the quantities reserved on this order.
+    // Estimates are per SKU. Only legacy notes constrain scans to preassigned lots.
+    const estimates = Object.hasOwn(o.rates[0], "estimateQty");
     stock.batches = stock.batches.flatMap((lot) => {
       if (lot.available.qty == null) return [lot];
+      if (estimates)
+        return o.rates.some(
+          (r) =>
+            r.kind === "unit" && r.productId === lot.productId && r.unit === lot.unit,
+        )
+          ? [lot]
+          : [];
       const row = o.rates.find((r) => r.kind === "unit" && r.sourceLotId === lot.id);
       return row
         ? [{ ...lot, available: { qty: Math.min(row.qty, lot.available.qty) } }]
@@ -94,6 +102,11 @@ export function bindWholesaleScanner(d, getState, getOrder, save) {
   root.querySelector("[data-wholesale-add]").onclick = scan;
   return {
     counts,
+    countedFor(productId) {
+      return (getState().unitLots || [])
+        .filter((lot) => lot.productId === productId)
+        .reduce((n, lot) => n + (counts.get(lot.id) || 0), 0);
+    },
     root,
     input,
     stop: camera.stop,

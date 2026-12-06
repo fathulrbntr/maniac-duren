@@ -55,7 +55,7 @@ export function wholesaleScan(code, stock, products, rows, seen) {
   throw Error("Stok produk di cabang asal tidak mencukupi.");
 }
 
-// One selling price per SKU. Only nonfruit goods reserve FIFO quantities at creation.
+// Legacy notes can contain multiple FIFO allocations per SKU.
 export function wholesaleRateRows(rates) {
   const rows = new Map();
   for (const rate of rates) {
@@ -75,9 +75,18 @@ export function wholesaleRateRows(rates) {
   return [...rows.values()];
 }
 
-export function wholesaleRates(rows, batches, products) {
+export function wholesaleRates(rows, batches, products, estimates = false) {
   if (new Set(rows.map((r) => r.productId)).size !== rows.length)
     throw Error("Gunakan satu harga per SKU.");
+  if (estimates)
+    return rows.map((r) => ({
+      productId: r.productId,
+      unit: r.unit,
+      price: Number(r.price),
+      ...(r.kind === "unit" ? { kind: "unit" } : {}),
+      estimateQty:
+        r.estimateQty == null || r.estimateQty === "" ? null : Number(r.estimateQty),
+    }));
   return rows.flatMap((r) => {
     const product = products.find((p) => p.id === r.productId);
     const rate = { productId: r.productId, unit: r.unit, price: Number(r.price) };
