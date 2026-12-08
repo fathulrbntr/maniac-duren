@@ -258,7 +258,7 @@ button {
 
 .hero-meta span {
   font-size: 12px;
-  opacity: 0.5;
+  color: #56564e;
 }
 
 .hero-visual {
@@ -540,10 +540,11 @@ button {
 
 .product-info p {
   margin-top: 12px;
-
   line-height: 1.5;
+}
 
-  opacity: 0.65;
+.product-info p:not(.product-category) {
+  opacity: 0.75;
 }
 
 .product-info a {
@@ -886,7 +887,7 @@ footer {
 
 footer p {
   font-size: 12px;
-  opacity: 0.5;
+  opacity: 0.8;
 }
 
 /* =========================================================

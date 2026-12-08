@@ -92,7 +92,7 @@
 .menu-page .product-description {
   font-size: 14px;
   line-height: 1.5;
-  color: #707070;
+  color: #5d5d5d;
   opacity: 1;
   margin-top: 6px;
   overflow-wrap: anywhere;
@@ -213,10 +213,20 @@
   margin: 0 24px 8px;
   align-self: flex-start;
 }
+#cart-feedback:empty {
+  display: none;
+}
+.package-inquiry {
+  margin: 30px 0;
+  scroll-margin-top: 110px;
+}
+.package-inquiry h2 {
+  margin-bottom: 12px;
+}
 .menu-note {
   font-size: 14px;
   line-height: 1.6;
-  color: #707070;
+  color: #5d5d5d;
 }
 .cart-dock {
   position: fixed;
@@ -281,7 +291,7 @@
 }
 .dialog-head p {
   font-size: 14px;
-  color: #777;
+  color: #626262;
   margin-top: 6px;
 }
 #cart-items {
@@ -339,7 +349,7 @@
 }
 .dialog-summary p {
   font-size: 12px;
-  color: #777;
+  color: #626262;
   line-height: 1.5;
   margin: 12px 0;
 }
@@ -350,7 +360,7 @@
 }
 .dialog-summary .button:disabled {
   background: #ddd;
-  color: #777;
+  color: #626262;
   cursor: not-allowed;
 }
 .sr-only,
@@ -574,7 +584,7 @@ html:has(#cart-dialog[open]) {
 }
 .sheet-add:disabled {
   background: #e4e4e4;
-  color: #777;
+  color: #626262;
   cursor: not-allowed;
 }
 html:has(.product-sheet[open]) {
@@ -648,7 +658,7 @@ html:has(.product-sheet[open]) {
   font-size: 12px;
   line-height: 1.25;
   text-align: center;
-  color: #707070;
+  color: #5d5d5d;
   padding: 4px;
 }
 .cart-product-info {
