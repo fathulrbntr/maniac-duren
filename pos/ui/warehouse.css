@@ -1003,6 +1003,11 @@
   padding-bottom: 16px;
   margin-bottom: 16px;
 }
+.supply-modal [data-rate-row] > [data-rate-remove] {
+  place-self: end start;
+  width: fit-content;
+  height: var(--dialog-control-height);
+}
 [data-transfer-line] [data-stock],
 [data-rate-row] [data-batch-cost] {
   grid-column: 1 / -1;
