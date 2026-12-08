@@ -26,7 +26,7 @@ Source sudah dipisahkan ke `web/` dan folder fitur `pos/`. Build memetakan sourc
 ke URL publik lama agar perangkat terpasang tetap kompatibel. Perubahan lokasi
 harus memperbarui impor source, HTML, tes dan referensi aset; build menolak
 URL publik yang bertabrakan. Jalankan `npm run shell:build` setelah perubahan
-runtime, lalu `npm run verify`, `npm run build` dan `npm run test:browser`.
+runtime PWA. Vercel menjalankan `npm run build` untuk menyiapkan rilis.
 Output `dist/` tidak diedit atau disimpan di Git. Implementasi server berada
 di `pos/server/`; adapter root `api/` diperlukan Vercel.
 
@@ -34,17 +34,20 @@ di `pos/server/`; adapter root `api/` diperlukan Vercel.
 
 1. Mulai dari sumber terbaru dan periksa `git status --short`. Simpan pekerjaan
    lokal sebelum menimpa file dari paket pembaruan.
-2. Cari nama aksi/fitur yang sudah ada. Telusuri form → `ctx.mutate` → dispatcher
-   → RPC → SQL → tes. Gunakan handler dan perhitungan yang sudah ada.
+2. Cari komponen atau fitur yang diubah. Telusuri hanya bagian alur yang
+   terdampak. Gunakan handler dan perhitungan yang sudah ada.
 3. Perbarui satu jalur logika. Jika membutuhkan endpoint baru, daftarkan rute
    pada dispatcher dan uji payload, retry, hak akses, serta mode demo.
 4. Untuk proses async, simpan identitas sesi/operasi sebelum `await` dan abaikan
    respons yang sudah kedaluwarsa. Jangan memakai satu promise global untuk
    operasi milik akun berbeda.
-5. Jalankan verifikasi. Ubah dokumentasi yang berlaku, lalu tinjau diff sebelum
+5. Periksa tampilan atau tes fitur terkait. Perbarui panduan yang berubah dan tinjau diff sebelum
    commit. Pembaruan bisnis memerlukan pengujian staging/perangkat sesuai fitur.
 
-## Pemeriksaan yang tersedia
+## Pengujian lengkap untuk debugging atau audit sistem
+
+Jalankan hanya jika pengguna meminta debugging atau audit sistem. Gunakan
+**GitHub Actions → POS quality gate → Run workflow** atau perintah lokal berikut.
 
 ```powershell
 npm.cmd ci
@@ -73,7 +76,7 @@ Pemeriksaan statis tidak memahami semua URL yang dibentuk saat runtime, seluruh
 perilaku CSS, atau kebenaran aturan bisnis. Tambahkan tes perilaku untuk fitur yang
 diubah. Kode vendor tidak dianalisis sebagai modul aplikasi.
 
-Untuk UI/alur browser:
+Untuk bagian browser dari pengujian lengkap, gunakan perintah berikut.
 
 ```powershell
 npx.cmd playwright install chromium
@@ -272,9 +275,9 @@ telah dibekukan, termasuk untuk antrean versi lama. Ini hanya proyeksi tampilan;
 jangan mengubah jurnal atau payload asal. Poin member baru dinyatakan final saat
 snapshot resmi mengonfirmasinya.
 
-Setelah semua perubahan aset runtime, jalankan `node scripts/build-pos-shell.mjs`
-sebelum `npm run verify`. Tes browser `checkout-outbox-browser.mjs` memakai
-aplikasi asli dan database fixture; jalankan bersama seluruh suite browser.
+Setelah perubahan aset runtime PWA, jalankan `npm run shell:build`.
+Untuk perubahan antrean checkout, jalankan `npm run build` lalu
+`node tests/checkout-outbox-browser.mjs` dengan aplikasi asli dan database fixture.
 Alur operator dan batas offline tersedia di `POS-KONEKSI-TERPUTUS.md`.
 
 ## Konfirmasi pergantian batch waste

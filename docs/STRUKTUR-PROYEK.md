@@ -75,11 +75,11 @@ publik yang sama. Pilih nama fitur yang jelas, lalu daftarkan folder baru pada
 ## Pengaman pembaruan
 
 1. Baca `AGENTS.md` dan `PENGEMBANGAN.md`; periksa perubahan lokal sebelum mengedit.
-2. Temukan pemilik logika, lalu telusuri form → dispatcher → RPC → SQL → tes.
+2. Temukan pemilik komponen dan telusuri hanya alur yang terdampak.
 3. Barcode tetap string; retry mempertahankan ID, payload, akun dan epoch asal.
 4. Perubahan async memeriksa sesi/snapshot sebelum memengaruhi akun berikutnya.
-5. Setelah perubahan runtime, jalankan `npm run shell:build`, `npm run verify`,
-   `npm run build`, dan `npm run test:browser`.
+5. Periksa komponen atau fitur terkait. Setelah perubahan runtime PWA, jalankan
+   `npm run shell:build`. Uji lengkap hanya atas permintaan debugging atau audit sistem.
 6. Migrasi tambahan diperiksa tanpa reset. Jangan menghapus wrapper SQL historis
    yang masih dipanggil; nama serupa tidak berarti fungsi itu tidak dipakai.
 7. Browser suite memeriksa output `dist/`, bukan file sumber dengan URL berbeda.
