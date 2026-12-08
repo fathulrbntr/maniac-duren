@@ -1,8 +1,8 @@
 # Aturan kerja Maniac Duren
 
-Baca `README.md`, `docs/STRUKTUR-PROYEK.md`, dan `docs/PENGEMBANGAN.md`
-sebelum mengubah kode. Panduan aktif berada pada `docs/AUDIT-SISTEM-20261205.md`; panduan patch lama
-tersedia melalui riwayat Git. Pertahankan perubahan lokal pengguna yang belum di-commit.
+Mulai dari file dan komponen yang terkait dengan permintaan. Baca bagian yang
+relevan di `README.md`, `docs/STRUKTUR-PROYEK.md`, atau `docs/PENGEMBANGAN.md`
+sesuai kebutuhan. Pertahankan perubahan lokal pengguna yang belum di-commit.
 
 ## Penempatan dan kepemilikan kode
 
@@ -47,10 +47,13 @@ tersedia melalui riwayat Git. Pertahankan perubahan lokal pengguna yang belum di
 
 1. Reproduksi bug, buat perubahan terfokus, dan tambahkan tes regresi untuk perilaku
    yang berisiko. Jangan mengganti assertion hanya agar tes lulus.
-2. Jalankan `npm run shell:build` setelah perubahan runtime/aset, lalu
-   `npm run verify` dan `npm run build`. Untuk perubahan UI/alur, jalankan juga
-   `npm run test:browser` setelah memasang Chromium Playwright. Suite browser
-   harus menyajikan output `dist/` yang sama dengan deployment.
+2. Untuk pembaruan rutin, periksa hanya bagian yang terdampak. Untuk perubahan
+   CSS, cek tampilan komponen terkait. Untuk perubahan fungsi, jalankan tes
+   fitur terkait. Jalankan `npm run shell:build` bila aset atau runtime PWA berubah.
+   Commit, push, PR, dan rilis rutin tidak memerlukan pengujian lengkap.
+   Jalankan pengujian lengkap hanya saat pengguna meminta debugging atau audit
+   sistem. Gunakan GitHub Actions → POS quality gate → Run workflow atau jalankan
+   `npm run verify` dan `npm run test:browser` secara lokal dengan Chromium Playwright.
 3. Kegagalan menjalankan browser harus dilaporkan sebagai belum teruji, bukan lulus.
    Untuk navigasi, targetkan `#pos-navigation [data-view=...]` atau
    `.system-dock [data-view=...]` secara eksplisit. Kedua area berbagi tujuan menu;

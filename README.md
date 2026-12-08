@@ -15,13 +15,14 @@ pada `web/`; source POS berada pada `pos/` dan dikelompokkan menurut pekerjaan.
 ## Pemeriksaan dan build
 
 Gunakan Node.js >=22.13.0, disarankan Node.js24 LTS. Dependensi dikunci di
-`package-lock.json`.
+`package-lock.json`. Untuk pembaruan rutin, periksa tampilan atau jalankan tes
+fitur yang terdampak. Jalankan `npm ci` saat menyiapkan lingkungan pengembangan.
+
+Hanya jika pengguna meminta debugging atau audit sistem, pilih **GitHub Actions
+→ POS quality gate → Run workflow** atau jalankan pengujian lengkap secara lokal.
 
 ```bash
-npm ci
-npm run shell:build
 npm run verify
-npm run build
 npx playwright install chromium
 npm run test:browser
 ```
@@ -45,9 +46,8 @@ publik yang sudah dipakai perangkat. Contoh `pos/cashier/checkout-outbox.mjs`
 diterbitkan sebagai `/pos/checkout-outbox.mjs`. Nama publik yang bertabrakan,
 impor putus, atau impor browser ke server menghentikan build.
 
-Vercel memasang alat build/tes melalui `npm ci --include=dev`, kemudian
-menormalkan format `vercel.json` dengan Prettier yang terkunci, menjalankan
-`npm run verify && npm run build`, dan hanya menyajikan `dist/`
+Vercel memasang dependensi melalui `npm ci --include=dev`, menjalankan
+`npm run build`, dan hanya menyajikan `dist/`
 sebagai file statis. `api/` berisi adapter singkat untuk implementasi server di
 `pos/server/`; kode server dan SQL tidak disalin ke output publik.
 

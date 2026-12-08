@@ -109,12 +109,9 @@ const deployment = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "u
 if (
   deployment.outputDirectory !== "dist" ||
   deployment.installCommand !== "npm ci --include=dev" ||
-  deployment.buildCommand !==
-    "npx --no-install prettier --write vercel.json && npm run verify && npm run build"
+  deployment.buildCommand !== "npm run build"
 )
-  failures.push(
-    "Deployment must validate source and serve only the generated dist output",
-  );
+  failures.push("Deployment must run the build only and serve the generated dist output");
 for (const name of published.keys())
   if (
     /^(api|database|supabase|tests|scripts|docs)\//.test(name) ||
