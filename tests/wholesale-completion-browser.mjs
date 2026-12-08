@@ -201,6 +201,11 @@ try {
   });
   await login("worker");
   await nav("transferPrep");
+  await page.locator('[name="branch-stage"][value="active"] + span').click();
+  assert(
+    await page.locator(`[data-branch-note="${noteId}"]`).isVisible(),
+    "New transfers are active even before the first scan",
+  );
   const checkPage = page.locator("[data-transfer-check]");
   assert.equal(await checkPage.innerText(), "Periksa transaksi");
   const openTransfer = async () => {

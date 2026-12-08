@@ -75,11 +75,16 @@ function transferOverview(s, store, query, selected) {
   const stage = (n) => shipmentProgress(n.status, { transferStatus: n.transferStatus });
   const active = notes.filter((n) => stage(n) !== "cancelled");
   const cancelled = notes.filter((n) => stage(n) === "cancelled");
-  const visible = active.filter((n) => selected === "all" || stage(n) === selected);
+  // Newly opened notes (no scans yet) are still outstanding for the branch.
+  const visible = active.filter(
+    (n) =>
+      selected === "all" ||
+      (selected === "active" ? stage(n) !== "done" : stage(n) === "done"),
+  );
   const count = (status) =>
     num(active.filter((n) => (n.transferStatus || n.status) === status).length) + " nota";
   const summary = `<div class="note-balances" aria-live="polite"><div><strong>${num(visible.length)} nota</strong>
-    <small>${{ all: "Total nota transfer", active: "Sedang diproses", done: "Sudah diterima" }[selected]}</small></div></div>
+    <small>${{ all: "Total nota transfer", active: "Belum selesai", done: "Sudah diterima" }[selected]}</small></div></div>
     <div class="note-totals">
       <div><span>${store ? "Perlu disiapkan" : "Menunggu persetujuan"}</span><strong>${count(store ? "packing" : "ready")}</strong></div>
       <div><span>${store ? "Siap dikirim" : "Dalam perjalanan"}</span><strong>${count(store ? "approved" : "in_transit")}</strong></div>
@@ -124,7 +129,7 @@ export function branchNotesWorkspace(s, store, space, canSend = false, shipments
           "Status transfer",
           [
             ["all", "Semua"],
-            ["active", "Diproses"],
+            ["active", "Aktif"],
             ["done", "Selesai"],
           ],
           "all",
