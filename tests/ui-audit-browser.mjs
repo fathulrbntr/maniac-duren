@@ -2173,6 +2173,32 @@ try {
         await dialog.locator(".modal-head .close").click();
       }
       if (view === "transfers") {
+        const transferTab = page.locator('[data-note-tab="transfer"]');
+        const wholesaleTab = page.locator('[data-note-tab="wholesale"]');
+        await transferTab.click();
+        assert(await page.locator("[data-transfer-new]").isVisible());
+        assert(await page.locator("[data-outbound-new]").isHidden());
+        assert.equal(await page.locator(".note-summary:visible").count(), 1);
+        await wholesaleTab.click();
+        assert.equal(await wholesaleTab.getAttribute("aria-pressed"), "true");
+        assert(await page.locator("[data-transfer-new]").isHidden());
+        assert(await page.locator("[data-outbound-new]").isVisible());
+        assert(await page.locator("[data-invoice-summary]").isVisible());
+        assert(await page.locator("[data-invoice-period]").isHidden());
+        await page.locator("[data-invoice-filters] summary").click();
+        assert(await page.locator("[data-invoice-from]").isVisible());
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+        );
+        await page.locator("[data-invoice-reset]").click();
+        await transferTab.click();
+        await page.locator('[name="branch-stage"][value="done"] + span').click();
+        assert.equal(await page.locator('[data-branch-note="note"]').count(), 0);
+        await page.locator('[name="branch-stage"][value="active"] + span').click();
+        assert(await page.locator('[data-branch-note="note"]').isVisible());
+        await page.locator('[name="branch-stage"][value="all"] + span').click();
         if (width <= 390) {
           const record = page
             .locator(".record-table tr[data-progress]")

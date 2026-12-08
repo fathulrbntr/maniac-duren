@@ -13,10 +13,13 @@ import {
   options,
   recordTable,
   workflowList,
+  pageActions,
+  noteSegments,
 } from "../sistem/supply-session-ui.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { outboundInventory, shipmentProgress } from "../sistem/warehouse-workflow.mjs";
 import { outboundPage } from "./outbound-ui.mjs";
+import { bindLiveData } from "../sistem/live-data.mjs";
 import { transferStatus } from "../sistem/warehouse-flow.mjs";
 
 const statuses = {
@@ -31,14 +34,8 @@ const unitOf = (r) => (r.unit === "kg_butir" ? "kg" : r.unit);
 const btn = (key, label) =>
   `<button type="button" data-note-action="${key}">${label}</button>`;
 
-export function branchNoteList(s, store) {
-  const priority = store ? ["approved", "packing"] : ["ready"];
-  const notes = (s.branchNotes || [])
-    .filter((n) => !store || n.sourceId === store)
-    .sort(
-      (a, b) => Number(priority.includes(b.status)) - Number(priority.includes(a.status)),
-    );
-  return `<section class="panel">${workflowList(
+function branchNoteList(notes) {
+  return workflowList(
     notes.map((n) => {
       const progress = shipmentProgress(n.status, {
         transferStatus: n.transferStatus,
@@ -46,10 +43,8 @@ export function branchNoteList(s, store) {
       });
       return {
         progress,
-        title: n.number,
-        detail: [n.origin.name + " → " + n.destination.name, n.deliveryNo]
-          .filter(Boolean)
-          .join(" · "),
+        title: n.origin.name + " → " + n.destination.name,
+        detail: [n.number, n.deliveryNo].filter(Boolean).join(" · "),
         badge: progressBadge(progress, statusLabel(n)),
         action: progressButton(
           progress,
@@ -59,10 +54,157 @@ export function branchNoteList(s, store) {
         ),
       };
     }),
-  )}</section>`;
+  );
+}
+
+function transferOverview(s, store, query, selected) {
+  const priority = store ? ["approved", "packing"] : ["ready"];
+  const notes = (s.branchNotes || [])
+    .filter(
+      (n) =>
+        (!store || n.sourceId === store) &&
+        (!query ||
+          [n.number, n.deliveryNo, n.origin.name, n.destination.name, n.carrier]
+            .join(" ")
+            .toLowerCase()
+            .includes(query)),
+    )
+    .sort(
+      (a, b) => Number(priority.includes(b.status)) - Number(priority.includes(a.status)),
+    );
+  const stage = (n) => shipmentProgress(n.status, { transferStatus: n.transferStatus });
+  const active = notes.filter((n) => stage(n) !== "cancelled");
+  const cancelled = notes.filter((n) => stage(n) === "cancelled");
+  const visible = active.filter((n) => selected === "all" || stage(n) === selected);
+  const count = (status) =>
+    num(active.filter((n) => (n.transferStatus || n.status) === status).length) + " nota";
+  const summary = `<div class="note-balances" aria-live="polite"><div><strong>${num(visible.length)} nota</strong>
+    <small>${{ all: "Total nota transfer", active: "Sedang diproses", done: "Sudah diterima" }[selected]}</small></div></div>
+    <div class="note-totals">
+      <div><span>${store ? "Perlu disiapkan" : "Menunggu persetujuan"}</span><strong>${count(store ? "packing" : "ready")}</strong></div>
+      <div><span>${store ? "Siap dikirim" : "Dalam perjalanan"}</span><strong>${count(store ? "approved" : "in_transit")}</strong></div>
+    </div>`;
+  const list = `<section class="panel note-list-panel"><h3>Daftar nota</h3>${branchNoteList(visible)}</section>
+    ${cancelled.length ? `<details class="panel note-list-panel"><summary>Nota dibatalkan (${num(cancelled.length)})</summary>${branchNoteList(cancelled)}</details>` : ""}`;
+  return { summary, list };
+}
+
+const selectedTabs = new Map();
+const tabKey = (s, store, space) =>
+  JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, space, store]);
+export function branchNotesWorkspace(s, store, space, canSend = false, shipments = "") {
+  const office = space === "backoffice";
+  const wholesale = selectedTabs.get(tabKey(s, store, space)) === "wholesale";
+  const overview = transferOverview(s, office ? null : store, "", "all");
+  const create = (type, attr) =>
+    `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
+  const primary = office
+    ? canSend
+      ? create("transfer", "data-transfer-new") +
+        create("wholesale", 'data-outbound-new="wholesale"')
+      : ""
+    : '<button type="button" data-transfer-check>Periksa transaksi</button>';
+  return `<section class="supply-workspace note-office" data-branch-workspace>
+    <header class="note-heading" data-transfer-heading><h2>${wholesale ? "Nota wholesale" : "Nota transfer"}</h2>
+    ${pageActions(primary, '<button type="button" data-supply-refresh>Perbarui</button>', "Tindakan nota lainnya")}</header>
+    <div class="segmented-control note-segments" role="group" aria-label="Jenis nota">
+      <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer Stok</button>
+      <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
+    </div>
+    <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
+      <details class="page-filter note-filter"><summary>Filter</summary>
+        <form class="panel filter-fields" data-branch-filter>
+          ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
+          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
+        </form>
+      </details>
+      <section class="note-summary" aria-label="Ringkasan transfer">
+        ${noteSegments(
+          "branch-stage",
+          "Status transfer",
+          [
+            ["all", "Semua"],
+            ["active", "Diproses"],
+            ["done", "Selesai"],
+          ],
+          "all",
+        )}
+        <div class="outgoing-notes" data-branch-summary>${overview.summary}</div>
+      </section>
+      <div class="outgoing-notes" data-branch-list>${overview.list}</div>
+      ${shipments ? `<h3>Surat jalan terkirim</h3>${shipments}` : ""}
+    </div>
+    <div id="wholesale-notes" data-note-pane="wholesale" ${wholesale ? "" : "hidden"}>${outboundPage(s, store, space, "wholesale", false)}</div>
+  </section>`;
 }
 export function branchPreparationPage(s, store) {
-  return `<section class="supply-workspace"><div class="supply-hero"><div><h2>Nota dari Back Office</h2><p>Siapkan transfer cabang dan pesanan wholesale dari stok toko ini.</p></div><div class="toolbar"><button type="button" data-transfer-check>Periksa transaksi</button><button type="button" data-supply-refresh>Perbarui</button></div></div>${branchNoteList(s, store)}</section>${s.branchStockVersion >= 132 || s.branchNoteVersion >= 135 ? outboundPage(s, store, "store", "wholesale") : ""}`;
+  return branchNotesWorkspace(s, store, "store");
+}
+
+function bindNoteWorkspace(root, s, store, ctx, openNote) {
+  const key = tabKey(s, store, ctx.workspace);
+  const buttons = root.querySelectorAll("[data-note-tab]");
+  for (const b of buttons)
+    b.onclick = () => {
+      const tab = b.dataset.noteTab;
+      selectedTabs.set(key, tab);
+      root.querySelector("[data-transfer-heading] h2").textContent =
+        tab === "transfer" ? "Nota transfer" : "Nota wholesale";
+      for (const button of buttons)
+        button.setAttribute("aria-pressed", String(button === b));
+      for (const pane of root.querySelectorAll("[data-note-pane]"))
+        pane.hidden = pane.dataset.notePane !== tab;
+      for (const btn of root.querySelectorAll("[data-create-kind]"))
+        btn.hidden = btn.dataset.createKind !== tab;
+      root.querySelector(".note-tools").open = false;
+    };
+  const form = root.querySelector("[data-branch-filter]");
+  const search = form.querySelector("[data-branch-search]");
+  const list = root.querySelector("[data-branch-list]");
+  let selected = "all",
+    query = "";
+  const draw = (current) => {
+    const overview = transferOverview(
+      current,
+      ctx.workspace === "backoffice" ? null : store,
+      query,
+      selected,
+    );
+    root.querySelector("[data-branch-summary]").innerHTML = overview.summary;
+    const opened = list.querySelector("details")?.open;
+    list.innerHTML = overview.list;
+    const archive = list.querySelector("details");
+    if (archive && opened) archive.open = true;
+    root.querySelector(".note-filter summary").textContent = query
+      ? "Filter (1)"
+      : "Filter";
+  };
+  const apply = () => {
+    query = search.value.trim().toLowerCase();
+    draw(ctx.getState());
+    form.closest("details").open = false;
+    root.querySelector(".note-filter summary").focus();
+  };
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    apply();
+  };
+  form.querySelector("[data-branch-reset]").onclick = () => {
+    search.value = "";
+    apply();
+  };
+  for (const input of root.querySelectorAll('[name="branch-stage"]'))
+    input.onchange = () => {
+      if (input.checked) {
+        selected = input.value;
+        draw(ctx.getState());
+      }
+    };
+  list.onclick = (event) => {
+    const button = event.target.closest("[data-branch-note]");
+    if (button) openNote(button);
+  };
+  bindLiveData(root, s, draw);
 }
 function noteDialog(ctx, title, body, submit) {
   const d = ctx.modal(e(title), body, submit);
@@ -109,9 +251,9 @@ export function openBranchEstimate(s, ctx) {
     ${field("Toko tujuan", '<select name="toStoreId" required disabled><option value="">Pilih toko tujuan</option></select>')}
     ${field("Pengirim", `<select name="senderId" required><option value="">Pilih karyawan</option>${options(senders)}</select>`)}
     </div>
-    <div class="branch-dispatch-lines" data-lines></div><button type="button" data-add-line>+ Tambah barang</button>
+    <div data-lines></div><button type="button" data-add-line>+ Tambah produk</button>
     ${field("Catatan", '<textarea name="note" maxlength="500" rows="2"></textarea>')}`,
-    "Terbitkan nota transfer",
+    "Simpan",
   );
   const form = d.querySelector("form"),
     origin = form.elements.fromStoreId,
@@ -138,12 +280,17 @@ export function openBranchEstimate(s, ctx) {
         ? `Stok tersedia ${num(available)} ${fruit ? "kg" : p.stockUnit}`
         : "";
   }
+  function toggleRemove() {
+    for (const button of form.querySelectorAll("[data-remove]"))
+      button.hidden = rows.size < 2;
+  }
   function addRow() {
     const el = document.createElement("section");
-    el.className = "branch-dispatch-line";
-    el.innerHTML = `<div class="branch-dispatch-grid">${field("Nama barang / SKU", `<input data-product required autocomplete="off" placeholder="Ketik nama atau SKU">`)}
+    el.className = "form-grid";
+    el.dataset.transferLine = "";
+    el.innerHTML = `${field("Produk", `<input data-product required autocomplete="off" placeholder="Ketik nama atau SKU">`)}
     <label class="field"><span data-label>Jumlah diminta</span><input data-qty type="number" min="0.000001" step="any" required></label>
-    <button type="button" data-remove>Hapus</button></div><small data-stock></small>`;
+    <button type="button" data-remove>Hapus</button><small class="muted" data-stock></small>`;
     form.querySelector("[data-lines]").append(el);
     const r = {
       product: el.querySelector("[data-product]"),
@@ -153,6 +300,7 @@ export function openBranchEstimate(s, ctx) {
     };
     bindProductFilter(r.product, () => products, productLabel);
     rows.add(r);
+    toggleRemove();
     r.product.oninput = () => describe(r);
     r.product.onchange = () => {
       const p = findProduct(products, r.product.value);
@@ -162,7 +310,7 @@ export function openBranchEstimate(s, ctx) {
     el.querySelector("[data-remove]").onclick = () => {
       el.remove();
       rows.delete(r);
-      if (!rows.size) addRow();
+      toggleRemove();
     };
     return r;
   }
@@ -555,19 +703,22 @@ export function bindBranchNotes(s, store, ctx) {
       }
     };
   const office = ctx.workspace === "backoffice" && s.access?.backoffice;
-  for (const b of document.querySelectorAll("[data-branch-note]")) {
-    b.onclick = () => {
-      const fresh = ctx.getState(),
-        n = fresh.branchNotes?.find((x) => x.id === b.dataset.branchNote);
-      if (
-        !n ||
-        fresh.stockDemo ||
-        (!office &&
-          (ctx.workspace !== "store" || n.sourceId !== store || !fresh.access.stock))
-      )
-        return;
-      if (!office && n.status === "packing") openPacking(fresh, n, ctx);
-      else openReview(n, ctx, office);
-    };
-  }
+  const openNote = (b) => {
+    const fresh = ctx.getState(),
+      n = fresh.branchNotes?.find((x) => x.id === b.dataset.branchNote);
+    if (
+      !n ||
+      fresh.stockDemo ||
+      (!office &&
+        (ctx.workspace !== "store" || n.sourceId !== store || !fresh.access.stock))
+    )
+      return;
+    if (!office && n.status === "packing") openPacking(fresh, n, ctx);
+    else openReview(n, ctx, office);
+  };
+  const root = document.querySelector("[data-branch-workspace]");
+  if (root) bindNoteWorkspace(root, s, store, ctx, openNote);
+  else
+    for (const b of document.querySelectorAll("[data-branch-note]"))
+      b.onclick = () => openNote(b);
 }

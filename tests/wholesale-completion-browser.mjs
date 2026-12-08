@@ -295,7 +295,17 @@ try {
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();
   await nav("transfers");
-  await page.getByLabel("Tindakan transfer lainnya", { exact: true }).click();
+  const wholesaleTab = page.locator('[data-note-tab="wholesale"]');
+  const transferTab = page.locator('[data-note-tab="transfer"]');
+  assert(await page.locator("[data-transfer-new]").isVisible());
+  assert(await page.locator("[data-invoice-summary]").isHidden());
+  await wholesaleTab.click();
+  assert(await page.locator("[data-transfer-new]").isHidden());
+  assert(await page.locator("[data-invoice-summary]").isVisible());
+  assert.equal(
+    await page.locator("[data-transfer-heading] h2").innerText(),
+    "Nota wholesale",
+  );
   const create = page.locator('[data-outbound-new="wholesale"]');
   assert.equal(await create.count(), 1, "Transfer exposes one wholesale creation action");
   assert.equal(await create.isVisible(), true);
@@ -375,8 +385,22 @@ try {
   );
   await submit();
 
+  assert.equal(
+    await page.locator('#pos-navigation [data-view="legacyTransfers"]').count(),
+    0,
+  );
+  assert(await page.locator(`[data-outbound-open="${orderId}"]`).isVisible());
   await login("other");
-  await nav("transfers");
+  assert.equal(
+    await page
+      .locator(
+        '#pos-navigation [data-view="transfers"], #pos-navigation [data-view="legacyTransfers"]',
+      )
+      .count(),
+    0,
+    "A warehouse-only user has no distribution menu for a branch wholesale note",
+  );
+  assert.equal(await page.locator('[data-view="transferPrep"]').count(), 0);
   assert.equal(
     await page.locator(`[data-outbound-open="${orderId}"]`).count(),
     0,
@@ -390,6 +414,11 @@ try {
   await page.locator("[data-wholesale-scan]").waitFor({ timeout: 4000 });
   await submit();
   await nav("transferPrep");
+  await wholesaleTab.click();
+  assert.equal(
+    await page.locator("[data-invoice-summary],[data-invoice-payment]").count(),
+    0,
+  );
   assert.equal(await page.locator("[data-outbound-new]").count(), 0);
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
   assert(!/Rp|Modal|Harga khusus|NaN/.test(await detail.innerText()));
@@ -499,6 +528,7 @@ try {
 
   await login("worker");
   await nav("transferPrep");
+  await wholesaleTab.click();
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
   await detail.waitFor();
   assert.equal(
@@ -514,6 +544,17 @@ try {
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();
   await nav("transfers");
+  await wholesaleTab.click();
+  await page.locator('[name="invoice-balance"][value="paid"] + span').click();
+  assert.equal(await page.locator(`[data-outbound-open="${orderId}"]`).count(), 0);
+  await page.locator('[name="invoice-balance"][value="unpaid"] + span').click();
+  assert.match(
+    await page.locator("[data-invoice-summary] .note-balances").innerText(),
+    /146\.000/,
+  );
+  await transferTab.click();
+  assert(await page.locator("[data-invoice-summary]").isHidden());
+  await wholesaleTab.click();
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
   await page.locator("[data-outbound-pay]").click();
   assert.match(

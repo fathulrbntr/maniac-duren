@@ -1,3 +1,18 @@
+// Branch wholesale and warehouse distribution share a table, not a workspace.
+export function isWarehouseDocument(state, order) {
+  return (
+    order.kind === "transfer" ||
+    (state.locations || []).some(
+      (l) => l.id === order.sourceId && l.locationType === "warehouse",
+    ) ||
+    (state.stores || []).some(
+      (l) => l.id === order.sourceId && l.locationType === "warehouse",
+    )
+  );
+}
+export const hasWarehouseDocuments = (state) =>
+  Boolean(state.outboundOrders?.some((order) => isWarehouseDocument(state, order)));
+
 export function spacesFor(state) {
   if (!state.warehouseVersion) return [];
   const spaces = [];
@@ -10,8 +25,10 @@ export function spacesFor(state) {
       state.receiptPlans?.some(
         (p) => p.storeId === oldWarehouse.id && p.receiving?.status !== "completed",
       ) ||
-      state.outboundOrders?.some((o) =>
-        ["packing", "ready", "approved"].includes(o.status),
+      state.outboundOrders?.some(
+        (o) =>
+          o.sourceId === oldWarehouse.id &&
+          ["packing", "ready", "approved"].includes(o.status),
       ));
   if (
     oldWarehouse &&
@@ -89,7 +106,7 @@ export function workspaceGroups(a) {
                 pages: [
                   "home",
                   "supplierNotes",
-                  "transfers",
+                  ...(!a.branchStock || a.legacyOutbound ? ["transfers"] : []),
                   "waste",
                   "stock",
                   "stockOpname",
