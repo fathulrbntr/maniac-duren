@@ -420,9 +420,63 @@
   }
 }
 
-/* Supplier notes use one balance selector and keep the full receipt in its detail dialog. */
+/* Supplier, transfer and wholesale notes share the same heading, summary and lists. */
+.outgoing-notes,
 .note-office {
   gap: var(--section-space);
+}
+.outgoing-notes {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.note-office [data-note-pane][hidden],
+.note-actions [data-create-kind][hidden],
+.outgoing-notes > [data-invoice-table]:empty,
+.supply-modal [data-transfer-line] [hidden] {
+  display: none;
+}
+.outgoing-notes > h3 {
+  margin: 0;
+}
+.note-summary > .outgoing-notes {
+  gap: 13px;
+}
+.note-office .note-totals strong {
+  overflow-wrap: anywhere;
+}
+.note-office .note-segments {
+  max-width: 100%;
+}
+.note-office .note-segments label {
+  min-width: 0;
+}
+.note-office .note-segments label span {
+  max-width: 100%;
+}
+.outgoing-notes > .page-filter {
+  margin: 0;
+}
+.note-office .note-list-panel .workflow-list tr {
+  padding: 8px 0;
+  border-radius: 0;
+}
+.note-office .note-list-panel .workflow-list td:first-child strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.note-office .note-list-panel .workflow-list td:last-child {
+  gap: 4px;
+}
+.note-office .note-list-panel .progress-badge {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+@container supply-workspace (max-width: 370px) {
+  .note-office .note-segments > label > span {
+    padding-inline: 8px;
+  }
 }
 .note-heading,
 .note-actions {
@@ -943,15 +997,18 @@
   padding: 16px;
 }
 .supply-modal [data-note-line],
+.supply-modal [data-transfer-line],
 .supply-modal [data-rate-row] {
   border-bottom: 1px solid var(--line);
   padding-bottom: 16px;
   margin-bottom: 16px;
 }
+[data-transfer-line] [data-stock],
 [data-rate-row] [data-batch-cost] {
   grid-column: 1 / -1;
   margin: 0;
 }
+[data-transfer-line] [data-stock]:empty,
 [data-batch-cost]:empty {
   display: none;
 }
@@ -1041,7 +1098,8 @@
 .branch-dispatch-line p:empty {
   display: none;
 }
-.branch-dispatch [data-add-line] {
+.branch-dispatch [data-add-line],
+.supply-modal [data-rate-add] {
   margin-bottom: 16px;
 }
 @media (max-width: 600px) {

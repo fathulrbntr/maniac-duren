@@ -42,6 +42,9 @@ assert.deepEqual(
 );
 assert.equal(unpaid.issued.length, 3);
 assert(unpaid.issued.some((o) => o.id === "partial"));
+assert.equal(v.selectedAmount, 1200000);
+assert.equal(paid.selectedAmount, paid.issued[0].total);
+assert.equal(unpaid.selectedAmount, 950000);
 assert.deepEqual(paid.summary, v.summary);
 assert.deepEqual(unpaid.summary, v.summary);
 assert.deepEqual(s, before, "sorting and filtering must not mutate source documents");
@@ -196,3 +199,32 @@ assert.equal(mutations, 0);
 console.log(
   "PASS invoice grouping/model/handlers: three exclusive tables, inclusive WIB date boundaries, presets/leap year, partial payments, period totals independent of payment filter, delayed payment attribution, cancellations, decimal amounts, refresh persistence, scoped filters, escaping and warehouse privacy; no writes.",
 );
+
+const mixed = {
+  ...before,
+  branchStockVersion: 132,
+  branchNoteVersion: 135,
+  wholesaleApprovalVersion: 164,
+  outboundOrders: [
+    {
+      ...s.outboundOrders[0],
+      id: "branch",
+      kind: "wholesale",
+      sourceId: "store",
+      buyer: { name: "Pembeli cabang" },
+    },
+    {
+      ...s.outboundOrders[0],
+      id: "historical",
+      kind: "wholesale",
+      sourceId: "wh",
+      buyer: { name: "Pembeli gudang" },
+    },
+  ],
+};
+const archive = outboundPage(mixed, "", "backoffice", "legacy", false);
+const branch = outboundPage(mixed, "", "backoffice", "wholesale", false);
+assert.match(archive, /data-outbound-open="historical"/);
+assert.doesNotMatch(archive, /data-outbound-open="branch"|data-outbound-new/);
+assert.match(branch, /data-outbound-open="branch"/);
+assert.doesNotMatch(branch, /data-outbound-open="historical"/);

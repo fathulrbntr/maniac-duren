@@ -11,6 +11,7 @@ export const liveDataViews = new Set([
   "supplierNotes",
   "receiving",
   "transfers",
+  "transferPrep",
   "history",
   "reports",
 ]);

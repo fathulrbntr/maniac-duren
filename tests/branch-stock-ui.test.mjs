@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { workspaceGroups, spacesFor, defaultSpace } from "../pos/sistem/workspaces.mjs";
+import {
+  hasWarehouseDocuments,
+  workspaceGroups,
+  spacesFor,
+  defaultSpace,
+} from "../pos/sistem/workspaces.mjs";
 import { receivingPage } from "../pos/barang-masuk/receiving-session-ui.mjs";
 import { Node, makeModal } from "./variant-dom.mjs";
 import { bindCostPrices, costPricesPage } from "../pos/produk/cost-prices-ui.mjs";
@@ -59,6 +64,27 @@ const pages = (workspace, access) =>
   workspaceGroups({ workspace, branchStock: true, ...access }).flatMap(
     (group) => group.pages,
   );
+const wholesale = { kind: "wholesale", sourceId: origin.id, status: "packing" };
+const modernState = { ...state, outboundOrders: [wholesale] };
+assert.equal(hasWarehouseDocuments(modernState), false);
+assert.deepEqual(spacesFor(modernState), ["store"]);
+const historicalState = {
+  ...state,
+  outboundOrders: [wholesale, { ...wholesale, sourceId: warehouse.id }],
+};
+assert.equal(hasWarehouseDocuments(historicalState), true);
+assert.ok(spacesFor(historicalState).includes("warehouse"));
+for (const data of [modernState, historicalState]) {
+  const legacyOutbound = hasWarehouseDocuments(data);
+  assert.equal(
+    pages("backoffice", { backoffice: true, legacyOutbound }).includes("legacyTransfers"),
+    legacyOutbound,
+  );
+  assert.equal(
+    pages("warehouse", { dispatch: true, legacyOutbound }).includes("transfers"),
+    legacyOutbound,
+  );
+}
 assert.ok(!pages("store", state.access).includes("transfers"));
 assert.ok(!pages("store", { receive: true }).includes("transfers"));
 const bo = { ...state, access: { backoffice: true, stock: true, finance: true } };

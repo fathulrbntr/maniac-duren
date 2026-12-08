@@ -1,8 +1,9 @@
+import { hasWarehouseDocuments } from "./workspaces.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { serviceOrders } from "../cashier/order-stock.mjs";
 import {
   bindBranchNotes,
-  branchNoteList,
+  branchNotesWorkspace,
   openBranchEstimate,
 } from "../barang-keluar/branch-notes-ui.mjs";
 import { pageActions, recordTable, table, workflowList } from "./supply-session-ui.mjs";
@@ -216,7 +217,7 @@ function supplyTasks(s, space) {
           "Periksa nota gudang yang masih terbuka.",
         ),
       (access.dispatch || access.backoffice) &&
-        s.outboundOrders?.length > 0 &&
+        hasWarehouseDocuments(s) &&
         action("transfers", "Dokumen distribusi lama", "Buka dokumen yang sudah dibuat."),
     ]
       .filter(Boolean)
@@ -422,10 +423,12 @@ export function transfersPage(s, store, incoming = false, space) {
   const branch =
     s.branchStockVersion >= 132 &&
     (incoming || space === "backoffice" || space === "store");
-  if (!branch && workflowReady(s) && !incoming) return outboundPage(s, store, space);
+  if (!branch && workflowReady(s) && !incoming)
+    return s.branchStockVersion >= 132
+      ? outboundPage(s, store, space, "legacy", false)
+      : outboundPage(s, store, space);
   if (!branch && space === "backoffice" && !store) store = warehouseId(s);
   const staged = !incoming && space === "backoffice" && s.branchNoteVersion >= 135;
-  const wholesale = staged && (s.branchStockVersion >= 132 || s.branchNoteVersion >= 135);
   const canSend =
     warehouseEnabled(s) &&
     !incoming &&
@@ -437,15 +440,7 @@ export function transfersPage(s, store, incoming = false, space) {
     (s.transfers || []).some((t) => t.targetId === store && t.status === "received")
       ? storeStockActions(s.access)
       : "";
-  const refresh = '<button type="button" data-supply-refresh>Perbarui</button>';
-  const actions = canSend
-    ? pageActions(
-        `<button type="button" class="primary" data-transfer-new>${staged ? "+ Nota transfer" : "+ Buat pengiriman"}</button>`,
-        `${wholesale ? '<button type="button" data-outbound-new="wholesale">+ Nota wholesale</button>' : ""}${refresh}`,
-        "Tindakan transfer lainnya",
-      )
-    : refresh;
-  return `<section class="supply-workspace">${warehouseNotice(s)}<header class="note-heading" data-transfer-heading><h2>${incoming ? "Periksa kiriman masuk" : staged ? "Nota transfer antarcabang" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2>${actions}</header><p class="transfer-instructions">${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : staged ? "Buka nota, periksa hasil penyiapan toko, lalu setujui surat jalan." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${staged ? branchNoteList(s) + "<h3>Surat jalan terkirim</h3>" : ""}<details class="page-filter"><summary>Filter kiriman</summary><form class="supply-filters panel filter-fields" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  const shipments = `<details class="page-filter"><summary>Filter kiriman</summary><form class="supply-filters panel filter-fields" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     transferStatus,
   )
     .map(
@@ -454,7 +449,17 @@ export function transfersPage(s, store, incoming = false, space) {
     )
     .join(
       "",
-    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details><section class="panel" data-transfer-list></section>${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>${!incoming && wholesale ? outboundPage(s, store, space, "wholesale", false) : ""}`;
+    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details><section class="panel" data-transfer-list></section>`;
+  if (staged) return branchNotesWorkspace(s, store, space, canSend, shipments);
+  const refresh = '<button type="button" data-supply-refresh>Perbarui</button>';
+  const actions = canSend
+    ? pageActions(
+        '<button type="button" class="primary" data-transfer-new>+ Buat pengiriman</button>',
+        refresh,
+        "Tindakan transfer lainnya",
+      )
+    : refresh;
+  return `<section class="supply-workspace">${warehouseNotice(s)}<header class="note-heading" data-transfer-heading><h2>${incoming ? "Periksa kiriman masuk" : branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2>${actions}</header><p class="transfer-instructions">${branch ? (incoming ? "Scan ulang setiap buah sesuai surat jalan dan periksa jumlah barang satuan per batch." : "Surat jalan seluruh cabang") : incoming ? "Scan barcode buah dan cocokkan jumlah barang nonbuah per batch dengan surat jalan." : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${shipments}${afterReceipt ? `<section><h3>Setelah barang diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
 }
 export function pricingPage(s, store, workspace = "backoffice") {
   if (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
@@ -1388,7 +1393,7 @@ export function bindSupply(s, store, view, ctx) {
     ?.addEventListener("click", () => noteDialog(s, ctx));
   const bindNoteButtons = () => {
     const noteList = document.querySelector(".note-list-panel");
-    if (noteList)
+    if (view === "supplierNotes" && noteList)
       noteList.onclick = (event) => {
         if (!event.target.closest("button"))
           event.target.closest("tr")?.querySelector(".note-row-open")?.click();

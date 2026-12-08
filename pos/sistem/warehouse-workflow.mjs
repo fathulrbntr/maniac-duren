@@ -450,20 +450,31 @@ export function outboundInvoiceView(
     summary.total /= 100;
     summary.paid /= 100;
   }
+  const issued = active.filter(
+    (o) =>
+      !finance ||
+      !filters.payment ||
+      filters.payment === "all" ||
+      (filters.payment === "paid"
+        ? invoicePaymentStatus(o) === "paid"
+        : ["unpaid", "partial"].includes(invoicePaymentStatus(o))),
+  );
+  // Partial invoices contribute only their unpaid balance to the Tagihan tab.
+  const selectedAmount =
+    !summary || summary.incomplete
+      ? null
+      : filters.payment === "paid"
+        ? issued.reduce((sum, o) => sum + Math.round(Number(o.total) * 100), 0) / 100
+        : filters.payment === "unpaid"
+          ? summary.remaining
+          : summary.total;
   return {
     period,
     missingDates,
     summary,
     activeCount: active.length,
-    issued: active.filter(
-      (o) =>
-        !finance ||
-        !filters.payment ||
-        filters.payment === "all" ||
-        (filters.payment === "paid"
-          ? invoicePaymentStatus(o) === "paid"
-          : ["unpaid", "partial"].includes(invoicePaymentStatus(o))),
-    ),
+    selectedAmount,
+    issued,
     drafts: sorted(groups.drafts, "createdAt"),
     cancelled: sorted(groups.cancelled, "createdAt"),
   };

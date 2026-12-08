@@ -25,6 +25,7 @@ import {
   submitSession,
   bindRecovery,
   pageActions,
+  noteSegments,
 } from "../sistem/supply-session-ui.mjs";
 import { paymentStage, progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { bindScanQueue } from "./scan-queue-ui.mjs";
@@ -198,12 +199,17 @@ function supplierNoteSummaryPanel(plans, selectedBalance = "all") {
   const amount = (metric) =>
     metric.amount == null ? "Nilai belum tersedia" : money(metric.amount);
   const count = (metric) => `${num(metric.count)} nota`;
-  const option = (key, label) =>
-    `<label><input class="sr-only" type="radio" name="note-summary-balance" value="${key}" ${key === selectedBalance ? "checked" : ""}><span>${label}</span></label>`;
   return `<section class="note-summary" aria-label="Ringkasan nota">
-    <div class="note-segments segmented-control" role="radiogroup" aria-label="Pilih nominal pembayaran barang">
-      ${option("all", "Semua")}${option("payable", "Tagihan")}${option("settled", "Lunas")}
-    </div>
+    ${noteSegments(
+      "note-summary-balance",
+      "Pilih nominal pembayaran barang",
+      [
+        ["all", "Semua"],
+        ["payable", "Tagihan"],
+        ["settled", "Lunas"],
+      ],
+      selectedBalance,
+    )}
     <div class="note-balances" aria-live="polite">
       <div data-balance="all"><strong>${amount(total)}</strong><small>${count(total)}</small></div>
       <div data-balance="payable"><strong>${amount(payable)}</strong><small>${count(payable)} dengan sisa tagihan</small></div>

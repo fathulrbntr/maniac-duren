@@ -33,6 +33,20 @@ Jika koneksi terputus saat pengiriman, gunakan **Coba lagi** dengan permintaan y
 sama atau perbarui status. Riwayat void menyimpan alasan, pengaju, owner, dan tanggal
 keputusan. Lihat [alur dan pengaman void](POS-OPERASIONAL-CEPAT.md).
 
+## Nota transfer dan wholesale
+
+Di **Transfer Stok** (Back Office) atau **Siapkan transfer** (Toko), pilih
+**Transfer Stok** untuk kiriman antarcabang atau **Wholesale** untuk penjualan
+ke pembeli. Tombol **+ Buat nota** mengikuti pilihan admin. Buka baris nota
+untuk melihat detail dan tindakan yang tersedia. Di tab transfer, cari nomor
+nota, cabang atau pengirim melalui **Filter**. Surat jalan memiliki filter sendiri.
+Pada tab Wholesale, **Tagihan** menampilkan sisa yang belum dibayar dan **Lunas**
+menampilkan nilai invoice yang sudah lunas. Periode mengacu pada tanggal terbit.
+Nota dalam proses tetap terlihat saat invoice difilter.
+
+Arsip **Dokumen distribusi lama** hanya muncul jika ada dokumen distribusi
+gudang. Nota wholesale dari cabang tetap berada di tab **Wholesale**.
+
 ## Memeriksa penyiapan transfer
 
 Jika penyimpanan atau pengajuan terputus, tekan **Periksa transaksi** di
@@ -47,10 +61,10 @@ Back Office. Jangan menghapus data aplikasi.
 
 ## Wholesale di menu Transfer Stok
 
-1. Admin membuka **Transfer Stok → ⋯ → Nota wholesale**, memilih cabang,
+1. Admin membuka **Transfer Stok → Wholesale → + Buat nota**, memilih cabang,
    pembeli dan pengantar, lalu mencari produk berdasarkan nama atau SKU.
    Isi **Harga jual** sesuai satuan produk. Kolom **Estimasi** boleh dikosongkan.
-   Gunakan **+ Produk** untuk menambahkan SKU lain dengan cara yang sama.
+   Gunakan **+ Tambah produk** untuk menambahkan SKU lain dengan cara yang sama.
    Estimasi membantu toko menyiapkan barang dan bisa disimpan saat stok nol.
    Angka ini tidak mencadangkan stok atau menentukan nilai invoice.
 2. Petugas cabang asal membuka nota di menu penyiapan. Pindai label 26 digit

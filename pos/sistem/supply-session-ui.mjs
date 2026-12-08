@@ -9,6 +9,14 @@ export const field = (label, html) => `<label class="field">${e(label)}${html}</
 export function pageActions(primary, more, label) {
   return `<div class="note-actions">${primary}<details class="note-tools"><summary aria-label="${e(label)}">${uiIcon("more")}</summary><div>${more}</div></details></div>`;
 }
+export function noteSegments(name, label, choices, selected) {
+  return `<div class="note-segments segmented-control" role="radiogroup" aria-label="${e(label)}">${choices
+    .map(
+      ([key, text]) =>
+        `<label><input class="sr-only" type="radio" name="${e(name)}" value="${e(key)}" ${key === selected ? "checked" : ""}><span>${e(text)}</span></label>`,
+    )
+    .join("")}</div>`;
+}
 export const table = (heads, rows, records = false) =>
   `<div class="table-wrap"><table${records ? ' class="record-table"' : ""}><thead><tr>${heads.map((x) => `<th scope="col">${e(x)}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td class="empty" colspan="${heads.length}">Belum ada data.</td></tr>`}</tbody></table></div>`;
 export const recordCells = (heads, cells) =>

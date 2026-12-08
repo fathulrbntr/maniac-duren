@@ -41,6 +41,7 @@ import {
 } from "./sistem/warehouse-ui.mjs";
 import {
   spacesFor,
+  hasWarehouseDocuments,
   spaceTitles,
   defaultSpace,
   storePageTitles,
@@ -175,7 +176,7 @@ function workspaceAccess() {
     stockOpname: state.stockOpnameVersion >= 141 && !state.stockDemo,
     branchNotes: state.branchNoteVersion >= 135 && !state.stockDemo,
     branchStock: state.branchStockVersion >= 132 && !state.stockDemo,
-    legacyOutbound: !!state.outboundOrders?.length,
+    legacyOutbound: hasWarehouseDocuments(state),
     pettyCash: state.pettyCashVersion >= 130 && !state.stockDemo,
     cashierExpenses: state.cashierExpenseVersion >= 128 && !state.stockDemo,
     cashierOwner: state.me?.role === "owner",
@@ -1832,7 +1833,7 @@ function render() {
     transferPrep: () => branchPreparationPage(state, pageStore),
     transfers: () => transfersPage(state, pageStore, false, workspace),
     receiving: () => transfersPage(state, pageStore, true),
-    legacyTransfers: () => outboundPage(state, pageStore, workspace),
+    legacyTransfers: () => outboundPage(state, pageStore, workspace, "legacy", false),
     officeInventory: () => officeInventoryPage(state, workspace),
     stockOpname: () => stockOpnamePage(state, pageStore, workspace),
     pricing: () => pricingPage(state, pageStore, workspace),
