@@ -1,6 +1,6 @@
 import { confirmAction } from "../../shared/confirmation.mjs";
 const { MenuLogic } = globalThis;
-const KEY = "maniac-duren-menu-draft-v1";
+const store = MenuLogic.localStore("maniac-duren-menu-draft-v1");
 const form = document.querySelector("#product-form");
 const status = document.querySelector("#status");
 const fields = [
@@ -26,18 +26,24 @@ const cartSwitch = document.querySelector("#cart-enabled");
 const snapshot = () => ({ cartEnabled, products: items });
 function loadDocument(data) {
   const parsed = MenuLogic.documentData(data);
-  const validated = validate(MenuLogic.migrate(parsed.products));
-  cartEnabled = parsed.cartEnabled;
-  return validated;
+  return {
+    cartEnabled: parsed.cartEnabled,
+    products: validate(MenuLogic.migrate(parsed.products)),
+  };
+}
+function adopt(draft) {
+  items = draft.products;
+  cartEnabled = draft.cartEnabled;
 }
 cartSwitch.onchange = () => {
-  if (!ready) return;
-  cartEnabled = cartSwitch.checked;
-  save();
+  const enabled = cartSwitch.checked;
+  save((latest) => ({ ...latest, cartEnabled: enabled }));
 };
 let items = [],
   editing = null,
-  ready = false;
+  ready = false,
+  saving = false,
+  lastRead = null;
 const say = (message) => {
   status.textContent = message;
 };
@@ -78,16 +84,55 @@ function validate(data) {
     return clean;
   });
 }
-function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(snapshot()));
-    say("Draf tersimpan di browser. Unduh menu.json untuk memperbarui website.");
-  } catch {
-    say(
-      "Penyimpanan browser penuh/tidak tersedia. Draf hanya ada selama halaman ini terbuka. Unduh menu.json sekarang agar perubahan tidak hilang.",
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function syncDraft() {
+  const raw = store.read();
+  if (raw === lastRead) return;
+  if (!raw)
+    throw Error(
+      "Draf di browser telah dihapus. Muat ulang menu publik sebelum menyimpan.",
     );
-  }
+  adopt(loadDocument(JSON.parse(raw)));
+  lastRead = raw;
   render();
+  say(
+    "Daftar menu diperbarui dari tab lain. Isian yang sedang Anda edit tetap dipertahankan.",
+  );
+}
+async function save(update, replaceVersion) {
+  if (saving || !ready) return false;
+  saving = true;
+  document.querySelector("#submit").disabled = true;
+  document.querySelector("#download").disabled = true;
+  cartSwitch.disabled = true;
+  try {
+    return await store.exclusive(() => {
+      if (replaceVersion === undefined) syncDraft();
+      else if (store.read() !== replaceVersion)
+        throw Error(
+          "Draf berubah di tab lain. Periksa versi terbaru sebelum mengganti seluruh menu.",
+        );
+      const next = update(snapshot());
+      if (!next) return false;
+      const saved = store.write(next);
+      lastRead = JSON.stringify(next);
+      adopt(next);
+      say(
+        saved
+          ? "Draf tersimpan di browser. Unduh menu.json untuk memperbarui website."
+          : "Penyimpanan browser tidak tersedia atau penuh. Draf hanya ada di tab ini. Unduh menu.json sebelum menutupnya.",
+      );
+      return true;
+    });
+  } catch (error) {
+    say(error.message);
+    return false;
+  } finally {
+    saving = false;
+    document.querySelector("#submit").disabled = false;
+    document.querySelector("#download").disabled = false;
+    render();
+  }
 }
 function clearForm() {
   editing = null;
@@ -111,11 +156,10 @@ document.querySelector("#photo-preview").addEventListener("error", () => {
 });
 function render() {
   cartSwitch.checked = cartEnabled;
-  cartSwitch.disabled = !ready;
+  cartSwitch.disabled = !ready || saving;
   document.querySelector("#cart-mode").textContent = cartEnabled ? "ON" : "OFF";
   const list = document.querySelector("#items");
   list.replaceChildren();
-  document.querySelector("#count").textContent = `(${items.length})`;
   document
     .querySelectorAll("[data-menu-type]")
     .forEach((button) =>
@@ -158,7 +202,7 @@ function render() {
         ))
       )
         return;
-      editing = item.id;
+      editing = item;
       fields.forEach((key) => {
         form.elements[key].value = item[key] ?? "";
       });
@@ -175,9 +219,19 @@ function render() {
     remove.setAttribute("aria-label", `Hapus ${item.name}`);
     remove.onclick = async () => {
       if (!(await confirmAction(`Hapus ${item.name} dari draf menu?`))) return;
-      items = items.filter((x) => x.id !== item.id);
-      if (editing === item.id) clearForm();
-      save();
+      const removed = await save((latest) => {
+        if (
+          !same(
+            item,
+            latest.products.find((x) => x.id === item.id),
+          )
+        )
+          throw Error(
+            "Produk sudah berubah di tab lain. Periksa kembali sebelum menghapus.",
+          );
+        return { ...latest, products: latest.products.filter((x) => x.id !== item.id) };
+      });
+      if (removed && editing?.id === item.id) clearForm();
     };
     actions.append(edit, remove);
     info.append(name, price, actions);
@@ -185,23 +239,58 @@ function render() {
     list.append(row);
   });
 }
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!ready) return;
+  if (!ready || saving) return;
   try {
+    const before = editing;
     const entry = Object.fromEntries(
       fields.map((key) => [key, form.elements[key].value.trim()]),
     );
-    entry.id = editing || crypto.randomUUID();
+    entry.id = before?.id || crypto.randomUUID();
     const cleaned = validate([entry])[0];
-    if (editing) items = items.map((item) => (item.id === editing ? cleaned : item));
-    else {
-      if (items.length >= 200) throw new Error("Maksimal 200 produk.");
-      items.push(cleaned);
+    let conflict;
+    const apply = (latest, override = false) => {
+      if (!before) {
+        if (latest.products.length >= 200) throw Error("Maksimal 200 produk.");
+        return { ...latest, products: [...latest.products, cleaned] };
+      }
+      const current = latest.products.find((item) => item.id === before.id);
+      if (!current)
+        throw Error(
+          "Produk sudah dihapus di tab lain. Isian tetap tersedia untuk disalin.",
+        );
+      if (override && !same(current, conflict))
+        throw Error(
+          "Produk berubah lagi. Periksa versi terbaru dan coba simpan kembali.",
+        );
+      const merged = MenuLogic.mergeProduct(before, cleaned, current, override);
+      if (!merged) {
+        conflict = current;
+        return null;
+      }
+      return {
+        ...latest,
+        products: latest.products.map((item) => (item.id === before.id ? merged : item)),
+      };
+    };
+    let saved = await save(apply);
+    if (conflict) {
+      if (
+        !(await confirmAction(
+          `Produk ${before.name} berubah di tab lain pada kolom yang sama. Gunakan isian Anda untuk kolom tersebut? Pilih Batal untuk mempertahankan versi tersimpan dan tetap melihat isian Anda.`,
+        ))
+      ) {
+        say("Perubahan belum disimpan. Isian Anda tetap tersedia.");
+        return;
+      }
+      saved = await save((latest) => apply(latest, true));
     }
-    activeType = cleaned.menuType;
-    clearForm();
-    save();
+    if (saved) {
+      activeType = items.find((item) => item.id === cleaned.id).menuType;
+      clearForm();
+      render();
+    }
   } catch (error) {
     say(error.message);
   }
@@ -209,7 +298,13 @@ form.addEventListener("submit", (event) => {
 document.querySelector("#cancel").onclick = clearForm;
 form.elements.image.addEventListener("input", preview);
 document.querySelector("#download").onclick = () => {
-  if (!ready) return;
+  if (!ready || saving) return;
+  try {
+    syncDraft();
+  } catch (error) {
+    say(error.message);
+    return;
+  }
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(snapshot(), null, 2)], {
       type: "application/json",
@@ -226,17 +321,21 @@ document.querySelector("#download").onclick = () => {
 };
 document.querySelector("#import").addEventListener("change", async (event) => {
   const file = event.target.files[0];
-  if (!file || !ready) return;
+  if (!file || !ready || saving) return;
+  const expected = store.read();
   try {
     if (file.size > 25 * 1024 * 1024)
       throw new Error("File terlalu besar. Maksimal 25 MB.");
     const parsed = MenuLogic.documentData(JSON.parse(await file.text()));
     const imported = validate(MenuLogic.migrate(parsed.products));
     if (!(await confirmAction("Ganti seluruh draf dengan menu dari file ini?"))) return;
-    items = imported;
-    cartEnabled = parsed.cartEnabled;
-    clearForm();
-    save();
+    if (
+      await save(
+        () => ({ products: imported, cartEnabled: parsed.cartEnabled }),
+        expected,
+      )
+    )
+      clearForm();
   } catch (error) {
     say(`Impor gagal: ${error.message}`);
   } finally {
@@ -249,39 +348,43 @@ async function published() {
   return loadDocument(await response.json());
 }
 document.querySelector("#reset").onclick = async () => {
+  const expected = store.read();
   if (!(await confirmAction("Buang draf dan muat ulang menu yang sudah dipublikasikan?")))
     return;
   try {
-    items = await published();
+    const next = await published();
     ready = true;
-    clearForm();
-    save();
+    if (await save(() => next, expected)) clearForm();
   } catch (error) {
     say(error.message);
   }
 };
+store.subscribe(() => {
+  if (!ready) return;
+  try {
+    syncDraft();
+  } catch (error) {
+    say(error.message);
+  }
+});
 (async () => {
   try {
-    let draft = null;
-    try {
-      draft = localStorage.getItem(KEY);
-    } catch {
-      /* Storage may be disabled. */
-    }
-    if (draft) {
+    lastRead = store.read();
+    if (lastRead) {
       try {
-        items = loadDocument(JSON.parse(draft));
+        adopt(loadDocument(JSON.parse(lastRead)));
         say("Draf browser dimuat. Perubahan belum dipublikasikan.");
       } catch {
-        items = await published();
+        adopt(await published());
         say("Draf lama tidak valid. Menu publik dimuat.");
       }
     } else {
-      items = await published();
+      adopt(await published());
       say("Menu publik dimuat. Siap menambah atau mengedit produk.");
     }
     ready = true;
     render();
+    syncDraft();
   } catch {
     say(
       "Menu gagal dimuat. Pastikan web/menu/menu.json tersedia, lalu klik Muat ulang menu publik.",

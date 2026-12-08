@@ -80,7 +80,75 @@
       "Belum termasuk ongkir. Mohon konfirmasi stok, berat akhir (untuk kg), dan total pembayaran.",
     ].join("\n");
   }
+  // Keep the v1 payloads readable by existing browsers and exported menu files.
+  // Web Locks serialize the entire read/modify/write, not just the final write.
+  function localStore(key) {
+    let temporary = false,
+      memory = null;
+    function read() {
+      if (!temporary) {
+        try {
+          memory = root.localStorage.getItem(key);
+        } catch {
+          temporary = true;
+        }
+      }
+      return memory;
+    }
+    function write(value) {
+      memory = JSON.stringify(value);
+      if (!temporary) {
+        try {
+          root.localStorage.setItem(key, memory);
+        } catch {
+          // Preserve the new data even when the browser refuses a large draft.
+          temporary = true;
+        }
+      }
+      return !temporary;
+    }
+    async function exclusive(change) {
+      const locks = root.navigator?.locks;
+      if (locks) return locks.request(key, change);
+      // Older browsers run the synchronous read and write in one event turn.
+      return change();
+    }
+    function subscribe(sync) {
+      const refresh = () => {
+        if (!temporary) sync();
+      };
+      root.addEventListener("storage", (event) => {
+        if (event.key === key || event.key === null) refresh();
+      });
+      root.addEventListener("pageshow", refresh);
+      root.document.addEventListener("visibilitychange", () => {
+        if (!root.document.hidden) refresh();
+      });
+    }
+    return { read, write, exclusive, subscribe };
+  }
+
+  // Apply only edited fields to the latest product. A deleted product or a
+  // competing edit to the same field needs an explicit decision from the editor.
+  function mergeProduct(before, edited, current, override = false) {
+    if (!current) return null;
+    const merged = { ...current };
+    for (const field of Object.keys(edited)) {
+      if (edited[field] === before[field]) continue;
+      if (
+        !override &&
+        current[field] !== before[field] &&
+        current[field] !== edited[field]
+      )
+        return null;
+      merged[field] = edited[field];
+    }
+    return merged;
+  }
+
   root.MenuLogic = {
+    localStore,
+    mergeProduct,
     documentData,
     types,
     menuType,

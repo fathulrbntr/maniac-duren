@@ -6,7 +6,7 @@ const { MenuLogic } = globalThis;
     checkout = document.querySelector("#checkout"),
     dialog = document.querySelector("#cart-dialog"),
     dock = document.querySelector(".cart-dock");
-  const key = "maniac-duren-cart-v1";
+  const store = MenuLogic.localStore("maniac-duren-cart-v1");
   let products = [],
     cart = [],
     cartEnabled = true;
@@ -153,14 +153,54 @@ const { MenuLogic } = globalThis;
   handle.addEventListener("pointercancel", () => {
     dragStart = null;
   });
-  function save() {
+  function readCart() {
     try {
-      localStorage.setItem(key, JSON.stringify(cart));
+      return MenuLogic.reconcile(JSON.parse(store.read() || "[]"), products);
     } catch {
-      say("Keranjang tersimpan hanya selama halaman ini terbuka.");
+      return [];
+    }
+  }
+  function syncCart() {
+    const latest = readCart();
+    if (JSON.stringify(cart) === JSON.stringify(latest)) return false;
+    cart = latest;
+    refresh();
+    if (detail.open && !detailClosing) openDetail(detailProduct);
+    return true;
+  }
+  let pending = 0;
+  async function updateCart(product, modify, noteOnly = false) {
+    if (!cartEnabled || product.price === null) return;
+    pending++;
+    checkout.disabled = true;
+    try {
+      await store.exclusive(() => {
+        const latest = readCart();
+        const changedElsewhere = JSON.stringify(cart) !== JSON.stringify(latest);
+        const line = latest.find((item) => item.id === product.id);
+        modify(latest, line);
+        cart = latest.filter((item) => item.qty > 0);
+        const saved = store.write(cart);
+        if (noteOnly && !changedElsewhere) drawCard(product);
+        else refresh();
+        if (!saved)
+          say(
+            "Keranjang hanya tersimpan di tab ini. Selesaikan pesanan sebelum menutupnya.",
+          );
+        else if (!noteOnly) {
+          const qty = cart.find((item) => item.id === product.id)?.qty || 0;
+          say(`${product.name}: ${qty} ${product.unit} di keranjang.`);
+        }
+      });
+    } catch {
+      say("Keranjang belum diperbarui. Coba lagi.");
+    } finally {
+      pending--;
+      checkout.disabled = !cartEnabled || !cart.length || pending > 0;
     }
   }
   function openCart() {
+    syncCart();
     if (cartEnabled && !dialog.open) dialog.showModal();
   }
   document.querySelector("#open-cart").onclick = openCart;
@@ -193,9 +233,9 @@ const { MenuLogic } = globalThis;
       button.dataset.focus = `${context}-${product.id}-${delta}`;
       button.setAttribute("aria-label", `${label} ${product.name}`);
       button.disabled = delta === 1 && line.qty >= 99;
-      button.onclick = () => {
+      button.onclick = async () => {
         const token = button.dataset.focus;
-        change(product, delta);
+        await change(product, delta);
         const replacement = [...document.querySelectorAll("[data-focus]")].find(
           (n) => n.dataset.focus === token && !n.disabled,
         );
@@ -212,17 +252,10 @@ const { MenuLogic } = globalThis;
     return controls;
   }
   function change(product, delta) {
-    if (!cartEnabled || product.price === null) return;
-    const line = cart.find((x) => x.id === product.id);
-    if (line) {
-      line.qty = Math.min(99, line.qty + delta);
-      cart = cart.filter((x) => x.qty > 0);
-    } else if (delta > 0) cart.push({ id: product.id, qty: 1, note: "" });
-    say(
-      `${product.name}: ${cart.find((x) => x.id === product.id)?.qty || 0} ${product.unit} di keranjang.`,
-    );
-    save();
-    refresh();
+    return updateCart(product, (latest, line) => {
+      if (line) line.qty = Math.min(99, line.qty + delta);
+      else if (delta > 0) latest.push({ id: product.id, qty: 1, note: "" });
+    });
   }
   function drawCard(product) {
     const card = cards.get(product.id),
@@ -258,14 +291,25 @@ const { MenuLogic } = globalThis;
       const add = el("button", "add-button", "Tambah");
       add.type = "button";
       add.setAttribute("aria-label", `Tambah ke keranjang: ${product.name}`);
-      add.onclick = () => {
-        change(product, 1);
+      add.onclick = async () => {
+        await change(product, 1);
         card.querySelector(".qty-controls button:last-child")?.focus();
       };
       bottom.append(add);
     }
   }
   function refresh() {
+    const active = document.activeElement;
+    const note = active?.matches("#cart-items textarea")
+      ? {
+          id: active.id,
+          start: active.selectionStart,
+          end: active.selectionEnd,
+          value: active.value,
+        }
+      : null;
+    const scroll = dialog.scrollTop;
+    document.querySelector("#cart-feedback").textContent = "";
     products.forEach(drawCard);
     const count = cart.reduce((n, l) => n + l.qty, 0),
       total = MenuLogic.money(MenuLogic.total(cart, products));
@@ -273,7 +317,7 @@ const { MenuLogic } = globalThis;
     document.querySelector("#dock-count").textContent = `${count} item`;
     document.querySelector("#dock-total").textContent = total;
     document.querySelector("#cart-total").textContent = total;
-    checkout.disabled = !cartEnabled || !count;
+    checkout.disabled = !cartEnabled || !count || pending > 0;
     const list = document.querySelector("#cart-items");
     list.replaceChildren();
     if (!count)
@@ -314,13 +358,27 @@ const { MenuLogic } = globalThis;
       input.placeholder = "Contoh: pilih yang manis";
       input.value = line.note || "";
       input.oninput = () => {
-        line.note = input.value;
-        save();
-        drawCard(product);
+        const text = input.value;
+        updateCart(
+          product,
+          (_, latestLine) => {
+            if (latestLine) latestLine.note = text;
+          },
+          true,
+        );
       };
       row.append(top, label, input);
       list.append(row);
     });
+    if (note) {
+      const field = document.getElementById(note.id);
+      if (field) {
+        if (pending) field.value = note.value;
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(note.start, note.end);
+      }
+    }
+    dialog.scrollTop = scroll;
   }
   try {
     const response = await fetch("/menu/menu.json", { cache: "no-cache" });
@@ -399,29 +457,36 @@ const { MenuLogic } = globalThis;
       cards.set(product.id, card);
     });
     if (!products.length) catalog.append(el("p", "", "Menu sedang diperbarui."));
-    try {
-      cart = MenuLogic.reconcile(JSON.parse(localStorage.getItem(key) || "[]"), products);
-    } catch {
-      cart = [];
-    }
-    save();
+    store.subscribe(syncCart);
+    await store.exclusive(() => {
+      const stored = store.read();
+      cart = readCart();
+      // Prune unavailable items only from a fresh, locked snapshot.
+      if (stored && JSON.stringify(cart) !== stored) store.write(cart);
+    });
     refresh();
-    if (location.hash) {
+    const inquiry = document.querySelector(".package-inquiry");
+    function showLinkedProduct() {
+      let id;
       try {
-        const target = products.find(
-          (p) => p.id === decodeURIComponent(location.hash.slice(1)),
-        );
-        if (target) activeType = target.menuType;
-      } catch {}
+        id = decodeURIComponent(location.hash.slice(1));
+      } catch {
+        id = "";
+      }
+      const target = products.find((item) => item.id === id);
+      if (target) activeType = target.menuType;
+      // Keep earlier shared links useful until a real package SKU exists.
+      inquiry.hidden = id !== "paket-durian" || !!target;
+      if (!inquiry.hidden) {
+        inquiry.id = id;
+        activeType = "durian";
+      }
+      filterMenu();
+      const destination = target ? cards.get(id) : !inquiry.hidden ? inquiry : null;
+      destination?.scrollIntoView();
     }
-    filterMenu();
-    if (location.hash) {
-      try {
-        document
-          .getElementById(decodeURIComponent(location.hash.slice(1)))
-          ?.scrollIntoView();
-      } catch {}
-    }
+    showLinkedProduct();
+    window.addEventListener("hashchange", showLinkedProduct);
   } catch {
     catalog.replaceChildren(
       el("p", "", "Menu belum dapat dimuat. Muat ulang halaman untuk mencoba kembali."),
@@ -431,10 +496,13 @@ const { MenuLogic } = globalThis;
     catalog.setAttribute("aria-busy", "false");
   }
   checkout.onclick = () => {
-    if (!cartEnabled) return;
-    cart = MenuLogic.reconcile(cart, products);
-    save();
-    refresh();
+    if (!cartEnabled || pending) return;
+    // Checkout is read-only. Never persist a stale tab over a newer order.
+    if (syncCart()) {
+      document.querySelector("#cart-feedback").textContent =
+        "Keranjang berubah di tab lain. Periksa kembali sebelum memesan.";
+      return;
+    }
     if (!cart.length) return;
     window.open(
       "https://wa.me/628133331105?text=" +

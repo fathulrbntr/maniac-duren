@@ -59,7 +59,14 @@ Jangan memasukkan `.env`, token, data produksi, atau laporan yang memuat data
 karyawan/pelanggan ke Git.
 
 Editor katalog berada di `web/menu/`. Draf menu tetap lokal di browser dan diekspor
-sebagai JSON; tidak otomatis mengubah master POS. SQL fondasi dan patch historis
+sebagai JSON; tidak otomatis mengubah master POS. Keranjang dan draf menu
+disinkronkan antartab dalam profil browser yang sama. Editor menggabungkan
+perubahan pada kolom berbeda dan meminta konfirmasi jika kolom yang sama
+sudah diedit di tab lain. Jika penyimpanan lokal penuh atau diblokir, segera
+unduh draf sebelum menutup tab. Uji dua tab menggunakan aplikasi hasil build
+dengan `node tests/public-browser.mjs`.
+
+SQL fondasi dan patch historis
 masih menjadi dependensi rantai fungsi aktif. Jangan menghapus atau menjalankan
 ulang SQL lama untuk memasang pembaruan. Baca panduan database sebelum migrasi.
 
