@@ -42,16 +42,16 @@ export function bindScanQueue(
       );
     box
       .querySelector("[data-scan-queue-retry]")
-      ?.addEventListener("click", () => queue.retry().catch(error));
+      ?.addEventListener("click", () => queue.retry(first.id).catch(error));
     box
       .querySelector("[data-scan-queue-discard]")
       ?.addEventListener("click", async () => {
         if (
           await confirmAction(
-            "Scan ini ditolak server dan belum menambah stok. Lewati barcode ini dari antrean?",
+            `Scan barcode ${first.code} ditolak dan belum menambah stok. Lewati barcode ini dari antrean?`,
           )
         )
-          await queue.discardRejected().catch(error);
+          await queue.discardRejected(first.id).catch(error);
       });
     box.querySelector("[data-scan-queue-close]")?.addEventListener("click", async () => {
       if (

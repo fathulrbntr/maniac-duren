@@ -254,11 +254,21 @@ try {
     .locator("dialog[open] .error")
     .filter({ hasText: /stok|persediaan|bahan/i })
     .waitFor();
+  await first.page.locator("dialog[open] .modal-head .close:enabled").waitFor();
+  assert.match(
+    await first.page.locator("#confirmation-status").innerText(),
+    /Ditolak server/,
+  );
+  assert.ok(await first.page.locator('dialog[open] button[type="submit"]').isDisabled());
   await noReceipt(first.page, 3);
   assert.equal((await fixture.snapshot()).orders, 4);
   assert.match(await first.page.locator("#order-draft").innerText(), /Air Uji Koneksi/);
   await fixture.setUnitQuantity(96);
-  await closeDialogs(first.page);
+  const rejectionDialog = await first.page.locator("dialog[open]").elementHandle();
+  await first.page.locator("dialog[open] .modal-head .close").click();
+  await first.page.waitForFunction((node) => !node.isConnected, rejectionDialog);
+  await rejectionDialog.dispose();
+  assert.equal(await first.page.locator("dialog[open]").count(), 0);
   await first.page.locator("#save-order").click();
   await first.page.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
   await first.page.locator('dialog[open] [name="paid"]').fill("20000");

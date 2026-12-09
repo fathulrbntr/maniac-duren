@@ -206,18 +206,24 @@ export function createScanQueue({
       });
     return running;
   }
-  async function retry() {
+  function rejectedHead(current, expectedId) {
+    const head = current[0];
+    if (!usable() || head?.id !== expectedId || !head?.error)
+      throw Error("Antrean scan berubah. Periksa barcode teratas sebelum melanjutkan.");
+    return head;
+  }
+  async function retry(expectedId) {
     if (!usable() || sending || storageError) return;
     await edit((current) => {
-      if (current[0]) current[0].error = "";
+      rejectedHead(current, expectedId).error = "";
     });
     notify();
     return flush();
   }
-  async function discardRejected() {
+  async function discardRejected(expectedId) {
     if (!usable() || sending || storageError) return;
     await edit((current) => {
-      if (!current[0]?.error || !current[0]?.discardable)
+      if (!rejectedHead(current, expectedId).discardable)
         throw Error(
           "Scan yang belum pasti tidak boleh dihapus. Periksa atau kirim ulang dengan ID yang sama.",
         );

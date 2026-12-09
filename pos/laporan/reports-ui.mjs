@@ -285,6 +285,7 @@ export function bindReports(s, store, ctx) {
       if (!result.isConnected || ticket !== requestNumber || tab !== "cashflow") return;
       flowSheets = cashFlowSheets(report, selected.store, selected.from, selected.to);
       const [shop, retail] = flowSheets;
+      const wholesale = flowSheets.find((x) => x.name === "Wholesale cabang");
       const distribution = flowSheets.find((x) => x.name === "PT Distribusi (Gudang)");
       const invoices = flowSheets.find((x) => x.name === "Tagihan PT Distribusi");
       const review = flowSheets.find((x) => x.name === "Perlu diperiksa");
@@ -302,10 +303,10 @@ export function bindReports(s, store, ctx) {
         ? `<h4>Tagihan dan invoice</h4>${sheetTable(invoices)}`
         : "";
       result.innerHTML =
-        `<div class="cash-flow-grid">${panel(shop)}${panel(retail)}${distribution ? panel(distribution, invoiceTable) : ""}</div>` +
+        `<div class="cash-flow-grid">${panel(shop)}${panel(retail)}${wholesale ? panel(wholesale) : ""}${distribution ? panel(distribution, invoiceTable) : ""}</div>` +
         (review ? panel(review) : "") +
         (report.turnoverDepositVersion >= 138
-          ? `<p class="muted">Saldo setoran cabang adalah omzet tunai dan nontunai setelah pengembalian dana, dikurangi setoran ke ${companyName}. Saldo positif masih harus disetor. Petty cash dan biaya operasional dicatat terpisah.</p>`
+          ? `<p class="muted">Saldo setoran cabang adalah omzet tunai dan nontunai setelah pengembalian dana${report.wholesaleDepositVersion >= 162 ? ", ditambah pembayaran wholesale yang sudah diterima cabang" : ""}, dikurangi setoran ke ${companyName}. Saldo positif masih harus disetor. Petty cash dan biaya operasional dicatat terpisah.</p>`
           : report.branchStockVersion >= 132
             ? '<p class="muted">Pembayaran nota dan ongkir supplier cabang mengikuti tanggal pembayaran. Mutasi antarcabang hanya memindahkan persediaan.</p>'
             : `<p class="muted">Uang kas toko mengikuti transaksi tunai tercatat sejak awal riwayat POS. Uang awal kembalian tidak termasuk. Penjualan nontunai mengikuti pembayaran di kasir. Setoran dan pembayaran nota antarpihak ditampilkan di kedua pihak. Tagihan menjadi arus kas saat dibayar.</p>`) +

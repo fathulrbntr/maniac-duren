@@ -14,5 +14,5 @@ module.exports = (req, res) => {
   }
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) || !publicKey)
     return res.status(200).json({ configured: false });
-  return res.status(200).json({ configured: true, url, key });
+  return res.status(200).json({ configured: true, url, key, readSnapshot: true });
 };

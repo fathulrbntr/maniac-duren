@@ -77,7 +77,13 @@ export function showDailySettlement(ctx, storeId) {
     let refreshed = !!original.stockDemo,
       warning = "";
     try {
-      if (ctx.refresh) refreshed = (await ctx.refresh()) === true || !!original.stockDemo;
+      if (ctx.refresh) {
+        let latest = await ctx.refresh();
+        // A checkout confirmation can supersede a read that was already in flight.
+        if (latest === false && d.open && current() && !original.stockDemo)
+          latest = await ctx.refresh();
+        refreshed = latest === true || !!original.stockDemo;
+      }
       if (!d.open || !current()) return;
       if (!refreshed)
         warning = "Data belum terkonfirmasi terbaru. Rekap ditandai sementara.";

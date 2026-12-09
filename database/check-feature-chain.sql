@@ -5,6 +5,8 @@ select version from public.md_pos_schema_versions order by version;
 select signature, to_regprocedure(signature) is not null as available
 from (values
  ('public.pos_read()'),
+ ('public.pos_read_snapshot()'),
+ ('public.pos_read_revision()'),
  ('public.pos_mutate_027(text,jsonb)'),
  ('public.pos_product_variants_save(jsonb)'),
  ('public.pos_document_get(uuid)'),

@@ -41,6 +41,7 @@ for (const [code, kg, total] of [
     assert.equal(validPayment({ paid: total, payment }, total), total);
 }
 assert.equal(sumProducts([[0.1], [0.2]]), 0.3);
+assert.equal(sumProducts(Array(160000).fill([0.25])), 40000);
 assert.equal(sumProducts([[1e-7, 10000000]]), 1);
 assert.equal(
   sumProducts([

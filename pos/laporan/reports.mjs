@@ -103,12 +103,15 @@ export function salesReport(s, f) {
     suppliers = new Map(),
     payments = new Map();
   const supplier = (key, amount, method, openingStockId) => {
-    const k = (key || (openingStockId ? "opening" : "unknown")) + "|" + method;
+    const openingStock = !key && !!openingStockId;
+    const origin = key ? "supplier:" + key : openingStock ? "opening" : "unknown";
+    const k = origin + "|" + method;
     const r = suppliers.get(k) || {
       supplierId: key,
+      openingStock,
       name: key
         ? label(s, "suppliers", key)
-        : openingStockId
+        : openingStock
           ? "Stok awal"
           : "Belum terpetakan",
       method,

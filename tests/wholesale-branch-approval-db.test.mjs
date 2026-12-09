@@ -21,6 +21,7 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
       "wholesale-branch-stock-157",
       "wholesale-branch-repair-158",
       "attendance-read-access-159",
+      "checkout-device-proof-160",
       "wholesale-units-161",
       "wholesale-branch-deposits-162",
       "wholesale-invoice-scans-163",
@@ -173,10 +174,6 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
     assert.equal((await current()).total, 290000);
     await act("outbound_cancel", { reason: "Selesai pengujian estimasi" });
     assert.equal(await held(), 0);
-    if (loose === f.unit)
-      await f.db.query("update md_pos_products set stock_unit='pcs' where id=$1", [
-        loose,
-      ]);
     orderId = id();
     const scan = { barcode: f.barcodes[0] };
     const confirm = {
@@ -298,6 +295,54 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
     assert.equal(
       (await f.one("select public.pos_deposit_summary($1) s", [f.store])).s.pending,
       420000,
+    );
+    // Dispatch a stock estimate spanning two lots through the current approval path.
+    orderId = id();
+    await create([planned]);
+    await f.as(f.worker);
+    await prepare(3.25);
+    await f.as(f.admin);
+    const approveUnits = {
+      ...approve,
+      id: id(),
+      orderId,
+      expectedRevision: (await current()).revision,
+      paymentMode: "pending",
+    };
+    await f.mutate("outbound_issue", approveUnits);
+    await f.mutate("outbound_issue", approveUnits);
+    const issued = await current();
+    assert.equal(issued.status, "dispatched");
+    assert.equal(issued.total, 243750);
+    assert.equal(issued.paid, 0);
+    assert.equal(await held(), 0);
+    assert.deepEqual(
+      (
+        await f.db.query(
+          "select qty::float8 qty from md_pos_unit_lots where product_id=$1 and store_id=$2 and unit='kg' order by received_date,id",
+          [loose, f.store],
+        )
+      ).rows,
+      [{ qty: 0 }, { qty: 1 }],
+    );
+    assert.deepEqual(
+      await f.one(
+        "select count(*)::int lines,(-sum(qty))::float8 qty,(-sum(cost))::float8 cost from md_pos_stock_journal where event_id=$1",
+        [approveUnits.id],
+      ),
+      { lines: 2, qty: 3.25, cost: 65000 },
+    );
+    const pending = async () =>
+      (await f.one("select public.pos_deposit_summary($1) s", [f.store])).s.pending;
+    assert.equal(await pending(), 420000);
+    await act("outbound_payment", { ...confirm, amount: 100000 });
+    assert.equal(await pending(), 520000);
+    assert.equal((await current()).paid, 100000);
+    assert.deepEqual(
+      await f.one(
+        "select count(*)::int sales,sum(revenue)::float8 revenue,sum(cost)::float8 cost from md_pos_money_journal where category='sale'",
+      ),
+      { sales: 2, revenue: 663750, cost: 375000 },
     );
   } finally {
     await f.db.close();

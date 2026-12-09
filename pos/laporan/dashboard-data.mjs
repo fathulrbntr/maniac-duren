@@ -44,6 +44,13 @@ export function dashboardTabs(s, workspace) {
     ],
   ].filter((x) => x[2]);
 }
+export const transactionStamp = (t) =>
+  t.order?.paid_at ||
+  t.paid_at ||
+  t.order?.created_at ||
+  t.created_at ||
+  t.createdAt ||
+  "";
 export function salesTimeline(tx, range) {
   const hourly = range.from === range.to,
     days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / dayMs) + 1,
@@ -71,7 +78,7 @@ export function salesTimeline(tx, range) {
   for (const t of tx) {
     let index;
     if (hourly) {
-      const stamp = t.order?.paid_at || t.paid_at || t.order?.created_at || t.created_at;
+      const stamp = transactionStamp(t);
       if (stamp && Number.isFinite(Date.parse(stamp))) {
         const dt = new Date(Date.parse(stamp) + 7 * 3600000);
         if (dt.toISOString().slice(0, 10) === t.date)
@@ -120,9 +127,14 @@ export function dashboardSales(s, f) {
   }
   const suppliers = new Map();
   for (const r of report.suppliers) {
-    const key = r.supplierId || "",
+    const key = r.supplierId
+        ? "supplier:" + r.supplierId
+        : r.openingStock
+          ? "opening"
+          : "unknown",
       row = suppliers.get(key) || {
-        id: key,
+        id: r.supplierId || "",
+        openingStock: r.openingStock,
         name: r.name,
         revenue: 0,
         methods: new Set(),

@@ -280,6 +280,7 @@ const stockFilter = {};
 const catalogFilter = { query: "", category: "", itemType: "" };
 let stateRevision = 0,
   polling = null,
+  verifiedPoll = null,
   soundEnabled = false,
   audioContext;
 let reportRefreshPending = false,
@@ -1079,6 +1080,7 @@ function resetWorkspace(forget = false) {
   checkoutInitError = null;
   checkoutAutoClaim = "";
   liveReads.reset();
+  verifiedPoll = null;
   connectionCheck = null;
   connectionChecking = false;
   if (forget) sessions?.clear(activeSessionId || undefined);
@@ -1202,7 +1204,15 @@ async function refresh() {
       const read = await captureServerRead();
       if (mode !== "live" || sessionId !== activeSessionId || revision !== stateRevision)
         return false;
-      const fresh = await request("/rest/v1/rpc/pos_read", {});
+      let fresh;
+      if (config.readSnapshot === true || state.readRevisionVersion >= 166) {
+        try {
+          fresh = await request("/rest/v1/rpc/pos_read_snapshot", {});
+        } catch (error) {
+          if (!readRpcUnavailable(error)) throw error;
+        }
+      }
+      fresh ??= await request("/rest/v1/rpc/pos_read", {});
       if (
         mode !== "live" ||
         busy ||
@@ -1226,6 +1236,41 @@ async function refresh() {
   } else if (!store) store = state.stores[0]?.id || "";
   await reconcilePendingOperation();
   updateConnectionBanner();
+  return true;
+}
+function readRpcUnavailable(error) {
+  return error.code === "PGRST202" || error.status === 404;
+}
+async function refreshAutomatically(sessionId, revision) {
+  if (!(state.readRevisionVersion >= 166) || !state.access?.backoffice) return refresh();
+  let token;
+  try {
+    token = await request("/rest/v1/rpc/pos_read_revision", {}, true, false, 5000);
+  } catch (error) {
+    if (!readRpcUnavailable(error)) throw error;
+  }
+  if (
+    mode !== "live" ||
+    busy ||
+    sessionId !== activeSessionId ||
+    revision !== stateRevision ||
+    !liveReads.canPoll(sessionId)
+  )
+    return false;
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return refresh();
+  if (
+    verifiedPoll?.sessionId === sessionId &&
+    verifiedPoll.revision === revision &&
+    verifiedPoll.token === token &&
+    performance.now() - verifiedPoll.at < 30000
+  )
+    return false;
+  // Capture the token before starting the read. A write during the read must
+  // trigger another refresh, even when the response already includes it.
+  const started = performance.now();
+  if (!(await refresh())) return false;
+  if (mode !== "live" || sessionId !== activeSessionId) return false;
+  verifiedPoll = { sessionId, revision: stateRevision, token, at: started };
   return true;
 }
 async function mutate(
@@ -1443,10 +1488,22 @@ async function mutate(
 }
 function login(message = "") {
   sidebar.reset();
-  app.innerHTML = `<div class="auth auth-workspace">${themeButton("auth-theme")}<section class="auth-form"><div><img class="auth-logo" src="/assets/logo.png" alt="Maniac Duren"><h1>Selamat datang kembali</h1><p class="muted auth-intro">Masuk untuk mengelola outlet Maniac Duren.</p>${config.configured ? "" : `<div class="notice">Akses POS belum tersedia. Hubungi pengelola.</div>`}<form id="login-form">${field("Email, username, atau nomor telepon", '<input name="identifier" required autocomplete="username" placeholder="Masukkan akun Anda">')}${field("Password", '<input name="password" type="password" required autocomplete="current-password" placeholder="Masukkan password">')}<p class="error" id="login-error" role="alert">${e(message)}</p><button class="primary full" type="submit" ${config.configured ? "" : "disabled"}>Masuk</button>${sessionProgress("Memeriksa akun…", true)}</form>${installButton()}<a class="auth-back" href="/">Kembali ke website</a></div></section></div>`;
+  app.innerHTML = `<div class="auth auth-workspace">${themeButton("auth-theme")}<section class="auth-form"><div><img class="auth-logo" src="/assets/logo.png" alt="Maniac Duren"><h1>Selamat datang kembali</h1><p class="muted auth-intro">Masuk untuk mengelola outlet Maniac Duren.</p>${config.configured ? "" : `<div class="notice">Akses POS belum tersedia. Hubungi pengelola.</div>`}<form id="login-form"><div class="field"><label for="login-identifier">Email, username, atau nomor telepon</label><input id="login-identifier" name="identifier" required autocomplete="username" placeholder="Masukkan akun Anda"></div>
+      <div class="field"><label for="login-password">Kata sandi</label><div class="auth-password"><input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi"><button type="button" id="login-password-toggle" aria-controls="login-password" aria-label="Tampilkan kata sandi">Tampilkan</button></div></div><p class="error" id="login-error" role="alert">${e(message)}</p><button class="primary full" type="submit" ${config.configured ? "" : "disabled"}>Masuk</button>${sessionProgress("Memeriksa akun…", true)}</form>${installButton()}<a class="auth-back" href="/">Kembali ke website</a></div></section></div>`;
   backNavigation.sync();
   syncThemeControls();
   bindInstall();
+  const password = document.querySelector("#login-password");
+  const passwordToggle = document.querySelector("#login-password-toggle");
+  if (passwordToggle) {
+    passwordToggle.onclick = () => {
+      const reveal = password.type === "password";
+      password.type = reveal ? "text" : "password";
+      const label = reveal ? "Sembunyikan" : "Tampilkan";
+      passwordToggle.textContent = label;
+      passwordToggle.setAttribute("aria-label", label + " kata sandi");
+    };
+  }
   document.querySelector("#login-form").onsubmit = async (ev) => {
     ev.preventDefault();
     if (authBusy) return;
@@ -2518,7 +2575,12 @@ async function bootstrap() {
       try {
         localStorage.setItem(
           configKey,
-          JSON.stringify({ configured: true, url: value.url, key: value.key }),
+          JSON.stringify({
+            configured: true,
+            url: value.url,
+            key: value.key,
+            readSnapshot: value.readSnapshot === true,
+          }),
         );
       } catch {}
     };
@@ -2763,7 +2825,7 @@ setInterval(async () => {
   const poll = { sessionId };
   polling = poll;
   try {
-    if (!(await refresh())) return;
+    if (!(await refreshAutomatically(sessionId, revision))) return;
     if (
       mode !== "live" ||
       busy ||

@@ -162,6 +162,22 @@ test("dashboard reconciles net revenue and receipt counts with reports, excludes
   assert.equal(dashboardSales(s, { ...range, store: "b" }).total, 500000);
   assert.deepEqual(s, before);
 });
+test("dashboard preserves opening-stock revenue separately from untracked suppliers", () => {
+  const s = fixture(),
+    opening = { ...s.lots[0], id: "opening", supplierId: null, kind: "opening" };
+  s.lots.push(opening);
+  s.sales[1].lines[0].lotId = opening.id;
+  delete s.sales[1].lines[0].supplierId;
+  const { supplierRows } = dashboardSales(s, range);
+  assert.deepEqual(
+    supplierRows.map((row) => [row.name, row.revenue]),
+    [
+      ["Belum terpetakan", 300000],
+      ["Supplier A", 270000],
+      ["Stok awal", 100000],
+    ],
+  );
+});
 test("hourly chart uses WIB and keeps missing or mismatched hours outside the bars while retaining revenue", () => {
   const s = fixture(),
     a = dashboardSales(s, range);
@@ -182,6 +198,13 @@ test("hourly chart uses WIB and keeps missing or mismatched hours outside the ba
     long.timeline.bins.reduce((n, b) => n + b.total, 0),
     670000,
   );
+});
+test("legacy sale timestamps use createdAt to populate the correct Jakarta hour", () => {
+  const s = fixture();
+  s.sales[1].createdAt = day + "T11:00:00Z";
+  const { timeline } = dashboardSales(s, range);
+  assert.equal(timeline.bins[4].total, 100000);
+  assert.equal(timeline.unknown.count, 0);
 });
 test("date presets handle Monday/new year and custom validation rejects impossible or reversed ranges", () => {
   assert.deepEqual(dashboardRange("week", {}, "2026-01-01"), {

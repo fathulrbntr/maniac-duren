@@ -627,7 +627,9 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
         }
       };
       input.addEventListener("keydown", (ev) => {
-        if (["Enter", "Tab"].includes(ev.key) && !ev.repeat) {
+        const scanSuffix =
+          ev.key === "Enter" || (ev.key === "Tab" && !ev.shiftKey && input.value.trim());
+        if (scanSuffix && !ev.repeat && !ev.isComposing) {
           ev.preventDefault();
           return scan();
         }

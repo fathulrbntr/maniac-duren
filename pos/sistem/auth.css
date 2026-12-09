@@ -43,6 +43,12 @@
 .auth-workspace #login-form button {
   min-height: 48px;
 }
+.auth-password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
 .auth-workspace .auth-back {
   margin-top: 4px;
 }

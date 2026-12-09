@@ -28,7 +28,7 @@ const reportRefreshSource = app.slice(
 const pollSource = app.slice(app.indexOf("setInterval(async () => {"));
 const build = new Function(
   "env",
-  `const {liveReads,request,captureServerRead,accept,reconcilePendingOperation,reportEvents}=env;
+  `const {liveReads,request,captureServerRead,accept,reconcilePendingOperation,reportEvents,performance,config}=env;
    let stateRevision=0,activeSessionId='session-a',mode='live',busy=false,
        startupBusy=false,connectionCheck=null,connectionChecking=false,
        connectionFailed=false,state={},store='';
@@ -37,7 +37,7 @@ const build = new Function(
        ? {dispatchEvent:(event)=>reportEvents.push(event.detail)}
        : selector==='#batch-results' ? {} : null},checkoutSync=null,
      liveDataViews=new Set(['home','reports']),observeKitchen=()=>{},render=()=>{},pendingRetry=()=>null;
-   let polling=null,reportRefreshPending=false,reportRefreshRevision=0,view='home',poll;
+   let polling=null,verifiedPoll=null,reportRefreshPending=false,reportRefreshRevision=0,view='home',poll;
    const setInterval=(fn)=>{poll=fn;};
    async function acceptServerState(fresh,read) {
      await accept(fresh,read); state=fresh; stateRevision++; return true;
@@ -55,19 +55,21 @@ const build = new Function(
      state:()=>state,
      checking:()=>connectionChecking};`,
 );
-function harness() {
+function harness(now = Date.now, config = {}) {
   const calls = [],
     accepted = [],
     reportEvents = [];
   let captures = 0,
     reconciles = 0;
   const api = build({
-    liveReads: createLiveReadCoordinator(),
+    liveReads: createLiveReadCoordinator({ now }),
+    config,
+    performance: { now },
     reportEvents,
     captureServerRead: async () => ({ token: ++captures }),
-    request: async () => {
+    request: async (path) => {
       const call = deferred();
-      calls.push(call);
+      calls.push({ ...call, path });
       return call.promise;
     },
     accept: async (state, read) => accepted.push({ state, read }),
@@ -77,6 +79,99 @@ function harness() {
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const snapshot = (id) => ({ me: { id }, products: [], stores: [{ id: "store" }] });
+
+test("a new POS bootstrap can fall back to the original RPC on an older database", async () => {
+  const h = harness(Date.now, { readSnapshot: true });
+  const pending = h.refresh();
+  await tick();
+  assert.match(h.calls[0].path, /pos_read_snapshot$/);
+  h.calls[0].reject(Object.assign(Error("RPC not found"), { code: "PGRST202" }));
+  await tick();
+  assert.match(h.calls[1].path, /pos_read$/);
+  h.calls[1].resolve(snapshot("owner"));
+  assert.equal(await pending, true);
+  assert.equal(h.accepted.length, 1);
+});
+
+test("Back Office polls skip unchanged snapshots for up to 30s and refresh on a new revision", async () => {
+  let now = 0;
+  const h = harness(() => now);
+  const data = {
+    ...snapshot("owner"),
+    access: { backoffice: true },
+    readRevisionVersion: 166,
+  };
+  const revisionPath = "/rest/v1/rpc/pos_read_revision",
+    fullPath = "/rest/v1/rpc/pos_read",
+    snapshotPath = "/rest/v1/rpc/pos_read_snapshot",
+    token = "a".repeat(64);
+  const next = async (path) => {
+    await tick();
+    const call = h.calls.shift();
+    assert.equal(call?.path, path);
+    return call;
+  };
+  const initial = h.refresh();
+  (await next(fullPath)).resolve(data);
+  await initial;
+
+  const poll = async (elapsed, fingerprint, readFull) => {
+    now += elapsed;
+    const pending = h.poll();
+    (await next(revisionPath)).resolve(fingerprint);
+    if (readFull) (await next(snapshotPath)).resolve(data);
+    await pending;
+    assert.equal(h.calls.length, 0);
+  };
+  await poll(5000, token, true);
+  await poll(5000, token, false);
+  await poll(24999, token, false);
+  await poll(1, token, true);
+  await poll(5000, "b".repeat(64), true);
+  assert.equal(h.accepted.length, 4);
+  const manual = h.refresh();
+  (await next(snapshotPath)).resolve(data);
+  await manual;
+  assert.equal(h.accepted.length, 5);
+});
+
+test("a revision probe started before an explicit read cannot label the older snapshot", async () => {
+  let now = 0;
+  const h = harness(() => now);
+  const data = {
+    ...snapshot("owner"),
+    access: { backoffice: true },
+    readRevisionVersion: 166,
+  };
+  let pending = h.refresh();
+  await tick();
+  h.calls.shift().resolve(data);
+  await pending;
+  now = 5000;
+  const poll = h.poll();
+  await tick();
+  const probe = h.calls.shift();
+  assert.match(probe.path, /pos_read_revision$/);
+  pending = h.refresh();
+  await tick();
+  const manual = h.calls.shift();
+  assert.match(manual.path, /pos_read_snapshot$/);
+  probe.resolve("a".repeat(64));
+  await poll;
+  assert.equal(h.calls.length, 0);
+  manual.resolve(data);
+  await pending;
+  now = 10000;
+  const retry = h.poll();
+  await tick();
+  h.calls.shift().resolve("a".repeat(64));
+  await tick();
+  const full = h.calls.shift();
+  assert.match(full?.path, /pos_read_snapshot$/);
+  full.resolve(data);
+  await retry;
+  assert.equal(h.accepted.length, 3);
+});
 
 test("manual refresh and connection recovery share one full read and one snapshot token", async () => {
   const h = harness();
