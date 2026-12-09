@@ -269,8 +269,18 @@ try {
     /Koneksi terputus/,
   );
   assert.match(d.querySelector(".receipt-print").textContent, /SEMENTARA/);
-  ctx.refresh = async () => false;
+  let attempts = 0;
+  ctx.refresh = async () => ++attempts === 2;
   await d.querySelector("[data-settlement-refresh]").fire("click");
+  assert.equal(attempts, 2);
+  assert.doesNotMatch(d.querySelector(".receipt-print").textContent, /SEMENTARA/);
+  attempts = 0;
+  ctx.refresh = async () => {
+    attempts++;
+    return false;
+  };
+  await d.querySelector("[data-settlement-refresh]").fire("click");
+  assert.equal(attempts, 2);
   assert.match(d.querySelector(".receipt-print").textContent, /SEMENTARA/);
   d.close();
   ctx.refresh = () =>

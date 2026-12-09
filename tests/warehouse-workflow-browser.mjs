@@ -217,6 +217,13 @@ try {
   const scanner = page.locator("[data-session-code]");
   const feedback = page.locator("dialog[open] #form-error");
   const savedCodes = page.locator("[data-receiving-barcodes] code");
+  await scanner.press("Tab");
+  const scanButton = page.locator("[data-session-scan]");
+  assert.equal(
+    await scanButton.evaluate((button) => button === document.activeElement),
+    true,
+    "An empty scanner must allow keyboard focus to move to the Scan button",
+  );
   const scanSeparation = await page
     .locator("[data-session-header] .supply-scan")
     .evaluate(
@@ -241,7 +248,7 @@ try {
   await firstScanSent.promise;
   assert.equal(await scanner.isEnabled(), true);
   await scanner.fill(code(3));
-  await scanner.press("Enter");
+  await scanner.press("Tab");
   await page
     .locator("[data-scan-queue]")
     .filter({ hasText: "2 scan menunggu" })

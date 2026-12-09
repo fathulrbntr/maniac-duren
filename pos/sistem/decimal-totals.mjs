@@ -17,7 +17,7 @@ export function sumProducts(terms) {
       { value: 1n, scale: 0 },
     ),
   );
-  const scale = Math.max(0, ...products.map((p) => p.scale));
+  const scale = products.reduce((max, p) => Math.max(max, p.scale), 0);
   const total = products.reduce(
     (n, p) => n + p.value * 10n ** BigInt(scale - p.scale),
     0n,

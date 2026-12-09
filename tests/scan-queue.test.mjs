@@ -78,7 +78,8 @@ test("ambiguous failure survives reopen and retries the exact payload and ID bef
   await f.queue.flush();
   assert.equal(attempts.length, 1);
   assert.equal(f.queue.status().rows[0].discardable, false);
-  await assert.rejects(f.queue.discardRejected(), /tidak boleh dihapus/);
+  const rejectedId = f.queue.status().rows[0].id;
+  await assert.rejects(f.queue.discardRejected(rejectedId), /tidak boleh dihapus/);
   f.queue.close();
   fail = false;
   const reopened = createScanQueue({
@@ -87,7 +88,7 @@ test("ambiguous failure survives reopen and retries the exact payload and ID bef
   });
   await reopened.flush();
   assert.equal(attempts.length, 1, "reopening alone does not bypass review");
-  await reopened.retry();
+  await reopened.retry(rejectedId);
   assert.deepEqual(attempts[1], attempts[0]);
   assert.equal(attempts[2].expectedSessionRevision, 77);
   assert.equal(reopened.status().pending, false);
@@ -185,6 +186,33 @@ test("server rejection halts later labels until explicit discard", async () => {
   await f.queue.enqueue("good");
   await f.queue.flush();
   assert.deepEqual(attempts, ["bad"]);
-  await f.queue.discardRejected();
+  await f.queue.discardRejected(f.queue.status().rows[0].id);
   assert.deepEqual(attempts, ["bad", "good"]);
+});
+
+test("a stale tab cannot retry or discard a different rejected label", async () => {
+  const attempts = [];
+  const f = fixture({
+    send: async (payload) => {
+      attempts.push(payload.barcode);
+      throw Object.assign(Error("Wrong product"), { definitive: true });
+    },
+  });
+  await f.queue.enqueue("000001");
+  await f.queue.enqueue("000002");
+  await f.queue.flush();
+  const stale = createScanQueue(f.options);
+  const rejectedId = stale.status().rows[0].id;
+
+  await f.queue.discardRejected(rejectedId);
+  assert.deepEqual(attempts, ["000001", "000002"]);
+  await assert.rejects(stale.discardRejected(rejectedId), /Antrean scan berubah/);
+  await assert.rejects(stale.retry(rejectedId), /Antrean scan berubah/);
+
+  const reopened = createScanQueue(f.options);
+  assert.deepEqual(attempts, ["000001", "000002"]);
+  assert.deepEqual(
+    reopened.status().rows.map(({ code, error }) => [code, error]),
+    [["000002", "Wrong product"]],
+  );
 });

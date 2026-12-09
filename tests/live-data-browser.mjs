@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 import { connectionRecoveryFixture } from "./helpers/connection-recovery-fixture.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
@@ -24,9 +25,21 @@ try {
     homePhase = 0,
     otherBranch;
   const homeNames = {};
-  await page.route("**/rest/v1/rpc/pos_read", async (route) => {
-    const response = await route.fetch();
+  await page.route("**/rest/v1/rpc/pos_read_revision", (route) =>
+    route.fulfill({
+      json: createHash("sha256")
+        .update(JSON.stringify([homePhase, nextQuantity]))
+        .digest("hex"),
+    }),
+  );
+  await page.route("**/rest/v1/rpc/{pos_read,pos_read_snapshot}", async (route) => {
+    const url = route
+      .request()
+      .url()
+      .replace(/pos_read_snapshot$/, "pos_read");
+    const response = await route.fetch({ url });
     const fresh = await response.json();
+    fresh.readRevisionVersion = 166;
     otherBranch ||= fresh.stores.find(
       (store) => store.id !== fixture.store && store.locationType !== "warehouse",
     ) || { id: "live-home-second", name: "Cabang Live Kedua", locationType: "store" };

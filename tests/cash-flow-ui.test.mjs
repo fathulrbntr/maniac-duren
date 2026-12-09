@@ -75,10 +75,23 @@ await filter.fire("change");
 assert.equal(pending.length, 1);
 await root.querySelector("#report-filter-apply").fire("click");
 assert.equal(pending[1].args.filters.store, "a");
-pending[1].resolve(report);
+pending[1].resolve({
+  ...report,
+  turnoverDepositVersion: 138,
+  wholesaleDepositVersion: 162,
+  rows: [
+    ...report.rows,
+    money("branch_wholesale_invoice", 900),
+    money("branch_wholesale_collection", 400, true),
+  ],
+  receivables: { ...report.receivables, branch_wholesale: 500 },
+});
 await new Promise((r) => setImmediate(r));
 assert.match(result.textContent, /Penerimaan pembayaran nota toko/);
 assert(!result.textContent.includes("Pembayaran ongkir supplier"));
+assert.match(result.textContent, /Wholesale cabang/);
+assert.match(result.textContent, /Piutang wholesale per/);
+assert.match(result.textContent, /pembayaran wholesale yang sudah diterima cabang/);
 assert(!root.querySelector("#report-excel").disabled);
 pending[0].reject(Error("Permintaan lama"));
 await new Promise((r) => setImmediate(r));

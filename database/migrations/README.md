@@ -1,13 +1,16 @@
-# Database migrations
+# Migrasi historis 017–019
 
-Untuk database yang **sudah berjalan**, jangan menjalankan `database/pos.sql` ulang. Jalankan migration yang belum terpasang melalui SQL Editor.
+Folder ini menyimpan migrasi awal penerimaan buah. Urutan patch aktif,
+prasyarat, dan status pemasangan dicatat di [panduan database](../README.md).
+Salinan CLI untuk patch yang menggunakannya berada di
+[`supabase/migrations`](../../supabase/migrations/).
 
-Migration terbaru:
+Untuk database operasional, periksa versi dan definisi fungsi yang sudah
+terpasang, lalu ikuti langkah pemasangan pada panduan patch yang diperlukan.
+`database/pos.sql` adalah fondasi instalasi baru dan tidak dijalankan ulang
+untuk memperbarui database aktif.
 
-- `017-receipt-cost-breakdown.sql` — menerima input timbang parsial (`12+5+8`), menghitung butir parsial, serta memisahkan harga pembelian dan ongkir.
-
-Untuk database baru/reset, gunakan `database/pos.sql` yang sudah di-build dari source sections.
-
-- `018-receipt-weighing-log.sql` — catatan berat + butir per timbang, riwayat dan konfirmasi penurunan selesai; biaya penerimaan dihitung konsisten. Jalankan pada database aktif 016/017 tanpa reset data.
-
-- `019-direct-stock-no-sorting.sql` — setelah 018: penerimaan buah langsung siap jual, stok belum disortir dibuka dan fitur sortir dinonaktifkan. Riwayat stok lama tetap tersimpan.
+- **017** — timbang parsial dan pemisahan harga beli dari ongkir.
+- **018** — catatan timbang parsial, riwayat berat dan butir, serta konfirmasi penurunan selesai.
+- **019** — hasil penerimaan langsung menjadi stok siap jual, dengan riwayat
+  stok sebelumnya tetap tersimpan.

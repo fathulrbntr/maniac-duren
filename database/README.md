@@ -1,5 +1,36 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Pembaca snapshot skalar (167)
+
+Pasang `read-snapshot-scalar-167.sql` setelah 166. Salinan CLI ada di
+`supabase/migrations/20261209063036_read_snapshot_scalar_167.sql`. Patch
+mempertahankan izin dan respons `pos_read_snapshot()`, memakai pengembalian
+skalar PL/pgSQL, serta membatasi `work_mem=16MB` pada fungsi tersebut.
+`pos_read()`, jalur mutasi, dan batas waktu tetap memakai konfigurasi
+sebelumnya. Jalankan tes pembacaan 166–167 di bawah ini.
+
+## Efisiensi pembacaan POS (166)
+
+Pasang `read-efficiency-166.sql` setelah 165. Salinan CLI ada di
+`supabase/migrations/20261209062808_read_efficiency_166.sql`. Migrasi memeriksa
+definisi pembaca sebelum mengubahnya, memakai transaksi, dan tidak mengubah data
+operasional atau konfigurasi timeout.
+
+- Snapshot lengkap tetap memuat foto dan riwayat yang diizinkan. Foto ditambahkan
+  bersamaan dengan riwayat supplier setelah metadata kasir, sehingga pembaca tidak
+  perlu menggabungkan ulang nilai foto dan riwayat dalam pembungkus tersebut.
+- `pos_read_snapshot()` menyediakan hasil lengkap yang sama untuk pembacaan
+  mandiri. Deklarasi `STABLE` memungkinkan PostgreSQL menggabungkan CTE
+  respons PostgREST ke rencana kueri. Jalur mutasi tetap memakai `pos_read()`
+  sehingga respons melihat data yang baru ditulis.
+- `pos_read` menambahkan `readRevisionVersion:166`. `pos_read_revision()` hanya
+  tersedia bagi akun aktif dan memberi sidik jari visibilitas transaksi untuk
+  polling. Perubahan yang tidak terkait POS dapat mengubah sidik jari, sehingga
+  perangkat mungkin membaca snapshot lengkap lebih cepat dari jadwal.
+- Verifikasi lokal dengan `node --test tests/read-efficiency-db.test.mjs`.
+  Pengukuran produksi perlu mencakup waktu server, blok sementara PostgREST,
+  ukuran respons, dan frekuensi pembacaan lengkap agregat.
+
 ## Estimasi penyiapan wholesale (165)
 
 Pasang `wholesale-estimates-165.sql` setelah 164 tanpa reset. Salinan CLI

@@ -210,7 +210,7 @@ const { chromium } = require("playwright");
       });
       await page.locator("[name=identifier]").fill(email + "@test.local");
       await page.locator("[name=password]").fill("fixture");
-      await page.locator("#login-form button").click();
+      await page.getByRole("button", { name: "Masuk", exact: true }).click();
       await page.locator("#pos-navigation").waitFor();
       await openSidebar(page);
       await page

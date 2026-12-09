@@ -515,9 +515,10 @@ function confirmPayment(ctx, p, t, onSaved) {
   let saving = false,
     done = false,
     cancelled = false,
+    declined = false,
     uncertain = false;
   const cancel = () => {
-    if (done || cancelled || !isCurrent()) return;
+    if (done || cancelled || declined || !isCurrent()) return;
     cancelled = true;
     uncertain ||= saving;
     display(uncertain ? "uncertain" : "cart");
@@ -564,19 +565,24 @@ function confirmPayment(ctx, p, t, onSaved) {
     )
       finish();
   };
+  const rejectPayment = (reason) => {
+    if (declined) return;
+    declined = true;
+    uncertain = false;
+    display("cart");
+    err(d, Error(reason || "Pembayaran ditolak server."));
+    d.querySelector("#confirmation-status").textContent =
+      "Ditolak server. Tutup konfirmasi dan periksa keranjang sebelum membuat pembayaran baru.";
+    submitted(d).disabled = true;
+  };
   const rejected = (event) => {
     if (
       d.open &&
       isCurrent() &&
       event.detail?.id === p.id &&
       event.detail?.action === (p.orderId ? "order_pay" : "order_create")
-    ) {
-      uncertain = false;
-      display("cart");
-      err(d, Error(event.detail.reason || "Pembayaran ditolak server."));
-      d.querySelector("#confirmation-status").textContent =
-        "Ditolak server. Tutup konfirmasi dan periksa keranjang sebelum membuat pembayaran baru.";
-    }
+    )
+      rejectPayment(event.detail.reason);
   };
   document.addEventListener("pos-operation-confirmed", confirmed);
   document.addEventListener("pos-operation-rejected", rejected);
@@ -601,7 +607,7 @@ function confirmPayment(ctx, p, t, onSaved) {
   d.querySelectorAll(".modal-actions .close").forEach((b) => (b.textContent = "Cancel"));
   d.querySelector("form").onsubmit = async (ev) => {
     ev.preventDefault();
-    if (saving || done || cancelled || !d.open || !isCurrent()) return;
+    if (saving || done || cancelled || declined || !d.open || !isCurrent()) return;
     saving = true;
     submitted(d).disabled = true;
     closeButtons.forEach((button) => (button.disabled = true));
@@ -645,9 +651,12 @@ function confirmPayment(ctx, p, t, onSaved) {
       finish();
     } catch (error) {
       if (done || !isCurrent()) return;
-      uncertain = error.checkoutRejected
-        ? false
-        : uncertain || (!s.stockDemo && sent && !error.definitive);
+      if (error.checkoutRejected && d.open) {
+        rejectPayment(error.message);
+        return;
+      }
+      if (declined) return;
+      uncertain ||= !s.stockDemo && sent && !error.definitive;
       if (cancelled || !d.open) return;
       display(uncertain ? "uncertain" : "cart");
       err(d, error);
@@ -657,7 +666,7 @@ function confirmPayment(ctx, p, t, onSaved) {
     } finally {
       saving = false;
       if (!done && !cancelled && d.open && isCurrent()) {
-        submitted(d).disabled = false;
+        submitted(d).disabled = declined;
         closeButtons.forEach((button) => (button.disabled = false));
       }
     }

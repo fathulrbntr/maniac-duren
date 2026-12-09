@@ -6,6 +6,7 @@ import {
   validDashboardDates,
   dashboardTabs,
   dashboardSales,
+  transactionStamp,
   dashboardStock,
   dashboardRejects,
   dashboardCustomers,
@@ -171,13 +172,11 @@ function financeOverview(m) {
   return `<section class="dash-panel dash-finance-overview">${heading("Rincian keuangan", "Mengikuti periode yang dipilih")}<dl class="dash-finance-list"><div><dt>Laba kotor</dt><dd>${financeValue(m.gross)}</dd></div><div><dt>Biaya operasional</dt><dd>${financeValue(m.operating)}</dd></div><div><dt>Kerugian stok / waste</dt><dd>${financeValue(m.loss)}</dd></div><div><dt>Stock opname (+kurang / −lebih)</dt><dd>${financeValue(m.adjustment)}</dd></div></dl><p class="dash-note">${m.result === null || m.assets.unknown ? "Ada modal atau biaya belum lengkap. Periksa Cetak laporan A4." : "Profit = penjualan − HPP − waste − stock opname − biaya operasional."}</p>${m.assets.unknown ? `<p class="dash-note">Aset terhitung: ${money(m.assets.known)}; sebagian modal belum diketahui.</p>` : ""}</section>`;
 }
 function recentTransactions(a, s, workspace) {
-  const stamp = (t) =>
-    t.order?.paid_at || t.paid_at || t.order?.created_at || t.created_at || "";
   const rows = [...a.tx]
     .sort(
       (x, y) =>
         String(y.date).localeCompare(String(x.date)) ||
-        stamp(y).localeCompare(stamp(x)) ||
+        transactionStamp(y).localeCompare(transactionStamp(x)) ||
         String(y.id).localeCompare(String(x.id)),
     )
     .slice(0, 6);
@@ -224,8 +223,9 @@ function stockPanel(s, f, workspace) {
 }
 function supplierPanel(a) {
   const known = a.supplierRows.filter((r) => r.id),
-    unknown = a.supplierRows.filter((r) => !r.id).reduce((n, r) => n + r.revenue, 0);
-  return `<div class="dash-metrics">${metric("Omzet terhubung", money(known.reduce((n, r) => n + r.revenue, 0)), [], known.length + " supplier dalam periode ini")}${metric("Belum terpetakan", money(unknown), [], "Penjualan tanpa asal supplier yang dapat ditelusuri")}</div><section class="dash-panel">${heading("Penjualan per supplier", "Berdasarkan asal barang dan alokasi bahan", link("Laporan per supplier", "reports", "suppliers"))}${
+    opening = a.supplierRows.find((r) => r.openingStock),
+    unknown = a.supplierRows.find((r) => !r.id && !r.openingStock)?.revenue ?? 0;
+  return `<div class="dash-metrics">${metric("Omzet terhubung", money(known.reduce((n, r) => n + r.revenue, 0)), [], known.length + " supplier dalam periode ini")}${opening ? metric("Stok awal", money(opening.revenue)) : ""}${metric("Belum terpetakan", money(unknown), [], "Penjualan tanpa asal supplier yang dapat ditelusuri")}</div><section class="dash-panel">${heading("Penjualan per supplier", "Berdasarkan asal barang dan alokasi bahan", link("Laporan per supplier", "reports", "suppliers"))}${
     a.supplierRows.length
       ? `<ul class="dash-records">${a.supplierRows
           .slice(0, 12)
