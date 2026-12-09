@@ -3,8 +3,10 @@ import { confirmAction } from "../../shared/confirmation.mjs";
 
 export function updateCheckoutStatus({
   root,
+  actions,
   controller,
   storeId,
+  shiftOpen,
   online,
   activate,
   details,
@@ -15,15 +17,6 @@ export function updateCheckoutStatus({
     box?.remove();
     return;
   }
-  if (!box) {
-    box = document.createElement("section");
-    box.id = "checkout-sync-status";
-    box.className = "checkout-sync-status";
-    box.setAttribute("aria-label", "Penyimpanan transaksi kasir");
-    box.innerHTML =
-      '<div role="status" aria-live="polite"><strong data-checkout-title></strong><p data-checkout-message></p></div><div class="checkout-sync-actions"><button type="button" class="small" id="checkout-activate">Aktifkan kasir cepat</button><button type="button" class="small" id="checkout-sync-details">Lihat transaksi</button></div>';
-    root.prepend(box);
-  }
   const status = controller.status();
   const terminal = status.terminals.find(
     (t) =>
@@ -31,6 +24,30 @@ export function updateCheckoutStatus({
       (!status.onlineRequired || t.terminalId === status.terminalId),
   );
   const active = terminal?.terminalId === status.terminalId;
+  const warning =
+    !!status.error ||
+    !!status.review ||
+    !!status.pending ||
+    (!!actions && (active || shiftOpen) && !online);
+  const hasDeviceDetails = active || status.records.length > 0;
+  const inline = status.onlineRequired && !warning;
+  if (inline && (!actions || (!shiftOpen && !hasDeviceDetails))) {
+    box?.remove();
+    return;
+  }
+  if (!box) {
+    box = document.createElement("section");
+    box.id = "checkout-sync-status";
+    box.className = "checkout-sync-status";
+    box.setAttribute("aria-label", "Penyimpanan transaksi kasir");
+    box.innerHTML =
+      '<div role="status" aria-live="polite"><strong data-checkout-title></strong><p data-checkout-message></p></div><div class="checkout-sync-actions"><button type="button" class="small" id="checkout-activate"></button><button type="button" class="small" id="checkout-sync-details" aria-haspopup="dialog"></button></div>';
+  }
+  const host = inline ? actions : root;
+  if (box.parentElement !== host) host.prepend(box);
+  box.classList.toggle("checkout-sync-inline", inline);
+  box.classList.toggle("checkout-sync-warning", status.onlineRequired && warning);
+  box.querySelector('[role="status"]').hidden = inline;
   const title = status.error
     ? "Penyimpanan kasir perlu diperiksa"
     : status.review
@@ -39,27 +56,21 @@ export function updateCheckoutStatus({
         ? status.onlineRequired
           ? `Menunggu konfirmasi server · ${status.pending}`
           : `Tersimpan di kasir · ${status.pending} menunggu`
-        : status.claiming
-          ? "Menyiapkan kasir cepat…"
-          : active
-            ? status.onlineRequired
-              ? online
-                ? "Kasir online siap"
-                : "Pembayaran dihentikan"
-              : "Semua tersinkron"
-            : terminal
-              ? "Perangkat kasir lain aktif"
-              : "Kasir cepat belum aktif";
+        : status.onlineRequired
+          ? "Pembayaran dihentikan"
+          : status.claiming
+            ? "Menyiapkan kasir cepat…"
+            : active
+              ? "Semua tersinkron"
+              : terminal
+                ? "Perangkat kasir lain aktif"
+                : "Kasir cepat belum aktif";
   const message =
     status.error?.message ||
     (status.onlineRequired
       ? status.pending || status.review
         ? "Pembayaran belum terkonfirmasi. Periksa transaksi yang sama sebelum melayani pembayaran berikutnya; jangan menagih ulang."
-        : !online
-          ? "Koneksi terputus. Pembayaran berhenti sampai internet tersambung kembali. Keranjang tetap tersedia."
-          : active
-            ? "Kasir online siap. Pembayaran dan struk menunggu konfirmasi server."
-            : "Buka shift dan aktifkan perangkat ini saat terhubung. Kasir lain dapat memakai perangkatnya sendiri."
+        : "Koneksi terputus. Pembayaran berhenti sampai internet tersambung kembali. Keranjang tetap tersedia."
       : status.review
         ? "Catatan pembayaran tetap tersimpan. Buka transaksi untuk memeriksa pengirimannya."
         : status.pending
@@ -82,16 +93,23 @@ export function updateCheckoutStatus({
         : active
           ? "ready"
           : "setup";
-  box.querySelector("[data-checkout-title]").textContent = title;
-  box.querySelector("[data-checkout-message]").textContent = message;
+  box.querySelector("[data-checkout-title]").textContent = inline ? "" : title;
+  box.querySelector("[data-checkout-message]").textContent = inline ? "" : message;
   const claim = box.querySelector("#checkout-activate");
   claim.textContent = status.onlineRequired
-    ? "Aktifkan perangkat kasir"
+    ? status.claiming
+      ? "Menyiapkan perangkat…"
+      : "Aktifkan perangkat kasir"
     : "Aktifkan kasir cepat";
-  claim.hidden = active || !!terminal;
+  claim.hidden =
+    active ||
+    !!terminal ||
+    (status.onlineRequired && (!actions || !shiftOpen || !online));
   claim.disabled = !online || status.claiming;
   claim.onclick = activate;
   const list = box.querySelector("#checkout-sync-details");
+  list.hidden = inline && !hasDeviceDetails;
+  list.textContent = inline ? "Perangkat kasir" : "Lihat transaksi";
   list.onclick = details;
 }
 
