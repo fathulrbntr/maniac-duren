@@ -46,12 +46,14 @@ belum dikonfirmasi.
 ## Pendaftaran perangkat
 
 Setiap perangkat disiapkan saat kasir membuka POS dengan shift aktif dan koneksi
-tersedia. Tombol **Aktifkan perangkat kasir** dapat digunakan jika persiapan perlu
-diulang. Perangkat mempunyai ID dan rahasia acak tersendiri; server memeriksa bukti
+tersedia. Jika persiapan perlu diulang, **Aktifkan perangkat kasir** tersedia
+di panel shift. Saat siap, **Perangkat kasir** di panel yang sama membuka catatan
+transaksi perangkat. Peringatan pembayaran yang butuh perhatian menyediakan
+tombol **Lihat transaksi**. Perangkat mempunyai ID dan rahasia acak tersendiri; server memeriksa bukti
 tersebut bersama izin akun dan cabang. ID yang terlihat di data bukan pengganti
 bukti perangkat atau login.
 
-Beberapa perangkat bisa terdaftar pada cabang yang sama. **Lihat transaksi → Lepas
+Beberapa perangkat bisa terdaftar pada cabang yang sama. **Perangkat kasir → Lepas
 perangkat ini** hanya melepas perangkat yang digunakan; kasir lain tetap aktif.
 Pelepasan ditahan bila akun mana pun di browser tersebut masih mempunyai pembayaran
 tertunda pada backend, cabang dan epoch yang sama. Pergantian kasir memakai akun
@@ -88,7 +90,7 @@ akhir selalu diperiksa server.
 Tutup shift, logout biasa, pergantian demo dan pelepasan perangkat menunggu antrean
 aktif terselesaikan. Browser yang ditutup paksa akan memulihkan permintaan saat
 dibuka dengan perangkat, browser, backend, dan akun yang sama. Catatan dapat diunduh
-melalui **Lihat transaksi → Unduh catatan**; ekspor tidak berisi rahasia perangkat.
+melalui **Perangkat kasir → Unduh catatan**; ekspor tidak berisi rahasia perangkat.
 
 Cetak ulang memakai transaksi terkonfirmasi yang sama dan tidak membuat pembayaran
 baru. Cetak yang gagal atau dibatalkan tidak membatalkan transaksi server. Pengujian

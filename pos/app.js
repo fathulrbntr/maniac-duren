@@ -336,9 +336,10 @@ function assertCheckoutReady() {
 }
 function updateConnectionBanner() {
   const live = mode === "live",
-    status = live ? retryStatus() : {};
+    status = live ? retryStatus() : {},
+    root = document.querySelector(".workspace-content");
   updateConnectionStatus({
-    root: document.querySelector(".workspace-content"),
+    root,
     live:
       live &&
       (!checkoutSync?.enabled() ||
@@ -372,9 +373,13 @@ function updateConnectionBanner() {
       }
     });
   updateCheckoutStatus({
-    root: document.querySelector(".workspace-content"),
+    root,
+    actions: ["orders", "cashier"].includes(view)
+      ? root?.querySelector(".shift-banner-actions")
+      : null,
     controller: live ? checkoutSync : null,
     storeId: store,
+    shiftOpen: !!activeShift(state, store),
     online: navigator.onLine !== false && !connectionFailed,
     activate: () => activateCheckoutTerminal(),
     details: () =>

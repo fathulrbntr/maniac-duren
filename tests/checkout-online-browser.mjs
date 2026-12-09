@@ -87,6 +87,12 @@ const prepare = async (page, note) => {
     .getByRole("heading", { name: "Konfirmasi pembayaran", exact: true })
     .waitFor();
 };
+const compactCheckout = (page) =>
+  page.locator(
+    '.shift-banner-actions #checkout-sync-status[data-checkout-status="ready"]:not(.checkout-sync-warning)',
+  );
+const checkoutWarning = (page) =>
+  page.locator("#checkout-sync-status.checkout-sync-warning");
 const submit = (page) => page.locator('dialog[open] button[type="submit"]').click();
 const receipt = async (page, printCount) => {
   await page.locator("dialog[open] .receipt-print").waitFor();
@@ -129,8 +135,17 @@ try {
     await page.locator("[name=identifier]").fill(identifier);
     await page.locator("[name=password]").fill("fixture");
     await page.locator("#login-form [type=submit]").click();
+    await page.locator("#pos-main").waitFor();
+    assert.equal(await page.locator("#checkout-sync-status").count(), 0);
     await openPos(page);
-    await page.locator('#checkout-sync-status[data-checkout-status="ready"]').waitFor();
+    const compact = compactCheckout(page);
+    await compact.waitFor();
+    assert.equal(await compact.locator("[data-checkout-title]").isVisible(), false);
+    assert.equal(await compact.locator("[data-checkout-message]").isVisible(), false);
+    const device = compact.getByRole("button", { name: "Perangkat kasir", exact: true });
+    await device.waitFor();
+    const bounds = await device.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     return { context, page };
   };
@@ -149,6 +164,15 @@ try {
   await prepare(second.page, "Kasir kedua online");
   await submit(second.page);
   await waitRecords(second.page, 1, "pending");
+  for (const { page } of [first, second]) {
+    await checkoutWarning(page)
+      .filter({ hasText: /Menunggu konfirmasi server/ })
+      .waitFor();
+    assert.equal(
+      await checkoutWarning(page).getAttribute("data-checkout-status"),
+      "pending",
+    );
+  }
   await noReceipt(first.page, 0);
   await noReceipt(second.page, 0);
   await snapshot(0);
@@ -176,6 +200,9 @@ try {
     (c) => c.action === "order_create",
   ).length;
   await first.context.setOffline(true);
+  await checkoutWarning(first.page)
+    .filter({ hasText: /Pembayaran berhenti/ })
+    .waitFor();
   await submit(first.page);
   await first.page
     .locator("dialog[open] .error")
@@ -190,10 +217,7 @@ try {
   assert.match(await first.page.locator("#order-draft").innerText(), /Air Uji Koneksi/);
   await snapshot(2);
   await first.context.setOffline(false);
-  await first.page
-    .locator("#checkout-sync-status")
-    .filter({ hasText: /Kasir online siap/ })
-    .waitFor();
+  await compactCheckout(first.page).waitFor();
   await submit(first.page);
   await receipt(first.page, 2);
   await waitRecords(first.page, 2, "synced");
@@ -269,6 +293,24 @@ try {
   await first.page.waitForFunction((node) => !node.isConnected, rejectionDialog);
   await rejectionDialog.dispose();
   assert.equal(await first.page.locator("dialog[open]").count(), 0);
+
+  await compactCheckout(first.page)
+    .getByRole("button", { name: "Perangkat kasir", exact: true })
+    .click();
+  const queue = first.page.locator("dialog[open]").filter({
+    has: first.page.getByRole("heading", {
+      name: "Transaksi tersimpan di kasir",
+      exact: true,
+    }),
+  });
+  const rejectedRow = queue.locator(`[data-checkout-id="${declined.at(-1).id}"]`);
+  await rejectedRow.filter({ hasText: /Ditolak server/ }).waitFor();
+  assert.equal(await rejectedRow.locator("[data-checkout-retry]").count(), 0);
+  assert.equal(await rejectedRow.locator("[data-checkout-receipt]").count(), 0);
+  await queue.getByRole("button", { name: "Unduh catatan", exact: true }).waitFor();
+  await queue.getByRole("button", { name: "Lepas perangkat ini", exact: true }).waitFor();
+  await closeDialogs(first.page);
+  await queue.waitFor({ state: "detached" });
   await first.page.locator("#save-order").click();
   await first.page.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
   await first.page.locator('dialog[open] [name="paid"]').fill("20000");
@@ -288,8 +330,7 @@ try {
   await first.context.setOffline(true);
   await first.page.reload();
   await openPos(first.page);
-  await first.page
-    .locator("#checkout-sync-status")
+  await checkoutWarning(first.page)
     .filter({ hasText: /Pembayaran berhenti/ })
     .waitFor();
   await first.page.locator("#order-scan").fill(fixture.barcode);
@@ -315,7 +356,7 @@ try {
     fullPage: true,
   });
   console.log(
-    "PASS online checkout browser: two independent cashier accounts/devices and shifts, no success/print before server ack, offline confirmation and offline reload blocked, preserved cart, lost-reply recovery with one ID, definitive stock rejection without blocking the next sale, exactly-once stock/money/shift.",
+    "PASS online checkout browser: compact device controls, pending and offline warnings, two independent cashiers, no receipt before server ack, exact lost-reply recovery, reviewable final rejection, and one stock/money/shift posting per sale.",
   );
 } catch (error) {
   fs.mkdirSync("test-results/checkout-online", { recursive: true });
