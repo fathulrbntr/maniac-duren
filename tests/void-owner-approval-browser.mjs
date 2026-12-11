@@ -65,6 +65,7 @@ try {
   const closeDialogs = async (page) => {
     for (let n = 0; n < 5 && (await page.locator("dialog[open]").count()); n++) {
       const dialog = page.locator("dialog[open]").last();
+      if (await dialog.locator(".modal-head .close").isHidden()) break;
       const handle = await dialog.elementHandle();
       await dialog.locator(".modal-head .close").click();
       await page.waitForFunction((element) => !element.isConnected, handle);
@@ -72,9 +73,16 @@ try {
     }
   };
   const voidButton = (order) =>
-    cashier.locator(`[data-op="cashier_void"][data-id="${order}"]`);
+    cashier.locator(`[data-receipt-void][data-id="${order}"]`);
+  const selectReceipt = async (order) => {
+    await cashier
+      .locator(`#order-panel-transactions [data-op="order_receipt"][data-id="${order}"]`)
+      .click();
+    await voidButton(order).waitFor({ state: "visible" });
+  };
   const request = async (order, reason) => {
     await closeDialogs(cashier);
+    await selectReceipt(order);
     await voidButton(order).click();
     await cashier.locator('dialog[open] [name="reason"]').fill(reason);
     await cashier.locator('dialog[open] [name="returnStock"]').selectOption("true");
@@ -121,12 +129,14 @@ try {
     await cashier.locator('#pos-navigation [data-view="discounts"]').count(),
     0,
   );
-  assert.match(await voidButton(f.orders[0]).innerText(), /Ajukan void/);
+  await selectReceipt(f.orders[0]);
+  assert.equal(await voidButton(f.orders[0]).innerText(), "Void");
 
   // A request changes only its workflow record. The cashier's money and stock
   // stay booked while the owner reviews the transaction in a separate session.
   const first = await request(f.orders[0], "Pelanggan membatalkan pembelian");
   assert.deepEqual(await f.snapshot(), initial);
+  await selectReceipt(f.orders[0]);
   await voidButton(f.orders[0]).click();
   assert.match(
     await cashier.locator("dialog[open]").innerText(),
@@ -143,6 +153,7 @@ try {
   assert.deepEqual(await f.snapshot(), initial);
 
   // Even an approval saved by the old UI gives a cashier no completion action.
+  await selectReceipt(f.orders[2]);
   await voidButton(f.orders[2]).click();
   assert.equal(await cashier.locator('dialog[open] [name="refundConfirmed"]').count(), 0);
   assert.match(await cashier.locator("dialog[open]").innerText(), /owner/i);
@@ -297,10 +308,12 @@ try {
   );
 
   await refresh(cashier, "orders");
+  await selectReceipt(f.orders[1]);
   assert.equal(await voidButton(f.orders[0]).count(), 0);
   assert.equal(await voidButton(f.orders[2]).count(), 0);
   assert.equal(await voidButton(f.orders[1]).count(), 1);
-  await cashier.locator(`[data-op="order_receipt"][data-id="${f.orders[0]}"]`).click();
+  await selectOrderTab(cashier, "void");
+  await cashier.locator(`[data-op="void_record"][data-id="${f.orders[0]}"]`).click();
   assert.match(
     await cashier.locator("dialog[open] .receipt-print").innerText(),
     /VOID \/ DIBATALKAN/,

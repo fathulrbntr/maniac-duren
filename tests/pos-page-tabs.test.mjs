@@ -43,6 +43,10 @@ for (const [orderId, productId] of [
 const otherOrder = { ...state.orders[1], id: id(), store_id: f.otherStore };
 state.orders.push(otherOrder);
 
+const click = Node.prototype.click;
+Node.prototype.click = function () {
+  this.onclick?.();
+};
 const globals = {
   document: globalThis.document,
   FormData: globalThis.FormData,
@@ -96,7 +100,7 @@ function render() {
 const tab = (key) => root.querySelector(`[data-order-tab="${key}"]`);
 const panel = (key) => root.querySelector(`#order-panel-${key}`);
 function selected(key) {
-  for (const name of ["cashier", "transactions"]) {
+  for (const name of ["cashier", "transactions", "void"]) {
     const button = tab(name);
     if (!button) continue;
     assert.equal(button.getAttribute("role"), "tab");
@@ -119,7 +123,7 @@ function key(button, value) {
   return prevented;
 }
 const orderRow = (orderId) =>
-  root.querySelector(`[data-op="order_receipt"][data-id="${orderId}"]`).parentNode;
+  root.querySelector(`[data-op="order_receipt"][data-id="${orderId}"]`)?.parentNode;
 
 try {
   clearOrderDraft();
@@ -173,10 +177,12 @@ try {
 
   for (const [from, press, to] of [
     ["cashier", "ArrowRight", "transactions"],
-    ["transactions", "ArrowRight", "cashier"],
-    ["cashier", "ArrowLeft", "transactions"],
+    ["transactions", "ArrowRight", "void"],
+    ["void", "ArrowRight", "cashier"],
+    ["cashier", "ArrowLeft", "void"],
     ["transactions", "Home", "cashier"],
-    ["cashier", "End", "transactions"],
+    ["cashier", "End", "void"],
+    ["void", "ArrowLeft", "transactions"],
   ]) {
     assert(key(tab(from), press));
     selected(to);
@@ -185,6 +191,28 @@ try {
   assert.equal(key(tab("transactions"), "Escape"), false);
   selected("transactions");
 
+  const cancelled = {
+    ...state.orders[0],
+    id: id(),
+    status: "cancelled",
+    payment_status: "refunded",
+  };
+  state.orders.push(cancelled);
+  const request = {
+    id: id(),
+    kind: "void",
+    store_id: store,
+    requested_by: state.me.id,
+    status: "pending",
+    expires_at: "2099-12-31",
+    details: { orderId: recipeOrder, reason: "Barang dikembalikan" },
+  };
+  state.cashierApprovals.push(request, {
+    ...request,
+    id: id(),
+    store_id: f.otherStore,
+    details: { orderId: otherOrder.id },
+  });
   const oldQueue = root.querySelector(".order-queue");
   mutateFixture("order_start", { orderId: recipeOrder });
   mutateFixture("order_ready", { orderId: recipeOrder });
@@ -193,6 +221,12 @@ try {
   });
   selected("transactions");
   assert.notEqual(root.querySelector(".order-queue"), oldQueue);
+  assert.equal(root.querySelector("[data-order-count]").textContent, "2");
+  assert.equal(orderRow(cancelled.id), undefined);
+  assert.equal(panel("void").querySelectorAll('[data-op="void_record"]').length, 2);
+  assert.match(panel("void").textContent, /Menunggu owner/);
+  assert.match(panel("void").textContent, /Void selesai/);
+  assert(!panel("void").querySelector(`[data-id="${otherOrder.id}"]`));
   assert.equal(panel("transactions"), transactions);
   assert.match(orderRow(recipeOrder).textContent, /Lunas/);
   assert.match(orderRow(recipeOrder).textContent, /Siap/);
@@ -233,6 +267,8 @@ try {
     "PASS POS page tabs: accessible panels and keyboard, mounted cart/search/options, queue refresh and paid kitchen status, user/outlet scope, logout reset and read-only permissions.",
   );
 } finally {
+  if (click) Node.prototype.click = click;
+  else delete Node.prototype.click;
   clearOrderDraft();
   Object.assign(globalThis, globals);
   if (elements) Object.defineProperty(Node.prototype, "elements", elements);

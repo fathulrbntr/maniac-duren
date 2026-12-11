@@ -12,6 +12,7 @@ import {
   publishCustomerCart,
   getDisplayEpoch,
 } from "../perangkat/customer-display-channel.mjs";
+import { orderVoidHistory, voidStatus } from "./order-void-history.mjs";
 import { paymentQRFields, bindPaymentQR } from "./payment-qr-ui.mjs";
 import { memberFields, bindMemberPicker, memberReceipt } from "../crm/crm-ui.mjs";
 import {
@@ -103,6 +104,29 @@ export function resultPopup(ctx, { success, title, message, orderId, print = fal
   }
   return d;
 }
+function voidRequestSummary(order, request) {
+  return `<section class="record-section"><h3>${e(voidStatus(order, request))}</h3><p>${e(request.details.reason || "Alasan belum dicatat")}</p><small>${e(request.requested_name || "Kasir")} · ${e(request.created_at?.slice(0, 10) || "—")}</small></section>`;
+}
+export function showVoidRecord(ctx, store, orderId) {
+  const s = ctx.getState(),
+    entry = orderVoidHistory(s, store).find((row) => row.orderId === orderId);
+  if (!entry) return ctx.toast("Data void sudah berubah. Pilih kembali transaksi.");
+  if (entry.order)
+    return showReceipt(ctx, orderId, false, {
+      transaction: true,
+      request: entry.request,
+    });
+  const d = ctx.modal(
+    "Void #" + e(receiptCode(orderId)),
+    voidRequestSummary(null, entry.request),
+    "Tutup",
+  );
+  d.querySelector("form").onsubmit = (event) => {
+    event.preventDefault();
+    d.close();
+  };
+  return d;
+}
 export function showReceipt(ctx, orderId, autoPrint = false, result) {
   const s = ctx.getState(),
     o = s.orders.find((x) => x.id === orderId) || ctx.getLocalReceipt?.(orderId);
@@ -113,16 +137,33 @@ export function showReceipt(ctx, orderId, autoPrint = false, result) {
     logoContext = { ...ctx, demo: !!s.stockDemo };
   const d = ctx.modal(
     result?.title || "Detail / struk",
-    `${result ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p class="receipt-meta">${e(o.paid_date || o.business_date)}<br>#${e(receiptCode(o.id))}<br>Kasir: ${e(cashierName(o))}${o.table_no ? ` · ${e(tableLabel(o.table_no))}` : ""}${o.note ? `<br>${e(o.note)}` : ""}</p>${memberReceipt(o)}${saleReceiptTable(o)}${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div><p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p><button id="print-order" type="button">Cetak struk</button>${isOwner(s) && !s.stockDemo && s.voidStockVersion >= 152 && o.status === "cancelled" && o.void_meta ? '<button id="correct-void-stock" type="button">Koreksi stok void</button>' : ""}`,
-    "Selesai",
+    `${result?.message ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}${result?.request ? voidRequestSummary(o, result.request) : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p class="receipt-meta">${e(o.paid_date || o.business_date)}<br>#${e(receiptCode(o.id))}<br>Kasir: ${e(cashierName(o))}${o.table_no ? ` · ${e(tableLabel(o.table_no))}` : ""}${o.note ? `<br>${e(o.note)}` : ""}</p>${memberReceipt(o)}${saleReceiptTable(o)}${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div>${result?.transaction ? "" : '<p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p><button id="print-order" type="button">Cetak struk</button>'}${isOwner(s) && !s.stockDemo && s.voidStockVersion >= 152 && o.status === "cancelled" && o.void_meta ? '<button id="correct-void-stock" type="button">Koreksi stok void</button>' : ""}`,
+    result?.transaction ? "Cetak" : "Selesai",
   );
   // The POS print stylesheet hides every body child except a receipt dialog.
   d.classList.add("receipt-dialog", "cashier-receipt-dialog");
+  if (result?.transaction) {
+    d.classList.add("detail-dialog");
+    const canVoid =
+      (!s.access || s.access.sell) &&
+      o.status !== "cancelled" &&
+      (!result.request || activeVoidApproval(s, orderId)?.id === result.request.id) &&
+      s.orders.some((order) => order.id === orderId && order.store_id === o.store_id);
+    d.querySelector(".modal-actions").innerHTML =
+      `${canVoid ? `<button type="button" class="danger" data-receipt-void data-id="${e(o.id)}" title="${e(voidActionLabel(s, o.id))}">Void</button>` : ""}<button type="button" id="print-order" class="primary">Cetak</button>`;
+    const voidButton = d.querySelector("[data-receipt-void]");
+    if (voidButton)
+      voidButton.onclick = () => {
+        d.close();
+        voidDialog(ctx, o.store_id, o.id);
+      };
+  } else {
+    d.querySelectorAll(".modal-actions .close").forEach((b) => (b.textContent = "Tutup"));
+  }
   d.querySelector("form").onsubmit = (ev) => {
     ev.preventDefault();
-    d.close();
+    if (!result?.transaction) d.close();
   };
-  d.querySelectorAll(".modal-actions .close").forEach((b) => (b.textContent = "Tutup"));
   if (!fastReceipt)
     fillReceiptLogo(d, outlet, logoContext).catch((error) => ctx.toast(error.message));
   const button = d.querySelector("#print-order");

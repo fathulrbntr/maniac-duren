@@ -20,7 +20,7 @@ const readers = {
   pricing: ["price-product", "transfer-price", "cost-detail"],
   history: ["history-index"],
   shifts: ["shift-detail"],
-  orders: ["op=order_receipt"],
+  orders: ["op=order_receipt", "op=void_record"],
   cashier: ["receipt"],
   salesreport: ["op=order_receipt", "receipt"],
   employees: ["employee-preview", "detail"],
@@ -130,7 +130,9 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     pinned =
       view !== "cashier" &&
       (view !== "orders" ||
-        root.querySelector('[data-order-tab="transactions"][aria-selected="true"]')) &&
+        root.querySelector(
+          '[data-order-tab]:not([data-order-tab="cashier"])[aria-selected="true"]',
+        )) &&
       (view !== "reports" || !root.querySelector('[data-report-kind="summary"]')) &&
       !(view === "attendance" && root.querySelector("#office-branch")?.value === "");
     root.toggleAttribute("data-record-workspace", !!pinned);
@@ -140,17 +142,22 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
   const emptyContent = (hasRecords) => {
     const pane = root.querySelector("[data-note-pane]:not([hidden])");
     const section = pane?.querySelector("[data-note-section]:not([hidden])");
-    const title = pane
-      ? section?.dataset.noteSection === "delivery"
-        ? "Detail surat jalan"
-        : "Detail nota " +
-          (pane.dataset.notePane === "wholesale" ? "wholesale" : "transfer")
-      : "Detail " +
-        (view === "supplierNotes"
-          ? root.querySelector("[data-supplier-receipts]")
-            ? "penerimaan"
-            : "nota supplier"
-          : "data");
+    const voidTab =
+      view === "orders" &&
+      root.querySelector('[data-order-tab="void"][aria-selected="true"]');
+    const title = voidTab
+      ? "Detail void"
+      : pane
+        ? section?.dataset.noteSection === "delivery"
+          ? "Detail surat jalan"
+          : "Detail nota " +
+            (pane.dataset.notePane === "wholesale" ? "wholesale" : "transfer")
+        : "Detail " +
+          (view === "supplierNotes"
+            ? root.querySelector("[data-supplier-receipts]")
+              ? "penerimaan"
+              : "nota supplier"
+            : "data");
     const message = hasRecords
       ? "Pilih data dari daftar untuk melihat detailnya."
       : [...(section || root).querySelectorAll(".empty")]

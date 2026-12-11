@@ -20,7 +20,7 @@ import {
   discountsPage,
   bindDiscounts,
   voidDialog,
-  voidActionLabel,
+  showVoidRecord,
   showReceipt,
   payExistingOrder,
 } from "./cashier-ui.mjs";
@@ -28,6 +28,7 @@ import { devicesPage, bindDevices } from "../perangkat/devices-ui.mjs";
 import { readDeviceSettings } from "../perangkat/device-settings.mjs";
 import { pricesForBranch } from "../produk/branch-prices.mjs";
 import { barcodeProduct, bindBarcodeInput } from "../perangkat/barcode-scanner.mjs";
+import { orderVoidHistory, voidStatus } from "./order-void-history.mjs";
 import { tableLabel } from "./cashier.mjs";
 import { posMenuEntries, updatePosCards, posVariantDialog } from "./pos-menu.mjs";
 import {
@@ -144,13 +145,13 @@ function currentOrderTab(s, store) {
     orderTabScope = scope;
     orderTab = "cashier";
   }
-  if (!allowed(s, "sell")) orderTab = "transactions";
+  if (orderTab === "cashier" && !allowed(s, "sell")) orderTab = "transactions";
   return orderTab;
 }
-function orderQueue(s, store) {
+function transactionOrders(s, store) {
   const priority = { ready: 0, preparing: 1, queued: 2, paid: 3, cancelled: 4 };
-  const orders = (s.orders || [])
-    .filter((o) => o.store_id === store)
+  return (s.orders || [])
+    .filter((o) => o.store_id === store && o.status !== "cancelled")
     .sort(
       (a, b) =>
         (priority[a.status] ?? 5) - (priority[b.status] ?? 5) ||
@@ -158,37 +159,63 @@ function orderQueue(s, store) {
           a.created_at || a.business_date || "",
         ),
     );
-  return `<section class="panel order-queue"><div class="header-row"><div><h3>Transaksi & penyerahan</h3><p class="muted">Buka transaksi untuk melihat detail dan struk. Pesanan yang perlu dilayani tampil lebih dahulu.</p></div><span class="order-queue-count">${num(orders.length)} pesanan</span></div><div class="order-transactions">${
+}
+
+function transactionActions(s, order) {
+  if (!allowed(s, "sell")) return "";
+  if (!isPaid(order)) return button("Bayar sekarang", "pay", order.id, "primary");
+  if (needsKitchen(order))
+    return order.status === "ready"
+      ? button("Selesai", "order_complete", order.id, "primary")
+      : "";
+  return ["queued", "preparing", "ready"].includes(order.status)
+    ? button("Selesai", "order_direct", order.id, "primary")
+    : "";
+}
+function orderQueue(s, orders) {
+  return `<section class="panel order-queue"><div class="header-row"><h3>Transaksi</h3><span class="order-queue-count">${num(orders.length)} transaksi</span></div><div class="order-transactions">${
     orders
-      .map(
-        (o) =>
-          `<div class="order-transaction" data-progress="${orderProgress(o)}"><button type="button" class="order-transaction-open" data-op="order_receipt" data-id="${e(o.id)}" aria-label="Buka detail dan struk pesanan ${e(receiptCode(o.id))}"><span class="order-transaction-copy"><strong>#${e(receiptCode(o.id))}<span>${e(tableLabel(o.table_no))}</span></strong><span class="order-transaction-meta">${e(o.business_date)} · ${e(paymentLabel(o))}${o.payment ? " · " + e(o.payment) : ""}<span>Kasir: ${e(cashierName(o))}</span></span></span><span class="order-transaction-value"><strong>${money(o.total)}</strong>${progressBadge(orderProgress(o), orderLabel(o))}</span></button>${allowed(s, "sell") && o.status !== "cancelled" ? `<div class="order-transaction-actions">${isPaid(o) && !needsKitchen(o) && ["queued", "preparing", "ready"].includes(o.status) ? button("Selesai", "order_direct", o.id, "primary") : ""}${!isPaid(o) ? button("Bayar sekarang", "pay", o.id, "primary") : ""}${isPaid(o) && needsKitchen(o) && o.status === "ready" ? button("Selesai", "order_complete", o.id, "primary") : ""}${button(voidActionLabel(s, o.id), "cashier_void", o.id, "danger")}</div>` : ""}</div>`,
-      )
+      .map((o) => {
+        const actions = transactionActions(s, o);
+        return `<div class="order-transaction" data-progress="${orderProgress(o)}"><button type="button" class="order-transaction-open" data-op="order_receipt" data-id="${e(o.id)}" aria-label="Buka detail dan struk pesanan ${e(receiptCode(o.id))}"><span class="order-transaction-copy"><strong>#${e(receiptCode(o.id))}<span>${e(tableLabel(o.table_no))}</span></strong><span class="order-transaction-meta">${e(o.business_date)} · ${e(paymentLabel(o))}${o.payment ? " · " + e(o.payment) : ""}<span>Kasir: ${e(cashierName(o))}</span></span></span><span class="order-transaction-value"><strong>${money(o.total)}</strong>${progressBadge(orderProgress(o), orderLabel(o))}</span></button>${actions ? `<div class="order-transaction-actions">${actions}</div>` : ""}</div>`;
+      })
       .join("") || '<p class="empty">Belum ada transaksi di cabang ini.</p>'
+  }</div></section>`;
+}
+function voidQueue(entries) {
+  return `<section class="panel order-queue"><div class="header-row"><h3>Void</h3><span class="order-queue-count">${num(entries.length)} transaksi</span></div><div class="order-transactions">${
+    entries
+      .map(({ orderId, order, request }) => {
+        const status = voidStatus(order, request);
+        return `<div class="order-transaction"><button type="button" class="order-transaction-open" data-op="void_record" data-id="${e(orderId)}"><span class="order-transaction-copy"><strong>#${e(receiptCode(orderId))}</strong><span class="order-transaction-meta">${e(request?.created_at?.slice(0, 10) || order?.business_date || "")} · ${e(request?.details.reason || order?.void_meta?.reason || "Void transaksi")}</span></span><span class="order-transaction-value"><strong>${money(order?.total ?? request?.details.total ?? 0)}</strong>${progressBadge(status === "Menunggu owner" ? "pending" : status === "Disetujui" ? "active" : "cancelled", status)}</span></button></div>`;
+      })
+      .join("") ||
+    '<p class="empty">Belum ada permintaan atau transaksi void di cabang ini.</p>'
   }</div></section>`;
 }
 function orderWorkspace(s, store, cashier) {
   const selected = currentOrderTab(s, store),
-    count = (s.orders || []).filter((o) => o.store_id === store).length;
+    orders = transactionOrders(s, store);
   const tabs = [
     ...(allowed(s, "sell") ? [["cashier", "Kasir"]] : []),
-    ["transactions", "Transaksi & penyerahan"],
+    ["transactions", "Transaksi"],
+    ["void", "Void"],
   ];
   return `<section class="order-workspace"><div class="order-page-head"><div class="order-page-tabs segmented-control" role="tablist" aria-label="Halaman POS">${tabs
     .map(
       ([key, label]) =>
-        `<button type="button" id="order-tab-${key}" role="tab" data-order-tab="${key}" aria-controls="order-panel-${key}" aria-selected="${selected === key}" tabindex="${selected === key ? 0 : -1}"><span>${label}</span>${key === "transactions" ? `<span class="order-tab-count" data-order-count>${num(count)}</span>` : ""}</button>`,
+        `<button type="button" id="order-tab-${key}" role="tab" data-order-tab="${key}" aria-controls="order-panel-${key}" aria-selected="${selected === key}" tabindex="${selected === key ? 0 : -1}"><span>${label}</span>${key === "transactions" ? `<span class="order-tab-count" data-order-count>${num(orders.length)}</span>` : ""}</button>`,
     )
     .join(
       "",
-    )}</div></div>${cashier ? `<div id="order-panel-cashier" class="order-page-panel" role="tabpanel" aria-labelledby="order-tab-cashier" ${selected !== "cashier" ? "hidden" : ""}>${cashier}</div>` : ""}<div id="order-panel-transactions" class="order-page-panel" role="tabpanel" aria-labelledby="order-tab-transactions" ${selected !== "transactions" ? "hidden" : ""}>${orderQueue(s, store)}</div></section>`;
+    )}</div></div>${cashier ? `<div id="order-panel-cashier" class="order-page-panel" role="tabpanel" aria-labelledby="order-tab-cashier" ${selected !== "cashier" ? "hidden" : ""}>${cashier}</div>` : ""}<div id="order-panel-transactions" class="order-page-panel" role="tabpanel" aria-labelledby="order-tab-transactions" ${selected !== "transactions" ? "hidden" : ""}>${orderQueue(s, orders)}</div><div id="order-panel-void" class="order-page-panel" role="tabpanel" aria-labelledby="order-tab-void" ${selected !== "void" ? "hidden" : ""}>${voidQueue(orderVoidHistory(s, store))}</div></section>`;
 }
 function bindOrderTabs(s, store) {
   const root = document.querySelector(".order-workspace"),
     tabs = root?.querySelector(".order-page-tabs");
   if (!tabs) return;
   const buttons = [...tabs.querySelectorAll("[data-order-tab]")];
-  const select = (key, focus = false) => {
+  const select = (key) => {
     const chosen = buttons.find((b) => b.dataset.orderTab === key);
     if (!chosen) return;
     orderTab = key;
@@ -198,7 +225,6 @@ function bindOrderTabs(s, store) {
       button.tabIndex = selected ? 0 : -1;
       root.querySelector("#" + button.getAttribute("aria-controls")).hidden = !selected;
     }
-    if (focus) chosen.focus({ preventScroll: true });
   };
   for (const button of buttons) {
     button.onclick = () => {
@@ -215,7 +241,8 @@ function bindOrderTabs(s, store) {
       }[event.key];
       if (next == null) return;
       event.preventDefault();
-      select(buttons[next].dataset.orderTab, true);
+      buttons[next].focus({ preventScroll: true });
+      buttons[next].click();
     };
   }
   select(currentOrderTab(s, store));
@@ -359,9 +386,14 @@ export function bindOps(view, s, store, ctx) {
           } else if (op === "cancel") {
             voidDialog(ctx, store, key);
           } else if (op === "order_receipt") {
-            showReceipt(ctx, key);
-          } else if (op === "cashier_void") {
-            voidDialog(ctx, store, key);
+            showReceipt(
+              ctx,
+              key,
+              false,
+              view === "orders" ? { transaction: true } : undefined,
+            );
+          } else if (op === "void_record") {
+            showVoidRecord(ctx, store, key);
           } else if (
             [
               "order_start",
@@ -462,18 +494,17 @@ export function bindOps(view, s, store, ctx) {
       if (changed) refreshCatalog();
       showDraft();
       variantDialog?.refresh();
-      const template = document.createElement("template");
-      template.innerHTML = orderQueue(s, store);
-      const queue = template.content.querySelector(".order-queue");
-      if (queue) {
-        document.querySelector(".order-queue")?.replaceWith(queue);
-        bindActions(queue);
+      const orders = transactionOrders(s, store);
+      for (const [key, html] of [
+        ["transactions", orderQueue(s, orders)],
+        ["void", voidQueue(orderVoidHistory(s, store))],
+      ]) {
+        const panel = document.querySelector("#order-panel-" + key);
+        panel.innerHTML = html;
+        bindActions(panel);
       }
       const count = document.querySelector("[data-order-count]");
-      if (count)
-        count.textContent = num(
-          (s.orders || []).filter((o) => o.store_id === store).length,
-        );
+      if (count) count.textContent = num(orders.length);
     });
     const scanInput = document.querySelector("#order-scan");
     const scanStatus = document.querySelector("#order-scan-status");
