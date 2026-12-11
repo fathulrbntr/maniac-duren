@@ -434,6 +434,7 @@
 }
 .note-office [data-note-pane][hidden],
 .note-office [data-note-section][hidden],
+.note-office [data-document-for][hidden],
 .note-actions [data-create-kind][hidden],
 .outgoing-notes > [data-invoice-table]:empty,
 .supply-modal [data-transfer-line] [hidden] {
@@ -466,7 +467,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-self: start;
-  width: min(100%, 23rem);
+  width: max-content;
+  max-width: 100%;
 }
 .note-document-tabs > button {
   min-width: 0;
@@ -623,23 +625,44 @@
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
 }
-.transfer-summary {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+.document-toolbar {
+  --document-filter-width: 5.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--document-filter-width);
+  gap: 6px;
 }
-.transfer-summary .note-figures > summary {
-  margin: 0;
-  padding: 0;
-  border: 0;
+.document-toolbar .note-document-tabs > button {
+  padding-inline: clamp(4px, 1.5cqi, 12px);
 }
-.transfer-summary > .note-filter {
-  margin: 0;
+@container supply-workspace (max-width: 345px) {
+  .note-summary:has(> .document-toolbar) {
+    padding-inline: 6px;
+  }
+  .document-toolbar {
+    --document-filter-width: 4.5rem;
+    gap: 4px;
+  }
+  .document-toolbar .note-document-tabs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 1px;
+    padding: 2px;
+  }
+  .document-toolbar .note-document-tabs > button {
+    padding-inline: 3px;
+    font-size: var(--text-xs);
+    overflow-wrap: normal;
+  }
+  .document-toolbar .filter-trigger {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: var(--text-xs);
+  }
 }
-@container supply-workspace (max-width: 335px) {
-  .transfer-summary {
+@container supply-workspace (max-width: 235px) {
+  .document-toolbar {
     grid-template-columns: minmax(0, 1fr);
   }
-  .transfer-summary > .note-filter {
+  .document-toolbar > .note-filter {
     justify-self: end;
   }
 }

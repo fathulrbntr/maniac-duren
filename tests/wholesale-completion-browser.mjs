@@ -201,7 +201,7 @@ try {
   });
   await login("worker");
   await nav("transferPrep");
-  await page.locator(".transfer-summary .filter-trigger").click();
+  await page.locator('.transfer-summary [data-document-for="notes"] > .filter-trigger').click();
   const branchFilter = page.locator("[data-branch-filter]");
   await branchFilter.locator('[name="branch-stage"][value="active"] + span').click();
   await branchFilter.getByRole("button", { name: "Terapkan" }).click();
@@ -560,9 +560,14 @@ try {
   await page.locator("[data-workspace=backoffice]").click();
   await nav("transfers");
   await wholesaleTab.click();
-  await page.locator('[name="invoice-balance"][value="paid"] + span').click();
+  const filterPayment = async (value) => {
+    await page.locator("[data-invoice-filters] summary").click();
+    await page.locator("[data-invoice-payment]").selectOption(value);
+    await page.locator("[data-invoice-apply]").click();
+  };
+  await filterPayment("paid");
   assert.equal(await page.locator(`[data-outbound-open="${orderId}"]`).count(), 0);
-  await page.locator('[name="invoice-balance"][value="unpaid"] + span').click();
+  await filterPayment("unpaid");
   assert.match(
     await page.locator("[data-invoice-summary] .note-balances").innerText(),
     /146\.000/,
