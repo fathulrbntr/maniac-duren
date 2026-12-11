@@ -2,8 +2,7 @@ import { closeWorkspaceEditor } from "../ui/workspace-editor.mjs";
 import { periodOptions } from "../ui/date-filter-ui.mjs";
 import { quickPeriods } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
-import { salesChart, bindSalesChart } from "./dashboard-ui.mjs";
-import { salesTimeline } from "./dashboard-data.mjs";
+import { openReportReceipt, sourceExplorer, attachReportSources } from "./report-sources-ui.mjs";
 import { recordTable, sessionDialog } from "../sistem/supply-session-ui.mjs";
 import { expenseFields } from "../transaksi/store-expenses-ui.mjs";
 import { escape as e, today, money, num, id } from "../sistem/core.mjs";
@@ -21,6 +20,7 @@ import {
 import { transferStatus } from "../sistem/warehouse-flow.mjs";
 import {
   cashFlowSheets,
+  cashSourceSheets,
   companyName,
   fundingNames,
   fundingOptions,
@@ -121,13 +121,13 @@ export function reportsPage(s, workspace) {
       </div>
       <span id="report-filter-caption" ${tab === "batches" ? "hidden" : ""}></span>
     </div>
-    <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
+    <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { all: { value: "all", label: "Sejak awal" }, calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
   </header>`;
   return `<div class="flat-report">
     <nav class="panel report-menu" aria-label="Jenis laporan">${nav}</nav>
     <section class="panel report-detail" id="report-detail" aria-labelledby="report-detail-title">
       ${filtersPanel}
-      <div id="report-result" ${["summary", "batches"].includes(tab) ? "" : `data-preview-table="${e(tabs[tab])}"`} data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>
+      <div id="report-result" data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>
       <div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak / PDF</button></div>
     </section></div>`;
 }
@@ -213,7 +213,7 @@ export function bindReports(s, store, ctx) {
           $("#batch-from").value <= $("#batch-to").value
         : f.from && f.to && f.from <= f.to;
     const dateLabel =
-      { ...quickPeriods, day: "Hari ini", week: "Minggu ini", month: "Bulan ini" }[f.period] ||
+      { ...quickPeriods, all: "Sejak awal", day: "Hari ini", week: "Minggu ini", month: "Bulan ini" }[f.period] ||
       (ok && f.from && f.to
         ? reportDates.formatRange(new Date(f.from), new Date(f.to))
         : "Rentang tanggal");
@@ -245,15 +245,29 @@ export function bindReports(s, store, ctx) {
       new CustomEvent("batch-state", { detail: update }),
     );
   };
+  let pendingState = null;
+  let requestNumber = 0, activeSheets = null, flowSheets = null;
+  const flushSync = () => {
+    if (!pendingState || !result.isConnected || document.querySelector("dialog[open]") ||
+      (result.contains(document.activeElement) && document.activeElement.matches("input,select,textarea")) || result.querySelector("details[open]")) return;
+    s = pendingState;
+    pendingState = null;
+    draw(true);
+  };
+  result.addEventListener("focusout", () => setTimeout(flushSync, 0));
+  result.addEventListener("toggle", flushSync, true);
   result.addEventListener("report-sync", (event) => {
+    if (event.detail.state && !allowed(event.detail.state, tab, ctx.workspace)) {
+      document.querySelectorAll("dialog.report-document[open], dialog.reject-modal[open]").forEach((d) => d.close());
+      ctx.render();
+      return;
+    }
     if (tab === "batches") applyBatchState(event.detail);
     else if (event.detail.state) {
-      s = event.detail.state;
-      if (!["cashflow"].includes(tab) && !result.contains(document.activeElement)) draw();
+      pendingState = event.detail.state;
+      flushSync();
     }
   });
-  let requestNumber = 0,
-    flowSheets = null;
   const retailLink =
     s.pettyCashVersion >= 130 &&
     ctx.workspace === "backoffice" &&
@@ -261,17 +275,24 @@ export function bindReports(s, store, ctx) {
     s.access?.finance
       ? `<button type="button" data-view="retailFunds">Buka Keuangan ${companyName}</button>`
       : "";
-  const drawFlow = async (selected, ticket) => {
-    $("#report-excel").disabled = $("#report-pdf").disabled = true;
+  const drawFlow = async (selected, ticket, background) => {
+    if (!background || !flowSheets) $("#report-excel").disabled = $("#report-pdf").disabled = true;
     if (!(s.cashFlowVersion >= 127)) {
       result.textContent = "Pasang SQL arus kas 127 lalu muat ulang POS.";
       return;
     }
-    result.textContent = "Memuat arus kas…";
+    if (!background || !flowSheets) result.textContent = "Memuat arus kas…";
     try {
-      const report = await ctx.rpc("pos_cash_flow_read", { filters: selected });
+      const report = await ctx.rpc("pos_cash_flow_read", { filters: { ...selected, sources: true } });
       if (!result.isConnected || ticket !== requestNumber || tab !== "cashflow") return;
-      flowSheets = cashFlowSheets(report, selected.store, selected.from, selected.to);
+      if (background && (result.querySelector("details[open]") || document.querySelector("dialog[open]"))) {
+        pendingState = s;
+        return;
+      }
+      const sourceSheets = cashSourceSheets(report, s.stores);
+      const nextSheets = [...cashFlowSheets(report, selected.store, selected.from, selected.to), ...sourceSheets];
+      if (background && flowSheets && JSON.stringify(flowSheets) === JSON.stringify(nextSheets)) return;
+      flowSheets = nextSheets;
       const [shop, retail] = flowSheets;
       const wholesale = flowSheets.find((x) => x.name === "Wholesale cabang");
       const distribution = flowSheets.find((x) => x.name === "PT Distribusi (Gudang)");
@@ -305,6 +326,9 @@ export function bindReports(s, store, ctx) {
           ? '<p class="notice">Saldo hanya mencakup transaksi yang dapat dialokasikan. Lengkapi sumber dana melalui Laporan → Pengeluaran dan periksa tanggal refund yang belum tersedia.</p>'
           : "") +
         (retailLink || '<button type="button" id="flow-expense">+ Pengeluaran</button>');
+      if (!Array.isArray(report.sources))
+        result.insertAdjacentHTML("beforeend", '<p class="muted">Rincian dokumen arus kas belum tersedia dari server.</p>');
+      attachReportSources(result, sourceSheets);
       ctx.bindNavigation?.(result);
       $("#flow-expense")?.addEventListener("click", () =>
         expenseDialog(s, selected.store || store, ctx),
@@ -318,15 +342,16 @@ export function bindReports(s, store, ctx) {
       return false;
     }
   };
-  const draw = () => {
+  const draw = (background = false) => {
     requestNumber++;
-    flowSheets = null;
+    if (!background) flowSheets = null;
+    activeSheets = null;
     if (!valid()) {
       result.innerHTML = "";
       return;
     }
     if (tab === "cashflow") {
-      return drawFlow(filters, requestNumber);
+      return drawFlow(filters, requestNumber, background);
     }
     if (tab === "batches") {
       result.innerHTML = batchReportPage(
@@ -336,24 +361,51 @@ export function bindReports(s, store, ctx) {
           : filters.store || (ctx.workspace === "backoffice" ? "" : store),
         fixedLocation,
       );
+      const batchPeriod = result.querySelector("[data-range-preset]");
+      batchPeriod.value = filters.period === "day" ? "today" : filters.period;
+      if (!batchPeriod.value) batchPeriod.value = "custom";
+      $("#batch-from").value = filters.period === "all" ? "" : filters.from;
+      $("#batch-to").value = filters.period === "all" ? "" : filters.to;
       $("#batch-from").addEventListener("change", valid);
       $("#batch-to").addEventListener("change", valid);
-      bindBatchReport(s, store, ctx);
+      bindBatchReport(s, store, ctx, (selected) => {
+        const period = selected.period === "today" ? "day" : selected.period;
+        // An unfinished custom range in the batch filter is local to that report.
+        if (period === "custom" && (!selected.from || !selected.to || selected.from > selected.to)) return;
+        filters = { ...filters, store: selected.store, period, from: selected.from || "0001-01-01", to: selected.to || today() };
+      });
       return;
     }
     const a = ["summary", "payments", "products", "stores", "suppliers"].includes(tab)
-      ? salesReport(s, filters)
+      ? salesReport(s, filters, { traceSuppliers: tab === "suppliers" })
       : null;
     const x =
-      tab === "expenses" || (tab === "summary" && (!s.access || s.access.finance))
+      tab === "expenses"
         ? expenseReport(s, filters)
         : null;
     const st = tab === "stock" ? stockReport(s, filters) : null;
+    const margin = tab === "margin" ? marginReport(s, filters) : null;
+    const shipment = tab === "deliveries" ? deliveryReport(s, filters) : null;
+    activeSheets = shipment ? [shipment.sheet, ...shipment.sources] :
+      reportSheets(s, filters, tab, { sales: a, stock: st, expenses: x, margin });
+    const receipts = new Map((a?.tx || []).map((t) => [t.id, t]));
+    const openReceipt = (id) => {
+      const t = receipts.get(id);
+      if (t) openReportReceipt(ctx, s, t);
+    };
+    const sources = activeSheets.filter((sheet) =>
+      ["Dokumen penjualan", "Item penjualan", "Asal penjualan supplier", "Pembatalan penjualan", "Jejak stok", "Barang dikirim", "Barcode kiriman", "Biaya pembentuk hasil", "Pemakaian pembentuk HPP"].includes(sheet.name));
+    let drill = null;
     let rows = [],
       headers = [],
       intro = "";
     if (tab === "summary") {
-      intro = `<div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div><div class="dash-workspace report-sales-chart">${salesChart({ tx: a.tx, timeline: salesTimeline(a.tx, filters) })}</div><section class="flat-report-breakdown"><h3>Rincian laporan</h3><div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM9 9h6M9 13h6"/></svg><div><b>Transaksi penjualan</b><small>Transaksi aktif</small></div><strong>${num(a.tx.length)}</strong></div><div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15v-4M12 15V7M16 15v-6"/></svg><div><b>Rata-rata transaksi</b><small>Per transaksi</small></div><strong>${money(a.tx.length ? a.total / a.tx.length : 0)}</strong></div>${!s.access || s.access.finance ? `<div class="flat-report-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6v4h6"/></svg><div><b>Pembelian &amp; operasional</b><small>Total pengeluaran</small></div><strong>${x.unknown ? "Belum lengkap" : money(x.total)}</strong></div>` : ""}</section>${reportInfo("Setelah diskon; transaksi batal/refund dikeluarkan dari periode penjualan asal. Invoice dokumen tidak menambah omzet; wholesale dicatat sekali saat barang dikirim, termasuk yang belum lunas.")}`;
+      const [cashier, wholesale] = activeSheets.find((sheet) => sheet.name === "Penjualan per kanal").rows;
+      intro = `<div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div>
+        <div class="flat-metrics">${stat("Kasir", money(cashier[2]))}${stat("Wholesale terkirim", money(wholesale[2]))}${stat("Transaksi", num(a.tx.length))}</div>
+        ${reportInfo("Penjualan mengikuti tanggal penjualan asal setelah pembatalan. Invoice wholesale masuk saat dikirim. Pembayaran masuk ke Arus kas saat diterima.")}`;
+      const calculation = activeSheets.find((sheet) => sheet.name === "Perhitungan penjualan");
+      intro += `<details class="flat-report-info"><summary>Bruto, diskon &amp; pembulatan</summary>${table(calculation.headers, calculation.rows.map(([key, value]) => [e(key), money(value)]))}</details>`;
       headers = ["Tanggal", "Transaksi", "Penjualan bersih"];
       rows = a.days
         .slice()
@@ -427,20 +479,20 @@ export function bindReports(s, store, ctx) {
       intro = `${reportInfo("* Stok awal/akhir dihitung mundur dari stok sekarang dan jurnal. ** Reject ditandai dihitung sekali, dikurangi pembatalan pada periode ini. Pemakaian reject untuk olahan tidak dihitung ulang. Reject dapat berasal dari stok awal; nilai negatif menunjukkan pembatalan dari periode sebelumnya. Terjual/bahan mengikuti tanggal barang dipakai.")}${st.rejectUnclassified ? `<p class="notice">${st.rejectUnclassified} baris reject belum terpetakan. Angka reject belum lengkap; periksa jejak stok.</p>` : ""}${st.incomplete ? '<p class="notice">Ada stok dengan riwayat sebelum jurnal. Cocokkan saldo awal dengan stock opname; riwayat lama tidak dianggap lengkap.</p>' : ""}`;
     }
     if (tab === "deliveries") {
-      const { sheet, counts } = deliveryReport(s, filters);
+      const { sheet, counts } = shipment;
       headers = sheet.headers;
       rows = sheet.rows.map((row) => row.map((cell) => e(cell || "—")));
       intro = `<div class="flat-metrics">${stat("Dalam perjalanan", num(counts.in_transit))}${stat("Diterima lengkap", num(counts.received))}${stat("Dibatalkan", num(counts.cancelled))}</div>${reportInfo("Periode mengikuti tanggal barang dikirim (WIB). Cabang terpilih mencakup kiriman masuk dan keluar.")}`;
     }
     if (tab === "margin") {
-      const m = marginReport(s, filters);
+      const m = margin;
       headers = [
         "Tanggal",
         "Produk",
         "Penjualan",
         "HPP",
         "Laba kotor",
-        "Bahan olahan reject",
+        "Struk / invoice",
       ];
       rows = m.rows.map((r) => [
         e(r.date),
@@ -448,7 +500,7 @@ export function bindReports(s, store, ctx) {
         money(r.revenue),
         r.cost == null ? "Belum diketahui" : money(r.cost),
         r.cost == null ? "Belum diketahui" : money(r.revenue - r.cost),
-        r.recovered ? "Ya" : "Tidak",
+        e("#" + String(r.transactionId).slice(0, 8)) + (r.lotIds ? `<small>${e(r.lotIds)}</small>` : ""),
       ]);
       intro = `<div class="flat-metrics">${stat("Hasil setelah biaya", m.unknown ? "Belum lengkap" : money(m.result))}${stat("HPP tercatat", money(m.cogs))}${stat("Waste tercatat", money(m.loss))}${stat("Stock opname", m.adjustment == null ? "Belum lengkap" : money(m.adjustment))}${stat("Operasional", m.operating == null ? "Belum lengkap" : money(m.operating))}</div>${reportInfo("Penjualan − HPP − waste − stock opname − operasional. Stock opname positif mengurangi hasil karena stok kurang; nilai negatif menambah hasil karena stok ditemukan kembali. Pembelian tidak dikurangkan lagi karena modal dicatat sebagai HPP ketika terjual. Hanya biaya yang tercatat; belum merupakan laba bersih akuntansi.")}${m.unknown ? '<p class="notice">Periksa rincian HPP, biaya operasional, stock opname dan tanggal pencatatan waste. Pesanan yang masih di dapur bisa menunggu pencatatan pemakaian bahan.</p>' : ""}`;
     }
@@ -469,7 +521,7 @@ export function bindReports(s, store, ctx) {
             : ""),
         e(r.description),
         r.amount == null ? "Belum diketahui" : money(r.amount),
-        e(r.reference || "—"),
+        e(r.reference || r.id || "—"),
         r.kind === "expense"
           ? s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice"
             ? ""
@@ -478,27 +530,48 @@ export function bindReports(s, store, ctx) {
       ]);
       intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || ``}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
     }
-    if (a?.rounding)
+    if (a?.rounding && tab !== "summary")
       intro += `<div class="flat-metrics">${stat("Pembulatan tunai", money(a.rounding))}</div>${reportInfo("Pembulatan tersimpan sudah termasuk dalam penjualan bersih dan alokasi produk. Terpisah dari diskon promosi dan selisih kas.")}`;
+    // A group opens only the source rows that contributed to that number.
+    const sheetNamed = (name) => activeSheets.find((sheet) => sheet.name === name);
+    const groupSources = {
+      payments: ["Dokumen penjualan", "Pembayaran", a?.payments],
+      stores: ["Dokumen penjualan", "Toko", a?.stores],
+      products: ["Item penjualan", "Produk", a?.products],
+      suppliers: ["Asal penjualan supplier", "Supplier", a?.suppliers],
+      stock: ["Jejak stok", "Produk", st?.rows],
+      deliveries: ["Barang dikirim", "Surat jalan", shipment?.sheet.rows],
+      expenses: ["Pengeluaran", "ID sumber", x?.rows],
+      margin: ["Margin produk", "ID transaksi", margin?.rows],
+    };
+    if (groupSources[tab]) {
+      const [name, column, groups] = groupSources[tab], sheet = sheetNamed(name);
+      drill = (index) => {
+        const group = groups[index];
+        const key = tab === "deliveries" ? group[1] : tab === "expenses" ? group.id :
+          tab === "margin" ? group.transactionId : group.name;
+        const matches = sheet.rows.filter((row) => row[sheet.headers.indexOf(column)] === key &&
+          (tab !== "products" || row[sheet.headers.indexOf("ID produk")] === (group.id || "")) &&
+          (tab !== "stores" || receipts.get(row[1])?.storeId === group.id) &&
+          (tab !== "suppliers" || row[sheet.headers.indexOf("ID supplier")] === (group.supplierId || "")) &&
+          (tab !== "products" || String(row[sheet.headers.indexOf("Satuan")]).toLowerCase() === String(group.unit).toLowerCase()) &&
+          (tab !== "stock" || (row[sheet.headers.indexOf("ID toko")] === group.storeId && row[sheet.headers.indexOf("ID produk")] === group.productId && row[sheet.headers.indexOf("Satuan")] === group.unit)) &&
+          (tab !== "suppliers" || row[sheet.headers.indexOf("Metode")] === group.method));
+        openSources(String(key || name), { ...sheet, rows: matches });
+      };
+      rows.forEach((row,i) => { row[0] = `<button type="button" class="report-ref" data-source-group="${i}">${row[0]}</button>`; });
+    }
+    const openSources = (name, sheet) => {
+      const d = sessionDialog(ctx, name, '<div class="report-source-body" data-drill></div>');
+      d.classList.add("report-document");
+      d.querySelector(".modal-actions")?.remove();
+      d.addEventListener("close", () => setTimeout(flushSync, 0), { once: true });
+      sourceExplorer(d.querySelector("[data-drill]"), sheet, receipts.size ? openReceipt : null);
+    };
     const max = Math.max(0, Math.ceil(rows.length / 50) - 1);
     page = Math.min(page, max);
     const renderTable = table;
-    result.innerHTML = `${intro}<section class="flat-report-records">${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${
-      tab === "stock"
-        ? `<details class="flat-report-records"><summary>Jejak pergerakan stok (${st.details.length}) · seluruh rincian tersedia di Excel/PDF</summary>${table(
-            ["Tanggal", "Kegiatan", "Produk", "Lot", "Perubahan"],
-            st.details
-              .slice(0, 100)
-              .map((j) => [
-                e(j.date),
-                e(j.label),
-                e(j.product),
-                e(j.lot_id),
-                num(j.qty) + " " + e(j.unit),
-              ]),
-          )}</details>`
-        : ""
-    }${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button></footer>` : ""}`;
+    result.innerHTML = `${intro}<section class="flat-report-records">${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button></footer>` : ""}`;
     $("#r-prev").onclick = () => {
       page--;
       draw();
@@ -507,25 +580,15 @@ export function bindReports(s, store, ctx) {
       page++;
       draw();
     };
-    if (tab === "summary") bindSalesChart(result);
+    attachReportSources(result, sources, receipts.size ? openReceipt : null);
+    result.querySelectorAll("[data-source-group]").forEach((button) => {
+      button.onclick = () => drill(Number(button.dataset.sourceGroup));
+    });
     result.querySelectorAll("[data-sales-day]").forEach((button) => {
       button.onclick = () => {
         const day = button.dataset.salesDay;
-        const records = a.tx.filter((t) => t.date === day);
-        const dialog = sessionDialog(
-          ctx,
-          "Transaksi " + e(day),
-          recordTable(
-            ["Nomor transaksi", "Toko", "Pembayaran", "Penjualan bersih"],
-            records.map((t) => [
-              e(t.invoiceNo || t.id),
-              e(label(s, "stores", t.storeId)),
-              e(t.payment || "—"),
-              money(t.total),
-            ]),
-          ),
-        );
-        dialog.querySelector(".modal-actions .close")?.remove();
+        const sheet = sheetNamed("Dokumen penjualan");
+        openSources("Transaksi " + day, { ...sheet, rows: sheet.rows.filter((r) => r[0] === day) });
       };
     });
     if (retailLink && tab === "expenses") ctx.bindNavigation?.(result);
@@ -617,7 +680,7 @@ export function bindReports(s, store, ctx) {
   $("#report-period").onchange = () => {
     showCustomDates();
     if ($("#report-period").value !== "custom") {
-      const f = periodRange($("#report-period").value, today());
+      const f = $("#report-period").value === "all" ? { from: "0001-01-01", to: today() } : periodRange($("#report-period").value, today());
       $("#report-from").value = f.from;
       $("#report-to").value = f.to;
     }
@@ -666,6 +729,7 @@ export function bindReports(s, store, ctx) {
     apply();
   };
   ctx.onPageRefresh?.(() => {
+    pendingState = null;
     s = ctx.getState();
     if (tab === "batches") return applyBatchState({ state: s });
     return draw();
@@ -682,16 +746,20 @@ export function bindReports(s, store, ctx) {
         }
       : filters;
   const exportSheets = (f) => {
-    if (tab === "cashflow") return flowSheets;
+    if (tab === "cashflow") return [...flowSheets, {
+      name: "Keterangan", headers: ["Filter", "Pilihan"],
+      rows: [["Periode", f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to],
+        ["Toko", f.store ? label(s, "stores", f.store) : "Semua toko"]],
+    }];
     if (tab === "batches") return batchReportSheets(s, f);
     if (tab === "deliveries")
       return [
-        deliveryReport(s, f).sheet,
+        ...activeSheets,
         {
           name: "Filter pengiriman",
           headers: ["Filter", "Pilihan"],
           rows: [
-            ["Tanggal kirim (WIB)", f.from + " — " + f.to],
+            ["Tanggal kirim (WIB)", f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to],
             [
               "Lokasi asal atau tujuan",
               f.store ? label(s, "stores", f.store) : "Semua lokasi",
@@ -701,14 +769,14 @@ export function bindReports(s, store, ctx) {
           ],
         },
       ];
-    return reportSheets(s, f, tab);
+    return activeSheets;
   };
   $("#report-excel").onclick = () => {
     if ((tab !== "cashflow" || flowSheets) && valid()) {
       const f = exportFilters();
       downloadWorkbook(
         exportSheets(f),
-        ["Laporan", tabs[tab], f.from, f.to].filter(Boolean).join("-"),
+        ["Laporan", tabs[tab], f.store ? label(s, "stores", f.store) : "Semua-toko", f.period === "all" ? "Sejak-awal" : f.from, f.to].filter(Boolean).join("-"),
       );
     }
   };
@@ -728,7 +796,7 @@ export function bindReports(s, store, ctx) {
             h,
             tab === "batches"
               ? `Jejak sepanjang umur batch · penerimaan ${f.from || "sejak awal"} hingga ${f.to || "sekarang"}`
-              : tabs[tab] + " · " + f.from + " — " + f.to,
+              : tabs[tab] + " · " + (f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to),
           ),
           true,
         );

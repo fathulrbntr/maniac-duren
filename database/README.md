@@ -1,5 +1,10 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Sumber laporan arus kas (169)
+
+Migrasi `report-sources-169.sql` memperluas pembacaan arus kas dengan jurnal dokumen dan saldo per invoice. Salinan CLI sesuai riwayat terpasang ada di `supabase/migrations/20261211192920_report_sources_169.sql`. POS meminta rincian dengan `sources: true` pada filter RPC yang sama. Saldo dan rincian dihitung pada satu snapshot, dengan izin back office dan keuangan yang sama.
+
+
 ## Penghapusan registrasi barcode stok lama (168)
 
 Pasang `remove-legacy-label-registration-168.sql` setelah 167. Salinan CLI ada di

@@ -74,7 +74,7 @@ export function workbook(sheets) {
   const files = [
     [
       "[Content_Types].xml",
-      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`,
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`,
     ],
     [
       "_rels/.rels",
@@ -86,14 +86,18 @@ export function workbook(sheets) {
     ],
     [
       "xl/_rels/workbook.xml.rels",
-      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`,
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="styles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     ],
   ];
+  files.push(["xl/styles.xml", `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF215743"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]);
   sheets.forEach((s, i) => {
     const rows = [s.headers, ...s.rows];
+    const widths = s.headers.map((title) => Math.min(52, Math.max(12, title.length + 4)));
+    for (const row of s.rows)
+      row.forEach((v,i) => { widths[i] = Math.min(52, Math.max(widths[i], String(v ?? "").length + 2)); });
     files.push([
       `xl/worksheets/sheet${i + 1}.xml`,
-      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${s.headers.map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="24" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r, j) => `<row r="${j + 1}">${r.map((v, c) => (typeof v === "number" && Number.isFinite(v) ? `<c r="${col(c)}${j + 1}"><v>${v}</v></c>` : `<c r="${col(c)}${j + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`)).join("")}</row>`).join("")}</sheetData><autoFilter ref="A1:${col(s.headers.length - 1)}${rows.length}"/></worksheet>`,
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${s.headers.map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="${widths[c]}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r, j) => `<row r="${j + 1}">${r.map((v, c) => (typeof v === "number" && Number.isFinite(v) ? `<c r="${col(c)}${j + 1}"><v>${v}</v></c>` : `<c r="${col(c)}${j + 1}" t="inlineStr"${j === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xml(v)}</t></is></c>`)).join("")}</row>`).join("")}</sheetData><autoFilter ref="A1:${col(s.headers.length - 1)}${rows.length}"/></worksheet>`,
     ]);
   });
   return zip(files);
@@ -106,7 +110,7 @@ export function downloadWorkbook(sheets, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-export const printStyles = `@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#182820;margin:0}h1{font-size:21px;margin:0 0 5px}h2{font-size:17px;margin:18px 0 8px}h3{font-size:13px}p{line-height:1.5;white-space:pre-line}header{display:flex;gap:20px;align-items:center;border-bottom:3px solid #175535;padding-bottom:14px;margin-bottom:20px}header img{width:82px;max-height:80px;object-fit:contain}header p{margin:3px 0}.meta{display:flex;justify-content:space-between;gap:25px}.meta>div{flex:1}.badge{border:1px solid #456;padding:5px 8px;display:inline-block}table{width:100%;border-collapse:collapse;margin:12px 0;table-layout:auto}th,td{border-bottom:1px solid #d5ddd6;text-align:left;padding:7px 5px;vertical-align:top;overflow-wrap:anywhere}th{background:#eef4ef}thead{display:table-header-group}tr{break-inside:avoid}.totals{margin-left:auto;width:50%;text-align:right}.signature{display:flex;justify-content:space-between;gap:30px;margin-top:30px;break-inside:avoid}.signature div{width:40%;text-align:center}.signature span{display:block;border-bottom:1px solid #bbb;height:55px}footer{border-top:1px solid #ddd;margin-top:25px;padding-top:9px;white-space:pre-line;color:#57645b}.no-print{display:flex;gap:10px;padding:12px;background:#eff5ef;margin-bottom:15px}button{padding:10px 18px;cursor:pointer}@media print{.no-print{display:none}.report-section{break-before:page}.report-section:first-of-type{break-before:auto}}`;
+export const printStyles = `@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#182820;margin:0}h1{font-size:21px;margin:0 0 5px}h2{font-size:17px;margin:18px 0 8px}h3{font-size:13px}p{line-height:1.5;white-space:pre-line}header{display:flex;gap:20px;align-items:center;border-bottom:3px solid #175535;padding-bottom:14px;margin-bottom:20px}header img{width:82px;max-height:80px;object-fit:contain}header p{margin:3px 0}.meta{display:flex;justify-content:space-between;gap:25px}.meta>div{flex:1}.badge{border:1px solid #456;padding:5px 8px;display:inline-block}table{width:100%;border-collapse:collapse;margin:12px 0;table-layout:auto}th,td{border-bottom:1px solid #d5ddd6;text-align:left;padding:7px 5px;vertical-align:top;overflow-wrap:anywhere}th{background:#eef4ef}thead{display:table-header-group}tr{break-inside:avoid}.totals{margin-left:auto;width:50%;text-align:right}.signature{display:flex;justify-content:space-between;gap:30px;margin-top:30px;break-inside:avoid}.signature div{width:40%;text-align:center}.signature span{display:block;border-bottom:1px solid #bbb;height:55px}footer{border-top:1px solid #ddd;margin-top:25px;padding-top:9px;white-space:pre-line;color:#57645b}.no-print{display:flex;gap:10px;padding:12px;background:#eff5ef;margin-bottom:15px}button{padding:10px 18px;cursor:pointer}@media print{.no-print{display:none}.report-section{margin-top:16px}.report-section h2{margin-bottom:4px}.report-section table{margin-top:4px}h2{break-after:avoid}.numeric{text-align:right;font-variant-numeric:tabular-nums}}`;
 export function letterheadHTML(h = {}) {
   return `<header>${/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(h.logo || "") ? `<img src="${e(h.logo)}" alt="Logo">` : ""}<div><h1>${e(h.name || "MANIAC DUREN")}</h1><p>${e(h.address || "")}</p><p>${e([h.phone, h.email].filter(Boolean).join(" · "))}</p></div></header>`;
 }
@@ -120,15 +124,30 @@ export function printWindow(title, html, landscape = false) {
   w.document.getElementById("print").onclick = () => w.print();
   return w;
 }
+const reportNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 6 });
+function printSheet(sheet) {
+  const { headers, rows } = sheet;
+  const wide = headers.length > 8;
+  const parts = [];
+  if (wide) {
+    // Keep row numbers and the first reference on every A4 column group.
+    const id = headers.findIndex((key) => ["ID transaksi", "ID sumber", "ID dokumen"].includes(key));
+    const fixed = id > 0 ? [0, id] : [0];
+    const remaining = headers.map((_, i) => i).filter((i) => !fixed.includes(i));
+    const size = 7 - fixed.length;
+    for (let start = 0; start < remaining.length; start += size)
+      parts.push([...fixed, ...remaining.slice(start, start + size)]);
+  } else parts.push(headers.map((_, i) => i));
+  return parts.map((indices, part) => {
+    const body = rows.map((row, i) => `<tr>${wide ? `<td>${i + 1}</td>` : ""}${indices.map((c) => {
+      const value = row[c];
+      return typeof value === "number" ? `<td class="numeric">${reportNumber.format(value)}</td>` :
+        `<td>${e(value === "" || value == null ? "—" : value)}</td>`;
+    }).join("")}</tr>`).join("");
+    return `<section class="report-section"><h2>${e(sheet.name)}${wide ? ` · ${part + 1}/${parts.length}` : ""}</h2><table><thead><tr>${wide ? "<th>No.</th>" : ""}${indices.map((c) => `<th>${e(headers[c])}</th>`).join("")}</tr></thead><tbody>${body || `<tr><td colspan="${indices.length + Number(wide)}">Belum ada data.</td></tr>`}</tbody></table></section>`;
+  }).join("");
+}
 export function reportPrint(sheets, h, subtitle) {
-  return (
-    letterheadHTML(h) +
-    `<h2>Laporan operasional</h2><p>${e(subtitle)}</p>` +
-    sheets
-      .map(
-        (s) =>
-          `<section class="report-section"><h2>${e(s.name)}</h2><table><thead><tr>${s.headers.map((x) => `<th>${e(x)}</th>`).join("")}</tr></thead><tbody>${s.rows.map((r) => `<tr>${r.map((x) => `<td>${e(typeof x === "number" ? new Intl.NumberFormat("id-ID", { maximumFractionDigits: 6 }).format(x) : x)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${s.headers.length}">Belum ada data.</td></tr>`}</tbody></table></section>`,
-      )
-      .join("")
-  );
+  return letterheadHTML(h) + `<h2>Laporan operasional</h2><p>${e(subtitle)}</p>` +
+    sheets.filter((sheet, i) => i === 0 || sheet.rows.length).map(printSheet).join("");
 }

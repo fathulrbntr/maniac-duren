@@ -698,3 +698,17 @@
     padding-bottom: 24px;
   }
 }
+
+.report-source-list { display: grid; gap: 8px; min-width: 0; }
+.report-source-list details { min-width: 0; border-top: 1px solid var(--line); }
+.report-source-list summary { cursor: pointer; padding: 13px 2px; color: var(--ink); font-weight: var(--weight-semibold); }
+.report-source-list summary small { color: var(--muted); margin-inline-start: 6px; }
+.report-source-body { min-width: 0; overflow-x: auto; padding-bottom: 8px; }
+.report-source-search { display: block; margin: 8px 0; max-width: 28rem; }
+.report-source-search input { width: 100%; }
+.report-source-body .record-table td { vertical-align: top; }
+.report-ref { color: var(--accent); overflow-wrap: anywhere; }
+.report-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: 12px 16px; margin: 16px 0; }
+.report-facts dt { color: var(--muted); font-size: var(--text-small); }
+.report-facts dd { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.report-source-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

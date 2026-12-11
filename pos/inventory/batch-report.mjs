@@ -1,3 +1,4 @@
+import { matchesSearchWords } from "../produk/product-search.mjs";
 import { netSubtotal, lineNet } from "../cashier/line-discounts.mjs";
 import { inTransitLots } from "../sistem/warehouse-flow.mjs";
 // Quantities in ancestry are equivalents of the original fruit, used internally
@@ -310,4 +311,14 @@ export function batchReports(s, store = "") {
       (a, b) =>
         b.root.date.localeCompare(a.root.date) || a.root.id.localeCompare(b.root.id),
     );
+}
+
+export function filteredBatches(rows, s, f) {
+  const catalog = new Map(s.products.map((p) => [p.id, p]));
+  return rows.filter((r) => {
+    const p = catalog.get(r.root.productId);
+    return (!f.store || r.relatedStores.has(f.store)) && (!f.supplier || r.root.supplierId === f.supplier) &&
+      (!f.status || r.status === f.status) && (!f.from || r.root.date >= f.from) &&
+      (!f.to || r.root.date <= f.to) && (!f.query || matchesSearchWords([p?.name, p?.sku, r.root.note, r.root.id], f.query));
+  });
 }
