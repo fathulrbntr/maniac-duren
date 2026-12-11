@@ -756,6 +756,46 @@ function rememberBackPage() {
   });
   if (backTrail.length > 80) backTrail.shift();
 }
+async function returnToPreviousPage() {
+  if (busy || authBusy || startupBusy) return toast("Tunggu proses selesai.");
+  if (!activeSessionId) return;
+  const sessionId = activeSessionId;
+  if (sessions?.read()?.sessionId !== sessionId)
+    return handleSessionStorage({ key: null });
+  const confirmation = document.querySelector("dialog.brand-confirmation[open]");
+  if (confirmation) {
+    confirmation.querySelector("[data-cancel]")?.click();
+    return;
+  }
+  const dialogs = [...document.querySelectorAll("dialog[open]")];
+  const top = dialogs.at(-1);
+  if (top) {
+    const cancel = new Event("cancel", { cancelable: true });
+    if (top.dispatchEvent(cancel) && top.open) top.close();
+    return;
+  }
+  if (document.querySelector('.shell[data-mobile-open="true"]')) {
+    sidebar.close();
+    return;
+  }
+  if (
+    (hasUnsavedForm() || document.querySelector('dialog[open][data-dirty="true"]')) &&
+    !(await confirmLeave())
+  )
+    return;
+  if (busy || sessionId !== activeSessionId) return;
+  const previous = backTrail.pop();
+  if (previous) {
+    ({ view, workspace, store, officePage, officeBranch, homeTarget } = previous);
+  } else view = "home";
+  sidebar.navigate();
+  render();
+  window.scrollTo?.({
+    top: previous?.scrollY || 0,
+    left: previous?.scrollX || 0,
+    behavior: "instant",
+  });
+}
 const backNavigation = createBackNavigation({
   atHome: () =>
     (!activeSessionId || (view === "home" && !backTrail.length)) &&
@@ -763,46 +803,7 @@ const backNavigation = createBackNavigation({
     !authBusy &&
     !startupBusy &&
     !document.querySelector('dialog[open], .shell[data-mobile-open="true"]'),
-  returnHome: async () => {
-    if (busy || authBusy || startupBusy) return toast("Tunggu proses selesai.");
-    if (!activeSessionId) return;
-    const sessionId = activeSessionId;
-    if (sessions?.read()?.sessionId !== sessionId)
-      return handleSessionStorage({ key: null });
-    const confirmation = document.querySelector("dialog.brand-confirmation[open]");
-    if (confirmation) {
-      confirmation.querySelector("[data-cancel]")?.click();
-      return;
-    }
-    const dialogs = [...document.querySelectorAll("dialog[open]")];
-    const top = dialogs.at(-1);
-    if (top) {
-      const cancel = new Event("cancel", { cancelable: true });
-      if (top.dispatchEvent(cancel) && top.open) top.close();
-      return;
-    }
-    if (document.querySelector('.shell[data-mobile-open="true"]')) {
-      sidebar.close();
-      return;
-    }
-    if (
-      (hasUnsavedForm() || document.querySelector('dialog[open][data-dirty="true"]')) &&
-      !(await confirmLeave())
-    )
-      return;
-    if (busy || sessionId !== activeSessionId) return;
-    const previous = backTrail.pop();
-    if (previous) {
-      ({ view, workspace, store, officePage, officeBranch, homeTarget } = previous);
-    } else view = "home";
-    sidebar.navigate();
-    render();
-    window.scrollTo?.({
-      top: previous?.scrollY || 0,
-      left: previous?.scrollX || 0,
-      behavior: "instant",
-    });
-  },
+  returnHome: returnToPreviousPage,
   warnExit: (duration) => {
     toast(
       (cart.length || hasOrderDraft() ? "Ada pesanan belum dibayar. " : "") +
@@ -2374,12 +2375,28 @@ function render() {
   updateConnectionBanner();
   if (["orders", "cashier"].includes(view)) void activateCheckoutTerminal(true);
 }
+function presentEditor(dialog, requestClose) {
+  const page = view,
+    area = workspace,
+    branch = store,
+    session = activeSessionId;
+  showWorkspaceEditor(dialog, requestClose, () => {
+    if (
+      view === page &&
+      workspace === area &&
+      store === branch &&
+      activeSessionId === session &&
+      !document.querySelector("dialog[open]")
+    )
+      void returnToPreviousPage();
+  });
+}
 function modal(title, body, submitLabel = "Simpan") {
   const d = document.createElement("dialog");
   d.className = submitLabel === "Tutup" ? "modal detail-dialog" : "modal";
   d.innerHTML = `<div class="modal-head"><h2>${mode === "stock-demo" ? "DEMO · " : ""}${title}</h2><button type="button" class="close" aria-label="Tutup">${uiIcon("close")}</button></div><form>${body}<p class="error" id="form-error"></p><div class="modal-actions"><button type="button" class="close">Batal</button><button class="primary" type="submit">${submitLabel}</button></div></form>`;
   document.body.append(d);
-  const requestClose = async () => {
+  const requestClose = async (leavePage = false) => {
     if (busy) return;
     if (d.dataset.scanQueuePending === "true") {
       toast(
@@ -2392,16 +2409,16 @@ function modal(title, body, submitLabel = "Simpan") {
       !(await confirmAction("Isian belum disimpan. Tutup form ini?"))
     )
       return;
-    if (d.hasAttribute("open")) d.close();
+    if (d.open) d.close(leavePage === true ? "exit-record" : "");
   };
   d.addEventListener("input", () => (d.dataset.dirty = "true"));
   d.addEventListener("change", () => (d.dataset.dirty = "true"));
   d.querySelectorAll(".close").forEach((button) => {
-    button.onclick = requestClose;
+    button.onclick = () => requestClose(true);
   });
   d.addEventListener("cancel", (event) => {
     event.preventDefault();
-    requestClose();
+    requestClose(true);
   });
   d.addEventListener("close", () => d.remove());
   d.querySelectorAll('select[name="supplierId"]').forEach((select) =>
@@ -2416,7 +2433,7 @@ function modal(title, body, submitLabel = "Simpan") {
     },
   );
   d.setAttribute("aria-label", d.querySelector("h2").textContent);
-  showWorkspaceEditor(d, requestClose);
+  presentEditor(d, requestClose);
   return d;
 }
 function addItem(productId) {
@@ -2566,10 +2583,13 @@ function receipt(saleId) {
   d.innerHTML = `<div class="modal-head"><h2>Struk transaksi</h2><button id="close-receipt" aria-label="Tutup">${uiIcon("close")}</button></div><div class="receipt-print">${receiptHeader(state.stores.find((x) => x.id === s.storeId))}<p class="receipt-meta">#${e(receiptCode(s.id))} · ${e(s.date)}<br>Kasir: ${e(cashierName(s))}</p>${memberReceipt(s)}${bill}${s.voided ? `<p>DIBATALKAN: ${e(s.voidReason)}</p>` : ""}</div><div class="modal-actions">${!s.voided ? '<button class="danger" id="void-sale">Batalkan transaksi</button>' : ""}<button class="primary" id="print">Cetak</button></div>`;
   document.body.append(d);
   d.oncancel = (ev) => {
-    if (busy) ev.preventDefault();
+    ev.preventDefault();
+    if (!busy) d.close("exit-record");
   };
   d.onclose = () => d.remove();
-  d.querySelector("#close-receipt").onclick = () => d.close();
+  d.querySelector("#close-receipt").onclick = () => {
+    if (!busy) d.close("exit-record");
+  };
   const outlet = state.stores.find((x) => x.id === s.storeId);
   fillReceiptLogo(d, outlet, storeContext()).catch((error) => toast(error.message));
   d.querySelector("#print").onclick = async () => {
@@ -2594,8 +2614,8 @@ function receipt(saleId) {
       toast("Transaksi dibatalkan dan stok dikembalikan");
     }
   });
-  showWorkspaceEditor(d, () => {
-    if (!busy) d.close();
+  presentEditor(d, (leavePage = false) => {
+    if (!busy) d.close(leavePage === true ? "exit-record" : "");
   });
 }
 

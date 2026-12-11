@@ -96,6 +96,9 @@ assert.equal(
 );
 assert(!pricingPage(s).includes("data-transfer-price"));
 const operational = receivingPage(s, "wh", "warehouse");
+assert(!operational.includes("Penerimaan & penimbangan"));
+assert(operational.includes("Daftar nota"));
+assert(operational.includes("data-session-open"));
 assert(!operational.includes("500.000"));
 assert(!operational.includes("data-note-new"));
 assert(!operational.includes("Pembayaran"));

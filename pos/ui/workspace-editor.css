@@ -121,6 +121,25 @@ dialog.modal[data-editor-layout] .modal-head > button {
   width: var(--control-height);
   height: var(--control-height);
 }
+dialog.modal .modal-head > .record-list-picker {
+  display: none;
+}
+dialog.modal[data-editor-layout="center"] .modal-head > .record-list-picker {
+  display: inline-flex;
+  width: auto;
+  padding-inline: 12px;
+  margin-inline-start: auto;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-control);
+  font-size: var(--text-sm);
+}
+dialog.modal[data-editor-layout="center"]
+  .modal-head:has(.record-list-picker)
+  > :is(.close, #close-receipt) {
+  order: 1;
+}
 dialog.modal[data-editor-layout]
   :is(
     [data-note-remove],

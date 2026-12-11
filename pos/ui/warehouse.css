@@ -1095,6 +1095,14 @@
   }
 }
 
+.receipt-list-panel .note-heading {
+  margin-bottom: 8px;
+}
+.receipt-list-panel .note-heading h2 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+}
+
 /* Receiving sessions and per-document outbound prices (114). */
 .receiving-session-dialog .modal-head {
   margin-bottom: 16px;
