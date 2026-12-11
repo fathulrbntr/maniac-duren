@@ -209,11 +209,13 @@ try {
     await page.locator(`[data-branch-note="${noteId}"]`).isVisible(),
     "New transfers are active even before the first scan",
   );
-  const checkPage = page.locator("[data-transfer-check]");
-  assert.equal(await checkPage.innerText(), "Periksa transaksi");
+  const refresh = page.getByRole("button", { name: "Perbarui data POS" });
+  assert.equal(await page.locator("[data-transfer-check], [data-pack-check]").count(), 0);
+  await refresh.click();
+  await page.locator("#pos-refresh:not([disabled])").waitFor();
   const openTransfer = async () => {
     await page.locator(`[data-branch-note="${noteId}"]`).click();
-    await page.locator("[data-pack-check]").waitFor({ state: "visible", timeout: 5000 });
+    await page.locator("dialog[open] [data-pack-status]").waitFor({ state: "visible", timeout: 5000 });
   };
   const label = async (code) => {
     const input = page.locator("dialog[open] [data-scan]");
@@ -224,6 +226,11 @@ try {
       .waitFor({ state: "attached", timeout: 5000 });
   };
   await openTransfer();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("dialog:modal #pos-refresh").waitFor();
+  assert.equal(await page.locator("#pos-refresh").count(), 1);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator(".workspace-tools #pos-refresh").waitFor();
   await label(f.barcodes[0]);
   await page.locator("[data-draft]").click();
   await page
@@ -239,10 +246,9 @@ try {
   await page.locator("dialog[open] .primary[type=submit]").click();
   await page
     .locator("dialog[open] #form-error")
-    .filter({ hasText: "Periksa transaksi" })
+    .filter({ hasText: "Tekan Perbarui" })
     .waitFor({ timeout: 3000 });
-  const checkPack = page.locator("[data-pack-check]");
-  await checkPack.click();
+  await refresh.click();
   await page
     .locator("#confirmation-message")
     .filter({ hasText: "1 barcode" })
@@ -253,8 +259,8 @@ try {
     .filter({ hasText: "Belum dikirim ulang" })
     .waitFor({ timeout: 5000 });
   assert.equal(draftAttempts.length, 1);
-  await checkPack.click();
-  await page.locator(".brand-confirmation [data-accept]").click();
+  await refresh.click();
+  await page.getByRole("button", { name: "Kirim ulang", exact: true }).click();
   await page
     .locator("[data-pack-status]")
     .filter({ hasText: "sudah terkonfirmasi" })
@@ -268,7 +274,7 @@ try {
     .locator("dialog[open] #form-error")
     .filter({ hasText: /belum terkonfirmasi/ })
     .waitFor({ timeout: 8000 });
-  await checkPack.click();
+  await refresh.click();
   await page
     .locator("[data-pack-status]")
     .filter({ hasText: "2 barcode" })

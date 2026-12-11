@@ -365,7 +365,6 @@ function updateConnectionBanner() {
     archivedCount: status.archivedCount,
     reviewArchive: showResetRetryArchive,
     storageError: status.error,
-    recover: recoverPendingOperation,
     check: checkConnection,
   });
   // A pending checkout owns the displayed cart until its result is established.
@@ -644,62 +643,46 @@ function showResetRetryArchive() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 }
-async function recoverPendingOperation({ packingNoteId } = {}) {
-  if (busy || connectionChecking) return "Tunggu pemeriksaan yang sedang berjalan.";
-  const before = retryStatus(),
-    sessionId = activeSessionId;
-  try {
-    if (navigator.onLine === false) throw disconnected();
-    if (!(await refresh())) return "Data berubah. Periksa transaksi kembali.";
-    refreshVisibleData();
-    const current = retryStatus();
-    if (sessionId !== activeSessionId || current.scope !== before.scope) return;
-    if (current.error) throw current.error;
-    if (!current.pending) {
-      return before.pending
-        ? "Pemeriksaan selesai. Periksa status nota di server."
-        : "Tidak ada transaksi tertunda di akun dan perangkat ini.";
-    }
-    if (current.pending.id !== before.pending?.id)
-      return "Antrean berubah. Periksa transaksi kembali.";
-    const { action, payload } = current.pending;
-    const packing = ["branch_note_draft", "branch_note_pack"].includes(action);
-    const note = packing && state.branchNotes?.find((n) => n.id === payload.noteId);
-    if (packingNoteId && (!note || note.id !== packingNoteId))
-      return "Ada transaksi lain yang tertunda. Periksa dari halaman Siapkan transfer pada perangkat ini.";
-    if (packing && !note)
-      return "Nota tertunda tidak ditemukan di akun ini. Periksa akses cabang sebelum mengirim ulang.";
-    if (note && (note.status !== "packing" || note.revision !== payload.revision))
-      return `${note.number} sudah berubah di server. Isi yang berbeda tetap disimpan di perangkat dan tidak dikirim ulang.`;
-    const prompt = note
-      ? `${note.number} · ${payload.barcodes.length} barcode. Kirim ulang ${action === "branch_note_draft" ? "penyimpanan draf" : "pengajuan ke Back Office"} yang tertunda? Perubahan setelah upaya itu tidak ikut dikirim.`
-      : "Status belum terkonfirmasi. Kirim ulang data tersimpan yang sama? Ini hanya memeriksa atau menyimpan transaksi, bukan menagih pelanggan lagi.";
-    if (!(await confirmAction(prompt)))
-      return "Belum dikirim ulang. Data tertunda tetap tersimpan di perangkat.";
-    const latest = retryStatus();
-    if (
-      sessionId !== activeSessionId ||
-      latest.scope !== before.scope ||
-      latest.pending?.id !== current.pending.id
-    )
-      return;
-    const pending = latest.pending;
-    if (await mutate(pending.action, pending.payload)) {
-      if (pending.action === "sale") cart = [];
-      if (pending.action === "order_create") clearOrderDraft();
-      render();
-      toast("Transaksi sudah terkonfirmasi. Data tersimpan satu kali.");
-      return "Transaksi sudah terkonfirmasi.";
-    }
-    return "Belum terkonfirmasi. Periksa pesan penyimpanan dan coba kembali.";
-  } catch (error) {
-    if (sessionId === activeSessionId) {
-      toast(error.message);
-      return error.message;
-    }
-  } finally {
-    updateConnectionBanner();
+async function checkPendingAfterRefresh(before, packingNoteId, isCurrent) {
+  const current = retryStatus();
+  if (current.scope !== before.scope || !isCurrent()) return;
+  if (current.error) throw current.error;
+  if (!current.pending) {
+    if (current.archivedCount > before.archivedCount)
+      return "Pengiriman sebelum reset sudah diarsipkan di perangkat.";
+    return before.pending ? "Transaksi sebelumnya sudah terkonfirmasi." : "";
   }
+  if (current.pending.id !== before.pending?.id)
+    return "Antrean berubah. Tekan Perbarui untuk memeriksa lagi.";
+  const { action, payload } = current.pending;
+  const packing = ["branch_note_draft", "branch_note_pack"].includes(action);
+  const note = packing && state.branchNotes?.find((n) => n.id === payload.noteId);
+  if (packingNoteId && (!note || note.id !== packingNoteId))
+    return "Ada transaksi lain yang tertunda. Kembali ke daftar lalu tekan Perbarui.";
+  if (packing && !note)
+    return "Nota tertunda tidak ditemukan di akun ini. Periksa akses cabang sebelum mengirim ulang.";
+  if (note && (note.status !== "packing" || note.revision !== payload.revision))
+    return `${note.number} sudah berubah di server. Isi yang berbeda tetap disimpan di perangkat dan tidak dikirim ulang.`;
+  const prompt = note
+    ? `${note.number} · ${payload.barcodes.length} barcode. Kirim ulang ${action === "branch_note_draft" ? "penyimpanan draf" : "pengajuan ke Back Office"} yang tertunda? Perubahan setelah upaya itu tidak ikut dikirim.`
+    : "Transaksi belum terkonfirmasi. Kirim ulang data tersimpan dengan nomor transaksi yang sama?";
+  if (!(await confirmAction(prompt, "Kirim ulang")))
+    return "Belum dikirim ulang. Data tertunda tetap tersimpan di perangkat.";
+  const latest = retryStatus();
+  if (
+    !isCurrent() ||
+    latest.scope !== before.scope ||
+    latest.pending?.id !== current.pending.id
+  )
+    return "Antrean atau halaman sudah berubah. Tekan Perbarui untuk memeriksa lagi.";
+  if (note && !state.branchNotes?.some((n) =>
+    n.id === note.id && n.status === "packing" && n.revision === payload.revision
+  ))
+    return "Nota sudah berubah. Tekan Perbarui untuk memeriksa lagi.";
+  await mutate(action, latest.pending.payload, { throwOnError: true });
+  if (action === "sale") cart = [];
+  if (action === "order_create") clearOrderDraft();
+  return "Transaksi sudah terkonfirmasi.";
 }
 window.addEventListener("offline", () => {
   connectionFailed = true;
@@ -2024,15 +2007,27 @@ function render() {
   refreshButton.onclick = async () => {
     if (manualRefreshPending) return;
     if (busy) return toast("Tunggu proses simpan selesai.");
+    const packing = document.querySelector("dialog[open][data-packing-note]");
+    const session = activeSessionId;
+    const isCurrent = () =>
+      session === activeSessionId && refreshButton.isConnected && (!packing || packing.open);
+    const before = mode === "live" ? retryStatus() : null;
     manualRefreshPending = true;
     manualRefreshRevision++;
     stateRevision++;
     refreshButton.disabled = true;
     refreshButton.setAttribute("aria-busy", "true");
     try {
+      if (before && navigator.onLine === false) throw disconnected();
       const accepted = await refresh();
-      if (!refreshButton.isConnected) return;
+      if (!isCurrent()) return;
       if (!accepted) throw Error("Data berubah saat dimuat. Coba perbarui lagi.");
+      if (before) connectionFailed = false;
+      const message = before
+        ? await checkPendingAfterRefresh(before, packing?.dataset.packingNote, isCurrent)
+        : "";
+      if (!isCurrent()) return;
+      packing?.dispatchEvent(new CustomEvent("packing-refreshed", { detail: message }));
       const preview = document.querySelector(
         'dialog[open][data-preview-record][data-editor-layout="panel"]',
       );
@@ -2055,9 +2050,10 @@ function render() {
       ) {
         render();
       }
-      toast("Data POS sudah diperbarui.");
+      toast(message || "Data POS sudah diperbarui.");
     } catch (error) {
-      if (!refreshButton.isConnected) return;
+      if (!isCurrent()) return;
+      packing?.dispatchEvent(new CustomEvent("packing-refresh-error", { detail: error.message }));
       document.querySelector("#report-result")?.dispatchEvent(
         new CustomEvent("report-sync", { detail: { error: true } }),
       );
@@ -2092,7 +2088,6 @@ function render() {
   };
   const supplyContext = {
     retryStatus,
-    recoverPendingOperation,
     readSupplierNoteProof: (planId) =>
       adminRpc("pos_supplier_note_proof", { plan_id: planId }),
     ...shiftContext,

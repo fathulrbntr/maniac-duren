@@ -1,6 +1,6 @@
 let activeDialog = null;
 
-function ask(message, needsReason) {
+function ask(message, needsReason, acceptLabel = "Konfirmasi") {
   if (activeDialog) return Promise.resolve(null);
 
   const owner = document.activeElement?.closest("dialog");
@@ -9,8 +9,9 @@ function ask(message, needsReason) {
   dialog.setAttribute("role", "alertdialog");
   dialog.setAttribute("aria-label", "Konfirmasi tindakan");
   dialog.setAttribute("aria-describedby", "confirmation-message");
-  dialog.innerHTML = `<form><img src="/assets/logo.png" alt="Maniac Duren" width="128" height="70"><p id="confirmation-message"></p>${needsReason ? '<textarea aria-labelledby="confirmation-message" rows="3" required></textarea>' : ""}<div class="confirmation-actions"><button type="button" data-cancel>Batal</button><button type="submit" data-accept>Konfirmasi</button></div></form>`;
+  dialog.innerHTML = `<form><img src="/assets/logo.png" alt="Maniac Duren" width="128" height="70"><p id="confirmation-message"></p>${needsReason ? '<textarea aria-labelledby="confirmation-message" rows="3" required></textarea>' : ""}<div class="confirmation-actions"><button type="button" data-cancel>Batal</button><button type="submit" data-accept></button></div></form>`;
   dialog.querySelector("p").textContent = message;
+  dialog.querySelector("[data-accept]").textContent = acceptLabel;
   const cancel = dialog.querySelector("[data-cancel]");
   const input = dialog.querySelector("textarea");
 
@@ -53,8 +54,8 @@ function ask(message, needsReason) {
   });
 }
 
-export async function confirmAction(message) {
-  return (await ask(message, false)) === true;
+export async function confirmAction(message, acceptLabel) {
+  return (await ask(message, false, acceptLabel)) === true;
 }
 
 export function requestReason(message) {
