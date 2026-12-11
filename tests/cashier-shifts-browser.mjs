@@ -63,7 +63,10 @@ try {
     window.apply = apply;
     window.ctx = {
       getState: () => state,
-      readShifts: async (filters) => readShiftsDemo(state, filters),
+      readShifts: async (filters) => {
+        if (!filters.shiftId) window.shiftListPeriod = [filters.from, filters.to];
+        return readShiftsDemo(state, filters);
+      },
       refresh: async () => {},
       render: () => window.render(),
       toast: (x) => (document.querySelector("#toast").textContent = x),
@@ -136,6 +139,10 @@ try {
   assert.match(await page.locator(".shift-card").innerText(), /250.000/);
   await page.getByRole("tab", { name: "Transaksi", exact: true }).click();
   await page.locator(".shift-log [data-shift-entry]").waitFor();
+  const day = await page.evaluate(() =>
+    new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
+  );
+  assert.deepEqual(await page.evaluate(() => window.shiftListPeriod), [day, day]);
   assert.equal(await page.locator(".shift-card").isVisible(), false);
   await page.getByRole("tab", { name: "Aktif", exact: true }).click();
   // Layout and theme checks use real existing CSS and responsive dialog controls.
@@ -194,6 +201,13 @@ try {
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator("[data-shift-open]").waitFor();
   await page.getByRole("tab", { name: "Riwayat", exact: true }).click();
+  const monthStart = day.slice(0, 8) + "01";
+  assert.deepEqual(await page.evaluate(() => window.shiftListPeriod), [monthStart, day]);
+  assert.equal(
+    await page.locator("[data-shift-filters] [name=from]").inputValue(),
+    monthStart,
+  );
+  assert.equal(await page.locator("[data-shift-filters] [name=to]").inputValue(), day);
   await page.locator("#shift-panel-history [data-shift-detail]").click();
   assert.match(await page.locator(".shift-detail-dialog").innerText(), /Kas aktual/);
   await page.locator("dialog[open] .shift-detail-entries > summary").click();
