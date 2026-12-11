@@ -24,7 +24,6 @@ const collections = [
 const selector = collections.join(",");
 const compactSections = [
   [".team-stats, .summary-grid, .petty-balances", "Ringkasan"],
-  [".note-summary", "Ringkasan nota"],
   [".report-sales-chart", "Tren penjualan"],
   [".flat-report-breakdown", "Rincian penjualan"],
   [".production-guide", "Panduan produksi"],

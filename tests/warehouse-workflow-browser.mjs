@@ -459,7 +459,7 @@ try {
     assert.equal(await control.evaluate(tapHighlight), "rgba(0, 0, 0, 0)");
   await lunas.tap();
   assert.equal(await summary.getByRole("radio", { name: "Lunas" }).isChecked(), true);
-  assert.match(await settled.innerText(), /0 nota lunas/);
+  assert.match(await settled.innerText(), /Nilai lunas · 0 nota/);
   assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 0);
   await page.locator(".note-filter summary").click();
   const filter = page.locator("[data-note-filter]");
@@ -471,6 +471,7 @@ try {
   await filter.locator("[name=branch]").selectOption(otherStore);
   assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 1);
   await filter.getByRole("button", { name: "Terapkan" }).click();
+  await summary.locator(".note-figures > summary").click();
   assert.match(await summary.locator(".note-totals > div").first().innerText(), /0 nota/);
   await page.locator(".note-filter summary").click();
   await filter.getByRole("button", { name: "Reset filter" }).click();
@@ -490,6 +491,7 @@ try {
       .evaluate((el) => getComputedStyle(el).outlineStyle),
     "solid",
   );
+  await summary.locator(".note-figures > summary").click();
   const totals = summary.locator(".note-totals > div");
   assert.match(await totals.filter({ hasText: "Total nota" }).innerText(), /1 nota/);
   assert.match(

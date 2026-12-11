@@ -1321,6 +1321,19 @@ input[data-product][data-product-suggestions],
   border-radius: var(--radius-pill);
   font-weight: var(--weight-semibold);
 }
+.page-filter > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 0 3px 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.page-filter[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
 .page-filter > summary::-webkit-details-marker {
   display: none;
 }

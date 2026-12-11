@@ -26,6 +26,9 @@ import {
   field,
   workflowList,
   noteSegments,
+  noteToolbar,
+  noteFigures,
+  cancelledNoteArchive,
   recordTable,
   name,
   options,
@@ -188,7 +191,7 @@ function invoiceSection(s, view, bo, group) {
         : "Semua dokumen dibatalkan, termasuk yang belum memiliki nomor invoice.";
   return `<div class="outbound-table-heading"><h3>${titles[group]}</h3><span class="supply-badge">${num(view[group].length)}</span></div><p class="muted">${e(hint)}</p>${invoiceTable(s, view[group], bo, group)}`;
 }
-function wholesaleSummary(view, payment) {
+function wholesaleSummary(view, payment, expanded = false) {
   const ready = view.summary && !view.summary.incomplete;
   const amount = (key) => (ready ? money(view.summary[key]) : "—");
   const label = {
@@ -196,15 +199,18 @@ function wholesaleSummary(view, payment) {
     unpaid: "invoice dengan sisa tagihan",
     paid: "invoice lunas",
   }[payment];
-  return `<div class="note-balances" aria-live="polite">
-    <div><strong ${payment === "all" ? 'data-invoice-total="total"' : ""}>${ready ? money(view.selectedAmount) : "—"}</strong><small>${num(view.issued.length)} ${label}</small></div>
-    </div>
+  return noteFigures(
+    "wholesale",
+    `<span><strong ${payment === "all" ? 'data-invoice-total="total"' : ""}>${ready ? money(view.selectedAmount) : "—"}</strong><small>${num(view.issued.length)} ${label}</small></span>`,
+    `
     <div class="note-totals">
       <div><span>Sudah dibayar</span><strong data-invoice-total="paid">${amount("paid")}</strong></div>
       <div><span>Sisa tagihan</span><strong data-invoice-total="remaining">${amount("remaining")}</strong></div>
     </div>
     ${payment === "all" ? "" : `<small class="note-scope">Total ${num(view.activeCount)} invoice dalam periode ini · <b data-invoice-total="total">${amount("total")}</b></small>`}
-    ${view.summary?.incomplete ? '<p class="notice">Nilai invoice belum lengkap. Perbarui data untuk menghitung ringkasan.</p>' : ""}`;
+    ${view.summary?.incomplete ? '<p class="notice">Nilai invoice belum lengkap. Perbarui data untuk menghitung ringkasan.</p>' : ""}`,
+    expanded,
+  );
 }
 
 function wholesaleGroup(s, view, bo, group) {
@@ -212,7 +218,7 @@ function wholesaleGroup(s, view, bo, group) {
   if (group !== "issued" && !rows.length) return "";
   const list = invoiceTable(s, rows, bo, group, true);
   if (group === "cancelled")
-    return `<details class="panel note-list-panel"><summary>Nota dibatalkan (${num(rows.length)})</summary>${list}</details>`;
+    return cancelledNoteArchive(rows.length, list, "note-list-panel");
   return `<section class="panel note-list-panel"><h3>${group === "drafts" ? "Dalam proses" : "Daftar invoice"}</h3>${list}</section>`;
 }
 
@@ -237,24 +243,27 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
       .join("")}</select>`,
   )}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<div class="filter-fields filter-field-wide">${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}</div><div class="filter-actions"><button type="button" data-invoice-reset>Reset filter</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode hanya menyaring invoice yang sudah terbit (WIB).${bo ? " Total pembayaran dan sisa tagihan mencakup semua invoice dalam periode ini." : ""}</p><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>`;
   if (kind === "wholesale") {
+    const filter = `<details class="page-filter note-filter" name="wholesale-options" data-invoice-filters><summary>${filterLabel(filters)}</summary>${filterPanel}</details>`;
     return `<section class="outgoing-notes" data-outbound-page data-outbound-kind="wholesale">
-      <details class="page-filter note-filter" data-invoice-filters><summary>${filterLabel(filters)}</summary>${filterPanel}</details>
       ${
         bo
           ? `<section class="note-summary" aria-label="Ringkasan wholesale">
-        ${noteSegments(
-          "invoice-balance",
-          "Pembayaran wholesale",
-          [
-            ["all", "Semua"],
-            ["unpaid", "Tagihan"],
-            ["paid", "Lunas"],
-          ],
-          filters.payment,
+        ${noteToolbar(
+          noteSegments(
+            "invoice-balance",
+            "Pembayaran wholesale",
+            [
+              ["all", "Semua"],
+              ["unpaid", "Tagihan"],
+              ["paid", "Lunas"],
+            ],
+            filters.payment,
+          ),
+          filter,
         )}
         <div class="outgoing-notes" data-invoice-summary>${wholesaleSummary(view, filters.payment)}</div>
       </section>`
-          : ""
+          : filter
       }
       ${["drafts", "issued", "cancelled"].map((group) => `<div data-invoice-table="${group}">${wholesaleGroup(s, view, bo, group)}</div>`).join("")}
     </section>`;
@@ -319,7 +328,11 @@ export function bindOutboundPage(s, store, ctx) {
     if (summary)
       summary.innerHTML = bo
         ? compact
-          ? wholesaleSummary(view, filters.payment)
+          ? wholesaleSummary(
+              view,
+              filters.payment,
+              summary.querySelector("details")?.open,
+            )
           : invoiceSummary(view)
         : "";
     for (const group of ["issued", "drafts", "cancelled"]) {

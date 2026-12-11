@@ -15,6 +15,9 @@ import {
   workflowList,
   pageActions,
   noteSegments,
+  noteToolbar,
+  noteFigures,
+  cancelledNoteArchive,
 } from "../sistem/supply-session-ui.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { outboundInventory, shipmentProgress } from "../sistem/warehouse-workflow.mjs";
@@ -57,7 +60,7 @@ function branchNoteList(notes) {
   );
 }
 
-function transferOverview(s, store, query, selected) {
+function transferOverview(s, store, query, selected, expanded = false) {
   const priority = store ? ["approved", "packing"] : ["ready"];
   const notes = (s.branchNotes || [])
     .filter(
@@ -83,14 +86,19 @@ function transferOverview(s, store, query, selected) {
   );
   const count = (status) =>
     num(active.filter((n) => (n.transferStatus || n.status) === status).length) + " nota";
-  const summary = `<div class="note-balances" aria-live="polite"><div><strong>${num(visible.length)} nota</strong>
-    <small>${{ all: "Total nota transfer", active: "Belum selesai", done: "Sudah diterima" }[selected]}</small></div></div>
+  const summary = noteFigures(
+    "branch",
+    `<span><strong>${num(visible.length)} nota</strong>
+    <small>${{ all: "Total nota transfer", active: "Belum selesai", done: "Sudah diterima" }[selected]}</small></span>`,
+    `
     <div class="note-totals">
       <div><span>${store ? "Perlu disiapkan" : "Menunggu persetujuan"}</span><strong>${count(store ? "packing" : "ready")}</strong></div>
       <div><span>${store ? "Siap dikirim" : "Dalam perjalanan"}</span><strong>${count(store ? "approved" : "in_transit")}</strong></div>
-    </div>`;
+    </div>`,
+    expanded,
+  );
   const list = `<section class="panel note-list-panel"><h3>Daftar nota</h3>${branchNoteList(visible)}</section>
-    ${cancelled.length ? `<details class="panel note-list-panel"><summary>Nota dibatalkan (${num(cancelled.length)})</summary>${branchNoteList(cancelled)}</details>` : ""}`;
+    ${cancelled.length ? cancelledNoteArchive(cancelled.length, branchNoteList(cancelled), "note-list-panel") : ""}`;
   return { summary, list };
 }
 
@@ -103,6 +111,12 @@ export function branchNotesWorkspace(s, store, space, canSend = false, shipments
   const overview = transferOverview(s, office ? null : store, "", "all");
   const create = (type, attr) =>
     `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
+  const filter = `<details class="page-filter note-filter" name="branch-options"><summary>Filter</summary>
+        <form class="panel filter-fields" data-branch-filter>
+          ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
+          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
+        </form>
+      </details>`;
   const primary = office
     ? canSend
       ? create("transfer", "data-transfer-new") +
@@ -112,27 +126,24 @@ export function branchNotesWorkspace(s, store, space, canSend = false, shipments
   return `<section class="supply-workspace note-office" data-branch-workspace>
     <header class="note-heading" data-transfer-heading><h2>${wholesale ? "Nota wholesale" : "Nota transfer"}</h2>
     ${pageActions(primary, '<button type="button" data-supply-refresh>Perbarui</button>', "Tindakan nota lainnya")}</header>
-    <div class="segmented-control note-segments" role="group" aria-label="Jenis nota">
-      <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer Stok</button>
+    <div class="note-type-tabs" role="group" aria-label="Jenis nota">
+      <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer stok</button>
       <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
     </div>
     <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
-      <details class="page-filter note-filter"><summary>Filter</summary>
-        <form class="panel filter-fields" data-branch-filter>
-          ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
-          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
-        </form>
-      </details>
       <section class="note-summary" aria-label="Ringkasan transfer">
-        ${noteSegments(
-          "branch-stage",
-          "Status transfer",
-          [
-            ["all", "Semua"],
-            ["active", "Aktif"],
-            ["done", "Selesai"],
-          ],
-          "all",
+        ${noteToolbar(
+          noteSegments(
+            "branch-stage",
+            "Status transfer",
+            [
+              ["all", "Semua"],
+              ["active", "Aktif"],
+              ["done", "Selesai"],
+            ],
+            "all",
+          ),
+          filter,
         )}
         <div class="outgoing-notes" data-branch-summary>${overview.summary}</div>
       </section>
@@ -174,6 +185,7 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
       ctx.workspace === "backoffice" ? null : store,
       query,
       selected,
+      root.querySelector("[data-branch-summary] details")?.open,
     );
     root.querySelector("[data-branch-summary]").innerHTML = overview.summary;
     const opened = list.querySelector("details")?.open;
