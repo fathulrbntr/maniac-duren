@@ -240,7 +240,7 @@ try {
   await page.locator("dialog[open] [type=submit]").click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("#pos-navigation [data-view=reports]").click();
-  await page.locator("#report-picker").selectOption("payments");
+  await page.locator('[data-report-tab="payments"]').click();
   assert.match(await page.locator("#report-result").innerText(), /Debit BCA/);
   assert.match(await page.locator("#report-result").innerText(), /150.000/);
   await page.locator("#pos-navigation [data-view=shifts]").click();

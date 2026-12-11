@@ -1666,7 +1666,7 @@ try {
     amountBox.x + amountBox.width / 2,
     amountBox.y + amountBox.height / 2,
   );
-  assert.equal(await page.locator("#report-picker").inputValue(), "summary");
+  assert.equal(await page.locator('[data-report-tab="summary"]').getAttribute("aria-pressed"), "true");
   assert.equal(
     await page.locator("#report-result .flat-report-hero strong").innerText(),
     displayed,
@@ -1680,12 +1680,16 @@ try {
   assert.equal(await page.locator("#report-period").inputValue(), "day");
   await page.setViewportSize({ width: 1280, height: 860 });
   for (const [kind, title] of [["payments", "Pembayaran"], ["stores", "Per toko"]]) {
-    await page.locator("#report-picker").selectOption(kind);
+    await page.locator(`[data-report-tab="${kind}"]`).click();
     await page.locator(`#report-result[data-report-kind="${kind}"]`).waitFor();
-    const detail = page.locator('dialog[open][data-editor-layout="panel"], .record-placeholder:visible');
-    await detail.getByRole("heading", { name: title, exact: true }).first().waitFor();
+    const detail = page.locator("#report-detail");
+    await detail.getByRole("heading", { name: title, exact: true }).waitFor();
+    const menuBox = await page.locator(".report-menu").boundingBox();
+    const detailBox = await detail.boundingBox();
+    assert(menuBox && detailBox && menuBox.x + menuBox.width <= detailBox.x, "Report list and detail must be side by side");
+    assert.equal(await page.locator("dialog[open]").count(), 0);
   }
-  await page.locator("#report-picker").selectOption("deliveries");
+  await page.locator('[data-report-tab="deliveries"]').click();
   await page.setViewportSize({ width: 360, height: 800 });
   const recordList = page.locator('dialog[open] .record-list-picker');
   if (await recordList.isVisible()) await recordList.click();
@@ -1726,15 +1730,15 @@ try {
   assert.doesNotMatch(await page.locator("#report-result").innerText(), /SJ-CBG/);
   await nav("home");
   await nav("reports");
-  await page.locator("#report-picker").selectOption("batches");
-  assert.equal(await page.locator("#report-picker").inputValue(), "batches");
+  await page.locator('[data-report-tab="batches"]').click();
+  assert.equal(await page.locator('[data-report-tab="batches"]').getAttribute("aria-pressed"), "true");
   await page.locator(".flat-batch-filter > summary").click();
   await assertFilterGeometry(page.locator(".flat-batch"), "Batch report filters");
   await page.locator(".flat-batch-filter [data-range-preset]").selectOption("custom");
   await page.locator("#batch-from").fill("2026-11-29");
   await page.locator("#batch-to").fill("2026-11-28");
   assert(await page.locator("#report-pdf").isDisabled());
-  await page.locator("#report-picker").selectOption("expenses");
+  await page.locator('[data-report-tab="expenses"]').click();
   await page.locator('#report-result [data-view="retailFunds"]').click();
   await page.locator('.shell[data-page="retailFunds"]').waitFor();
   step.phase = "fixed bottom dock and scanner";

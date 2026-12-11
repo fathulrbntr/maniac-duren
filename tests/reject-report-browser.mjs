@@ -60,7 +60,7 @@ try {
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
-  await page.locator("#report-picker").selectOption("stock");
+  await page.locator('[data-report-tab="stock"]').click();
   if (
     (await page.locator("#report-filter-toggle").getAttribute("aria-expanded")) ===
     "false"

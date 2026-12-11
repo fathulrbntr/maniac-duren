@@ -94,18 +94,12 @@ export function reportsPage(s, workspace) {
   const nav = groups
     .map(
       ([group, keys]) =>
-        `<div class="report-tab-group"><strong>${group}</strong><div class="segmented-control toolbar" role="group" aria-label="${group}">${keys
+        `<div class="report-menu-group" role="group" aria-label="${group}"><h2>${group}</h2><div class="report-menu-options">${keys
           .map(
             (k) =>
-              `<button type="button" data-report-tab="${k}" aria-pressed="${k === tab}">${tabs[k]}</button>`,
+              `<button type="button" data-report-tab="${k}" aria-pressed="${k === tab}" aria-controls="report-detail">${tabs[k]}</button>`,
           )
           .join("")}</div></div>`,
-    )
-    .join("");
-  const picker = groups
-    .map(
-      ([group, keys]) =>
-        `<optgroup label="${group}">${keys.map((k) => `<option value="${k}" ${k === tab ? "selected" : ""}>${tabs[k]}</option>`).join("")}</optgroup>`,
     )
     .join("");
   const deliveryFields =
@@ -123,9 +117,9 @@ export function reportsPage(s, workspace) {
     grouped && workspace === "backoffice" && s.access?.backoffice
       ? '<button type="button" data-view="documents">Arsip dokumen</button>'
       : "";
-  const filtersPanel = `<section class="panel" id="report-filters" data-expanded="false" aria-label="Pilihan laporan">
+  const filtersPanel = `<header id="report-filters" data-expanded="false">
     <div class="flat-report-heading">
-      ${field("Jenis laporan", `<select id="report-picker" aria-label="Jenis laporan">${picker}</select>`)}
+      <h2 id="report-detail-title" tabindex="-1">${tabs[tab]}</h2>
       <div class="report-filter-selector" ${tab === "batches" ? "hidden" : ""}>
         ${tab === "deliveries" ? field("Cari kiriman", '<input type="search" id="report-delivery-query" placeholder="Nomor nota, surat jalan, atau cabang">') : ""}
         <button type="button" class="filter-trigger" id="report-filter-toggle" aria-describedby="report-filter-caption" aria-expanded="false" aria-controls="report-controls">${filterControlContent()}</button>
@@ -133,8 +127,14 @@ export function reportsPage(s, workspace) {
       <span id="report-filter-caption" ${tab === "batches" ? "hidden" : ""}></span>
     </div>
     <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
-  </section>`;
-  return `<div class="flat-report">${filtersPanel}<nav class="report-tabs" aria-label="Jenis laporan" hidden>${nav}</nav><div id="report-result" ${["summary", "batches"].includes(tab) ? "" : `data-preview-table="${e(tabs[tab])}"`} data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>${archive ? `<div class="report-archive">${archive}</div>` : ""}<div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak / PDF</button></div></div>`;
+  </header>`;
+  return `<div class="flat-report">
+    <nav class="panel report-menu" aria-label="Jenis laporan">${nav}${archive ? `<div class="report-archive">${archive}</div>` : ""}</nav>
+    <section class="panel report-detail" id="report-detail" aria-labelledby="report-detail-title">
+      ${filtersPanel}
+      <div id="report-result" ${["summary", "batches"].includes(tab) ? "" : `data-preview-table="${e(tabs[tab])}"`} data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>
+      <div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak / PDF</button></div>
+    </section></div>`;
 }
 const table = (headers, rows) =>
   rows.length
@@ -488,7 +488,7 @@ export function bindReports(s, store, ctx) {
     const max = Math.max(0, Math.ceil(rows.length / 50) - 1);
     page = Math.min(page, max);
     const renderTable = table;
-    result.innerHTML = `${intro}<section class="flat-report-records"><h3 class="report-table-title">${tabs[tab]}</h3>${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${
+    result.innerHTML = `${intro}<section class="flat-report-records">${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${
       tab === "stock"
         ? `<details class="flat-report-records"><summary>Jejak pergerakan stok (${st.details.length}) · seluruh rincian tersedia di Excel/PDF</summary>${table(
             ["Tanggal", "Kegiatan", "Produk", "Lot", "Perubahan"],
@@ -597,20 +597,28 @@ export function bindReports(s, store, ctx) {
   let reportSelection = 0;
   const changeTab = async (target) => {
     const selection = ++reportSelection;
-    if (target === tab || !allowed(s, target, ctx.workspace)) return;
-    if (!(await closeWorkspaceEditor())) {
-      $("#report-picker").value = tab;
-      $("#report-picker").dispatchEvent(new Event("select-sync"));
-      return;
-    }
+    if (!allowed(s, target, ctx.workspace) || !(await closeWorkspaceEditor())) return;
     if (!result.isConnected || selection !== reportSelection) return;
-    selectReportTab(target);
-    ctx.render();
+    const menuScroll = document.querySelector(".report-menu").scrollTop;
+    if (target !== tab) {
+      selectReportTab(target);
+      ctx.render();
+    }
+    const menu = document.querySelector(".report-menu");
+    const detail = document.querySelector("#report-detail");
+    if (!menu || !detail) return;
+    if (menu.getBoundingClientRect().bottom <= detail.getBoundingClientRect().top) {
+      const title = detail.querySelector("#report-detail-title");
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: "start" });
+    } else {
+      menu.scrollTop = menuScroll;
+      menu.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
   };
   document.querySelectorAll("[data-report-tab]").forEach((button) => {
     button.onclick = () => changeTab(button.dataset.reportTab);
   });
-  $("#report-picker").onchange = (event) => changeTab(event.target.value);
   $("#report-period").onchange = () => {
     showCustomDates();
     if ($("#report-period").value !== "custom") {
