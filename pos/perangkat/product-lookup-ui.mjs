@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import { lookupItem } from "./product-lookup.mjs";
@@ -13,7 +14,7 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
     <div class="lookup-preview" hidden><video muted playsinline></video><span aria-hidden="true"></span></div>
     <p class="lookup-status" role="status"></p>
     <button type="button" data-lookup-camera>Aktifkan kamera</button>
-    <div class="field"><label for="lookup-code">Barcode atau SKU</label><div class="lookup-input"><input id="lookup-code" type="text" data-lookup-code autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="Ketik atau gunakan scanner"><button type="submit" class="primary">Cari</button></div></div>
+    <div class="field"><label for="lookup-code">Barcode atau SKU</label><div class="lookup-input">${barcodeField('<input id="lookup-code" type="text" data-lookup-code autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="Scan barcode atau ketik SKU">')}<button type="submit" class="primary">Cari</button></div></div>
     <div class="lookup-result"></div></div>`,
   );
   d.classList.add("lookup-dialog");

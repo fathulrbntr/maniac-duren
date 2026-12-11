@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { bindSupplierSelect } from "../barang-masuk/supplier-ui.mjs";
 import { dummyProductPhoto } from "./product-photos.mjs";
 import { posCategoryName, posCategories, categoryPayload } from "./pos-categories.mjs";
@@ -57,7 +58,7 @@ export function productDialog({
  ${editing && p.variantGroupId ? `<p class="variant-notice">Varian dari <b>${e(p.variantGroupName)}</b>. Nama lengkap tetap digunakan dalam stok dan Olah Reject.</p>` : ""}
  <fieldset id="single-product-fields"><div class="product-price-grid">
  ${field("SKU", `<input name="sku" value="${e(p.sku || "")}" required maxlength="40" autocomplete="off">`, "product-sku-field")}
- ${field("Barcode", `<input name="barcode" value="${e(p.barcode || "")}" maxlength="80" autocomplete="off" title="Opsional. Ketik atau scan barcode.">`, "product-barcode-field")}
+ ${field("Barcode", barcodeField(`<input name="barcode" value="${e(p.barcode || "")}" maxlength="80" autocomplete="off" placeholder="Scan barcode produk" title="Opsional. Ketik atau scan barcode.">`), "product-barcode-field")}
  </div><div id="catalog-prices" class="product-price-grid"></div>
  <div class="product-price-grid" ${batchCosts ? "hidden" : ""}>
  ${field("Harga Beli /kg", `<input name="buyPrice" type="number" min="0" max="1000000000000" step="any" inputmode="decimal" value="${e(p.buyPrice ?? "")}">`, "product-buy-field")}

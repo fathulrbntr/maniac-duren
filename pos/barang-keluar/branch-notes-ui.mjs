@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { recordFacts } from "../ui/workflow-ui.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
@@ -440,7 +441,7 @@ function openPacking(s, n, ctx) {
     noteHeading(n) +
       '<div class="toolbar"><button type="button" class="small" data-pack-check>Periksa transaksi</button><span role="status" data-pack-status></span></div>' +
       (fruitRequested.size
-        ? `<div class="supply-scan">${field("Scan barcode buah", '<input data-scan autocomplete="off" placeholder="Scan satu per satu">')}<button type="button" data-add-code>Tambah barcode</button></div><p data-scan-result role="status"></p>`
+        ? `<div class="supply-scan">${field("Scan barcode buah", barcodeField('<input data-scan autocomplete="off" placeholder="Scan barcode buah">'))}<button type="button" data-add-code>Tambah barcode</button></div><p data-scan-result role="status"></p>`
         : "") +
       recordTable(
         ["Barang", "Permintaan", "Aktual"],

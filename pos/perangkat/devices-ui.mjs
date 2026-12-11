@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import {
@@ -86,7 +87,7 @@ export function devicesPage(state) {
         )}</select>`,
       )}
       <details class="device-help"><summary>Awalan / akhiran tambahan</summary><p class="muted">Isi hanya jika scanner mengirim karakter tambahan. Karakter ini dilepas sebelum kode dicocokkan.</p><div class="form-grid">${field("Awalan", `<input name="prefix" maxlength="16" value="${e(s.prefix)}" autocomplete="off" placeholder="Kosongkan jika tidak ada">`)}${field("Akhiran", `<input name="suffix" maxlength="16" value="${e(s.suffix)}" autocomplete="off" placeholder="Kosongkan jika tidak ada">`)}</div></details>
-      <div class="device-scan-test">${field("Uji scanner", '<input id="device-scan-input" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Klik di sini, lalu scan barcode">')}<button type="button" id="device-scan-test">Periksa kode</button><p id="device-scan-status" class="device-status" role="status">Hasil uji tidak menambah keranjang atau mengubah stok.</p></div>
+      <div class="device-scan-test">${field("Uji scanner", barcodeField('<input id="device-scan-input" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan barcode produk">'))}<button type="button" id="device-scan-test">Periksa kode</button><p id="device-scan-status" class="device-status" role="status">Hasil uji tidak menambah keranjang atau mengubah stok.</p></div>
       <p class="muted">Pasangkan scanner Bluetooth melalui Windows terlebih dahulu. Label CAS POS KG (21IIIIWWWWWWC) membaca kode barang 4 digit dan berat gram 6 digit. Isi kolom Barcode buah di Master Barang dengan kode seperti 0001. Harga per kg di POS harus sama dengan timbangan. Awalan tambahan scanner tetap kosong jika tidak ada; angka 21 merupakan bagian label.</p>
     </section></div>
     <div class="device-settings-actions"><p id="device-save-status" role="status">Uji perangkat memakai isian saat ini. Simpan untuk menerapkannya di kasir.</p><div><button type="button" id="device-reset">Kembalikan bawaan</button><button type="submit" class="primary">Simpan</button></div></div>

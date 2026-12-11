@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { confirmAction, requestReason } from "../../shared/confirmation.mjs";
 import {
   bindBarcodeInput,
@@ -301,7 +302,7 @@ export function openStockOpnameLine(s, sessionId, index, ctx, onSaved) {
     <div class="opname-summary"><span>Stok sistem <span class="opname-qty">${qty(line, line.systemQty, line.systemPieces)}</span></span><span>Hitungan fisik <span data-opname-physical class="opname-qty"></span></span></div>
     ${
       fruit
-        ? `${editable ? `<p>Scan setiap buah pada batch ini, lalu simpan hitungan.</p><div class="opname-scan-row">${field("Barcode buah", '<input type="text" data-opname-code autocomplete="off" placeholder="Scan atau ketik barcode lengkap" autofocus>')}<button type="button" data-opname-scan>Tambahkan</button></div><p data-opname-scan-message class="opname-scan-message" role="status" aria-live="polite"></p>` : ""}<div class="opname-barcode-list" data-opname-barcodes></div><details class="opname-unseen"><summary data-opname-unseen-label>Belum ditemukan</summary><div data-opname-unseen></div></details>`
+        ? `${editable ? `<p>Scan setiap buah pada batch ini, lalu simpan hitungan.</p><div class="opname-scan-row">${field("Barcode buah", barcodeField('<input type="text" data-opname-code autocomplete="off" placeholder="Scan atau ketik barcode lengkap" autofocus>'))}<button type="button" data-opname-scan>Tambahkan</button></div><p data-opname-scan-message class="opname-scan-message" role="status" aria-live="polite"></p>` : ""}<div class="opname-barcode-list" data-opname-barcodes></div><details class="opname-unseen"><summary data-opname-unseen-label>Belum ditemukan</summary><div data-opname-unseen></div></details>`
         : field(
             "Jumlah fisik (" + line.unit + ")",
             `<input type="number" name="qty" data-opname-qty min="0" ${line.maxQty != null ? `max="${e(line.maxQty)}"` : ""} step="${["pcs", "porsi"].includes(line.unit) ? "1" : "0.000001"}" value="${e(line.physicalQty ?? "")}" ${editable ? "required autofocus" : "disabled"} placeholder="Isi 0 bila habis">`,

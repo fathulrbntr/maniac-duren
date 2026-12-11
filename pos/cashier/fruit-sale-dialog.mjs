@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import { readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
 import { readDeviceSettings } from "../perangkat/device-settings.mjs";
@@ -6,7 +7,7 @@ export function fruitSaleDialog({ name, products, scanProduct, modal, onScan, on
   const dialog = modal(
     "Penjualan buah",
     `<h3 class="fruit-sale-heading">${e(name)}</h3>
-    <label class="field">Nomor barcode buah<input name="barcode" type="text" inputmode="numeric" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan atau ketik nomor barcode" aria-describedby="form-error" required></label>`,
+    <label class="field">Nomor barcode buah${barcodeField('<input name="barcode" type="text" inputmode="numeric" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan atau ketik nomor barcode" aria-describedby="form-error" required>')}</label>`,
     "Tambah ke pesanan",
     { centered: true },
   );

@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
 import { escape as e, id, num, money, today } from "../sistem/core.mjs";
@@ -552,7 +553,7 @@ export function openReceivingSession(
       if (!previousScan)
         header.insertAdjacentHTML(
           "beforeend",
-          '<div class="supply-scan"><input data-session-code data-scan-queue-input autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error"><button type="button" data-session-scan data-scan-queue-add>Scan</button></div>',
+          `<div class="supply-scan">${barcodeField('<input data-session-code data-scan-queue-input autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error">')}<button type="button" data-session-scan data-scan-queue-add>Scan</button></div>`,
         );
       else
         previousScan.querySelectorAll("input,button").forEach((node) => {
