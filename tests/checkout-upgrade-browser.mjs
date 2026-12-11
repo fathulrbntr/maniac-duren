@@ -114,7 +114,7 @@ try {
       const body = response.request().postDataJSON();
       return body.action === pending.action && body.payload.id === pending.id;
     }),
-    page.locator("#recover-pending").click(),
+    page.locator("#pos-refresh").click(),
   ]);
   assert.equal(replayed.status(), 200);
   await waitJournal(false);

@@ -21,6 +21,27 @@ export async function closeWorkspaceEditor() {
   return !dialog.open;
 }
 
+// A native modal makes the header inert. Move its existing control into reach until the modal closes.
+export function bindDialogRefresh(dialog) {
+  const app = document.getElementById("app");
+  const place = () => {
+    const theme = app.querySelector(".workspace-tools [data-theme-toggle]");
+    const headerButton = theme?.parentElement.querySelector("#pos-refresh");
+    const dialogButton = dialog.querySelector("#pos-refresh");
+    if (dialogButton && (!theme || headerButton)) dialogButton.remove();
+    if (dialog.matches(":modal") && headerButton) {
+      dialog.querySelector(".modal-head .close").before(headerButton);
+    } else if (!dialog.matches(":modal") && theme && dialogButton && !headerButton) {
+      theme.before(dialogButton);
+    }
+    if (!dialog.open) observer.disconnect();
+  };
+  const observer = new MutationObserver(place);
+  observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  observer.observe(app, { childList: true });
+  place();
+}
+
 // Keep the same form and its scan/upload listeners when a device changes orientation.
 export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
   const shell = document.querySelector("#pos-main");

@@ -220,7 +220,7 @@ try {
       const body = request.postDataJSON();
       return body.action === "order_create" && body.payload?.id === firstPending.id;
     }),
-    page.locator("#recover-pending").click(),
+    page.locator("#pos-refresh").click(),
   ]);
   assert.equal(replayResponse.status(), 200);
   const replayState = await replayResponse.json();
@@ -257,13 +257,7 @@ try {
   ).length;
   fixture.control.drop = "";
   fixture.control.failReads = false;
-  try {
-    await page.locator("#recover-pending").click();
-  } catch (error) {
-    // A concurrent read-only poll may prove the commit and remove this button.
-    // Only accept that race if the journal has actually been reconciled.
-    if (await pending()) throw error;
-  }
+  await page.locator("#pos-refresh").click();
   await waitJournal(false);
   await assertBalances(2);
   assert.equal(

@@ -1,3 +1,4 @@
+import { bindDialogRefresh } from "../ui/workspace-editor.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
@@ -151,12 +152,10 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
           <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
         </form>
       </details>`;
-  const primary = office
-    ? canSend
-      ? create("transfer", "data-transfer-new") +
-        create("wholesale", 'data-outbound-new="wholesale"')
-      : ""
-    : '<button type="button" data-transfer-check>Periksa transaksi</button>';
+  const primary = office && canSend
+    ? create("transfer", "data-transfer-new") +
+      create("wholesale", 'data-outbound-new="wholesale"')
+    : "";
   return `<section class="supply-workspace note-office" data-branch-workspace>
     <header class="note-heading">
       <div class="note-type-tabs" role="group" aria-label="Jenis nota">
@@ -483,9 +482,8 @@ function openPacking(s, n, ctx) {
   d.classList.add("shipment-detail");
   const footer = form.querySelector(".modal-actions");
   if (d.hasAttribute("data-record-detail")) footer.querySelector(".close")?.remove();
-  footer.insertAdjacentHTML("beforeend", '<button type="button" data-pack-check>Periksa transaksi</button>');
-  const check = footer.querySelector("[data-pack-check]");
-  footer.prepend(check);
+  d.dataset.packingNote = n.id;
+  bindDialogRefresh(d);
   const status = form.querySelector("[data-pack-status]");
   const initial = ctx.retryStatus().pending;
   let revision = n.revision;
@@ -612,34 +610,25 @@ function openPacking(s, n, ctx) {
       "Nota di server telah berubah. Bandingkan hasil scan sebelum membuka ulang nota.",
     );
   };
-  check.onclick = async () => {
-    if (check.disabled) return;
-    check.disabled = true;
-    status.textContent = "Memeriksa transaksi…";
-    const error = form.querySelector("#form-error");
-    error.textContent = "";
+  d.addEventListener("packing-refreshed", (event) => {
+    form.querySelector("#form-error").textContent = "";
     try {
-      const message = await ctx.recoverPendingOperation({ packingNoteId: n.id });
-      if (!d.open) return;
       syncRevision();
-      status.textContent = message || "Periksa kembali status transaksi.";
-    } catch (err) {
-      status.textContent = err.message;
-    } finally {
-      check.disabled = false;
+      status.textContent = event.detail || "Data nota sudah diperbarui.";
+    } catch (error) {
+      status.textContent = error.message;
     }
-  };
+  });
+  d.addEventListener("packing-refresh-error", (event) => {
+    status.textContent = event.detail;
+  });
   bindSubmit(d, ctx, async (ev) => {
-    if (check.disabled) return;
+    const refresh = document.getElementById("pos-refresh");
+    if (refresh?.disabled) return;
     syncRevision();
     if (ctx.retryStatus().pending) {
-      status.textContent =
-        "Periksa pengiriman sebelumnya untuk melanjutkan. Hasil scan tetap di sini.";
-      check.scrollIntoView({ block: "center" });
-      check.focus();
-      throw Error(
-        "Tekan Periksa transaksi untuk mengonfirmasi pengiriman sebelumnya. Hasil scan tetap di sini.",
-      );
+      refresh?.focus({ preventScroll: true });
+      throw Error("Tekan Perbarui untuk memeriksa pengiriman sebelumnya. Hasil scan tetap di sini.");
     }
     if (scan?.value.trim())
       throw Error("Tambahkan atau kosongkan barcode yang masih ada di kolom scan.");
@@ -768,18 +757,6 @@ function openReview(n, ctx, office) {
   return d;
 }
 export function bindBranchNotes(s, store, ctx) {
-  const check = document.querySelector("[data-transfer-check]");
-  if (check)
-    check.onclick = async () => {
-      if (check.disabled) return;
-      check.disabled = true;
-      try {
-        const message = await ctx.recoverPendingOperation();
-        if (message) ctx.toast(message);
-      } finally {
-        check.disabled = false;
-      }
-    };
   const office = ctx.workspace === "backoffice" && s.access?.backoffice;
   const openNote = (b) => {
     const fresh = ctx.getState(),

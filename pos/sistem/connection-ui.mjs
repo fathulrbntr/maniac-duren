@@ -10,7 +10,6 @@ export function updateConnectionStatus({
   archivedCount = 0,
   reviewArchive,
   storageError,
-  recover,
   check,
 }) {
   if (!root) return;
@@ -68,7 +67,7 @@ export function updateConnectionStatus({
       busy ? "Menyimpan transaksi" : "Transaksi menunggu konfirmasi",
       busy
         ? "Tunggu jawaban server."
-        : "Data pengiriman tersimpan di perangkat ini. Periksa status sebelum membuat transaksi lain; jangan menagih pelanggan lagi.",
+        : "Data tersimpan di perangkat ini. Tekan Perbarui di bagian atas untuk memeriksa transaksi sebelum melanjutkan.",
     ],
     "reset-archive": [
       "Catatan sebelum reset tersimpan",
@@ -84,16 +83,9 @@ export function updateConnectionStatus({
   if (message.textContent !== copy[1]) message.textContent = copy[1];
   const button = box.querySelector("button");
   const archived = status === "reset-archive";
-  button.id = pending
-    ? "recover-pending"
-    : archived
-      ? "review-reset-archive"
-      : "check-connection";
-  button.textContent = pending
-    ? "Periksa transaksi"
-    : archived
-      ? "Lihat catatan"
-      : "Coba sambungkan";
-  button.disabled = (!archived && offline) || busy || checking || !!storageError;
-  button.onclick = pending ? recover : archived ? reviewArchive : check;
+  button.hidden = !!pending;
+  button.id = archived ? "review-reset-archive" : "check-connection";
+  button.textContent = archived ? "Lihat catatan" : "Coba sambungkan";
+  button.disabled = !!pending || (!archived && offline) || busy || checking || !!storageError;
+  button.onclick = archived ? reviewArchive : check;
 }
