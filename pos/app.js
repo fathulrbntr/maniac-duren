@@ -3,6 +3,7 @@ import {
   closeWorkspaceEditor,
   showWorkspaceEditor,
 } from "./ui/workspace-editor.mjs";
+import { bindRecordPreviews } from "./ui/record-preview.mjs";
 import { matchesSearchWords } from "./produk/product-search.mjs";
 import { historyPage, bindHistory } from "./transaksi/history-ui.mjs";
 import { uiIcon } from "./ui/ui-icons.mjs";
@@ -2353,7 +2354,13 @@ function render() {
       .querySelectorAll("[data-master]")
       .forEach((b) => (b.onclick = () => addMaster(b.dataset.master)));
   }
-  bindPageEditors(document.querySelector(".workspace-content"), modal, render);
+  const content = document.querySelector(".workspace-content");
+  bindPageEditors(content, modal, render);
+  bindRecordPreviews(content, {
+    view,
+    scope: [activeSessionId, state.me?.id, state.dataEpoch, mode, workspace, pageStore],
+    modal,
+  });
   updateConnectionBanner();
   if (["orders", "cashier"].includes(view)) void activateCheckoutTerminal(true);
 }

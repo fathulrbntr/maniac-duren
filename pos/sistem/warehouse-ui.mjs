@@ -722,7 +722,7 @@ export function openWarehouseReceipt(s, store, ctx) {
   };
   return d;
 }
-function openTransfer(s, t, ctx, receiving) {
+function openTransfer(s, t, ctx, receiving, automatic = false) {
   const internal = s.branchStockVersion >= 132 && t.invoiceNo === null;
   const finance = !internal && (!workflowReady(s) || backOffice(s, ctx.workspace));
   let canReceive = receiving && s.access?.receive && t.status === "in_transit";
@@ -854,6 +854,7 @@ function openTransfer(s, t, ctx, receiving) {
       msg = d.querySelector("[data-receive-message]");
     const tid = t.id;
     scanQueue = bindScanQueue(d, ctx, {
+      automatic,
       kind: "transfer",
       documentId: tid,
       prepare: (entry) => {
@@ -925,7 +926,6 @@ function openTransfer(s, t, ctx, receiving) {
     });
     d.querySelector("[data-receive-add]").onclick = add;
     readyBarcodeInput(input);
-    void scanQueue.flush();
   }
   const request = id();
   savingForm(d, async (f) => {
@@ -1170,14 +1170,14 @@ export function servicePage(s, store) {
     orders
       .map((o) => {
         const progress = o.status === "queued" ? "pending" : "active";
-        return `<article class="panel supply-order" data-progress="${progress}">${progressBadge(progress, { queued: "Menunggu kitchen", preparing: "Sedang dibuat", ready: "Siap diantar" }[o.status])}<h3>Meja ${e(o.table_no || o.tableNo || "—")}</h3><p>${e(o.note || "")}</p><ul>${o.lines.map((l) => `<li>${e(name(s, "products", l.productId))} × ${num(l.qty)}</li>`).join("")}</ul>${o.status === "ready" ? `<button type="button" class="progress-open" data-service-complete="${e(o.id)}" title="Tandai pesanan sudah diantar">Selesai</button>` : ""}</article>`;
+        return `<article class="panel supply-order" data-progress="${progress}">${progressBadge(progress, { queued: "Menunggu kitchen", preparing: "Sedang dibuat", ready: "Siap diantar" }[o.status])}<h3><button type="button" class="record-title" data-summary-open="${e(o.id)}">Meja ${e(o.table_no || o.tableNo || "—")}</button></h3><p>${e(o.note || "")}</p><ul>${o.lines.map((l) => `<li>${e(name(s, "products", l.productId))} × ${num(l.qty)}</li>`).join("")}</ul>${o.status === "ready" ? `<button type="button" class="progress-open" data-service-complete="${e(o.id)}" title="Tandai pesanan sudah diantar">Selesai</button>` : ""}</article>`;
       })
       .join("") || '<div class="panel empty">Belum ada pesanan untuk diantar.</div>'
   }</div></section>`;
 }
 export function cuttingPage(s, store) {
   const checks = (s.cutChecks || []).filter((c) => c.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / TUKANG POTONG</span><h2>Pemeriksaan buah</h2><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", '<input name="barcode" maxlength="26" autocomplete="off" required>')}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></section><section class="panel"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
+  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / TUKANG POTONG</span><h2>Pemeriksaan buah</h2><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", '<input name="barcode" maxlength="26" autocomplete="off" required>')}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></section><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
     ["Barcode", "Meja", "Catatan", "Petugas"],
     checks.map(
       (c) =>
@@ -1205,13 +1205,13 @@ export function bindSupply(s, store, view, ctx) {
     },
   };
   const bindSessionButtons = () =>
-    document
-      .querySelectorAll("[data-session-open]")
-      .forEach(
-        (b) =>
-          (b.onclick = () =>
-            openReceivingSession(ctx.getState(), b.dataset.sessionOpen, ctx)),
-      );
+    document.querySelectorAll("[data-session-open]").forEach(
+      (b) =>
+        (b.onclick = () =>
+          openReceivingSession(ctx.getState(), b.dataset.sessionOpen, ctx, false, {
+            automatic: b.hasAttribute("data-opening-preview"),
+          })),
+    );
   bindSessionButtons();
   bindBranchNotes(s, store, ctx);
   bindOutboundPage(s, store, ctx);
@@ -1302,6 +1302,7 @@ export function bindSupply(s, store, view, ctx) {
         ctx,
         (incoming || (ctx.workspace !== "backoffice" && t.targetId === store)) &&
           t.targetId === store,
+        b.hasAttribute("data-opening-preview"),
       );
     }
   });

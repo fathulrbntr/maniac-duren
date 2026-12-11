@@ -323,7 +323,7 @@ function cards(rows, mode, state) {
                 p: { ...row.p, variant: "", variantOptions: [] },
               }))
             : group;
-        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}">${skuCardHeader(
+        return `<article class="inv-catalog-card ${grouped ? "has-variants" : "no-variants"}" data-catalog-product="${e(p.id)}"><details class="inv-variant-group"><summary data-catalog-detail="${e(p.id)}" aria-haspopup="dialog" aria-label="${grouped ? "Lihat varian" : "Lihat detail"} ${e(title)}">${skuCardHeader(
           {
             product: p,
             title,
@@ -490,6 +490,12 @@ export function bindInventory(state, store, filter, mode, ctx) {
     filter.query = search.value;
     draw();
   });
+  const catalogAction = (button) => {
+    if (button.hasAttribute("data-edit-product")) ctx.edit(button.dataset.editProduct);
+    else if (button.hasAttribute("data-add-product-variant"))
+      ctx.addProductVariant?.(button.dataset.addProductVariant);
+    else ctx.addVariant?.(button.dataset.addVariant);
+  };
   bindSkuCardActivation(root, "[data-stock-detail]");
   root.addEventListener("click", (ev) => {
     const manage = ev.target.closest("[data-inventory-category-manage]"),
@@ -534,20 +540,41 @@ export function bindInventory(state, store, filter, mode, ctx) {
       form.elements.availability.value = "";
       draw();
     }
-    const firstVariant = ev.target.closest("[data-add-product-variant]");
-    if (firstVariant) {
+    const actionSelector =
+      "[data-edit-product], [data-add-product-variant], [data-add-variant]";
+    const action = ev.target.closest(actionSelector);
+    if (action) {
       ev.preventDefault();
-      ctx.addProductVariant?.(firstVariant.dataset.addProductVariant);
+      catalogAction(action);
       return;
     }
-    const addVariant = ev.target.closest("[data-add-variant]");
-    if (addVariant) {
+    const summary = ev.target.closest("[data-catalog-detail]");
+    if (summary) {
       ev.preventDefault();
-      ctx.addVariant?.(addVariant.dataset.addVariant);
+      const details = summary.parentElement;
+      const product = state.products.find((p) => p.id === summary.dataset.catalogDetail);
+      if (!product) return;
+      const dialog = ctx.modal(
+        e(product.variantGroupName || product.name),
+        '<div class="catalog-detail"></div>',
+        "Tutup",
+      );
+      const host = dialog.querySelector(".catalog-detail");
+      for (const section of details.children) {
+        if (section !== summary) host.append(section.cloneNode(true));
+      }
+      host.onclick = (event) => {
+        const control = event.target.closest(actionSelector);
+        if (!control) return;
+        dialog.close();
+        catalogAction(control);
+      };
+      dialog.querySelector("form").onsubmit = (event) => {
+        event.preventDefault();
+        dialog.close();
+      };
       return;
     }
-    const edit = ev.target.closest("[data-edit-product]");
-    if (edit) ctx.edit(edit.dataset.editProduct);
     const detail = ev.target.closest("[data-stock-detail]");
     if (detail) {
       const { p, own, usable, availablePieces } = rows.find(

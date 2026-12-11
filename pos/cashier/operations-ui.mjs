@@ -294,7 +294,7 @@ export function opsPage(view, s, store, salesFrom) {
           ? "Riwayat transaksi lunas di cabang aktif."
           : "Riwayat transaksi lunas yang Anda layani di cabang aktif.",
       ) +
-      `<section class="panel"><div class="filter-fields filter-row">${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div><div id="sales-result"></div></section>`;
+      `<section class="panel"><div class="filter-fields filter-row">${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div><div id="sales-result" data-preview-table="Detail penjualan"></div></section>`;
   if (view === "trace")
     html =
       header(
@@ -857,7 +857,7 @@ function kitchenPage(s, store) {
               .filter((o) => o.status === status)
               .map(
                 (o) =>
-                  `<article class="kitchen-ticket" data-progress="${status === "ready" ? "done" : orderProgress(o)}"><div class="header-row"><b>#${e(receiptCode(o.id))}</b><span class="muted">${e(o.business_date)}</span></div><p><b>${e(tableLabel(o.table_no))}</b></p>${o.note ? `<p class="kitchen-note"><small>Catatan</small>${e(o.note)}</p>` : ""}<ul>${o.lines
+                  `<article class="kitchen-ticket" data-progress="${status === "ready" ? "done" : orderProgress(o)}"><div class="header-row"><b><button type="button" class="record-title" data-summary-open="${e(o.id)}">#${e(receiptCode(o.id))}</button></b><span class="muted">${e(o.business_date)}</span></div><p><b>${e(tableLabel(o.table_no))}</b></p>${o.note ? `<p class="kitchen-note"><small>Catatan</small>${e(o.note)}</p>` : ""}<ul>${o.lines
                     .filter((l) => l.itemType === "recipe")
                     .map(
                       (l) =>

@@ -1,3 +1,4 @@
+import { recordReadGuard } from "../ui/record-preview.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { depositButtons, bindDeposits } from "../transaksi/cash-deposits-ui.mjs";
 import { id, today, money, escape as e, receiptCode } from "../sistem/core.mjs";
@@ -293,7 +294,11 @@ export function bindShiftsPage(ctx, store) {
 function bindDetails(ctx, root) {
   root
     .querySelectorAll("[data-shift-detail]")
-    .forEach((b) => (b.onclick = () => showShiftDetail(ctx, b.dataset.shiftDetail)));
+    .forEach(
+      (b) =>
+        (b.onclick = () =>
+          showShiftDetail(ctx, b.dataset.shiftDetail, recordReadGuard(b))),
+    );
   root.querySelectorAll("[data-shift-receipt]").forEach(
     (b) =>
       (b.onclick = async () => {
@@ -319,10 +324,11 @@ function bindDetails(ctx, root) {
       }),
   );
 }
-async function showShiftDetail(ctx, key) {
+async function showShiftDetail(ctx, key, current) {
   try {
     const data = await ctx.readShifts({ shiftId: key }),
       sh = data.shift;
+    if (!current()) return;
     if (!sh) throw Error("Shift tidak ditemukan");
     const d = ctx.modal(
       "Detail shift kasir",

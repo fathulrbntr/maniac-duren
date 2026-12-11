@@ -471,16 +471,11 @@ export function openReceivingSession(
   body.insertBefore(feedback, detail);
   let working = false,
     queue,
-    pendingLiveDraw = false,
-    resumeQueueButton;
+    pendingLiveDraw = false;
   const queuePending = () => queue?.status().pending;
   const reopen = () => openReceivingSession(ctx.getState(), pid, ctx, readOnly);
   const recovery = bindRecovery(d, ctx, pid, reopen);
-  const updateControls = (
-    { pending = false, sending = false, rows = [] } = queue?.status() || {},
-  ) => {
-    if (resumeQueueButton)
-      resumeQueueButton.hidden = !rows.length || sending || !!rows[0].error;
+  const updateControls = ({ pending = false } = queue?.status() || {}) => {
     const blocked = working || pending,
       editable = !readOnly && ["open", "reopened"].includes(p.receiving.status);
     body
@@ -778,6 +773,7 @@ export function openReceivingSession(
   if (!readOnly) {
     queue = bindScanQueue(d, ctx, {
       kind: "supplier",
+      automatic,
       documentId: pid,
       prepare: (entry) => {
         const state = ctx.getState();
@@ -829,18 +825,6 @@ export function openReceivingSession(
       },
       changed: updateControls,
     });
-    if (!automatic) void queue.flush();
-    else if (queue.status().rows.length && !queue.status().rows[0].error) {
-      // Opening the menu is a preview. Resume a saved scan queue only on operator input.
-      resumeQueueButton = document.createElement("button");
-      resumeQueueButton.type = "button";
-      resumeQueueButton.textContent = "Lanjutkan antrean scan";
-      resumeQueueButton.onclick = () => {
-        resumeQueueButton.remove();
-        void queue.flush();
-      };
-      d.querySelector("[data-scan-queue]").after(resumeQueueButton);
-    }
   }
   d.addEventListener("close", () => {
     if (!list) return ctx.render();

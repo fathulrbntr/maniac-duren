@@ -189,3 +189,37 @@ dialog.modal[data-editor-layout]
     position: static;
   }
 }
+
+.workspace-content .record-title {
+  display: inline-flex;
+  min-height: var(--control-height);
+  max-width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.workspace-content [data-current-record],
+.workspace-content tr:has([data-current-record]) {
+  background-color: var(--hover);
+}
+.record-facts {
+  display: grid;
+  gap: 12px;
+}
+.record-facts dt {
+  color: var(--muted);
+}
+.record-facts dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.catalog-detail {
+  display: grid;
+  gap: 12px;
+}
