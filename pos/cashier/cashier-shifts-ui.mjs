@@ -287,11 +287,13 @@ function bindTabs(buttons, select) {
 export function shiftsPage(s, store) {
   const selected = selectedTabs.get(tabScope(s, store)) || "active";
   return `<section class="shifts-page supply-workspace">
-    <div class="note-type-tabs" role="tablist" aria-label="Shift kasir">${shiftTabs.map(([key, label]) => `<button type="button" role="tab" id="shift-tab-${key}" data-shift-tab="${key}" aria-controls="shift-panel-${key}" aria-selected="${key === selected}" tabindex="${key === selected ? 0 : -1}">${label}</button>`).join("")}</div>
+    <div class="note-summary"><div class="list-view-toolbar">
+    <div class="segmented-control" role="tablist" aria-label="Shift kasir">${shiftTabs.map(([key, label]) => `<button type="button" role="tab" id="shift-tab-${key}" data-shift-tab="${key}" aria-controls="shift-panel-${key}" aria-selected="${key === selected}" tabindex="${key === selected ? 0 : -1}">${label}</button>`).join("")}</div>
+      <details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${periodField("monthToDate", { monthToDate: true })}${field("Dari tanggal", `<input name="from" type="date" required>`)}${field("Sampai tanggal", `<input name="to" type="date" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details>
+    </div></div>
     <div data-shift-banner ${selected !== "active" ? "hidden" : ""}>${pageBanner(s, store)}</div>
-    <div class="shift-tools"><details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${periodField("monthToDate", { monthToDate: true })}${field("Dari tanggal", `<input name="from" type="date" required>`)}${field("Sampai tanggal", `<input name="to" type="date" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details><button type="button" data-shifts-refresh>Perbarui</button></div>
     <div data-shifts-data aria-busy="true">${shiftTabs.map(([key, , heading]) => `<section class="panel" role="tabpanel" id="shift-panel-${key}" aria-labelledby="shift-tab-${key}" ${selected !== key ? "hidden" : ""}><h3>${heading}</h3><div data-shift-list="${key}"></div></section>`).join("")}</div>
-    <small class="muted" data-shifts-status role="status">Memuat data shift…</small></section>`;
+    <div class="shift-tools"><small class="muted" data-shifts-status role="status">Memuat data shift…</small><button type="button" data-shifts-refresh>Perbarui</button></div></section>`;
 }
 export function bindShiftsPage(ctx, store) {
   const root = document.querySelector(".shifts-page");

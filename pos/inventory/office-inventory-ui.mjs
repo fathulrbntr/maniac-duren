@@ -199,8 +199,8 @@ export function officeInventoryPage(s, workspace) {
   return `<section class="inventory-workspace sku-workspace" data-office-inventory data-inventory-mode="office" data-filters-open="false">
     <h2 class="sr-only">Inventory</h2>
     ${canOpeningStock(s, workspace) ? `<div class="opening-stock-entry"><button type="button" data-opening-stocks>${icon("add")}Stok awal</button></div>` : ""}
-    ${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}
-    <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label><div class="inv-search-actions"><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="office-inventory-options" aria-expanded="false">${filterControlContent()}</button><button type="button" data-office-stock-details data-preview-manual aria-haspopup="dialog">Rincian</button></div></div>
+    <div class="list-view-toolbar inv-view-toolbar">${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}<div class="inv-search-actions"><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="office-inventory-options" aria-expanded="false">${filterControlContent()}</button><button type="button" data-office-stock-details data-preview-manual aria-haspopup="dialog">Rincian</button></div></div>
+    <div class="inv-search-row inv-query-only"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label></div>
     <div class="inv-layout"><div class="inv-filters" id="office-inventory-options">
       <form role="search" aria-label="Filter inventory" id="office-inventory-filter" class="filter-fields">
         <label class="inv-filter-section filter-field"><span class="inv-label">Lokasi stok</span><select name="place" data-inv-place></select></label>

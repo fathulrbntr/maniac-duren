@@ -442,50 +442,45 @@ try {
   await summary.waitFor();
   const debt = summary.locator('[data-balance="payable"]');
   const settled = summary.locator('[data-balance="settled"]');
-  assert(await summary.getByRole("radio", { name: "Semua" }).isChecked());
-  await summary.getByText("Tagihan", { exact: true }).click();
+  const filter = page.locator("[data-note-filter]");
+  const filterButton = summary.locator(".note-filter summary");
+  const payment = filter.locator("[name=payment]");
+  const selectPayment = async (value) => {
+    await filterButton.click();
+    await payment.selectOption(value);
+    await filter.getByRole("button", { name: "Terapkan" }).click();
+  };
+  assert.equal(await payment.inputValue(), "all");
+  await selectPayment("payable");
   assert.match(await debt.innerText(), /200\.000/);
   assert.equal(await settled.isVisible(), false);
-  const lunas = summary.getByText("Lunas", { exact: true });
-  const tapHighlight = (el) => getComputedStyle(el).webkitTapHighlightColor;
-  for (const control of [
-    lunas,
-    page.locator("[data-note-new]"),
-    page.locator(".dock-lens"),
-  ])
-    assert.equal(await control.evaluate(tapHighlight), "rgba(0, 0, 0, 0)");
-  await lunas.tap();
-  assert.equal(await summary.getByRole("radio", { name: "Lunas" }).isChecked(), true);
+  const archiveTab = summary.getByRole("button", { name: "Dibatalkan" });
+  for (const control of [archiveTab, page.locator("[data-note-new]"), page.locator(".dock-lens")])
+    assert.equal(await control.evaluate((el) => getComputedStyle(el).webkitTapHighlightColor), "rgba(0, 0, 0, 0)");
+  await archiveTab.tap();
+  assert(await page.locator("[data-note-cancelled]").isVisible());
+  assert(await filterButton.isHidden());
+  await summary.getByRole("button", { name: "Daftar nota" }).click();
+  await selectPayment("settled");
   assert.match(await settled.innerText(), /Nilai lunas · 0 nota/);
-  assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 0);
-  await summary.getByText("Tagihan", { exact: true }).click();
-  assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 1);
-  await page.locator(".note-filter summary").click();
-  const filter = page.locator("[data-note-filter]");
-  assert.equal(await filter.locator("[name=payment]").count(), 0);
+  assert.equal(await page.locator('.note-list-panel[data-supplier-section="notes"] [data-note-open]').count(), 0);
+  await selectPayment("payable");
+  await filterButton.click();
   await filter.locator("[name=branch]").selectOption(otherStore);
-  assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 1);
+  assert.equal(await page.locator('.note-list-panel[data-supplier-section="notes"] [data-note-open]').count(), 1);
   await filter.getByRole("button", { name: "Terapkan" }).click();
   await summary.locator(".note-figures > summary").click();
   assert.match(await summary.locator(".note-totals > div").first().innerText(), /0 nota/);
-  await page.locator(".note-filter summary").click();
+  await filterButton.click();
   await filter.getByRole("button", { name: "Reset filter" }).click();
-  assert(await summary.getByRole("radio", { name: "Tagihan" }).isChecked());
-  await lunas.tap();
-  assert.equal(await debt.isVisible(), false);
+  assert.equal(await payment.inputValue(), "all");
+  await selectPayment("settled");
   await page.locator(".note-tools summary").click();
   await page.getByRole("button", { name: "Perbarui", exact: true }).click();
   await page.locator(".note-tools:not([open])").waitFor();
-  assert.equal(await settled.isVisible(), true);
-  await summary.getByRole("radio", { name: "Lunas" }).focus();
-  await page.keyboard.press("ArrowLeft");
-  assert.equal(await debt.isVisible(), true);
-  assert.equal(
-    await summary
-      .getByText("Tagihan", { exact: true })
-      .evaluate((el) => getComputedStyle(el).outlineStyle),
-    "solid",
-  );
+  assert(await settled.isVisible());
+  await selectPayment("payable");
+  assert(await debt.isVisible());
   await summary.locator(".note-figures > summary").click();
   const totals = summary.locator(".note-totals > div");
   assert.match(await totals.filter({ hasText: "Total nota" }).innerText(), /1 nota/);

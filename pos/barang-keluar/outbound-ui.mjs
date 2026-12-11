@@ -252,6 +252,7 @@ function wholesaleDeliveries(orders, cancelled) {
 function invoiceFilterControl(filters) {
   return filterControlContent(Number(filters.period !== "all") + Number(filters.payment !== "all"));
 }
+const invoiceSections = new Map();
 export function outboundPage(s, store, space, kind = null, showCreate = true) {
   const { bo, orders } = invoiceScope(s, store, space, kind),
     filters = loadInvoiceFilters(s, store, space);
@@ -268,9 +269,9 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
       )
       .join("")}</select>`,
   )}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<div class="filter-fields filter-field-wide" data-invoice-dates ${filters.period !== "custom" ? "hidden" : ""}>${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}</div><div class="filter-actions"><button type="button" data-invoice-reset>Reset filter</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode hanya menyaring invoice yang sudah terbit (WIB).${bo ? " Total pembayaran dan sisa tagihan mencakup semua invoice dalam periode ini." : ""}</p><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>`;
+  const filter = `<details class="page-filter note-filter" name="wholesale-options" data-document-for="notes" data-invoice-filters><summary class="filter-trigger">${invoiceFilterControl(filters)}</summary>${filterPanel}</details>`;
   if (kind === "wholesale") {
     view.delivery = wholesaleDeliveries(orders, view.cancelled);
-    const filter = `<details class="page-filter note-filter" name="wholesale-options" data-document-for="notes" data-invoice-filters><summary class="filter-trigger">${invoiceFilterControl(filters)}</summary>${filterPanel}</details>`;
     return `<section class="outgoing-notes" data-outbound-page data-outbound-kind="wholesale">
       <section class="note-summary" aria-label="Ringkasan wholesale">
         <div class="note-toolbar document-toolbar">${filter}</div>
@@ -286,7 +287,12 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
   return `<section class="supply-workspace" data-outbound-page data-outbound-kind="${legacy ? "legacy" : "all"}">
     <div class="supply-hero"><h2>${legacy ? "Dokumen distribusi lama" : "Transfer toko & invoice wholesale"}</h2>
       <div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${bo && showCreate && !legacy ? '<button type="button" class="primary" data-outbound-new="">+ Transaksi baru</button>' : ""}</div>
-    </div>${filterPanel}${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}</section>`;
+    </div><section class="note-summary"><div class="note-toolbar document-toolbar">
+      <div class="segmented-control note-document-tabs" role="group" aria-label="Daftar invoice">
+        ${[["issued", "Daftar invoice"], ["drafts", "Dalam proses"], ["cancelled", "Dibatalkan"]].map(([key, label]) =>
+          `<button type="button" data-invoice-tab="${key}" aria-pressed="${key === "issued"}">${label}</button>`).join("")}
+      </div>${filter}
+    </div>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}</section>${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" ${group === "issued" ? "" : "hidden"} aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}</section>`;
 }
 export function bindOutboundPage(s, store, ctx) {
   for (const button of document.querySelectorAll(".home-work [data-outbound-open]")) {
@@ -314,6 +320,22 @@ export function bindOutboundPage(s, store, ctx) {
   const kind = root.dataset.outboundKind === "all" ? null : root.dataset.outboundKind;
   const compact = kind === "wholesale";
   const panel = root.querySelector("[data-invoice-filters]");
+  if (!compact) {
+    const scope = JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, store, ctx.workspace, kind]);
+    const tabs = root.querySelectorAll("[data-invoice-tab]");
+    const selectSection = (section) => {
+      invoiceSections.set(scope, section);
+      for (const tab of tabs)
+        tab.setAttribute("aria-pressed", String(tab.dataset.invoiceTab === section));
+      for (const table of root.querySelectorAll("[data-invoice-table]"))
+        table.hidden = table.dataset.invoiceTable !== section;
+      panel.hidden = section !== "issued";
+      const summary = root.querySelector("[data-invoice-summary]");
+      if (summary) summary.hidden = panel.hidden;
+    };
+    selectSection(invoiceSections.get(scope) || "issued");
+    for (const tab of tabs) tab.onclick = () => selectSection(tab.dataset.invoiceTab);
+  }
   const draw = (current, updateControls) => {
     const { bo, orders } = invoiceScope(current, store, ctx.workspace, kind);
     const view = outboundInvoiceView(orders, filters, today(), {

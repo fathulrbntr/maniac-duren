@@ -24,16 +24,10 @@ export function noteSegments(name, label, choices, selected) {
     )
     .join("")}</div>`;
 }
-export function noteToolbar(choices, filters) {
-  return `<div class="note-toolbar">${choices}${filters}</div>`;
-}
 export function noteFigures(scope, balance, breakdown, open = false) {
   return `<details class="note-figures" name="${e(scope)}-options" ${open ? "open" : ""}>
     <summary><span class="note-balances" aria-live="polite">${balance}</span><span class="note-disclosure">Rincian</span></summary>
     <div class="note-breakdown">${breakdown}</div></details>`;
-}
-export function cancelledNoteArchive(count, list, listClass = "") {
-  return `<details class="note-archive ${listClass}"><summary>Nota dibatalkan <span class="note-count">${num(count)}</span></summary>${list}</details>`;
 }
 export const table = (heads, rows, records = false) =>
   `<div class="table-wrap"><table${records ? ' class="record-table"' : ""}><thead><tr>${heads.map((x) => `<th scope="col">${e(x)}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td class="empty" colspan="${heads.length}">Belum ada data.</td></tr>`}</tbody></table></div>`;

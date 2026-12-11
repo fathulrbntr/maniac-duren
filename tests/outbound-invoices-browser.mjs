@@ -70,12 +70,14 @@ try {
     await page.locator("[data-outbound-page]").waitFor();
   };
   await nav();
+  const openFilter = () => page.locator("[data-invoice-filters] > summary").click();
   const count = (group) =>
     page.locator(`[data-invoice-table="${group}"] [data-outbound-open]`).count();
   assert.equal(await count("issued"), 7);
   assert.equal(await count("drafts"), 2);
   assert.equal(await count("cancelled"), 2);
   assert.equal(await page.locator("[data-invoice-from]").isVisible(), false);
+  await openFilter();
   await page.locator("[data-invoice-period]").selectOption("custom");
   await page.locator("[data-invoice-from]").fill("2026-11-16");
   await page.locator("[data-invoice-to]").fill("2026-11-16");
@@ -86,6 +88,7 @@ try {
     await page.locator('[data-invoice-total="total"]').innerText(),
     money(1200000),
   );
+  await openFilter();
   await page.locator("[data-invoice-payment]").selectOption("unpaid");
   await page.locator("[data-invoice-apply]").click();
   assert.equal(await count("issued"), 3);
@@ -113,6 +116,7 @@ try {
     await page.locator('[data-invoice-total="remaining"]').innerText(),
     money(800000),
   );
+  await openFilter();
   await page.locator("[data-invoice-from]").fill("2026-11-18");
   await page.locator("[data-invoice-from]").press("Tab");
   await page.locator("[data-invoice-apply]").click();
@@ -121,6 +125,7 @@ try {
   await page.locator("[data-invoice-reset]").click();
   assert.equal(await count("issued"), 7);
   assert.equal(await page.locator("[data-invoice-to]").isVisible(), false);
+  await openFilter();
   await page.locator("[data-invoice-period]").selectOption("custom");
   for (const theme of ["light", "dark"])
     for (const width of [360, 390, 1440]) {
@@ -139,7 +144,7 @@ try {
         assert(
           await page
             .locator(control)
-            .evaluate((el) => el.getBoundingClientRect().width > 100),
+            .evaluate((el) => (document.getElementById(el.dataset.searchInput) || el).getBoundingClientRect().width > 100),
         );
     }
   await openSidebar(page);

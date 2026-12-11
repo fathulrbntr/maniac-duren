@@ -333,25 +333,6 @@ body:has(.system-dock) #toast {
   flex: 0 0 auto;
   white-space: nowrap;
 }
-.history-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 12px;
-  position: relative;
-}
-.history-filter {
-  margin: 0;
-  min-width: 0;
-  position: static;
-}
-.history-filter[open] {
-  display: contents;
-}
-/* Keep the native disclosure content in the search/filter grid. */
-.history-filter[open]::details-content {
-  display: contents;
-}
 .history-fields {
   grid-column: 1/-1;
   margin: 0;

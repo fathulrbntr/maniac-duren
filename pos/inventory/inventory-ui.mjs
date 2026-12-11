@@ -382,7 +382,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
     + (mode === "stock" ? stockActions : "");
   return `<section class="inventory-workspace sku-workspace" data-inventory-mode="${mode}" data-filters-open="false">
   <h2 class="sr-only">${mode === "stock" ? "Inventory" : "Master Barang"}</h2>
-  ${inventoryStatusFilters(
+  <div class="list-view-toolbar inv-view-toolbar">${inventoryStatusFilters(
     [
       { key: "", label: "Semua", count: rows.length },
       { key: "onhand", label: "Tersedia", count: rows.filter(onHand).length },
@@ -390,8 +390,8 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
     ],
     filter.status || "",
     "Posisi stok",
-  )}
-  <div class="inv-search-row"><label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label><div class="inv-search-actions"><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="catalog-filter-options" aria-expanded="false">${filterControlContent()}</button>${mode === "stock" ? '<button type="button" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian</button>' : ""}</div></div>
+  )}<div class="inv-search-actions"><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="catalog-filter-options" aria-expanded="false">${filterControlContent()}</button>${mode === "stock" ? '<button type="button" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian</button>' : ""}</div></div>
+    <div class="inv-search-row inv-query-only"><label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label></div>
   <div class="inv-layout"><div class="inv-filters" id="catalog-filter-options"><form id="catalog-filter" class="filter-fields">
    <label class="inv-filter-section filter-field"><span class="inv-label">Jenis item</span><select name="itemType"><option value="">Semua jenis item</option>${options(
      Object.entries(itemTypes).filter(([k]) => mode !== "stock" || k !== "recipe"),

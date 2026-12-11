@@ -435,6 +435,7 @@
 .note-office [data-note-pane][hidden],
 .note-office [data-note-section][hidden],
 .note-office [data-document-for][hidden],
+.supply-workspace [data-supplier-section][hidden],
 .note-actions [data-create-kind][hidden],
 .outgoing-notes > [data-invoice-table]:empty,
 .supply-modal [data-transfer-line] [hidden] {
@@ -465,7 +466,8 @@
 }
 .note-document-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   justify-self: start;
   width: max-content;
   max-width: 100%;
@@ -642,8 +644,10 @@
     --document-filter-width: 4.5rem;
     gap: 4px;
   }
-  .document-toolbar .note-document-tabs {
+  .document-toolbar .note-document-tabs:has(> :nth-child(3)) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .document-toolbar .note-document-tabs {
     gap: 1px;
     padding: 2px;
   }
@@ -679,12 +683,10 @@
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
-.note-figures,
-.note-archive {
+.note-figures {
   margin: 0;
 }
-.note-figures > summary,
-.note-archive > summary {
+.note-figures > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -693,7 +695,7 @@
   list-style: none;
   cursor: pointer;
 }
-:is(.note-figures, .note-archive) > summary::-webkit-details-marker {
+.note-figures > summary::-webkit-details-marker {
   display: none;
 }
 .note-figures > summary {
@@ -703,8 +705,7 @@
 .note-balances {
   min-width: 0;
 }
-.note-disclosure,
-.note-archive > summary {
+.note-disclosure {
   color: var(--ink);
   font-weight: var(--weight-semibold);
   font-size: var(--text-sm);
@@ -715,8 +716,7 @@
   align-items: center;
   flex: none;
 }
-.note-disclosure::after,
-.note-archive > summary::after {
+.note-disclosure::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -725,34 +725,9 @@
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-.note-figures[open] > summary .note-disclosure::after,
-.note-archive[open] > summary::after {
+.note-figures[open] > summary .note-disclosure::after {
   transform: rotate(225deg);
   margin-block: 4px 0;
-}
-.note-archive {
-  min-width: 0;
-  border-block-start: 1px solid var(--line);
-}
-.note-archive > summary {
-  justify-content: start;
-  padding-inline: var(--panel-inset);
-  gap: 8px;
-}
-.note-archive > summary::after {
-  margin-inline-start: auto;
-}
-.note-count {
-  min-width: 1.6em;
-  padding-inline: 5px;
-  border-radius: var(--radius-pill);
-  text-align: center;
-  font-size: var(--text-xs);
-  background: var(--hover);
-  color: var(--muted);
-}
-.note-archive[open] > :not(summary) {
-  margin-inline: var(--panel-inset);
 }
 .note-balances > span {
   display: grid;
@@ -767,9 +742,9 @@
 .note-balances > [data-balance] {
   display: none;
 }
-.note-summary:has(input[value="all"]:checked) [data-balance="all"],
-.note-summary:has(input[value="payable"]:checked) [data-balance="payable"],
-.note-summary:has(input[value="settled"]:checked) [data-balance="settled"] {
+[data-payment="all"] [data-balance="all"],
+[data-payment="payable"] [data-balance="payable"],
+[data-payment="settled"] [data-balance="settled"] {
   display: grid;
 }
 .note-totals {
@@ -833,8 +808,9 @@
 .supplier-note-office > .note-list-panel > h3 {
   flex: none;
 }
-.supplier-note-office > [data-note-cancelled]:empty {
-  display: none;
+.supplier-note-office [data-note-cancelled] {
+  min-height: 0;
+  overflow: auto;
 }
 .supplier-note-office > .note-list-panel {
   display: flex;
@@ -842,14 +818,10 @@
   min-height: 0;
   margin: 0;
 }
-.supplier-note-office > .note-list-panel > .table-wrap,
-.supplier-note-office [data-note-cancelled] .table-wrap {
+.supplier-note-office > .note-list-panel > .table-wrap {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-}
-.supplier-note-office [data-note-cancelled] .table-wrap {
-  max-height: 20dvh;
 }
 .note-office + .page-foot {
   flex: none;
@@ -888,9 +860,6 @@
   }
   .supplier-note-office > .note-list-panel {
     grid-area: 1 / 2 / 3;
-  }
-  .supplier-note-office > [data-note-cancelled] {
-    grid-area: 3 / 2;
   }
   .supplier-note-office + .page-foot {
     display: none;

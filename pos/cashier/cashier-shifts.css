@@ -61,18 +61,10 @@
 }
 .shift-tools {
   display: flex;
-  align-items: start;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-}
-.shifts-page .shift-tools > :is(.page-filter, button) {
-  margin: 0;
-}
-.shift-tools details[open] {
-  flex: 1 0 100%;
-}
-.shift-tools .filter-fields {
-  margin: 8px 0 0;
 }
 .shifts-page [data-shift-banner]:empty {
   display: none;
