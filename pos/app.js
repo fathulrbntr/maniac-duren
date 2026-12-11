@@ -1681,12 +1681,6 @@ function cashier() {
       .join("") || '<div class="empty">Tambah produk dan barang masuk dahulu.</div>'
   }</div></section><aside class="panel receipt"><div class="header-row"><h3>Pesanan</h3><span class="tag">${cart.length} item</span></div><div data-list-rows="cart">${cart.map((l, i) => `<div class="cart-item"><div class="cart-line"><b>${e(name("products", l.productId))}</b><button data-remove="${i}" aria-label="Hapus ${e(name("products", l.productId))}">${uiIcon("close")}</button></div><div class="muted">${num(l.kg)} kg · ${l.pieces} butir · per ${l.unit === "KG" ? "kg" : "butir"}</div><div class="muted">${e(name("suppliers", l.supplierId))} · ${short(l.lotId)}</div><div style="text-align:right;margin-top:9px"><b>${money(l.total)}</b></div></div>`).join("") || '<div class="empty">Pilih produk untuk mulai.</div>'}</div><div class="total"><span>Total</span><span>${money(total)}</span></div><form id="checkout">${memberFields(state)}${field("Tanggal penjualan", `<input type="date" name="date" value="${today()}" required>`)}${field("Metode pembayaran", `<select name="payment" required>${paymentOptions(state, store)}</select>`)}${field("Nominal diterima (Rp)", `<input name="paid" type="number" min="${total}" step="any" value="${total || ""}" required>`)}<p class="muted" id="change">Kembalian ${money(0)}</p><button type="submit" class="primary full" ${cart.length ? "" : "disabled"}>Simpan</button></form></aside></div>`;
 }
-function stockPage() {
-  return (
-    inventoryPanel(state, store, stockFilter, "stock") +
-    `<button type="button" class="stock-history-open" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian stok cabang</button>`
-  );
-}
 function openStockHistory() {
   const lots = state.lots.filter((l) => l.storeId === store);
   const d = modal(
@@ -1946,7 +1940,7 @@ function render() {
     recipes: () => recipesPage(state, pageStore),
     production: () => productionPage(state, pageStore),
     cashier,
-    stock: stockPage,
+    stock: () => inventoryPanel(state, store, stockFilter, "stock"),
     waste: () => wastePage(state, pageStore),
     losses: () => wastePage(state, pageStore),
     reports: () => reportsPage(state, workspace),
