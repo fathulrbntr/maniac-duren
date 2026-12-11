@@ -26,6 +26,9 @@ import {
   bindRecovery,
   pageActions,
   noteSegments,
+  noteToolbar,
+  noteFigures,
+  cancelledNoteArchive,
 } from "../sistem/supply-session-ui.mjs";
 import { paymentStage, progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { bindScanQueue } from "./scan-queue-ui.mjs";
@@ -115,13 +118,16 @@ export function varianceTable(s, p, { enterQuantities = false } = {}) {
 function cancelledNotes(s) {
   const notes = s.cancelledReceiptPlans || [];
   if (!notes.length) return "";
-  return `<details class="panel"><summary>Nota dibatalkan (${num(notes.length)})</summary>${table(
-    ["Nomor nota / supplier", "Cabang", "Tanggal pembatalan", "Alasan", ""],
-    notes.map(
-      (p) =>
-        `<tr data-progress="cancelled"><td><b>${e(p.invoiceNo)}</b><small>${e(name(s, "suppliers", p.supplierId))}</small></td><td>${e(name(s, "locations", p.storeId))}</td><td>${e(new Date(p.cancelled.at).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }))}</td><td>${e(p.cancelled.reason)}</td><td>${progressButton("cancelled", "note-open", p.id, `nota ${p.invoiceNo}`)}</td></tr>`,
+  return cancelledNoteArchive(
+    notes.length,
+    table(
+      ["Nomor nota / supplier", "Cabang", "Tanggal pembatalan", "Alasan", ""],
+      notes.map(
+        (p) =>
+          `<tr data-progress="cancelled"><td><b>${e(p.invoiceNo)}</b><small>${e(name(s, "suppliers", p.supplierId))}</small></td><td>${e(name(s, "locations", p.storeId))}</td><td>${e(new Date(p.cancelled.at).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }))}</td><td>${e(p.cancelled.reason)}</td><td>${progressButton("cancelled", "note-open", p.id, `nota ${p.invoiceNo}`)}</td></tr>`,
+      ),
     ),
-  )}</details>`;
+  );
 }
 const paymentOptions = [
   { id: "all", name: "Semua" },
@@ -148,7 +154,7 @@ function noteFilterPanel(s, filters) {
     { id: "yesterday", name: "Kemarin" },
   ];
   const locations = s.locations || s.stores || [];
-  return `<details class="page-filter note-filter"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel filter-fields" data-note-filter>
+  return `<details class="page-filter note-filter" name="supplier-options"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel filter-fields" data-note-filter>
     ${field("Pembayaran", `<select name="payment">${options(paymentOptions, filters.payment)}</select>`)}
     ${field("Periode", `<select name="period">${options(periods, filters.period)}</select>`)}
     ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}
@@ -183,16 +189,7 @@ export function bindNoteSummary(ctx) {
   form.querySelector("[data-note-reset]").onclick = () =>
     redraw(defaultFilters, ".note-filter summary");
   const panel = form.closest(".note-filter");
-  const summaryToggle = panel.parentElement.querySelector("[data-note-summary-toggle]");
-  if (summaryToggle) {
-    summaryToggle.onclick = () => {
-      panel.open = false;
-      const expanded = summaryToggle.getAttribute("aria-expanded") === "true";
-      summaryToggle.setAttribute("aria-expanded", String(!expanded));
-    };
-  }
   panel.ontoggle = () => {
-    if (panel.open) summaryToggle?.setAttribute("aria-expanded", "false");
     if (!panel.open)
       for (const k of Object.keys(defaultFilters))
         form.elements[k].value = noteFilters[k];
@@ -204,33 +201,39 @@ export function bindNoteSummary(ctx) {
     };
   });
 }
-function supplierNoteSummaryPanel(plans, selectedBalance = "all") {
+function supplierNoteSummaryPanel(plans, selectedBalance, filter) {
   const { total, inTransit, payable, settled, unclassified } = supplierNoteSummary(plans);
   const amount = (metric) =>
     metric.amount == null ? "Nilai belum tersedia" : money(metric.amount);
   const count = (metric) => `${num(metric.count)} nota`;
   return `<section class="note-summary" id="supplier-note-summary" aria-label="Ringkasan nota">
-    ${noteSegments(
-      "note-summary-balance",
-      "Pilih nominal pembayaran barang",
-      [
-        ["all", "Semua"],
-        ["payable", "Tagihan"],
-        ["settled", "Lunas"],
-      ],
-      selectedBalance,
+    ${noteToolbar(
+      noteSegments(
+        "note-summary-balance",
+        "Pilih nominal pembayaran barang",
+        [
+          ["all", "Semua"],
+          ["payable", "Tagihan"],
+          ["settled", "Lunas"],
+        ],
+        selectedBalance,
+      ),
+      filter,
     )}
-    <div class="note-balances" aria-live="polite">
-      <div data-balance="all"><strong>${amount(total)}</strong><small>${count(total)}</small></div>
-      <div data-balance="payable"><strong>${amount(payable)}</strong><small>${count(payable)} dengan sisa tagihan</small></div>
-      <div data-balance="settled"><strong>${amount(settled)}</strong><small>${count(settled)} lunas</small></div>
-    </div>
+    ${noteFigures(
+      "supplier",
+      `
+      <span data-balance="all"><strong>${amount(total)}</strong><small>Nilai barang · ${count(total)}</small></span>
+      <span data-balance="payable"><strong>${amount(payable)}</strong><small>Sisa tagihan · ${count(payable)}</small></span>
+      <span data-balance="settled"><strong>${amount(settled)}</strong><small>Nilai lunas · ${count(settled)}</small></span>`,
+      `
     <div class="note-totals">
       <div><span>Total nota</span><strong>${count(total)}</strong><small>${amount(total)}</small></div>
       <div><span>Dalam perjalanan</span><strong>${count(inTransit)}</strong><small>${amount(inTransit)}</small></div>
     </div>
     <small class="note-scope">Nilai barang di luar ongkir</small>
-    <p class="notice" data-note-summary-warning ${unclassified ? "" : "hidden"}>Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(unclassified)} nota lainnya.</p>
+    <p class="notice" data-note-summary-warning ${unclassified ? "" : "hidden"}>Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(unclassified)} nota lainnya.</p>`,
+    )}
   </section>`;
 }
 function officeNoteRows(s, plans, extraAction) {
@@ -258,10 +261,10 @@ export function officeNoteOverview(s, source, store, space, extraAction) {
     filters.payment === "all"
       ? plans
       : plans.filter((p) => invoiceGroup(p) === filters.payment);
-  const summary = supplierNoteSummaryPanel(plans, filters.payment);
-  return `<div class="supplier-note-controls page-filter">${noteFilterPanel(s, filters)}
-    <button type="button" data-note-summary-toggle aria-expanded="false" aria-controls="supplier-note-summary">Ringkasan nota</button>
-    ${summary}</div>${officeNoteList(s, visible, extraAction)}`;
+  return (
+    supplierNoteSummaryPanel(plans, filters.payment, noteFilterPanel(s, filters)) +
+    officeNoteList(s, visible, extraAction)
+  );
 }
 export function receivingPage(s, store, space) {
   if (backOffice(s, space)) {
@@ -357,15 +360,15 @@ export function bindReceivingLive(s, store, space, onRows) {
       const summary = supplierNoteSummary(plans);
       const amount = (value) =>
         value.amount == null ? "Nilai belum tersedia" : money(value.amount);
-      for (const [key, metric, suffix] of [
-        ["all", summary.total, "nota"],
-        ["payable", summary.payable, "nota dengan sisa tagihan"],
-        ["settled", summary.settled, "nota lunas"],
+      for (const [key, metric, label] of [
+        ["all", summary.total, "Nilai barang"],
+        ["payable", summary.payable, "Sisa tagihan"],
+        ["settled", summary.settled, "Nilai lunas"],
       ]) {
         const row = root.querySelector(`[data-balance="${key}"]`);
         if (row) {
           row.querySelector("strong").textContent = amount(metric);
-          row.querySelector("small").textContent = `${num(metric.count)} ${suffix}`;
+          row.querySelector("small").textContent = `${label} · ${num(metric.count)} nota`;
         }
       }
       const totals = root.querySelectorAll(".note-totals strong");
@@ -380,7 +383,12 @@ export function bindReceivingLive(s, store, space, onRows) {
         warning.textContent = `Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(summary.unclassified)} nota lainnya.`;
       }
       const cancelled = root.querySelector("[data-note-cancelled]");
-      if (cancelled) cancelled.innerHTML = cancelledNotes(fresh);
+      if (cancelled) {
+        const wasOpen = cancelled.querySelector("details")?.open;
+        cancelled.innerHTML = cancelledNotes(fresh);
+        const archive = cancelled.querySelector("details");
+        if (wasOpen && archive) archive.open = true;
+      }
     } else {
       const list = root.querySelector("[data-supplier-receipts]");
       if (list) list.innerHTML = receivingRows(fresh, store);
