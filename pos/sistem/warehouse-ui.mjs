@@ -414,12 +414,42 @@ function transferTable(rows, finance = true, showOrigin = false, incoming = fals
         detail:
           [showOrigin && t.origin?.name, t.destination.name].filter(Boolean).join(" → ") +
           (finance ? " · Sisa " + money(t.total - t.paid) : ""),
-        badge: transferBadge(t, incoming, progress),
-        action: progressButton(progress, "transfer", t.id, `surat jalan ${t.deliveryNo}`),
+        badge:
+          t.previewNoteId && t.status === "approved"
+            ? progressBadge(progress, "Siap dikirim")
+            : transferBadge(t, incoming, progress),
+        action: progressButton(
+          progress,
+          t.previewNoteId ? "branch-note" : "transfer",
+          t.previewNoteId || t.id,
+          `surat jalan ${t.deliveryNo}`,
+        ),
       };
     }),
   );
 }
+function shipmentList(branch, incoming, notes) {
+  return `<details class="page-filter"><summary>Filter kiriman</summary><form class="supply-filters panel filter-fields" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+    notes
+      ? {
+          approved: "Siap dikirim",
+          in_transit: transferStatus.in_transit,
+          received: transferStatus.received,
+        }
+      : transferStatus,
+  )
+    .map(
+      ([k, v]) =>
+        `<option value="${k}" ${incoming && k === "in_transit" ? "selected" : ""}>${v}</option>`,
+    )
+    .join(
+      "",
+    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>${notes ? '<section class="panel note-list-panel"><h3>Surat jalan transfer</h3><div data-transfer-list></div></section>' : '<section class="panel" data-transfer-list></section>'}`;
+}
+export function branchPreparationPage(s, store) {
+  return branchNotesWorkspace(s, store, "store", false, shipmentList(true, false, true));
+}
+
 export function transfersPage(s, store, incoming = false, space) {
   const branch =
     s.branchStockVersion >= 132 &&
@@ -441,16 +471,7 @@ export function transfersPage(s, store, incoming = false, space) {
     (s.transfers || []).some((t) => t.targetId === store && t.status === "received")
       ? storeStockActions(s.access)
       : "";
-  const shipments = `<details class="page-filter"><summary>Filter kiriman</summary><form class="supply-filters panel filter-fields" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
-    transferStatus,
-  )
-    .map(
-      ([k, v]) =>
-        `<option value="${k}" ${incoming && k === "in_transit" ? "selected" : ""}>${v}</option>`,
-    )
-    .join(
-      "",
-    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details><section class="panel" data-transfer-list></section>`;
+  const shipments = shipmentList(branch, incoming, staged);
   if (staged) return branchNotesWorkspace(s, store, space, canSend, shipments);
   const refresh = '<button type="button" data-supply-refresh>Perbarui</button>';
   const actions = canSend
@@ -1250,6 +1271,7 @@ export function bindSupply(s, store, view, ctx) {
   const list = document.querySelector("[data-transfer-list]");
   if (list) {
     const controls = document.querySelector("[data-transfer-controls]");
+    const noteWorkspace = list.closest("[data-branch-workspace]");
     const statusInput = controls.querySelector("[data-transfer-filter]");
     let status = statusInput.value;
     const draw = () => {
@@ -1257,8 +1279,34 @@ export function bindSupply(s, store, view, ctx) {
         .querySelector("[data-transfer-search]")
         .value.trim()
         .toLowerCase();
+      let documents = rows();
+      if (noteWorkspace) {
+        const wholesaleIds = new Set(
+          (s.outboundOrders || []).filter((o) => o.kind === "wholesale").map((o) => o.id),
+        );
+        documents = documents.filter((t) => !wholesaleIds.has(t.id));
+        const issued = new Set(documents.map((t) => t.deliveryNo));
+        const office = backOffice(s, ctx.workspace);
+        const awaitingDispatch = (s.branchNotes || []).filter(
+          (n) =>
+            (office || n.sourceId === store) &&
+            n.deliveryNo &&
+            !issued.has(n.deliveryNo) &&
+            n.status !== "cancelled" &&
+            n.transferStatus !== "cancelled",
+        );
+        documents = documents
+          .filter((t) => t.deliveryNo && t.status !== "cancelled")
+          .concat(
+            awaitingDispatch.map((n) => ({
+              ...n,
+              previewNoteId: n.id,
+              status: n.transferStatus || n.status,
+            })),
+          );
+      }
       list.innerHTML = transferTable(
-        rows().filter(
+        documents.filter(
           (t) =>
             (!status || t.status === status) &&
             (!q ||
