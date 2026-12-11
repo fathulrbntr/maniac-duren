@@ -2376,13 +2376,15 @@ try {
         await showList();
         const branchFilter = page.locator("[data-branch-filter]");
         const chooseStatus = async (status) => {
-          await page.locator(".transfer-summary .filter-trigger").click();
+          await page.locator('.transfer-summary [data-document-for="notes"] > .filter-trigger').click();
           await branchFilter.locator('[name="branch-stage"][value="' + status + '"] + span').click();
           await branchFilter.getByRole("button", { name: "Terapkan" }).click();
           assert(await branchFilter.isHidden());
         };
         assert(await branchFilter.isHidden());
-        assert.deepEqual(await page.locator("[data-note-section-tab]").allTextContents(), [
+        const toolbar = page.locator(".transfer-summary .document-toolbar");
+        assert(await toolbar.locator('.note-filter[data-document-for="notes"]').isVisible());
+        assert.deepEqual(await toolbar.locator("[data-note-section-tab]").allTextContents(), [
           "Daftar nota", "Surat jalan", "Dibatalkan",
         ]);
         await chooseStatus("done");

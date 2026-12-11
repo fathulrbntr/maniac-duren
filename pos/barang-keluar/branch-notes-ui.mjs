@@ -130,13 +130,13 @@ function transferOverview(s, store, query, selected, expanded = false) {
 const selectedTabs = new Map();
 const tabKey = (s, store, space) =>
   JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, space, store]);
-export function branchNotesWorkspace(s, store, space, canSend, shipments) {
+export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
   const office = space === "backoffice";
   const wholesale = selectedTabs.get(tabKey(s, store, space))?.kind === "wholesale";
   const overview = transferOverview(s, office ? null : store, "", "all");
   const create = (type, attr) =>
     `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
-  const filter = `<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
+  const filter = `<details class="page-filter note-filter" name="branch-options" data-document-for="notes"><summary class="filter-trigger">${filterControlContent()}</summary>
         <form class="panel filter-fields" role="search" aria-label="Cari nota transfer" data-branch-filter>
           ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
           <div class="field"><span>Status transfer</span>${noteSegments(
@@ -167,25 +167,27 @@ export function branchNotesWorkspace(s, store, space, canSend, shipments) {
       ${pageActions(primary, '<button type="button" data-supply-refresh>Perbarui</button>', "Tindakan nota lainnya")}
     </header>
     <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
-      <section class="note-summary transfer-summary" data-note-section="notes" aria-label="Ringkasan transfer">
-        <div class="outgoing-notes" data-branch-summary>${overview.summary}</div>
-        ${filter}
+      <section class="note-summary transfer-summary" aria-label="Ringkasan transfer">
+        <div class="note-toolbar document-toolbar">
+          <div class="note-document-tabs segmented-control" role="group" aria-label="Daftar dokumen">
+            ${[
+              ["notes", "Daftar nota"],
+              ["delivery", "Surat jalan"],
+              ["cancelled", "Dibatalkan"],
+            ]
+              .map(
+                ([key, label]) =>
+                  `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
+              )
+              .join("")}
+          </div>
+          ${filter}${deliveryFilter}
+        </div>
+        <div class="outgoing-notes" data-branch-summary data-document-for="notes">${overview.summary}</div>
       </section>
-      <div class="note-document-tabs segmented-control" role="group" aria-label="Daftar dokumen">
-        ${[
-          ["notes", "Daftar nota"],
-          ["delivery", "Surat jalan"],
-          ["cancelled", "Dibatalkan"],
-        ]
-          .map(
-            ([key, label]) =>
-              `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
-          )
-          .join("")}
-      </div>
-      <div class="outgoing-notes" data-branch-list data-document-list data-note-section="notes">${overview.list}</div>
+      <div class="outgoing-notes" data-branch-list data-note-section="notes">${overview.list}</div>
       <section class="panel note-list-panel" data-note-section="cancelled" hidden><h3>Nota transfer dibatalkan</h3><div data-branch-archive>${overview.archive}</div></section>
-      <div class="outgoing-notes" data-note-section="delivery" hidden>${shipments}</div>
+      <section class="panel note-list-panel" data-note-section="delivery" hidden><h3>Surat jalan transfer</h3><div data-transfer-list></div></section>
     </div>
     <div id="wholesale-notes" data-note-pane="wholesale" ${wholesale ? "" : "hidden"}>${outboundPage(s, store, space, "wholesale", false)}</div>
   </section>`;
@@ -210,12 +212,12 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
     for (const pane of root.querySelectorAll("[data-note-pane]")) {
       pane.hidden = pane.dataset.notePane !== kind;
       if (!pane.hidden) {
-        const list = pane.querySelector("[data-document-list]");
-        if (list.previousElementSibling !== documentTabs) list.before(documentTabs);
+        const toolbar = pane.querySelector(".document-toolbar");
+        if (documentTabs.parentElement !== toolbar) toolbar.prepend(documentTabs);
       }
     }
-    for (const panel of root.querySelectorAll("[data-note-section]"))
-      panel.hidden = panel.dataset.noteSection !== section;
+    for (const panel of root.querySelectorAll("[data-note-section], [data-document-for]"))
+      panel.hidden = (panel.dataset.noteSection || panel.dataset.documentFor) !== section;
     for (const btn of root.querySelectorAll("[data-create-kind]"))
       btn.hidden = btn.dataset.createKind !== kind;
     root.querySelector(".note-tools").open = false;
