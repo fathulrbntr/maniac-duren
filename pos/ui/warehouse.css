@@ -335,10 +335,12 @@
 }
 .workspace-switch {
   display: flex;
+  flex-wrap: wrap;
   margin: 8px 0 12px;
 }
 .workspace-switch > button {
-  flex: 1;
+  flex: 1 0 max-content;
+  white-space: nowrap;
   padding-inline: 3px;
   font-size: var(--text-xs);
 }

@@ -143,6 +143,7 @@ h4 {
   }
   .shell[data-sidebar-collapsed="true"] .brand > div,
   .shell[data-sidebar-collapsed="true"] .sidebar-brand-row > .sidebar-toggle,
+  .shell[data-sidebar-collapsed="true"] .workspace-switch,
   .shell[data-sidebar-collapsed="true"] .sidebar-store,
   .shell[data-sidebar-collapsed="true"] .nav-heading,
   .shell[data-sidebar-collapsed="true"] .nav-item > span,
