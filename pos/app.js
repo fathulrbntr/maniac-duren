@@ -1684,23 +1684,37 @@ function cashier() {
 function stockPage() {
   return (
     inventoryPanel(state, store, stockFilter, "stock") +
-    `<details class="inventory-history"><summary>Rincian penerimaan, asal barang & riwayat pergerakan</summary>${stockHistoryPage()}</details>`
+    `<button type="button" class="stock-history-open" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian stok cabang</button>`
   );
 }
-function stockHistoryPage() {
+function openStockHistory() {
   const lots = state.lots.filter((l) => l.storeId === store);
-  return `${unitStockPanel(state, store)}<section class="panel">${inventoryTable(lots)}</section><section class="panel"><h3>Rincian asal barang</h3><div class="table-wrap"><table><thead><tr><th>ID / TANGGAL MASUK</th><th>PRODUK</th><th>SUPPLIER</th><th class="numeric">AWAL KG / BUTIR</th><th class="numeric">SISA KG / BUTIR</th><th>CATATAN</th></tr></thead><tbody>${lots.map((l) => `<tr><td><b>${short(l.id)}</b><small>${l.date}${l.sourceLotId ? " · transfer" : ""}</small></td><td>${e(name("products", l.productId))}</td><td>${e(name("suppliers", l.supplierId))}</td><td class="numeric">${num(l.receivedKg)} kg / ${l.receivedPieces}</td><td class="numeric"><b>${num(l.kg)} kg</b><small>${l.pieces} butir</small></td><td>${e(l.note || "—")}${l.weighings?.length ? `<br><button type="button" data-weigh-history="${e(l.id)}">Riwayat timbang</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Belum ada barang masuk.</td></tr>'}</tbody></table></div></section><section class="panel"><h3>Riwayat waste, pemakaian dapur & transfer</h3><div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>JENIS</th><th>PRODUK / SUPPLIER</th><th class="numeric">KG / BUTIR</th><th>CATATAN</th></tr></thead><tbody>${
-    state.movements
-      .filter((x) => x.storeId === store || x.toStoreId === store)
-      .slice()
-      .reverse()
-      .map(
-        (x) =>
-          `<tr><td>${x.date}</td><td>${e(x.kind)}</td><td>${e(name("products", x.productId))}<small style="display:block">${e(name("suppliers", x.supplierId))}</small></td><td class="numeric">${num(x.kg)} kg / ${x.pieces}</td><td>${e(x.note)}${x.toStoreId ? " · " + e(name("stores", x.toStoreId)) : ""}</td></tr>`,
-      )
-      .join("") ||
-    '<tr><td colspan="5" class="empty">Belum ada pergerakan stok.</td></tr>'
-  }</tbody></table></div></section>`;
+  const d = modal(
+    "Rincian stok cabang",
+    `<div data-stock-report><details name="stock-report" open><summary>Asal barang</summary><div class="table-wrap"><table><thead><tr><th>ID / TANGGAL MASUK</th><th>PRODUK</th><th>SUPPLIER</th><th class="numeric">AWAL KG / BUTIR</th><th class="numeric">SISA KG / BUTIR</th><th>CATATAN</th></tr></thead><tbody>${lots.map((l) => `<tr><td><b>${short(l.id)}</b><small>${l.date}${l.sourceLotId ? " · transfer" : ""}</small></td><td>${e(name("products", l.productId))}</td><td>${e(name("suppliers", l.supplierId))}</td><td class="numeric">${num(l.receivedKg)} kg / ${l.receivedPieces}</td><td class="numeric"><b>${num(l.kg)} kg</b><small>${l.pieces} butir</small></td><td>${e(l.note || "—")}${l.weighings?.length ? `<br><button type="button" data-weigh-history="${e(l.id)}">Riwayat timbang</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Belum ada barang masuk.</td></tr>'}</tbody></table></div></details>
+    <details name="stock-report"><summary>Stok buah</summary>${inventoryTable(lots)}</details>
+    ${unitStockPanel(state, store)}
+    <details name="stock-report"><summary>Riwayat waste, pemakaian dapur & transfer</summary><div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>JENIS</th><th>PRODUK / SUPPLIER</th><th class="numeric">KG / BUTIR</th><th>CATATAN</th></tr></thead><tbody>${
+      state.movements
+        .filter((x) => x.storeId === store || x.toStoreId === store)
+        .slice()
+        .reverse()
+        .map(
+          (x) =>
+            `<tr><td>${x.date}</td><td>${e(x.kind)}</td><td>${e(name("products", x.productId))}<small style="display:block">${e(name("suppliers", x.supplierId))}</small></td><td class="numeric">${num(x.kg)} kg / ${x.pieces}</td><td>${e(x.note)}${x.toStoreId ? " · " + e(name("stores", x.toStoreId)) : ""}</td></tr>`,
+        )
+        .join("") ||
+      '<tr><td colspan="5" class="empty">Belum ada pergerakan stok.</td></tr>'
+    }</tbody></table></div></details></div>`,
+    "Tutup",
+  );
+  d.querySelector("form").onsubmit = (event) => event.preventDefault();
+  d.querySelectorAll("[data-weigh-history]").forEach((button) => {
+    button.onclick = () => {
+      const lot = lots.find((row) => row.id === button.dataset.weighHistory);
+      if (lot) showWeighingHistory(lot, { modal });
+    };
+  });
 }
 
 function directoryPage(kind) {
@@ -2145,13 +2159,6 @@ function render() {
   document
     .querySelectorAll("[data-receipt]")
     .forEach((b) => (b.onclick = () => receipt(b.dataset.receipt)));
-  document.querySelectorAll("[data-weigh-history]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const lot = state.lots.find((l) => l.id === b.dataset.weighHistory);
-        if (lot) showWeighingHistory(lot, { modal });
-      }),
-  );
   if (!chooseBranch || officeBranch)
     bindOps(view, state, pageStore, {
       ...storeContext(),
@@ -2287,6 +2294,7 @@ function render() {
     };
   }
   if (view === "stock") {
+    document.querySelector("[data-stock-history]").onclick = openStockHistory;
     bindInventory(state, store, stockFilter, "stock", {
       modal,
       mutate,

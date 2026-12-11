@@ -831,15 +831,34 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.inventory-history {
-  margin-top: 24px;
-  border-top: 1px solid var(--inv-line);
-  padding-top: 18px;
+.stock-history-open {
+  justify-self: start;
+  align-self: start;
+  min-height: var(--control-height);
 }
-.inventory-history > summary {
+[data-stock-report] > details {
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+[data-stock-report] > details > summary {
+  padding-block: 12px;
+  min-height: var(--control-height);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
-  font-size: 14px;
-  margin-bottom: 16px;
+}
+[data-stock-report] > details[open] {
+  padding-bottom: 12px;
+}
+[data-stock-report] .table-wrap {
+  max-width: 100%;
+  max-height: min(42dvh, 28rem);
+  overflow: auto;
+}
+[data-stock-report] th {
+  position: sticky;
+  top: 0;
+  background-color: var(--surface);
 }
 @media (min-width: 1100px) {
   .inventory-workspace {

@@ -62,7 +62,7 @@ export function productionPage(s, store) {
 }
 export function unitStockPanel(s, store) {
   const lots = (s.unitLots || []).filter((l) => l.storeId === store);
-  return `<section class="panel"><div class="header-row"><h3>Stok bahan & hasil produksi</h3></div><p class="muted">Bahan siap dipakai produksi. ${e(itemTypes.direct)}, ${e(itemTypes.finished)}, dan ${e(itemTypes.recipe)} dijual melalui Kasir & pesanan.</p><div class="table-wrap"><table><thead><tr><th>ITEM</th><th>STOK FISIK TERCATAT</th><th>LAYAK PAKAI HARI INI</th></tr></thead><tbody>${
+  return `<details name="stock-report"><summary>Bahan & hasil produksi</summary><p class="muted">Bahan siap dipakai produksi. ${e(itemTypes.direct)}, ${e(itemTypes.finished)}, dan ${e(itemTypes.recipe)} dijual melalui Kasir & pesanan.</p><div class="table-wrap"><table><thead><tr><th>ITEM</th><th>STOK FISIK TERCATAT</th><th>LAYAK PAKAI HARI INI</th></tr></thead><tbody>${
     s.products
       .filter(scalar)
       .map(
@@ -78,7 +78,7 @@ export function unitStockPanel(s, store) {
       (l) =>
         `<tr><td>${e(l.date)}<br><small>${e(l.id.slice(0, 8))}</small></td><td>${e(item(s, l.productId)?.name)}<br><small>${e({ opening: "Stok awal", purchase: "Pembelian", production: "Hasil produksi", waste: "Hasil waste / olahan" }[l.kind])}${l.supplierId ? " · " + e(s.suppliers.find((x) => x.id === l.supplierId)?.name) : ""}</small></td><td>${num(l.receivedQty)} → ${num(l.qty)} ${e(unitLabel[l.unit])}</td><td>${e(l.expiry || "—")}<br><small>${e(l.note)}</small></td></tr>`,
     )
-    .join("")}</tbody></table></div></details></section>`;
+    .join("")}</tbody></table></div></details></details>`;
 }
 export function recipeDialog(s, ctx, existing) {
   const outputs = s.products.filter((p) => scalar(p) && outputTypes.includes(p.itemType)),

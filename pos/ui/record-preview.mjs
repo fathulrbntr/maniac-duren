@@ -13,7 +13,7 @@ const readers = {
   transferPrep: ["branch-note", "outbound-open", "transfer"],
   receiving: ["transfer", "outbound-open"],
   legacyTransfers: ["outbound-open", "transfer"],
-  stock: ["stock-detail"],
+  stock: ["stock-detail", "stock-history"],
   officeInventory: ["inv-trace"],
   stockOpname: ["opname-open"],
   products: ["catalog-detail"],
@@ -239,7 +239,9 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     updateSection();
     updateLayout();
     const records = root.querySelectorAll(selector);
-    const firstVisible = [...records].find(visible);
+    const firstVisible = [...records].find(
+      (node) => !node.hasAttribute("data-preview-manual") && visible(node),
+    );
     const info = pinned ? emptyContent(!!firstVisible) : null;
     const dialog = document.querySelector("dialog[open]");
     if (dialog?.hasAttribute("data-empty-record")) {
