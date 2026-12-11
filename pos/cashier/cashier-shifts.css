@@ -28,38 +28,144 @@
   background: var(--success);
   margin-right: 6px;
 }
-.shift-filters {
-  margin: 20px 0;
+.shifts-page {
+  gap: 12px;
 }
-.shifts-page,
-.shifts-page [data-shifts-data],
-.shift-detail-dialog form,
-.shift-detail-dialog [data-detail-log] {
-  min-width: 0;
-  max-width: 100%;
+.shifts-page [hidden] {
+  display: none;
 }
-.shifts-page .panel {
-  margin: 20px 0;
-}
-.shift-cards {
+.shifts-page .note-type-tabs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.shift-card {
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--glass-panel);
+.shifts-page .shift-banner,
+.shifts-page .panel,
+.shifts-page .panel > h3,
+.shifts-page [data-shifts-status] {
+  margin: 0;
+}
+.shifts-page .shift-banner {
+  padding: 12px;
+  gap: 8px;
+}
+.shifts-page .shift-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shifts-page .shift-banner > :first-child {
+  flex-basis: 10rem;
+}
+.shifts-page .shift-banner p {
   overflow-wrap: anywhere;
 }
-.shift-card h4 {
-  font-size: var(--text-lg);
-  margin: 14px 0 6px;
+.shift-tools {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.shift-card p {
-  line-height: 1.7;
-  margin: 8px 0;
+.shifts-page .shift-tools > :is(.page-filter, button) {
+  margin: 0;
+}
+.shift-tools details[open] {
+  flex: 1 0 100%;
+}
+.shift-tools .filter-fields {
+  margin: 8px 0 0;
+}
+.shifts-page [data-shift-banner]:empty {
+  display: none;
+}
+.shifts-page .shift-more .cash-deposit-actions {
+  display: contents;
+}
+.shifts-page .shift-more > div {
+  inset-inline: auto 0;
+  width: max-content;
+  max-width: min(16rem, 90vw);
+  z-index: 8;
+}
+.shifts-page .shift-more[open] {
+  z-index: 9;
+}
+.shifts-page [data-list-rows],
+.shift-detail-entries [data-list-rows] {
+  margin-top: 8px;
+}
+button.shift-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+  width: 100%;
+  min-height: var(--control-height);
+  height: auto;
+  margin: 0;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  white-space: normal;
+}
+.shift-record + .shift-record {
+  border-top: 1px solid var(--line);
+}
+.shift-record > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shift-record > span:last-child {
+  justify-items: end;
+  text-align: end;
+}
+.shift-record small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: normal;
+}
+@container supply-workspace (max-width: 21rem) {
+  .shifts-page .shift-record {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .shifts-page .shift-record > span:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 8px;
+    align-items: center;
+    text-align: start;
+  }
+}
+@media screen {
+  dialog.shift-detail-dialog[data-editor-layout][open] {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog.shift-detail-dialog:focus-visible {
+    outline: 1px solid var(--focus);
+    outline-offset: -2px;
+  }
+  dialog.shift-detail-dialog > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+  dialog.modal.shift-detail-dialog[data-editor-layout] .modal-actions {
+    margin-block-start: auto;
+  }
+}
+.shift-detail-entries > summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: var(--weight-semibold);
+  color: var(--action-bg);
 }
 .shift-totals {
   display: grid;
@@ -103,36 +209,19 @@
 .shift-detail-dialog {
   width: min(1000px, calc(100vw - 32px));
 }
-.shifts-page .table-wrap,
-.shift-detail-dialog .table-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-}
-.shifts-page table,
-.shift-detail-dialog table {
-  min-width: 650px;
-}
 .shift-pager {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 12px;
-  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
   font-size: var(--text-sm);
-}
-.shifts-page small,
-.shift-detail-dialog td small {
-  display: block;
-  color: var(--muted);
-  margin-top: 4px;
 }
 @media (max-width: 520px) {
   .shift-pager {
     justify-content: space-between;
     gap: 6px;
-  }
-  .shift-card {
-    padding: 14px;
   }
   .shift-totals {
     gap: 10px;

@@ -133,8 +133,11 @@ try {
     view = "shifts";
     render();
   });
-  await page.locator(".shift-log [data-shift-receipt]").waitFor();
   assert.match(await page.locator(".shift-card").innerText(), /250.000/);
+  await page.getByRole("tab", { name: "Transaksi", exact: true }).click();
+  await page.locator(".shift-log [data-shift-entry]").waitFor();
+  assert.equal(await page.locator(".shift-card").isVisible(), false);
+  await page.getByRole("tab", { name: "Aktif", exact: true }).click();
   // Layout and theme checks use real existing CSS and responsive dialog controls.
   for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -190,8 +193,10 @@ try {
   await page.screenshot({ path: "../cashier-shifts-close-mobile.png", fullPage: true });
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator("[data-shift-open]").waitFor();
-  await page.locator("[data-shift-detail]").first().click();
+  await page.getByRole("tab", { name: "Riwayat", exact: true }).click();
+  await page.locator("#shift-panel-history [data-shift-detail]").click();
   assert.match(await page.locator(".shift-detail-dialog").innerText(), /Kas aktual/);
+  await page.locator("dialog[open] .shift-detail-entries > summary").click();
   await page.locator("dialog[open] [data-shift-receipt]").first().click();
   assert.match(await page.locator(".receipt-print").innerText(), /Kasir: Siti <Kasir>/);
   await page.locator("dialog[open] [type=submit]").click();

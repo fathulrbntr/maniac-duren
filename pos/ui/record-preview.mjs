@@ -19,7 +19,7 @@ const readers = {
   products: ["catalog-detail"],
   pricing: ["price-product", "transfer-price", "cost-detail"],
   history: ["history-index"],
-  shifts: ["shift-detail"],
+  shifts: ["shift-detail", "shift-entry"],
   orders: ["op=order_receipt", "op=void_record"],
   cashier: ["receipt"],
   salesreport: ["op=order_receipt", "receipt"],
@@ -42,6 +42,7 @@ const readers = {
   suppliers: ["edit-kind=suppliers"],
 };
 const tabs = {
+  shifts: ["shift-tab", "aria-selected"],
   storeExpenses: ["expense-tab", "aria-selected"],
   reports: ["report-tab", "aria-pressed"],
   orders: ["order-tab", "aria-selected"],
@@ -151,6 +152,10 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         ? root.querySelector("[data-expense-detail]:not([hidden])")
         : null;
     const title =
+      (view === "shifts" &&
+        (currentSection() === "entries"
+          ? "Detail transaksi kasir"
+          : "Detail shift kasir")) ||
       expensePane?.dataset.expenseDetail ||
       (voidTab
         ? "Detail void"
@@ -267,7 +272,8 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       return;
     }
     if (!dialog && visit.used) {
-      setMark(null);
+      // Keep the focused row selected while its detail is being read.
+      if (visit.picking || marked !== document.activeElement) setMark(null);
       return;
     }
     if (dialog) {
@@ -309,7 +315,12 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         )) ||
       firstVisible;
     if (!first) {
-      if (pinned && !media.matches && !visit.picking) {
+      if (
+        pinned &&
+        !media.matches &&
+        !visit.picking &&
+        !root.querySelector('[data-shifts-data][aria-busy="true"]')
+      ) {
         const blank = modal(
           e(info.title),
           `<p class="empty">${e(info.message)}</p>`,
