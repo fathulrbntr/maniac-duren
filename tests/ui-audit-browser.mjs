@@ -154,7 +154,7 @@ async function inspectPageFilters(page, description, screenshotPath) {
   }
   for (const summary of await page
     .locator(
-      ".page-filter > summary, .history-filter > summary, .flat-batch-filter > summary, .inv-advanced > summary",
+      ".page-filter > summary, .history-filter > summary, .flat-batch-filter > summary",
     )
     .all()) {
     if (
@@ -166,7 +166,7 @@ async function inspectPageFilters(page, description, screenshotPath) {
     }
   }
   const filterControls = page.locator(
-    ".inv-filter-toggle, #report-filter-toggle, .page-filter > summary, .history-filter > summary, .flat-batch-filter > summary, .inv-advanced > summary",
+    ".inv-filter-toggle, #report-filter-toggle, .page-filter > summary, .history-filter > summary, .flat-batch-filter > summary",
   );
   for (const control of await filterControls.all()) {
     if (!(await control.isVisible())) continue;
@@ -185,7 +185,10 @@ async function inspectPageFilters(page, description, screenshotPath) {
   if (screenshotPath && (await page.locator(".filter-fields:visible").count())) {
     await page.screenshot({ path: screenshotPath, fullPage: true });
   }
-  for (const toggle of opened.reverse()) await toggle.click();
+  for (const toggle of opened.reverse()) {
+    if (await toggle.evaluate((el) => el.matches("summary") ? el.parentElement.open : el.getAttribute("aria-expanded") === "true"))
+      await toggle.click();
+  }
   await page.evaluate((position) => window.scrollTo(position.x, position.y), scroll);
 }
 async function assertSelectedControl(button) {
@@ -284,6 +287,10 @@ async function inventoryAppearance(workspace) {
   if (expand) await toggle.click();
   return appearance;
 }
+async function setInventoryFilter(workspace, open) {
+  const trigger = workspace.locator(".inv-filter-toggle");
+  if ((await trigger.getAttribute("aria-expanded")) !== String(open)) await trigger.click();
+}
 async function assertInventoryFilterLayout(workspace, width) {
   const filters = workspace.locator(".inv-filters"),
     toggle = workspace.locator(".inv-filter-toggle"),
@@ -335,12 +342,16 @@ async function assertInventoryFilterLayout(workspace, width) {
     await forms.count(),
     "Expanded filters must expose every filter form",
   );
-  const panelBelowSearch = await workspace.evaluate(
-    (root) =>
-      root.querySelector(".inv-filters").getBoundingClientRect().top >=
-      root.querySelector(".inv-search-row").getBoundingClientRect().bottom - 1,
-  );
-  assert(panelBelowSearch, "Expanded filters must be below search at every viewport");
+  const panelAnchored = await workspace.evaluate((root) => {
+    const panel = root.querySelector("[data-filter-popup]");
+    if (!panel || panel.querySelector(".filter-trigger")) return false;
+    const box = panel.getBoundingClientRect();
+    const anchor = root.querySelector(".inv-filter-toggle").getBoundingClientRect();
+    const gap = Math.min(Math.abs(anchor.bottom - box.top), Math.abs(anchor.top - box.bottom));
+    return getComputedStyle(panel).position === "fixed" && gap <= 8 &&
+      box.width <= 449 && box.left >= 0 && box.right <= innerWidth;
+  });
+  assert(panelAnchored, "Filter opens in one compact panel anchored to its button");
   await assertFilterGeometry(workspace, `Inventory filter ${width}px`);
 }
 async function assertSkuCardTemplate(workspace, description) {
@@ -1676,6 +1687,7 @@ try {
   );
   await page.locator("#report-filter-toggle").click();
   assert.match(await page.locator("#report-filter-caption").innerText(), /000005/);
+  await page.keyboard.press("Escape");
   await page.screenshot({
     path: "test-results/reports-admin/deliveries-mobile.png",
     fullPage: true,
@@ -1701,6 +1713,7 @@ try {
   assert.equal(await page.locator("#report-picker").inputValue(), "batches");
   await page.locator(".flat-batch-filter > summary").click();
   await assertFilterGeometry(page.locator(".flat-batch"), "Batch report filters");
+  await page.locator(".flat-batch-filter [data-range-preset]").selectOption("custom");
   await page.locator("#batch-from").fill("2026-11-29");
   await page.locator("#batch-to").fill("2026-11-28");
   assert(await page.locator("#report-pdf").isDisabled());
@@ -2119,7 +2132,9 @@ try {
             "Searching must not change physical totals",
           );
           await closeOverview();
+          await setInventoryFilter(inventory, true);
           await inventory.locator("[data-inv-place]").selectOption(origin.id);
+          await setInventoryFilter(inventory, false);
           assert.equal(await inventory.locator("[data-inv-id]").count(), 1);
           const traceCard = inventory.locator(`[data-inv-trace="${item.id}"]`);
           assert.equal(await traceCard.getAttribute("role"), "button");
@@ -2167,6 +2182,7 @@ try {
             "true",
           );
           await closeOverview();
+          await setInventoryFilter(inventory, true);
           await inventory.locator("[data-inv-reset]").click();
           await inventory.locator("[data-inv-place]").selectOption("");
           assert.equal(await search.inputValue(), "");
@@ -2501,6 +2517,7 @@ try {
           await assertDialogFits("Master Barang edit", width);
           await edit.locator(".modal-head .close").click();
           await search.fill("");
+          await setInventoryFilter(catalog, true);
           await catalog
             .locator('#catalog-filter [name="itemType"]')
             .selectOption("recipe");
@@ -2594,6 +2611,7 @@ try {
               .map((product) => product.id)
               .sort();
             assert(expectedIds.length > 0, `Missing ${status} catalog fixture`);
+            await setInventoryFilter(catalog, true);
             await availability.selectOption(status);
             assert.equal(await availability.inputValue(), status);
             assert.deepEqual(
@@ -2618,6 +2636,7 @@ try {
             );
             const query = product.barcode || product.sku;
             await search.fill(query);
+            await setInventoryFilter(catalog, true);
             await catalog
               .locator('#catalog-filter [name="itemType"]')
               .selectOption(product.itemType);
@@ -2648,6 +2667,7 @@ try {
               state.products.length,
             );
           }
+          await setInventoryFilter(catalog, false);
           await page.locator("#add-catalog-product").click();
           const add = page.locator("dialog.product-entry-modal[open]");
           await add.waitFor();
@@ -2688,6 +2708,7 @@ try {
           await assertSaveFooter(variantDialog);
           await variantDialog.locator(".modal-head .close").click();
         }
+        await setInventoryFilter(catalog, true);
         await page.locator("[data-inv-reset]").click();
         if (await toggle.isVisible()) {
           await toggle.click();
@@ -2736,7 +2757,9 @@ try {
           assert.equal(await cards.getAttribute("data-price-product"), item.id);
           await search.fill("");
           const raw = state.products.find((product) => product.itemType === "raw");
+          await setInventoryFilter(pricing, true);
           await pricing.locator("[data-price-kind]").selectOption("raw");
+          await setInventoryFilter(pricing, false);
           assert.deepEqual(
             await cards.evaluateAll((nodes) =>
               nodes.map((node) => node.dataset.priceProduct).sort(),
@@ -2768,7 +2791,9 @@ try {
           );
           await assertDialogFits("Material price detail", width);
           await dialog.locator(".modal-head .close").click();
+          await setInventoryFilter(pricing, true);
           await pricing.locator("[data-price-reset]").click();
+          await setInventoryFilter(pricing, false);
           const withoutStock = pricing.locator(
             '[data-price-product="catalog-without-stock"]',
           );
@@ -2814,6 +2839,7 @@ try {
           await assertSaveFooter(dialog);
           await assertDialogFits("Branch sale-price editor", width);
           await dialog.locator(".modal-head .close").click();
+          await setInventoryFilter(pricing, true);
           await branch.selectOption(origin.id);
           assert.equal(await fruitCard.count(), 1);
           assert.match(
@@ -2825,7 +2851,9 @@ try {
             await fruitCard.locator("[data-price-sale]").innerText(),
             /Master Barang/,
           );
+          await setInventoryFilter(pricing, true);
           await pricing.locator("[data-price-reset]").click();
+          await setInventoryFilter(pricing, false);
         }
         if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
         assert.equal(await pricing.locator("#pricing-filter").isVisible(), false);

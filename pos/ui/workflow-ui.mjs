@@ -6,6 +6,10 @@ export function filterControlContent(activeCount = 0) {
   return `${uiIcon("settings")}<span${active ? ` title="${active}"` : ""}>Filter</span>${active ? `<span class="sr-only" data-filter-count>${active}</span>` : ""}`;
 }
 
+export function filterDisclosure(fields) {
+  return `<details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary>${fields}</details>`;
+}
+
 export function formSection(number, title, description = "") {
   return `<div class="form-section-heading"><span class="workflow-number" aria-hidden="true">${number}</span><div><h3>${title}</h3>${description ? `<p>${description}</p>` : ""}</div></div>`;
 }

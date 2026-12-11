@@ -1,3 +1,6 @@
+import { filterDisclosure } from "../ui/workflow-ui.mjs";
+import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
+import { filterDateRange } from "../sistem/filter-dates.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { compressPhoto } from "../pemeliharaan/photo-compression.mjs";
 import { escape as e, id, today } from "../sistem/core.mjs";
@@ -86,11 +89,9 @@ const time = (x) =>
 const localDay = (x) =>
   new Date(x).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 export function periodDates(period, day = today()) {
-  const end = new Date(day + "T12:00:00Z"),
-    start = new Date(end);
-  if (period === "week")
-    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
-  else start.setUTCDate(1);
+  const range = typeof period === "object" ? period : filterDateRange(period, day);
+  const start = new Date(range.from + "T12:00:00Z"),
+    end = new Date((range.to < day ? range.to : day) + "T12:00:00Z");
   const dates = [];
   for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1))
     dates.push(d.toISOString().slice(0, 10));
@@ -116,7 +117,19 @@ const badge = (r) => {
   return `<span class="attendance-note ${n.tone}">${n.text}</span>`;
 };
 const period = () =>
-  '<div class="attendance-filters filter-fields filter-row"><label class="filter-field">Periode rekap<select data-period aria-label="Periode rekap"><option value="month">Bulan ini</option><option value="week">Minggu ini</option></select></label></div>';
+  filterDisclosure(`<div class="attendance-filters filter-fields filter-row">${periodField("month", { calendar: true })}<label class="field">Dari tanggal<input type="date" data-attend-from></label><label class="field">Sampai tanggal<input type="date" data-attend-to></label></div>`);
+function bindRecap(root, state, employee) {
+  const select = root.querySelector(".attendance-filters [data-range-preset]"),
+    from = root.querySelector("[data-attend-from]"),
+    to = root.querySelector("[data-attend-to]");
+  const render = () => {
+    const range = select.value === "custom" ? { from: from.value, to: to.value } : select.value;
+    root.querySelector("[data-recap]").innerHTML = recap(state, employee, range);
+    if (root.matches?.("dialog")) delete root.dataset.dirty;
+  };
+  bindDateRange(select, from, to, render);
+  from.onchange = to.onchange = render;
+}
 function recap(s, employee, range, store) {
   return `<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Cabang / jadwal</th><th>Check-in pertama</th><th>Check-out terakhir</th><th>Notes</th></tr></thead><tbody>${periodDates(
     range,
@@ -454,10 +467,7 @@ export function bindEmployees(view, s, store, ctx) {
         );
         d.classList.add("employee-dialog", "employee-recap-dialog");
         d.querySelector("[type=submit]").hidden = true;
-        d.querySelector("[data-period]").onchange = (ev) => {
-          d.querySelector("[data-recap]").innerHTML = recap(s, x.id, ev.target.value);
-          d.dataset.dirty = "false";
-        };
+        bindRecap(d, s, x.id);
         d.querySelector("[data-open-document]")?.addEventListener("click", async (ev) => {
           ev.target.disabled = true;
           try {
@@ -588,12 +598,7 @@ export function bindEmployees(view, s, store, ctx) {
     draw();
   }
   if (view === "attendance") {
-    document.querySelector("[data-period]").onchange = (ev) =>
-      (document.querySelector("[data-recap]").innerHTML = recap(
-        s,
-        s.me?.id,
-        ev.target.value,
-      ));
+    bindRecap(document, s, s.me?.id);
     document.querySelectorAll("[data-attend]").forEach(
       (b) =>
         (b.onclick = async () => {

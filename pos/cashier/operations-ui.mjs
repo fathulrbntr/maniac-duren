@@ -1,3 +1,5 @@
+import { filterDisclosure } from "../ui/workflow-ui.mjs";
+import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import {
@@ -323,7 +325,7 @@ export function opsPage(view, s, store, salesFrom) {
           ? "Riwayat transaksi lunas di cabang aktif."
           : "Riwayat transaksi lunas yang Anda layani di cabang aktif.",
       ) +
-      `<section class="panel"><div class="filter-fields filter-row">${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div><div id="sales-result" data-preview-table="Detail penjualan"></div></section>`;
+      `<section class="panel">${filterDisclosure(`<div class="filter-fields filter-row">${periodField(salesFrom ? "today" : "monthToDate", { monthToDate: true })}${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div>`)}<div id="sales-result" data-preview-table="Detail penjualan"></div></section>`;
   if (view === "trace")
     html =
       header(
@@ -337,7 +339,7 @@ export function opsPage(view, s, store, salesFrom) {
         "Biaya & laba kotor",
         "Biaya bahan aktual. Belum termasuk gaji, sewa, listrik, pajak dan biaya operasional lain.",
       ) +
-      `<section class="panel"><div class="form-grid">${field("Dari", input("financeFrom", "date", `id="finance-from" value="${today().slice(0, 8)}01"`))}${field("Sampai", input("financeTo", "date", `id="finance-to" value="${today()}"`))}${field("Supplier buah", `<select id="finance-supplier"><option value="">Semua supplier</option>${opts(s.suppliers)}</select>`)}</div><div id="finance-result"></div></section>`;
+      `<section class="panel">${filterDisclosure(`<div class="form-grid">${periodField("monthToDate", { monthToDate: true })}${field("Dari", input("financeFrom", "date", `id="finance-from" value="${today().slice(0, 8)}01"`))}${field("Sampai", input("financeTo", "date", `id="finance-to" value="${today()}"`))}${field("Supplier buah", `<select id="finance-supplier"><option value="">Semua supplier</option>${opts(s.suppliers)}</select>`)}</div>`)}<div id="finance-result"></div></section>`;
   return note + html;
 }
 export function bindOps(view, s, store, ctx) {
@@ -769,6 +771,7 @@ export function bindOps(view, s, store, ctx) {
           ),
         )}`;
     };
+    bindDateRange(document.querySelector("#sales-from").closest(".filter-fields").querySelector("[data-range-preset]"), document.querySelector("#sales-from"), document.querySelector("#sales-to"), draw);
     document.querySelector("#sales-from").onchange = draw;
     document.querySelector("#sales-to").onchange = draw;
     draw();
@@ -864,6 +867,7 @@ export function bindOps(view, s, store, ctx) {
           ),
         )}<p class="muted">Modal buah reject yang diolah dipindahkan ke hasil menurut berat hasil. Selisih kulit/biji belum dianggap kerugian rupiah tersendiri agar modal tidak dihitung dua kali.</p>`;
     };
+    bindDateRange(document.querySelector("#finance-from").closest(".form-grid").querySelector("[data-range-preset]"), document.querySelector("#finance-from"), document.querySelector("#finance-to"), renderFinance);
     for (const k of ["finance-from", "finance-to", "finance-supplier"])
       document.getElementById(k).onchange = renderFinance;
     renderFinance();

@@ -82,7 +82,7 @@ export function bindSuggestions(input, choices, choose, { freeText = false } = {
       panel.setAttribute("role", "listbox");
       panel.setAttribute("aria-label", "Hasil pencarian");
       panel.setAttribute("popover", "manual");
-      (input.closest("dialog") || document.body).append(panel);
+      (input.closest("[data-filter-popup], dialog") || document.body).append(panel);
       panel.showPopover?.();
       input.setAttribute("aria-expanded", "true");
       input.setAttribute("aria-controls", id);

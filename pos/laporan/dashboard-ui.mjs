@@ -1,3 +1,4 @@
+import { quickPeriods } from "../sistem/filter-dates.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { escape as e, today, money, num, receiptCode } from "../sistem/core.mjs";
 import { productPhoto } from "../produk/product-photos.mjs";
@@ -33,7 +34,9 @@ let tab = "",
   stockSort = "ready";
 const periods = {
   day: "Hari ini",
-  yesterday: "Kemarin",
+  yesterday: quickPeriods.yesterday,
+  last7: quickPeriods.last7,
+  last30: quickPeriods.last30,
   week: "Minggu ini",
   month: "Bulan ini",
   custom: "Pilih tanggal",

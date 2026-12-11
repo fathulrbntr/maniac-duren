@@ -87,12 +87,14 @@ try {
   await page.locator("#report-picker").selectOption("batches");
   await page.locator(".flat-batch-filter > summary").click();
   await page.locator("#batch-supplier").selectOption("sup");
+  await page.locator(".flat-batch-controls [data-range-preset]").selectOption("custom");
   await page.locator("#batch-from").fill("2026-10-21");
   await page.locator("#batch-search").fill("Monthong");
   assert.match(
     await page.locator("[data-batch-profit=total-realized]").innerText(),
     /1\.693\.440/,
   );
+  await page.keyboard.press("Escape");
   await page.locator("[data-batch-detail=original]").click();
   const dialog = page.locator("dialog[open]");
   assert.match(

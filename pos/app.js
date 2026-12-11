@@ -1,3 +1,4 @@
+import { installFilterPopups } from "./ui/filter-popup.mjs";
 import {
   bindPageEditors,
   closeWorkspaceEditor,
@@ -209,6 +210,7 @@ function workspaceSwitch() {
 const sidebar = createSidebarController();
 
 installMoneyInputs();
+installFilterPopups();
 
 const storeContext = () => ({
   displayHost: (payload) => {

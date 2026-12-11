@@ -1,3 +1,5 @@
+import { periodOptions } from "../ui/date-filter-ui.mjs";
+import { quickPeriods } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { salesChart, bindSalesChart } from "./dashboard-ui.mjs";
 import { salesTimeline } from "./dashboard-data.mjs";
@@ -129,7 +131,7 @@ export function reportsPage(s, workspace) {
       </div>
       <button type="button" id="report-refresh" aria-label="Perbarui laporan" title="Perbarui laporan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
     </div>
-    <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period"><option value="day">Hari ini</option><option value="week">Minggu ini</option><option value="month">Bulan ini</option><option value="custom">Rentang tanggal</option></select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div></div><p id="report-error" class="error" role="alert"></p>
+    <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
   </section>`;
   return `<div class="flat-report">${filtersPanel}<nav class="report-tabs" aria-label="Jenis laporan" hidden>${nav}</nav><div id="report-result" ${["summary", "batches"].includes(tab) ? "" : `data-preview-table="${e(tabs[tab])}"`} data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>${archive ? `<div class="report-archive">${archive}</div>` : ""}<div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak / PDF</button></div></div>`;
 }
@@ -158,7 +160,7 @@ export function bindReports(s, store, ctx) {
       Object.assign(filters, {
         from,
         to,
-        period: ["day", "month", "week"].includes(period) ? period : "custom",
+        period: ["day", "month", "week", ...Object.keys(quickPeriods)].includes(period) ? period : "custom",
       });
     requestedScope = null;
   }
@@ -215,7 +217,7 @@ export function bindReports(s, store, ctx) {
           $("#batch-from").value <= $("#batch-to").value
         : f.from && f.to && f.from <= f.to;
     const dateLabel =
-      { day: "Hari ini", week: "Minggu ini", month: "Bulan ini" }[f.period] ||
+      { ...quickPeriods, day: "Hari ini", week: "Minggu ini", month: "Bulan ini" }[f.period] ||
       (ok && f.from && f.to
         ? reportDates.formatRange(new Date(f.from), new Date(f.to))
         : "Rentang tanggal");
@@ -636,6 +638,10 @@ export function bindReports(s, store, ctx) {
     filters = next;
     page = 0;
     draw();
+    if (toggle.getAttribute("aria-expanded") === "true") {
+      toggle.click();
+      toggle.focus({ preventScroll: true });
+    }
   };
   $("#report-filter-apply").onclick = apply;
   $("#report-filter-reset").onclick = () => {

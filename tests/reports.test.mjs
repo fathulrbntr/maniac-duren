@@ -173,6 +173,15 @@ test("stock period reconstructs closing, rejects stay in physical stock, transfe
   assert.equal(later.transferOut, 3);
   assert.equal(later.closing, 5);
 });
+test("quick date filters include today and cross month and year boundaries", () => {
+  const day = "2027-01-01";
+  assert.deepEqual(periodRange("today", day), { from: day, to: day });
+  assert.deepEqual(periodRange("yesterday", day), { from: "2026-12-31", to: "2026-12-31" });
+  assert.deepEqual(periodRange("last7", day), { from: "2026-12-26", to: day });
+  assert.deepEqual(periodRange("last30", "2024-03-01"), { from: "2024-02-01", to: "2024-03-01" });
+  assert.deepEqual(periodRange("monthToDate", "2026-12-11"), { from: "2026-12-01", to: "2026-12-11" });
+});
+
 test("period boundaries use Monday and handle new year / leap month", () => {
   assert.deepEqual(periodRange("week", "2026-01-01"), {
     from: "2025-12-29",

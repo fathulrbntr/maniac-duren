@@ -156,6 +156,8 @@ try {
   );
   await page.locator("[data-deposit-history]").click();
   const history = page.locator("dialog.cash-deposit-history[open]");
+  await history.locator(".filter-trigger").click();
+  await history.locator("[data-range-preset]").selectOption("custom");
   await history.locator("[data-deposit-from]").fill("2026-01-02");
   await page.evaluate(() => {
     window.homeDialog = document.querySelector("dialog.cash-deposit-history[open]");

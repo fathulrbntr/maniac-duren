@@ -18,23 +18,7 @@ export const isPaid = (o) =>
 const n = (v) => Number(v) || 0;
 const within = (d, f) => !!d && d >= f.from && d <= f.to;
 const scope = (st, f) => !f.store || st === f.store;
-export function periodRange(period, date) {
-  const d = new Date(date + "T12:00:00Z");
-  let from = date,
-    to = date;
-  if (period === "week") {
-    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-    from = d.toISOString().slice(0, 10);
-    d.setUTCDate(d.getUTCDate() + 6);
-    to = d.toISOString().slice(0, 10);
-  }
-  if (period === "month") {
-    from = date.slice(0, 8) + "01";
-    d.setUTCMonth(d.getUTCMonth() + 1, 0);
-    to = d.toISOString().slice(0, 10);
-  }
-  return { from, to };
-}
+export { filterDateRange as periodRange } from "../sistem/filter-dates.mjs";
 export function transactions(s) {
   const rows = (s.orders || []).filter(isPaid).map((o) => ({
     id: o.id,
