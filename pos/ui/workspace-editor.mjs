@@ -52,11 +52,11 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
   const media = workspaceEditorMedia();
   const app = document.getElementById("app");
   const opener = document.activeElement;
-  if (opener?.hasAttribute("data-current-record"))
-    dialog.dataset.previewRecord = opener.dataset.currentRecord;
+  // A report row drills into the active report. Closing it restores that report.
+  const fromRecord = opener?.hasAttribute("data-current-record") && !opener.closest(".report-detail");
+  if (fromRecord) dialog.dataset.previewRecord = opener.dataset.currentRecord;
   const events = new AbortController();
   const options = { signal: events.signal };
-  const fromRecord = opener?.matches("[data-current-record]");
   if (fromRecord) {
     dialog.dataset.recordDetail = "";
     const picker = document.createElement("button");

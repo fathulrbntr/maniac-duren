@@ -84,7 +84,7 @@ try {
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
-  await page.locator("#report-picker").selectOption("batches");
+  await page.locator('[data-report-tab="batches"]').click();
   await page.locator("#batch-search").fill("Monthong");
   await page.locator(".flat-batch-filter > summary").click();
   await page.locator("#batch-supplier").selectOption("sup");
@@ -256,7 +256,7 @@ try {
   assert.equal(await dialog.locator("[data-batch-unit-cost]").count(), 0);
   assert.equal(await dialog.locator("[data-batch-ratio]").count(), 6);
   await dialog.locator("[type=submit]").click();
-  await page.locator("#report-picker").selectOption("summary");
+  await page.locator('[data-report-tab="summary"]').click();
   const beforeSummaryReads = reads;
   const summaryResponse = page.waitForResponse((r) => r.url().endsWith("/pos_read"));
   await page.clock.runFor(5100);

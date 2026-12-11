@@ -132,6 +132,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
   const updateLayout = () => {
     // Cash registers, report summaries and branch selection have their own working surfaces.
     pinned =
+      view !== "reports" &&
       view !== "cashier" &&
       (view !== "orders" ||
         root.querySelector(
@@ -140,7 +141,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       (view !== "production" || !root.querySelector('[data-production-tab="overview"][aria-selected="true"]')) &&
       !(view === "attendance" && root.querySelector("#office-branch")?.value === "");
     root.toggleAttribute("data-record-workspace", !!pinned);
-    if (pinned && header) bounds.observe(header);
+    if ((pinned || view === "reports") && header) bounds.observe(header);
     else bounds.disconnect();
   };
   const emptyContent = (hasRecords) => {
@@ -155,7 +156,6 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         : null;
     const title =
       (view === "shifts" && "Detail shift kasir") ||
-      (view === "reports" && root.querySelector("#report-result")?.getAttribute("aria-label")) ||
       expensePane?.dataset.expenseDetail ||
       (voidTab
         ? "Detail void"
@@ -222,7 +222,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
   };
   updateSection();
   updateLayout();
-  if (pinned) measure();
+  if (pinned || view === "reports") measure();
   const setMark = (node) => {
     if (marked === node) return;
     marked?.removeAttribute("data-current-record");

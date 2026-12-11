@@ -60,7 +60,7 @@ try {
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
-  await page.locator("#report-picker").selectOption("batches");
+  await page.locator('[data-report-tab="batches"]').click();
   await page.locator("[data-batch-detail=original]").click();
   const dialog = page.locator("dialog[open]");
   for (const [key, expected] of [
@@ -131,7 +131,7 @@ try {
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
-  await page.locator("#report-picker").selectOption("batches");
+  await page.locator('[data-report-tab="batches"]').click();
   await page.locator("[data-batch-detail=original]").click();
   assert.equal(await page.locator("dialog[open] [data-batch-ratio]").count(), 6);
   assert.equal(await page.locator("dialog[open] [data-batch-unit-cost]").count(), 0);

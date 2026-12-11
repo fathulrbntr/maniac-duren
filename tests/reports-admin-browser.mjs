@@ -126,10 +126,10 @@ try {
     "margin",
     "batches",
   ]) {
-    await page.locator("#report-picker").selectOption(t);
+    await page.locator(`[data-report-tab="${t}"]`).click();
     assert(await page.locator("#report-result").innerText());
   }
-  await page.locator("#report-picker").selectOption("summary");
+  await page.locator('[data-report-tab="summary"]').click();
   const salesDay = page.locator("[data-sales-day]").first();
   const date = await salesDay.getAttribute("data-sales-day");
   const expected = await page.evaluate(
@@ -144,7 +144,7 @@ try {
   for (const reference of expected)
     assert((await page.locator("dialog[open] tbody").innerText()).includes(reference));
   await page.locator("dialog[open] [type=submit]").click();
-  await page.locator("#report-picker").selectOption("stock");
+  await page.locator('[data-report-tab="stock"]').click();
   await page.screenshot({ path: output + "/reports-desktop.png", fullPage: true });
   const [dl] = await Promise.all([
     page.waitForEvent("download"),
@@ -163,7 +163,7 @@ try {
     printBackground: true,
   });
   await popup.close();
-  await page.locator("#report-picker").selectOption("expenses");
+  await page.locator('[data-report-tab="expenses"]').click();
   await page.locator("#add-expense").click();
   await page.locator("[name=amount]").fill("12500");
   await page.locator("[name=description]").fill("Sabun kebersihan");
@@ -238,7 +238,7 @@ try {
     view = "reports";
     draw();
   });
-  await page.locator("#report-picker").selectOption("summary");
+  await page.locator('[data-report-tab="summary"]').click();
   await page.screenshot({ path: output + "/reports-mobile.png", fullPage: true });
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
