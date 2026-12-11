@@ -891,6 +891,16 @@ try {
       const inventoryStyles = new Map();
       for (const view of views) {
         await nav(view);
+        const duplicateHeading = await page.locator("#pos-main").evaluate((main) => {
+          const normalize = (value) => value.trim().toLowerCase().replace(/^master\s+/, "");
+          const title = normalize(main.querySelector(".topbar h1").textContent);
+          return [...main.querySelectorAll(".workspace-content h2")].find((heading) =>
+            !heading.closest("dialog, .sr-only, [hidden]") &&
+            heading.getBoundingClientRect().width > 1 &&
+            normalize(heading.textContent) === title
+          )?.textContent;
+        });
+        assert.equal(duplicateHeading, undefined, `Repeated page heading in ${view}: ${duplicateHeading}`);
         await inspectPageFilters(
           page,
           `${view} ${theme} ${width}px`,

@@ -26,7 +26,7 @@ export function devicesPage(state) {
   if (!canConfigureDevices(state))
     return '<section class="panel">Pengaturan perangkat tersedia untuk kasir dan pengelola master.</section>';
   const { printer: p, scanner: s } = readDeviceSettings();
-  return `<div class="intro"><div><h2>Pengaturan perangkat</h2><p class="muted">Atur printer dan scanner untuk komputer kasir ini.</p></div><span class="device-local">Tersimpan di browser ini</span></div>
+  return `<div class="intro"><div><p class="muted">Atur printer dan scanner untuk komputer kasir ini.</p></div><span class="device-local">Tersimpan di browser ini</span></div>
   <form id="device-settings" data-page-editor="Atur printer dan scanner" class="device-settings">
     <div class="device-grid"><section class="panel device-card"><div class="device-heading"><span class="device-symbol" aria-hidden="true">${deviceIcon("printer")}</span><div><h3>Printer struk</h3><p class="muted">Atur format dan kapan struk dicetak.</p></div></div>
       <div class="form-grid">${field(

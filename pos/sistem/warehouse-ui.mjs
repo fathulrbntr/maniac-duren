@@ -494,7 +494,7 @@ export function transfersPage(s, store, incoming = false, space) {
   const actions = canSend
     ? '<button type="button" class="primary" data-transfer-new>+ Buat pengiriman</button>'
     : "";
-  return `<section class="supply-workspace">${warehouseNotice(s)}<header class="note-heading" data-transfer-heading><h2>${branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2>${actions}</header><p class="transfer-instructions">${branch ? "Surat jalan seluruh cabang" : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${shipments}</section>`;
+  return `<section class="supply-workspace">${warehouseNotice(s)}${actions ? `<header class="note-heading page-action-row" data-transfer-heading>${actions}</header>` : ""}<p class="transfer-instructions">${branch ? "Surat jalan seluruh cabang" : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${shipments}</section>`;
 }
 export function pricingPage(s, store, workspace = "backoffice") {
   if (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
@@ -1220,7 +1220,7 @@ function noteDialog(s, ctx) {
 }
 export function servicePage(s, store) {
   const orders = serviceOrders(s, store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / PELAYANAN</span><h2>Pelayanan meja</h2><p>Pantau pesanan lunas, cek nomor meja, lalu tandai selesai setelah diantar.</p></div></div><div class="supply-task-grid">${
+  return `<section class="supply-workspace"><div class="supply-hero"><div><p>Pantau pesanan lunas, cek nomor meja, lalu tandai selesai setelah diantar.</p></div></div><div class="supply-task-grid">${
     orders
       .map((o) => {
         const progress = o.status === "queued" ? "pending" : "active";
@@ -1231,7 +1231,7 @@ export function servicePage(s, store) {
 }
 export function cuttingPage(s, store) {
   const checks = (s.cutChecks || []).filter((c) => c.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / TUKANG POTONG</span><h2>Pemeriksaan buah</h2><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", barcodeField('<input name="barcode" placeholder="Scan barcode buah" maxlength="26" autocomplete="off" required>'))}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></section><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
+  return `<section class="supply-workspace"><div class="supply-hero"><div><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", barcodeField('<input name="barcode" placeholder="Scan barcode buah" maxlength="26" autocomplete="off" required>'))}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></section><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
     ["Barcode", "Meja", "Catatan", "Petugas"],
     checks.map(
       (c) =>

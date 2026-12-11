@@ -84,7 +84,7 @@ function sessionRows(s, sessions) {
 
 export function stockOpnamePage(s, storeId, workspace) {
   if (!canStockOpname(s))
-    return `<section class="panel"><h2>Stock Opname</h2><p>${s.stockDemo ? "Stock opname tersedia di mode operasional." : "Stock opname belum tersedia untuk akun ini."}</p></section>`;
+    return `<section class="panel"><p>${s.stockDemo ? "Stock opname tersedia di mode operasional." : "Stock opname belum tersedia untuk akun ini."}</p></section>`;
   const stores = stockOpnameStores(s, storeId, workspace),
     scoped = new Set(stores.map((store) => store.id)),
     sessions = (s.stockOpnames || []).filter((session) => scoped.has(session.storeId));

@@ -32,7 +32,7 @@ export function paymentsPage(s, store) {
   const ready = s.paymentMethodsVersion >= paymentCatalogVersion,
     entry = paymentSettingsFor(s, store),
     config = entry.config;
-  return `<section class="payments-page"><div class="intro"><div><h2>Metode Pembayaran</h2><p class="muted">${e(s.stores.find((x) => x.id === store)?.name || "Pilih outlet")} · Atur metode yang ditampilkan di kasir.</p></div><span class="pill">Per outlet</span></div>${!ready ? '<p class="notice">Pengaturan Debit bank belum tersedia. Muat ulang POS setelah pembaruan sistem selesai.</p>' : ""}<form id="payment-settings-form" data-page-editor="Atur metode pembayaran"><fieldset ${ready ? "" : "disabled"} class="payment-settings-body">${paymentGroups
+  return `<section class="payments-page"><div class="intro"><div><p class="muted">${e(s.stores.find((x) => x.id === store)?.name || "Pilih outlet")} · Atur metode yang ditampilkan di kasir.</p></div><span class="pill">Per outlet</span></div>${!ready ? '<p class="notice">Pengaturan Debit bank belum tersedia. Muat ulang POS setelah pembaruan sistem selesai.</p>' : ""}<form id="payment-settings-form" data-page-editor="Atur metode pembayaran"><fieldset ${ready ? "" : "disabled"} class="payment-settings-body">${paymentGroups
     .map(
       (g) =>
         `<section class="payment-group" data-payment-group="${g.id}"><div class="payment-group-head"><div><h3>${e(g.name)}</h3><p class="muted">${e(g.hint)}</p></div><label class="payment-switch"><input type="checkbox" role="switch" data-group="${g.id}" aria-label="Aktifkan ${e(g.name)}" ${config.groups[g.id] ? "checked" : ""}><span aria-hidden="true"></span></label></div><div class="payment-method-list">${paymentMethods

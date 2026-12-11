@@ -268,7 +268,7 @@ export function officeNoteOverview(s, source, store, space, extraAction) {
 export function receivingPage(s, store, space) {
   if (backOffice(s, space)) {
     return `<section class="supply-workspace note-office supplier-note-office">
-      <header class="note-heading"><h2>${s.branchStockVersion >= 132 ? "Nota supplier" : "Nota barang masuk gudang"}</h2>
+      <header class="note-heading page-action-row">
         ${pageActions('<button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>', '<button type="button" data-legacy-labels>Registrasi barcode stok lama</button>', "Tindakan nota lainnya")}</header>
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}
     </section>`;
