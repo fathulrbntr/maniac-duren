@@ -1,3 +1,17 @@
+/* Hide native scrollbars throughout the POS while keeping each surface scrollable. */
+* {
+  scrollbar-width: none !important;
+  scrollbar-gutter: auto !important;
+}
+::-webkit-scrollbar {
+  display: none !important;
+}
+
+:where(.workspace-content, dialog[data-editor-layout]) {
+  --panel-inset: clamp(14px, 1.4vw, 20px);
+  --section-space: clamp(12px, 1.1vw, 16px);
+}
+
 form[data-page-editor][hidden] {
   display: none;
 }
@@ -42,7 +56,7 @@ dialog.modal[data-editor-layout="center"][open] {
   overflow: auto;
   overscroll-behavior: contain;
 }
-.workspace-content [data-editor-selected] {
+.workspace-content [data-editor-selected]:focus-visible {
   outline: 1px solid var(--action-bg);
   outline-offset: -1px;
 }
@@ -82,6 +96,20 @@ dialog.modal[data-editor-layout="center"]
   .modal-actions:has(> .close:first-child + [type="submit"]:last-child)
   > button {
   flex: 1 1 0;
+}
+dialog.detail-dialog[data-editor-layout="panel"] .modal-actions > button:only-child,
+dialog.detail-dialog[data-editor-layout="panel"] .modal-actions:has(> .danger) > button {
+  flex: 0 1 8.5rem;
+  width: 8.5rem;
+  max-width: calc(50% - 4px);
+}
+dialog.detail-dialog[data-editor-layout="panel"] .modal-actions > .danger:first-child {
+  margin-inline-end: auto;
+}
+dialog.modal[data-editor-layout] .modal-head {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 dialog.modal[data-editor-layout] .modal-head > button,
 dialog.modal[data-editor-layout] :where(input, select, textarea, .field, .form-grid) {
@@ -164,9 +192,6 @@ dialog.modal[data-editor-layout]
   .workspace-content
     :is(
       .filter-fields,
-      .stats,
-      .summary-grid,
-      .team-stats,
       .inv-layout,
       .sku-card-grid,
       .order-screen,
@@ -176,6 +201,9 @@ dialog.modal[data-editor-layout]
       .device-grid
     ) {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace-content :is(.stats, .summary-grid, .team-stats) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   }
   .workspace-content
     :is(.panel, .filter-fields, .table-wrap, .toolbar, .order-summary, .inv-search-row) {
@@ -204,7 +232,7 @@ dialog.modal[data-editor-layout]
   font: inherit;
   text-align: start;
 }
-.workspace-content [data-current-record],
+.workspace-content [data-current-record]:not(tr *),
 .workspace-content tr:has([data-current-record]) {
   background-color: var(--hover);
 }
