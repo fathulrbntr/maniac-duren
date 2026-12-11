@@ -29,6 +29,7 @@ import {
 } from "../sistem/supply-session-ui.mjs";
 import { paymentStage, progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { bindScanQueue } from "./scan-queue-ui.mjs";
+import { workspaceEditorMedia } from "../ui/workspace-editor.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 
 function receiptBadge(p) {
@@ -262,7 +263,7 @@ export function receivingPage(s, store, space) {
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}<div data-note-cancelled>${cancelledNotes(s)}</div>
     </section>`;
   }
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button></div></div><section class="panel" data-supplier-receipts>${receivingRows(s, store)}</section></section>`;
+  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh data-editor-list-refresh>Perbarui</button></div></div><section class="panel" data-supplier-receipts>${receivingRows(s, store)}</section></section>`;
 }
 function receivingRows(s, store) {
   const plans = (s.receiptPlans || []).filter((p) => p.storeId === store);
@@ -285,6 +286,46 @@ function receivingRows(s, store) {
       };
     }),
   );
+}
+function markReceiptRow(list, planId) {
+  for (const button of list.querySelectorAll("[data-session-open]")) {
+    if (button.dataset.sessionOpen === planId)
+      button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  }
+}
+// Keep a dismissal for this visit, including live refreshes and page redraws.
+let receiptVisit;
+export function bindReceiptPreview(s, store, view, ctx) {
+  receiptVisit?.detach?.();
+  const list =
+    view === "supplierNotes" &&
+    ctx.workspace === "store" &&
+    document.querySelector("[data-supplier-receipts]");
+  if (!list) {
+    receiptVisit = null;
+    return;
+  }
+  const scope = JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, store]);
+  if (receiptVisit?.scope !== scope) receiptVisit = { scope, opened: false };
+  const visit = receiptVisit;
+  const media = workspaceEditorMedia();
+  const sync = () => {
+    if (!list.isConnected || receiptVisit !== visit) return;
+    const current = document.querySelector("dialog[open][data-receiving-plan]");
+    markReceiptRow(list, current?.dataset.receivingPlan);
+    if (visit.opened || !media.matches || document.querySelector("dialog[open]")) return;
+    const first = list.querySelector("[data-session-open]");
+    if (!first) return;
+    first.focus({ preventScroll: true });
+    openReceivingSession(ctx.getState(), first.dataset.sessionOpen, ctx, false, {
+      automatic: true,
+    });
+  };
+  media.addEventListener("change", sync);
+  visit.detach = () => media.removeEventListener("change", sync);
+  queueMicrotask(sync);
+  return sync;
 }
 export function bindReceivingLive(s, store, space, onRows) {
   const root = document.querySelector(".supply-workspace");
@@ -397,7 +438,13 @@ export function receiptOfficeControls(s, p, d, ctx) {
     openReceivingSession(ctx.getState(), p.id, ctx, true);
   };
 }
-export function openReceivingSession(s, pid, ctx, readOnly = false) {
+export function openReceivingSession(
+  s,
+  pid,
+  ctx,
+  readOnly = false,
+  { automatic = false } = {},
+) {
   let p = s.receiptPlans.find((x) => x.id === pid);
   if (!p) return;
   const bo = backOffice(s, ctx.workspace);
@@ -406,6 +453,13 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
     `Penerimaan · ${e(p.invoiceNo)}`,
     "<div data-receiving-session><div data-session-header></div><div data-session-detail></div></div>",
   );
+  d.dataset.receivingPlan = pid;
+  const list =
+    ctx.workspace === "store" && document.querySelector("[data-supplier-receipts]");
+  if (list && receiptVisit) {
+    receiptVisit.opened = true;
+    markReceiptRow(list, pid);
+  }
   d.classList.add("supply-modal", "detail-dialog", "receiving-session-dialog");
   d.querySelector("form").onsubmit = (event) => event.preventDefault();
   const actions = d.querySelector(".modal-actions");
@@ -417,11 +471,16 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
   body.insertBefore(feedback, detail);
   let working = false,
     queue,
-    pendingLiveDraw = false;
+    pendingLiveDraw = false,
+    resumeQueueButton;
   const queuePending = () => queue?.status().pending;
   const reopen = () => openReceivingSession(ctx.getState(), pid, ctx, readOnly);
   const recovery = bindRecovery(d, ctx, pid, reopen);
-  const updateControls = ({ pending = false } = queue?.status() || {}) => {
+  const updateControls = (
+    { pending = false, sending = false, rows = [] } = queue?.status() || {},
+  ) => {
+    if (resumeQueueButton)
+      resumeQueueButton.hidden = !rows.length || sending || !!rows[0].error;
     const blocked = working || pending,
       editable = !readOnly && ["open", "reopened"].includes(p.receiving.status);
     body
@@ -770,9 +829,25 @@ export function openReceivingSession(s, pid, ctx, readOnly = false) {
       },
       changed: updateControls,
     });
-    void queue.flush();
+    if (!automatic) void queue.flush();
+    else if (queue.status().rows.length && !queue.status().rows[0].error) {
+      // Opening the menu is a preview. Resume a saved scan queue only on operator input.
+      resumeQueueButton = document.createElement("button");
+      resumeQueueButton.type = "button";
+      resumeQueueButton.textContent = "Lanjutkan antrean scan";
+      resumeQueueButton.onclick = () => {
+        resumeQueueButton.remove();
+        void queue.flush();
+      };
+      d.querySelector("[data-scan-queue]").after(resumeQueueButton);
+    }
   }
-  d.addEventListener("close", () => ctx.render());
+  d.addEventListener("close", () => {
+    if (!list) return ctx.render();
+    list
+      .closest("[data-live-region]")
+      ?.dispatchEvent(new CustomEvent("pos-data-refresh", { detail: ctx.getState() }));
+  });
   readyBarcodeInput(body.querySelector("[data-session-code]"));
   return d;
 }

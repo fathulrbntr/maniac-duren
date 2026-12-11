@@ -773,6 +773,7 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+[data-supplier-receipts] tr:has([aria-current="true"]),
 .workflow-list tr:has(.progress-open:focus-visible) {
   background: var(--hover);
 }
