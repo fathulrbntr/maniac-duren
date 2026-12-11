@@ -85,11 +85,11 @@ try {
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
   await page.locator("#report-picker").selectOption("batches");
+  await page.locator("#batch-search").fill("Monthong");
   await page.locator(".flat-batch-filter > summary").click();
   await page.locator("#batch-supplier").selectOption("sup");
   await page.locator(".flat-batch-controls [data-range-preset]").selectOption("custom");
   await page.locator("#batch-from").fill("2026-10-21");
-  await page.locator("#batch-search").fill("Monthong");
   assert.match(
     await page.locator("[data-batch-profit=total-realized]").innerText(),
     /1\.693\.440/,

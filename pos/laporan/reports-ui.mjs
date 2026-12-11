@@ -110,7 +110,7 @@ export function reportsPage(s, workspace) {
     .join("");
   const deliveryFields =
     tab === "deliveries"
-      ? `<div class="report-delivery-filters filter-fields">${field("Cari kiriman", '<input type="search" id="report-delivery-query" placeholder="Nomor nota, surat jalan, atau cabang">')}${field(
+      ? `<div class="report-delivery-filters filter-fields">${field(
           "Status kiriman",
           `<select id="report-delivery-status"><option value="">Semua status</option>${Object.entries(
             transferStatus,
@@ -127,10 +127,10 @@ export function reportsPage(s, workspace) {
     <div class="flat-report-heading">
       ${field("Jenis laporan", `<select id="report-picker" aria-label="Jenis laporan">${picker}</select>`)}
       <div class="report-filter-selector" ${tab === "batches" ? "hidden" : ""}>
+        ${tab === "deliveries" ? field("Cari kiriman", '<input type="search" id="report-delivery-query" placeholder="Nomor nota, surat jalan, atau cabang">') : ""}
         <button type="button" class="filter-trigger" id="report-filter-toggle" aria-describedby="report-filter-caption" aria-expanded="false" aria-controls="report-controls">${filterControlContent()}</button>
-        <span id="report-filter-caption"></span>
       </div>
-      
+      <span id="report-filter-caption" ${tab === "batches" ? "hidden" : ""}></span>
     </div>
     <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
   </section>`;
@@ -639,6 +639,13 @@ export function bindReports(s, store, ctx) {
       toggle.focus({ preventScroll: true });
     }
   };
+  if (tab === "deliveries") {
+    $("#report-delivery-query").oninput = (event) => {
+      filters.query = event.target.value.trim();
+      page = 0;
+      draw();
+    };
+  }
   $("#report-filter-apply").onclick = apply;
   $("#report-filter-reset").onclick = () => {
     const dates = periodRange("month", today());

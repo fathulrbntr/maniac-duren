@@ -103,9 +103,9 @@ export function costPricesPage(s, activeStore, workspace) {
   if (!shops.length)
     return '<section class="panel"><p>Belum ada lokasi stok.</p></section>';
   const selected = shops.find((l) => l.id === activeStore)?.id || "";
-  return `<section class="supply-workspace" data-cost-prices><header class="note-heading"><h2>Harga modal</h2></header><details class="page-filter"><summary class="filter-trigger" aria-label="Filter barang">${filterControlContent()}</summary><div class="panel form-grid">
+  return `<section class="supply-workspace" data-cost-prices><header class="note-heading"><h2>Harga modal</h2></header><div class="list-filter-bar">${field("Cari produk", '<input type="search" data-cost-search placeholder="Nama produk atau SKU">')}<details class="page-filter"><summary class="filter-trigger" aria-label="Filter barang">${filterControlContent()}</summary><div class="panel form-grid">
     ${field("Cabang", `<select data-cost-store><option value="">Semua cabang</option>${options(shops, selected)}</select>`)}
-    ${field("Cari produk", '<input type="search" data-cost-search placeholder="Nama produk atau SKU">')}</div></details><section class="panel price-list"><h3>Daftar harga</h3><div data-cost-rows>${rows(costCatalog(s, selected))}</div></section></section>`;
+    </div></details></div><section class="panel price-list"><h3>Daftar harga</h3><div data-cost-rows>${rows(costCatalog(s, selected))}</div></section></section>`;
 }
 export function bindCostPrices(s, store, ctx) {
   const root = document.querySelector("[data-cost-prices]");

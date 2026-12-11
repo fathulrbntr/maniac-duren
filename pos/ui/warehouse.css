@@ -633,6 +633,18 @@
   grid-template-columns: minmax(0, 1fr) var(--document-filter-width);
   gap: 6px;
 }
+.document-toolbar > .list-filter-bar,
+.document-toolbar:has(> .list-filter-bar) > .note-document-tabs {
+  grid-column: 1 / -1;
+}
+.document-toolbar > .list-filter-bar {
+  width: 100%;
+  margin-bottom: 0;
+}
+.document-toolbar > .note-filter {
+  grid-column: -2 / -1;
+  justify-self: end;
+}
 .document-toolbar .note-document-tabs > button {
   padding-inline: clamp(4px, 1.5cqi, 12px);
 }
