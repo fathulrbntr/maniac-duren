@@ -1312,11 +1312,14 @@ try {
     );
     assert.equal(await page.locator("#order-draft").innerText(), beforeSwitch.cart);
     assert.equal(await page.locator("#order-total").innerText(), beforeSwitch.total);
+    const voidTab = page.locator('[data-order-tab="void"]');
     await cashierTab.press("ArrowLeft");
-    assert.equal(await transactionsTab.getAttribute("aria-selected"), "true");
-    await transactionsTab.press("ArrowRight");
+    assert.equal(await voidTab.getAttribute("aria-selected"), "true");
+    await voidTab.press("ArrowRight");
     assert.equal(await cashierTab.getAttribute("aria-selected"), "true");
     await cashierTab.press("End");
+    assert.equal(await voidTab.getAttribute("aria-selected"), "true");
+    await voidTab.press("ArrowLeft");
     assert.equal(await transactionsTab.getAttribute("aria-selected"), "true");
 
     // The normal polling path must refresh a hidden cashier's queue without changing tabs.
@@ -1331,7 +1334,7 @@ try {
     await page.locator(`[data-op="order_receipt"][data-id="${ready}"]`).click();
     await page.locator(".receipt-print").waitFor();
     assert.match(await page.locator(".receipt-print").innerText(), /Es durian/);
-    await page.locator('dialog[open] [type="submit"]').click();
+    assert.equal(await page.locator("dialog[open] #print-order").innerText(), "Cetak");
     await selectOrderTab(page, "cashier");
     assert.equal(await page.locator("#order-search").inputValue(), "Air");
     assert.equal(await page.locator("#order-table").inputValue(), "11");
