@@ -103,7 +103,7 @@ export function costPricesPage(s, activeStore, workspace) {
   if (!shops.length)
     return '<section class="panel"><p>Belum ada lokasi stok.</p></section>';
   const selected = shops.find((l) => l.id === activeStore)?.id || "";
-  return `<section class="supply-workspace" data-cost-prices><header class="note-heading"><h2>Harga modal</h2><button type="button" data-cost-refresh>Perbarui harga</button></header><details class="page-filter"><summary class="filter-trigger" aria-label="Filter barang">${filterControlContent()}</summary><div class="panel form-grid">
+  return `<section class="supply-workspace" data-cost-prices><header class="note-heading"><h2>Harga modal</h2></header><details class="page-filter"><summary class="filter-trigger" aria-label="Filter barang">${filterControlContent()}</summary><div class="panel form-grid">
     ${field("Cabang", `<select data-cost-store><option value="">Semua cabang</option>${options(shops, selected)}</select>`)}
     ${field("Cari produk", '<input type="search" data-cost-search placeholder="Nama produk atau SKU">')}</div></details><section class="panel price-list"><h3>Daftar harga</h3><div data-cost-rows>${rows(costCatalog(s, selected))}</div></section></section>`;
 }
@@ -112,8 +112,7 @@ export function bindCostPrices(s, store, ctx) {
   if (!root || !s.access?.backoffice || ctx.workspace !== "backoffice") return;
   const select = root.querySelector("[data-cost-store]"),
     search = root.querySelector("[data-cost-search]"),
-    list = root.querySelector("[data-cost-rows]"),
-    refresh = root.querySelector("[data-cost-refresh]");
+    list = root.querySelector("[data-cost-rows]");
   let catalog = costCatalog(s, select.value);
   bindProductFilter(search, () => catalog.map((row) => row.product));
   const draw = () => {
@@ -135,18 +134,7 @@ export function bindCostPrices(s, store, ctx) {
   };
   select.onchange = reload;
   search.oninput = draw;
-  refresh.onclick = async () => {
-    if (refresh.disabled) return;
-    refresh.disabled = true;
-    try {
-      await ctx.refresh();
-      reload();
-    } catch (err) {
-      ctx.toast(err.message);
-    } finally {
-      refresh.disabled = false;
-    }
-  };
+  ctx.onPageRefresh?.(reload);
   list.onclick = (ev) => {
     const id = ev.target.closest("[data-cost-detail]")?.dataset.costDetail;
     const current = ctx.getState();

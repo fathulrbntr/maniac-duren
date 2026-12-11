@@ -130,7 +130,7 @@ export function reportsPage(s, workspace) {
         <button type="button" class="filter-trigger" id="report-filter-toggle" aria-describedby="report-filter-caption" aria-expanded="false" aria-controls="report-controls">${filterControlContent()}</button>
         <span id="report-filter-caption"></span>
       </div>
-      <button type="button" id="report-refresh" aria-label="Perbarui laporan" title="Perbarui laporan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+      
     </div>
     <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
   </section>`;
@@ -250,20 +250,6 @@ export function bindReports(s, store, ctx) {
       new CustomEvent("batch-state", { detail: update }),
     );
   };
-  let refreshingBatch = false;
-  const refreshBatch = async () => {
-    if (refreshingBatch) return;
-    refreshingBatch = true;
-    try {
-      await (ctx.refreshBatchState || ctx.refresh)();
-      applyBatchState({ state: ctx.getState() });
-    } catch (error) {
-      applyBatchState({ error: true });
-      throw error;
-    } finally {
-      refreshingBatch = false;
-    }
-  };
   result.addEventListener("report-sync", (event) => {
     if (tab === "batches") applyBatchState(event.detail);
     else if (event.detail.state) {
@@ -334,6 +320,7 @@ export function bindReports(s, store, ctx) {
         flowSheets = null;
         result.textContent = "Arus kas belum dapat dimuat. " + error.message;
       }
+      return false;
     }
   };
   const draw = () => {
@@ -344,8 +331,7 @@ export function bindReports(s, store, ctx) {
       return;
     }
     if (tab === "cashflow") {
-      void drawFlow(filters, requestNumber);
-      return;
+      return drawFlow(filters, requestNumber);
     }
     if (tab === "batches") {
       result.innerHTML = batchReportPage(
@@ -669,17 +655,11 @@ export function bindReports(s, store, ctx) {
     }
     apply();
   };
-  $("#report-refresh").onclick = async () => {
-    try {
-      if (tab === "batches") await refreshBatch();
-      else {
-        await ctx.refresh();
-        ctx.render();
-      }
-    } catch (err) {
-      ctx.toast(err.message);
-    }
-  };
+  ctx.onPageRefresh?.(() => {
+    s = ctx.getState();
+    if (tab === "batches") return applyBatchState({ state: s });
+    return draw();
+  });
   const exportFilters = () =>
     tab === "batches"
       ? {

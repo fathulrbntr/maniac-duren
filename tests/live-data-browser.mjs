@@ -300,6 +300,15 @@ try {
     })),
     { sameInput: true, sameDialog: true, sameSearch: true, focused: true },
   );
+  const refresh = page.getByRole("button", { name: "Perbarui data POS" });
+  assert.equal(await refresh.count(), 1);
+  assert(await refresh.evaluate((button) => button.nextElementSibling.matches("[data-theme-toggle]")));
+  nextQuantity = 83;
+  await refresh.click();
+  await page.waitForFunction((id) =>
+    document.querySelector(`[data-catalog-product="${id}"] [data-card-stock]`)?.textContent.includes("83"),
+    fixture.product,
+  );
   assert.equal(await name.inputValue(), "Draf produk jangan hilang");
   assert.equal(await search.inputValue(), "Air Uji Koneksi");
   assert.notEqual(await card.locator("details").getAttribute("open"), null);

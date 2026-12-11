@@ -117,7 +117,7 @@ export function bindRecovery(d, ctx, key, reopen) {
     box.innerHTML = beforeReset
       ? "<p>Catatan sebelum reset tetap tersimpan di perangkat dan tidak dapat dikirim ulang. Tutup dokumen lama dan gunakan data terbaru.</p>"
       : saved
-        ? '<p>Penyimpanan sebelumnya belum dikonfirmasi. Data dan ID operasi tetap disimpan di perangkat ini.</p><button type="button" data-session-refresh>Perbarui status</button><button type="button" data-session-retry>Kirim ulang</button>'
+        ? '<p>Penyimpanan sebelumnya belum dikonfirmasi. Data dan ID operasi tetap disimpan di perangkat ini.</p><button type="button" data-session-refresh>Periksa hasil penyimpanan</button><button type="button" data-session-retry>Kirim ulang</button>'
         : "";
     box.querySelector("[data-session-refresh]")?.addEventListener("click", async () => {
       try {

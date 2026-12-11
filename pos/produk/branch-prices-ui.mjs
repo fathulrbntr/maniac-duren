@@ -130,7 +130,7 @@ export function branchPricingPage(state, activeStore, workspace = "backoffice") 
       )}
       <div class="inv-filter-actions filter-actions"><button type="button" data-price-reset>Reset filter</button></div>
     </form></div>
-    <div class="inv-context"><span data-price-location>${e(shops.find((shop) => shop.id === selected)?.name || "Semua cabang")}</span><span data-price-count aria-live="polite">${num(result.count)} barang</span><button type="button" data-retail-refresh>${icon("reset")}Perbarui harga</button></div>
+    <div class="inv-context"><span data-price-location>${e(shops.find((shop) => shop.id === selected)?.name || "Semua cabang")}</span><span data-price-count aria-live="polite">${num(result.count)} barang</span></div>
     <div class="inv-results" data-retail-rows>${result.html}</div>
     <p class="inv-footnote">Harga jual mengikuti cabang yang dipilih. Modal berasal dari batch; rentang menunjukkan perbedaan antarbatch. Ketuk kartu untuk melihat rincian.</p>
   </section>`;
@@ -249,8 +249,7 @@ export function bindBranchPricing(ctx) {
     kind = root.querySelector("[data-price-kind]"),
     list = root.querySelector("[data-retail-rows]"),
     filter = root.querySelector("[data-price-filter]"),
-    form = root.querySelector("#pricing-filter"),
-    refresh = root.querySelector("[data-retail-refresh]");
+    form = root.querySelector("#pricing-filter");
   bindProductFilter(search, () =>
     matchingCatalog(ctx.getState(), select.value, "", kind.value).map(
       (row) => row.product,
@@ -288,18 +287,7 @@ export function bindBranchPricing(ctx) {
     draw();
     toggle(false);
   };
-  refresh.addEventListener("click", async () => {
-    if (refresh.disabled) return;
-    refresh.disabled = true;
-    try {
-      await ctx.refresh();
-      reload();
-    } catch (error) {
-      ctx.toast(error.message);
-    } finally {
-      refresh.disabled = false;
-    }
-  });
+  ctx.onPageRefresh?.(reload);
   root.querySelector("[data-price-reset]").addEventListener("click", () => {
     select.value = "";
     search.value = "";

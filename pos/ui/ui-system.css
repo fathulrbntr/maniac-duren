@@ -89,7 +89,7 @@ h4 {
   cursor: pointer;
   background: var(--ui-chevron) right 12px center / 16px 16px no-repeat, var(--glass-control);
 }
-.shell .topbar .theme-toggle,
+.shell .topbar :is(.theme-toggle, .workspace-refresh),
 .shell .topbar .stock-demo-toggle {
   border: 1px solid var(--line);
   background: var(--glass-control);
@@ -612,7 +612,7 @@ input[type="radio"] {
   flex-basis: var(--control-height);
   padding: 9px;
 }
-.shell .topbar .theme-toggle,
+.shell .topbar :is(.theme-toggle, .workspace-refresh),
 .shell .topbar .stock-demo-toggle {
   display: inline-flex;
   align-items: center;
@@ -621,6 +621,17 @@ input[type="radio"] {
   min-width: var(--control-height);
   height: var(--control-height);
   border-radius: var(--radius-pill);
+}
+.shell .workspace-refresh {
+  padding: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-refresh[aria-busy="true"] svg {
+    animation: workspace-refresh-spin 1s linear infinite;
+  }
+}
+@keyframes workspace-refresh-spin {
+  to { transform: rotate(360deg); }
 }
 .shell .workspace-tools {
   gap: 10px;

@@ -89,7 +89,7 @@ export function stockOpnamePage(s, storeId, workspace) {
     scoped = new Set(stores.map((store) => store.id)),
     sessions = (s.stockOpnames || []).filter((session) => scoped.has(session.storeId));
   return `<section class="supply-workspace stock-opname-workspace" data-stock-opname>
-    <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div><div class="toolbar"><button type="button" data-opname-refresh>${uiIcon("reset")}Perbarui</button><button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></div></div>
+    <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div><div class="toolbar"><button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></div></div>
     <section class="panel opname-panel">
       <form role="search" aria-label="Cari dan filter opname">${listFilter(
         field("Cari opname", '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">'),
@@ -482,13 +482,6 @@ export function bindStockOpname(s, storeId, ctx) {
   search.oninput = draw;
   root.querySelector("[data-opname-create]").onclick = () =>
     openNewStockOpname(ctx.getState(), store.value || storeId, ctx);
-  root.querySelector("[data-opname-refresh]").onclick = async () => {
-    try {
-      await ctx.refresh();
-      ctx.render();
-    } catch (error) {
-      ctx.toast?.(error.message);
-    }
-  };
+  ctx.onPageRefresh?.(draw);
   draw();
 }

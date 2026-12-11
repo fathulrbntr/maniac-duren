@@ -345,31 +345,16 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       ctx,
       "Rincian stok",
       `<section><h3>Ringkasan stok</h3><p class="muted" data-inv-detail-place></p><div data-inv-totals></div>
-        <button type="button" data-inv-refresh>Perbarui stok</button></section>
+        </section>
        <section class="inv-barcode-filter">${field("Jejak per buah", barcodeField('<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>'))}<button type="submit" data-inv-trace-submit>Telusuri barcode</button></section>`,
     );
     detail.classList.add("office-stock-details");
     detail.querySelector(".modal-actions")?.remove();
-    const scanForm = detail.querySelector("form"),
-      refresh = detail.querySelector("[data-inv-refresh]");
+    const scanForm = detail.querySelector("form");
     scanForm.dataset.invBarcodeForm = "";
     for (const event of ["input", "change"])
       detail.addEventListener(event, (ev) => delete ev.currentTarget.dataset.dirty);
     drawSummary();
-    refresh.onclick = async () => {
-      if (refresh.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
-      refresh.disabled = true;
-      const account = s.me?.id;
-      try {
-        await ctx.refresh();
-        const current = ctx.getState();
-        if (root.isConnected && current.me?.id === account) load(current);
-      } catch (err) {
-        ctx.toast(err.message);
-      } finally {
-        refresh.disabled = false;
-      }
-    };
     scanForm.onsubmit = async (ev) => {
       ev.preventDefault();
       const form = ev.currentTarget,

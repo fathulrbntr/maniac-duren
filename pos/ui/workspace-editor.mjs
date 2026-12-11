@@ -126,7 +126,7 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
       );
       if (
         !target ||
-        target.closest("[data-sidebar-toggle], #active-store, #office-branch")
+        target.closest("[data-sidebar-toggle], #active-store, #office-branch, #pos-refresh")
       )
         return;
       // The active navigation item and tab already point to this detail.
@@ -136,11 +136,6 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
         target.closest(
           '[data-note-tab][aria-pressed="true"], [data-note-section-tab][aria-pressed="true"], .document-toolbar button[aria-pressed="true"], .list-view-toolbar button[aria-pressed="true"], [role="tab"][aria-selected="true"]',
         )
-      )
-        return;
-      if (
-        dialog.hasAttribute("data-receiving-plan") &&
-        target.closest("[data-editor-list-refresh]")
       )
         return;
       const filter = target.closest(

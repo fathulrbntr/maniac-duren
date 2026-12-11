@@ -294,8 +294,8 @@ let stateRevision = 0,
   verifiedPoll = null,
   soundEnabled = false,
   audioContext;
-let reportRefreshPending = false,
-  reportRefreshRevision = 0;
+let manualRefreshPending = false,
+  manualRefreshRevision = 0;
 let connectionFailed = navigator.onLine === false,
   connectionChecking = false,
   connectionCheck = null;
@@ -1657,7 +1657,7 @@ function shell(body, access, dockOptions) {
       <div class="sidebar-account">${accountProfile(state)}<button id="logout" class="sidebar-logout" type="button" aria-label="Logout" title="Logout">${uiIcon("logout")}<span>Logout</span></button></div>
     </aside>
     <button type="button" class="sidebar-backdrop" data-sidebar-close tabindex="-1" aria-label="Tutup sidebar"></button>
-    <main id="pos-main"><header class="topbar"><div class="workspace-heading"><button id="sidebar-toggle" type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Buka sidebar">${sidebarIcon}</button><div class="workspace-title"><span class="workspace-breadcrumb">Maniac Duren</span><h1>${view === "orders" ? `Selamat datang, <span>${e((state.me?.name || "Kasir").trim().split(/\s+/)[0])}</span>` : e(pageTitles[view] || "Maniac Duren")}</h1></div></div><div class="workspace-tools">${installButton()}<span class="workspace-outlet" title="${e(scopeLabel)}">${icon(central ? "backoffice" : activeIcon)}<span>${e(scopeLabel)}</span></span><button type="button" id="stock-demo-toggle" class="stock-demo-toggle" role="switch" aria-label="Mode demo" aria-checked="${mode === "stock-demo"}"><span class="stock-demo-track" aria-hidden="true"></span>Mode demo</button>${themeButton()}</div></header><div class="workspace-content">${mode === "stock-demo" ? '<aside class="stock-demo-banner" role="status"><div><b>MODE DEMO · Stok awal 100</b><p>Data uji hanya di tab ini. Semua penyimpanan demo terpisah dari database asli. Harga jual demo Rp150.000 per satuan; resep mengikuti master.</p><small>Buah: 100 kg + 100 butir. Bahan / produk stok: 100 sesuai satuannya. ${e(itemTypes.recipe)} mengikuti bahan.</small></div><button type="button" id="stock-demo-reset">Reset demo</button></aside>' : ""}${body}<p class="page-foot">Maniac Duren · ${e(scopeLabel)}</p></div>${systemDock(view, access, dockOptions)}</main>
+    <main id="pos-main"><header class="topbar"><div class="workspace-heading"><button id="sidebar-toggle" type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Buka sidebar">${sidebarIcon}</button><div class="workspace-title"><span class="workspace-breadcrumb">Maniac Duren</span><h1>${view === "orders" ? `Selamat datang, <span>${e((state.me?.name || "Kasir").trim().split(/\s+/)[0])}</span>` : e(pageTitles[view] || "Maniac Duren")}</h1></div></div><div class="workspace-tools">${installButton()}<span class="workspace-outlet" title="${e(scopeLabel)}">${icon(central ? "backoffice" : activeIcon)}<span>${e(scopeLabel)}</span></span><button type="button" id="stock-demo-toggle" class="stock-demo-toggle" role="switch" aria-label="Mode demo" aria-checked="${mode === "stock-demo"}"><span class="stock-demo-track" aria-hidden="true"></span>Mode demo</button><button type="button" id="pos-refresh" class="small workspace-refresh" aria-label="Perbarui data POS" title="Perbarui data POS">${uiIcon("reset")}</button>${themeButton()}</div></header><div class="workspace-content">${mode === "stock-demo" ? '<aside class="stock-demo-banner" role="status"><div><b>MODE DEMO · Stok awal 100</b><p>Data uji hanya di tab ini. Semua penyimpanan demo terpisah dari database asli. Harga jual demo Rp150.000 per satuan; resep mengikuti master.</p><small>Buah: 100 kg + 100 butir. Bahan / produk stok: 100 sesuai satuannya. ${e(itemTypes.recipe)} mengikuti bahan.</small></div><button type="button" id="stock-demo-reset">Reset demo</button></aside>' : ""}${body}<p class="page-foot">Maniac Duren · ${e(scopeLabel)}</p></div>${systemDock(view, access, dockOptions)}</main>
   </div>`;
 }
 
@@ -1671,7 +1671,7 @@ function inventoryTable(lots) {
 }
 function cashier() {
   const total = cart.reduce((a, l) => a + l.total, 0);
-  return `<div class="pos-layout"><section><div class="header-row"><div><h3>Pilih durian</h3><p class="muted">Store ${e(name("stores", store))}</p></div><button class="small" id="reload">Perbarui stok</button></div><label class="field">Cari produk<input data-legacy-sku type="text" autocomplete="off" placeholder="Ketik nama atau SKU"></label><div class="products">${
+  return `<div class="pos-layout"><section><div class="header-row"><div><h3>Pilih durian</h3><p class="muted">Store ${e(name("stores", store))}</p></div></div><label class="field">Cari produk<input data-legacy-sku type="text" autocomplete="off" placeholder="Ketik nama atau SKU"></label><div class="products">${
     pricesForBranch(state, store)
       .products.filter(isLegacyStock)
       .map((p) => {
@@ -2016,7 +2016,60 @@ function render() {
     if (orderHeader) orderHeader.append(banner);
     else document.querySelector(".workspace-content").prepend(banner);
   }
+  let updatePage;
+  const onPageRefresh = (update) => {
+    updatePage = update;
+  };
+  const refreshButton = document.querySelector("#pos-refresh");
+  refreshButton.onclick = async () => {
+    if (manualRefreshPending) return;
+    if (busy) return toast("Tunggu proses simpan selesai.");
+    manualRefreshPending = true;
+    manualRefreshRevision++;
+    stateRevision++;
+    refreshButton.disabled = true;
+    refreshButton.setAttribute("aria-busy", "true");
+    try {
+      const accepted = await refresh();
+      if (!refreshButton.isConnected) return;
+      if (!accepted) throw Error("Data berubah saat dimuat. Coba perbarui lagi.");
+      const preview = document.querySelector(
+        'dialog[open][data-preview-record][data-editor-layout="panel"]',
+      );
+      // Read-only previews can reopen the same record. Keep active editors and scan queues mounted.
+      if (
+        preview &&
+        !preview.hasAttribute("data-live-region") &&
+        !preview.matches('[data-dirty="true"], [data-scan-queue-pending="true"]') &&
+        !preview.querySelector('input:not([type="hidden"]), select, textarea, [data-dirty="true"]')
+      ) {
+        preview.close();
+      }
+      refreshVisibleData();
+      if (updatePage) {
+        const updated = await updatePage();
+        if (!refreshButton.isConnected || updated === false) return;
+      } else if (
+        !document.querySelector(".workspace-content [data-live-region], #order-products") &&
+        !hasUnsavedForm() && !document.querySelector("dialog[open][data-page-form]")
+      ) {
+        render();
+      }
+      toast("Data POS sudah diperbarui.");
+    } catch (error) {
+      if (!refreshButton.isConnected) return;
+      document.querySelector("#report-result")?.dispatchEvent(
+        new CustomEvent("report-sync", { detail: { error: true } }),
+      );
+      toast(error.message);
+    } finally {
+      manualRefreshPending = false;
+      refreshButton.disabled = false;
+      refreshButton.removeAttribute("aria-busy");
+    }
+  };
   const shiftContext = {
+    onPageRefresh,
     ...storeContext(),
     getState: () => state,
     refresh,
@@ -2191,17 +2244,7 @@ function render() {
     refresh,
     getState: () => state,
     rpc: adminRpc,
-    refreshBatchState: async () => {
-      reportRefreshPending = true;
-      reportRefreshRevision++;
-      // A manual report refresh supersedes any snapshot requested before the click.
-      stateRevision++;
-      try {
-        await refresh();
-      } finally {
-        reportRefreshPending = false;
-      }
-    },
+    onPageRefresh,
   };
   if (view === "retailFunds") {
     bindPetty(state, pageStore, adminContext);
@@ -2249,15 +2292,6 @@ function render() {
           render();
         }),
     );
-    document.querySelector("#reload").onclick = async () => {
-      try {
-        await refresh();
-        render();
-        toast("Stok diperbarui");
-      } catch (err) {
-        toast(err.message);
-      }
-    };
     const form = document.querySelector("#checkout");
     const memberPicker = bindMemberPicker(shiftContext, form, () => cart);
     form.paid.oninput = () => {
@@ -2911,10 +2945,10 @@ setInterval(async () => {
     (!liveDataViews.has(view) && !liveBatch)
   )
     return;
-  if (liveBatch && (document.hidden || reportRefreshPending)) return;
+  if (manualRefreshPending) return;
   const revision = stateRevision,
     sessionId = activeSessionId,
-    reportRevision = reportRefreshRevision;
+    refreshRevision = manualRefreshRevision;
   const poll = { sessionId };
   polling = poll;
   try {
@@ -2923,7 +2957,7 @@ setInterval(async () => {
       mode !== "live" ||
       busy ||
       sessionId !== activeSessionId ||
-      reportRevision !== reportRefreshRevision
+      refreshRevision !== manualRefreshRevision
     )
       return;
     connectionFailed = false;
@@ -2948,7 +2982,7 @@ setInterval(async () => {
       mode !== "live" ||
       revision !== stateRevision ||
       sessionId !== activeSessionId ||
-      reportRevision !== reportRefreshRevision
+      refreshRevision !== manualRefreshRevision
     )
       return;
     if (view === "reports")

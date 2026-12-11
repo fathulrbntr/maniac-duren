@@ -335,16 +335,14 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     attributes: true,
     attributeFilter: ["hidden", "aria-selected", "aria-pressed", "open"],
   });
-  const refresh =
-    "[data-supply-refresh],[data-refresh],[data-inv-refresh],[data-opname-refresh],[data-cost-refresh],[data-shifts-refresh],[data-retail-refresh],#refresh-production,#documents-refresh,#waste-refresh,#ops-refresh,#report-refresh";
   document.addEventListener(
     "click",
     (event) => {
-      const button = event.target.closest?.(refresh);
+      const button = event.target.closest?.("#pos-refresh");
       const dialog = document.querySelector('dialog[open][data-editor-layout="panel"]');
       if (
         !button ||
-        !root.contains(button) ||
+        !root.isConnected ||
         !dialog ||
         !visit.selected ||
         dialog.dataset.previewRecord !== visit.selected ||

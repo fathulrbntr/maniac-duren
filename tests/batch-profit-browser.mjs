@@ -185,7 +185,7 @@ try {
   await page.screenshot({ path: "../batch-profit-088-mobile.png" });
   await dialog.locator("[type=submit]").click();
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.locator("#report-refresh").click();
+  await page.locator("#pos-refresh").click();
   assert.equal(await page.locator("#batch-search").inputValue(), "Monthong");
   const downloadWait = page.waitForEvent("download");
   await page.locator("#report-excel").click();
@@ -215,10 +215,10 @@ try {
     lines: [{ lotId: "original", productId: "fruit", kg: 1, pieces: 1, total: 100000 }],
   });
   assert.equal(
-    await page.getByRole("button", { name: "Perbarui laporan", exact: true }).count(),
+    await page.getByRole("button", { name: "Perbarui data POS", exact: true }).count(),
     1,
   );
-  await page.locator("#report-refresh").click();
+  await page.locator("#pos-refresh").click();
   await page.waitForFunction(() =>
     document
       .querySelector("[data-batch-profit=total-realized]")

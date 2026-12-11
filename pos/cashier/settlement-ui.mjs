@@ -56,7 +56,7 @@ export function showDailySettlement(ctx, storeId) {
   }
   const d = ctx.modal(
     "Rekap penjualan kasir hari ini",
-    `<p class="muted">Cetak rekap produk dan pembayaran kasir untuk ${e(report.store.name)}. Shift tetap terbuka.</p><p data-settlement-status role="status"></p><div data-settlement-preview>${settlementReceiptHTML(report)}</div><div class="toolbar"><button type="button" data-settlement-refresh>Perbarui rekap</button><button type="button" data-settlement-print>Cetak settlement</button></div>`,
+    `<p class="muted">Cetak rekap produk dan pembayaran kasir untuk ${e(report.store.name)}. Shift tetap terbuka.</p><p data-settlement-status role="status"></p><div data-settlement-preview>${settlementReceiptHTML(report)}</div><div class="toolbar"><button type="button" data-settlement-print>Cetak settlement</button></div>`,
     "Tutup",
   );
   d.classList.add("receipt-dialog", "cashier-receipt-dialog", "settlement-dialog");
@@ -64,15 +64,14 @@ export function showDailySettlement(ctx, storeId) {
     event.preventDefault();
     d.close();
   };
-  const refreshButton = d.querySelector("[data-settlement-refresh]"),
-    printButton = d.querySelector("[data-settlement-print]"),
+  const printButton = d.querySelector("[data-settlement-print]"),
     status = d.querySelector("[data-settlement-status]");
   let loading = false,
     printing = false;
   const update = async () => {
     if (loading || printing || !d.open || !current()) return;
     loading = true;
-    refreshButton.disabled = printButton.disabled = true;
+    printButton.disabled = true;
     status.textContent = "Memuat rekap terbaru…";
     let refreshed = !!original.stockDemo,
       warning = "";
@@ -104,16 +103,14 @@ export function showDailySettlement(ctx, storeId) {
     } finally {
       loading = false;
       if (d.open && current()) {
-        refreshButton.disabled = false;
         printButton.disabled = !report;
       }
     }
   };
-  refreshButton.onclick = update;
   printButton.onclick = async () => {
     if (loading || printing || !report || !d.open || !current()) return;
     printing = true;
-    refreshButton.disabled = printButton.disabled = true;
+    printButton.disabled = true;
     try {
       const settings = readDeviceSettings();
       await printReceipt(d.querySelector(".receipt-print"), {
@@ -125,7 +122,7 @@ export function showDailySettlement(ctx, storeId) {
       if (d.open && current()) status.textContent = error.message;
     } finally {
       printing = false;
-      if (d.open && current()) refreshButton.disabled = printButton.disabled = false;
+      if (d.open && current()) printButton.disabled = false;
     }
   };
   void update();
