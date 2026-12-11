@@ -2,6 +2,16 @@ import { escape as e, id, money, today } from "../sistem/core.mjs";
 import { pettyPanel, bindPetty } from "./petty-cash-ui.mjs";
 import { activeShift } from "../cashier/cashier-shifts.mjs";
 
+import { workflowList, sessionDialog } from "../sistem/supply-session-ui.mjs";
+import { recordFacts } from "../ui/workflow-ui.mjs";
+import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
+
+const tabs = [
+  ["expenses", "Pengeluaran"],
+  ["petty", "Petty cash"],
+];
+const selectedTabs = new Map();
+const tabScope = (s, store) => JSON.stringify([s.me?.userId || s.me?.id, store]);
 const field = (label, input) =>
   `<label class="field"><span>${label}</span>${input}</label>`;
 const categories = [
@@ -25,20 +35,85 @@ export function storeExpensesPage(s, store) {
   const rows = (s.myStoreExpenses || []).filter((x) => x.store_id === store);
   const petty = s.pettyCashVersion >= 130;
   const balance = s.pettyBalances?.[store] || 0;
-  return `${petty ? pettyPanel(s, store) : ""}<section class="panel" data-list-options="Catat pengeluaran"><h2>Catat pengeluaran</h2><p class="muted">${e(branch.name)} · ${e(s.me?.name)} · ${e(today())} WIB</p>
-    <form id="store-expense-form" data-page-editor="Catat pengeluaran">${expenseFields("", true, petty)}
-      <p class="muted" data-expense-source></p>
-      <p class="error" role="alert" data-expense-error></p>
-      <button type="submit" class="primary" ${petty && balance <= 0 ? "disabled" : ""}>Simpan</button>
-    </form></section>
-    <section class="panel" data-preview-table="Detail pengeluaran"><h2>Pengeluaran terakhir Anda</h2>${rows.length ? `<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pembayaran</th><th>Nominal</th><th>Status</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${e(r.date)}</td><td>${e(r.description)}<small>${e(r.category)}${r.reference ? " · " + e(r.reference) : ""}</small></td><td>${e(r.payment)}</td><td>${money(r.amount)}</td><td>${r.voided ? "Dibatalkan" : "Tercatat"}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">Belum ada pengeluaran yang Anda catat di cabang ini.</p>'}</section>`;
+  const selected = (petty && selectedTabs.get(tabScope(s, store))) || "expenses";
+  const navigation = petty
+    ? `<div class="note-type-tabs" role="tablist" aria-label="Pengeluaran toko">${tabs.map(([key, label]) => `<button type="button" role="tab" id="expense-tab-${key}" data-expense-tab="${key}" aria-selected="${selected === key}" tabindex="${selected === key ? 0 : -1}" aria-controls="expense-panel-${key}">${label}</button>`).join("")}</div>`
+    : "";
+  const panel = (key, title, emptyHint) =>
+    `id="expense-panel-${key}" data-expense-detail="${title}" data-empty-hint="${emptyHint}" ${petty ? `role="tabpanel" aria-labelledby="expense-tab-${key}"` : ""} ${selected !== key ? "hidden" : ""}`;
+  const list = rows.length
+    ? workflowList(
+        rows.map((r) => {
+          const stage = r.voided ? "cancelled" : "done";
+          return {
+            title: r.description,
+            detail: [r.date, r.category].filter(Boolean).join(" · "),
+            progress: stage,
+            badge: `<strong>${money(r.amount)}</strong>${progressBadge(stage, r.voided ? "Dibatalkan" : "Tercatat")}`,
+            action: progressButton(stage, "store-expense-detail", r.id, r.description),
+          };
+        }),
+      )
+    : '<p class="empty">Belum ada pengeluaran yang Anda catat di cabang ini.</p>';
+  return `<div class="supply-workspace">${navigation}
+    <section class="panel receipt-list-panel" ${panel("expenses", "Detail pengeluaran", "Pilih Catat pengeluaran untuk menambahkan biaya toko.")}>
+      <header class="note-heading"><h2>Pengeluaran saya</h2>
+      <form id="store-expense-form" data-page-editor="Catat pengeluaran"><p class="muted">${e(branch.name)} · ${e(s.me?.name)} · ${e(today())} WIB</p>${expenseFields("", true, petty)}
+        <p class="muted" data-expense-source></p><p class="error" role="alert" data-expense-error></p>
+        <button type="submit" class="primary" ${petty && balance <= 0 ? "disabled" : ""}>Simpan</button>
+      </form></header>${list}</section>
+    ${petty ? `<div ${panel("petty", "Detail pengajuan petty cash", "Pilih Ajukan pengisian dana untuk meminta tambahan saldo.")}>${pettyPanel(s, store)}</div>` : ""}</div>`;
 }
 
 export function bindStoreExpenses(s, store, ctx) {
   const form = document.querySelector("#store-expense-form");
   if (!form) return;
   const petty = s.pettyCashVersion >= 130;
-  if (petty) bindPetty(s, store, ctx);
+  if (petty) {
+    bindPetty(s, store, ctx);
+    const buttons = [...document.querySelectorAll("[data-expense-tab]")];
+    for (const [index, tab] of buttons.entries()) {
+      tab.onclick = () => {
+        selectedTabs.set(tabScope(s, store), tab.dataset.expenseTab);
+        for (const button of buttons) {
+          const active = button === tab;
+          button.setAttribute("aria-selected", String(active));
+          button.tabIndex = active ? 0 : -1;
+          document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
+        }
+      };
+      tab.onkeydown = (event) => {
+        const next = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[
+          event.key
+        ];
+        if (next == null) return;
+        event.preventDefault();
+        buttons[next].focus();
+        buttons[next].click();
+      };
+    }
+  }
+  for (const button of document.querySelectorAll("[data-store-expense-detail]")) {
+    button.onclick = () => {
+      const row = s.myStoreExpenses.find(
+        (r) => r.store_id === store && r.id === button.dataset.storeExpenseDetail,
+      );
+      if (!row) return;
+      sessionDialog(
+        ctx,
+        "Detail pengeluaran",
+        recordFacts([
+          ["Keterangan", row.description],
+          ["Nominal", money(row.amount)],
+          ["Tanggal", row.date],
+          ["Kategori", row.category],
+          ["Pembayaran", row.payment],
+          ["Nomor bukti", row.reference],
+          ["Status", row.voided ? "Dibatalkan" : "Tercatat"],
+        ]),
+      );
+    };
+  }
   const payment = form.elements.namedItem("payment"),
     submit = form.querySelector('[type="submit"]'),
     error = form.querySelector("[data-expense-error]"),

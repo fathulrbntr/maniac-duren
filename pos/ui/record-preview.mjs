@@ -30,7 +30,7 @@ const readers = {
   production: [],
   attendance: [],
   retailFunds: [],
-  storeExpenses: [],
+  storeExpenses: ["store-expense-detail", "store-petty-detail"],
   crm: ["member-detail", "point-rule"],
   recipes: ["edit-recipe"],
   waste: ["reject-detail"],
@@ -42,6 +42,7 @@ const readers = {
   suppliers: ["edit-kind=suppliers"],
 };
 const tabs = {
+  storeExpenses: ["expense-tab", "aria-selected"],
   reports: ["report-tab", "aria-pressed"],
   orders: ["order-tab", "aria-selected"],
   crm: ["crm-tab", "aria-pressed"],
@@ -145,24 +146,32 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     const voidTab =
       view === "orders" &&
       root.querySelector('[data-order-tab="void"][aria-selected="true"]');
-    const title = voidTab
-      ? "Detail void"
-      : pane
-        ? section?.dataset.noteSection === "delivery"
-          ? "Detail surat jalan"
-          : "Detail nota " +
-            (pane.dataset.notePane === "wholesale" ? "wholesale" : "transfer")
-        : "Detail " +
-          (view === "supplierNotes"
-            ? root.querySelector("[data-supplier-receipts]")
-              ? "penerimaan"
-              : "nota supplier"
-            : "data");
+    const expensePane =
+      view === "storeExpenses"
+        ? root.querySelector("[data-expense-detail]:not([hidden])")
+        : null;
+    const title =
+      expensePane?.dataset.expenseDetail ||
+      (voidTab
+        ? "Detail void"
+        : pane
+          ? section?.dataset.noteSection === "delivery"
+            ? "Detail surat jalan"
+            : "Detail nota " +
+              (pane.dataset.notePane === "wholesale" ? "wholesale" : "transfer")
+          : "Detail " +
+            (view === "supplierNotes"
+              ? root.querySelector("[data-supplier-receipts]")
+                ? "penerimaan"
+                : "nota supplier"
+              : "data"));
     const message = hasRecords
       ? "Pilih data dari daftar untuk melihat detailnya."
-      : [...(section || root).querySelectorAll(".empty")]
+      : expensePane?.dataset.emptyHint ||
+        [...(section || root).querySelectorAll(".empty")]
           .find(visible)
-          ?.textContent.trim() || "Belum ada data untuk ditampilkan.";
+          ?.textContent.trim() ||
+        "Belum ada data untuk ditampilkan.";
     const heading = empty.firstElementChild,
       body = empty.lastElementChild;
     if (heading.textContent !== title) heading.textContent = title;

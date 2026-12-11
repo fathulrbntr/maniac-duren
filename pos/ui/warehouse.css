@@ -458,7 +458,7 @@
   box-shadow: none;
   color: var(--muted);
 }
-.note-type-tabs > button[aria-pressed="true"] {
+.note-type-tabs > button:is([aria-pressed="true"], [aria-selected="true"]) {
   border-bottom-color: var(--action-bg);
   color: var(--ink);
 }
@@ -990,6 +990,23 @@
 .workflow-list .record-table td:last-child {
   justify-items: end;
   text-align: end;
+}
+[data-expense-detail] .workflow-list .record-table tr {
+  grid-template-columns: minmax(0, 1fr) fit-content(65%);
+}
+@container supply-workspace (max-width: 22rem) {
+  [data-expense-detail] .workflow-list .record-table tr {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  [data-expense-detail] .workflow-list .record-table td:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    text-align: start;
+  }
 }
 .workflow-list .record-table td:first-child strong {
   font-size: var(--text-body);
