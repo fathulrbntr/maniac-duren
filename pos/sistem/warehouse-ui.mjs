@@ -8,7 +8,7 @@ import {
   branchNotesWorkspace,
   openBranchEstimate,
 } from "../barang-keluar/branch-notes-ui.mjs";
-import { pageActions, recordTable, table, workflowList } from "./supply-session-ui.mjs";
+import { pageActions, recordTable, shipmentBarcodes, shipmentHeading, table, workflowList } from "./supply-session-ui.mjs";
 import { openBranchDispatch } from "../barang-keluar/branch-dispatch-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { dashboardPage } from "../laporan/dashboard-ui.mjs";
@@ -793,11 +793,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
             `<div class="clean-shipment-item"><div><strong>${e(l.productName)}</strong><small>${e(l.supplierName || "—")} · ${e(l.sourceLotId.slice(0, 8))}</small></div><div><strong>${l.kind === "fruit" ? num(l.kg) + " kg" : num(l.qty) + " " + e(l.unit)}</strong>${l.kind === "fruit" ? `<small>${num(l.pieces)} butir</small>` : ""}</div></div>`,
         )
         .join("");
-  const goodsSection = receiving
-    ? `<section class="record-section incoming-batches"><h3>Barang per batch</h3>${goods || '<p class="empty">Belum ada barang.</p>'}</section>`
-    : finance
-      ? goods
-      : `<section class="clean-detail-items"><h3>Barang / batch</h3>${goods}</section>`;
+  const goodsSection = `<section class="record-section incoming-batches"><h3>Barang per batch</h3>${goods || '<p class="empty">Belum ada barang.</p>'}</section>`;
   const printButtons = `${finance ? '<button type="button" data-print-invoice>Cetak invoice</button>' : ""}<button type="button" data-print-delivery>Cetak surat jalan</button>`;
   const units =
     canReceive && t.lines.some((l) => l.kind === "unit")
@@ -811,18 +807,14 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
           )
           .join("")}</section>`
       : "";
-  const heading = receiving
-    ? `<section class="record-section"><div class="record-section-title"><h3>Rute kiriman</h3><span data-transfer-stage>${transferBadge(t, true)}</span></div>${recordFacts(
-        [
-          ["Dari", t.origin.name],
-          ["Ke", t.destination.name],
-          ["Pengirim", t.carrier],
-          ["Invoice", internal ? null : t.invoiceNo],
-        ],
-      )}</section>`
-    : `<div class="supply-detail-head"><div><h3>${e(t.origin.name)} → ${e(t.destination.name)}</h3><p>${internal ? "Mutasi antarcabang" : e(t.invoiceNo)} · ${e(t.carrier)}</p></div><span data-transfer-stage>${transferBadge(t, receiving)}</span></div><div class="toolbar">${printButtons}</div><div class="supply-stats">${finance ? stat("Total tagihan", money(t.total)) + stat("Sisa tagihan", money(t.total - t.paid)) : ""}${expectedPieces && (t.status === "in_transit" || matched()) ? `<article class="supply-stat"><span>Barcode cocok</span><strong data-receive-progress>${progress()}</strong></article>` : ""}</div>`;
+  const heading = shipmentHeading("Rute kiriman", `<span data-transfer-stage>${transferBadge(t, receiving)}</span>`, [
+    ["Dari", t.origin.name],
+    ["Ke", t.destination.name],
+    ["Pengirim", t.carrier],
+    ["Invoice", internal ? null : t.invoiceNo],
+  ]);
   const inspection =
-    receiving && expectedPieces > 0 && (t.status === "in_transit" || matched())
+    expectedPieces > 0 && (t.status === "in_transit" || matched())
       ? `<section class="record-section incoming-inspection" data-receive-inspection>
       <div class="record-section-title"><h3>Pemeriksaan barcode</h3><strong data-receive-progress>${progress()}</strong></div>
       <progress data-receive-meter aria-label="Barcode cocok" max="${expectedPieces}" value="${matched()}"></progress>
@@ -832,7 +824,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
   const d = ctx.modal(
     e(t.deliveryNo),
     `${heading}${
-      receiving && finance
+      finance
         ? recordFacts(
             [
               ["Total tagihan", money(t.total)],
@@ -843,46 +835,23 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
         : ""
     }${inspection}
     ${goodsSection}${units}
-    <div data-receive-list>${t.items.length ? receiptItems(t, !receiving) : ""}</div>
+    <div data-receive-list>${t.items.length ? shipmentBarcodes(t.items.length, receiptItemTable(t)) : ""}</div>
     ${canReceive ? '<label class="supply-check" data-receive-entry><input type="checkbox" name="confirmed" required> Semua barang sudah diperiksa dan sesuai surat jalan.</label>' : ""}
-    ${(finance || internal) && s.access?.backoffice && t.status !== "cancelled" ? `<div class="toolbar">${!internal && t.paid < t.total && !(s.outboundOrders || []).some((o) => o.id === t.id) ? '<button type="button" data-transfer-payment>Catat pembayaran</button>' : ""}${t.status === "in_transit" && t.paid === 0 && matched() === 0 ? '<button type="button" data-transfer-cancel>Batalkan kiriman</button>' : ""}</div>` : ""}${t.note ? `<p>${e(t.note)}</p>` : ""}`,
+    ${t.note ? `<p>${e(t.note)}</p>` : ""}`,
     canReceive ? "Selesaikan penerimaan" : "Tutup",
   );
-  d.classList.add("supply-modal");
-  if (receiving) {
-    d.classList.add("incoming-shipment");
-    const footer = d.querySelector(".modal-actions");
-    if (d.hasAttribute("data-record-detail")) footer.querySelector(".close")?.remove();
-    footer.insertAdjacentHTML("afterbegin", printButtons);
-  } else {
-    d.classList.add("detail-dialog", "transfer-detail-dialog", "clean-detail-dialog");
-    const heading = d.querySelector(".supply-detail-head");
-    heading.className = "clean-detail-heading";
-    const route = heading.querySelector("h3");
-    const meta = heading.querySelector("p");
-    const title = document.createElement("strong");
-    title.textContent = route.textContent;
-    const subtitle = document.createElement("small");
-    subtitle.textContent = meta.textContent;
-    heading.firstElementChild.replaceWith(title, subtitle);
-    const summary = d.querySelector("[data-receive-list] summary");
-    if (summary)
-      summary.insertAdjacentHTML(
-        "afterbegin",
-        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M4 5v14M8 5v14M12 5v14M15 5v14M20 5v14"/></svg>',
-      );
-    const footer = d.querySelector(".modal-actions");
-    const printDelivery = d.querySelector("[data-print-delivery]");
-    const printInvoice = d.querySelector("[data-print-invoice]");
-    const printToolbar = printDelivery.closest(".toolbar");
-    if (printInvoice) footer.prepend(printInvoice);
-    printDelivery.insertAdjacentHTML(
-      "afterbegin",
-      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>',
-    );
-    footer.prepend(printDelivery);
-    printToolbar.remove();
+  d.classList.add("supply-modal", "shipment-detail");
+  if (receiving) d.classList.add("incoming-shipment");
+  const footer = d.querySelector(".modal-actions");
+  if (d.hasAttribute("data-record-detail")) footer.querySelector(".close")?.remove();
+  const actions = [printButtons];
+  if ((finance || internal) && s.access?.backoffice && t.status !== "cancelled") {
+    if (!internal && t.paid < t.total && !(s.outboundOrders || []).some((o) => o.id === t.id))
+      actions.push('<button type="button" data-transfer-payment>Catat pembayaran</button>');
+    if (t.status === "in_transit" && t.paid === 0 && matched() === 0)
+      actions.push('<button type="button" class="danger" data-transfer-cancel>Batalkan kiriman</button>');
   }
+  footer.insertAdjacentHTML("afterbegin", actions.join(""));
   const print = (type) => {
     const win = window.open("", "_blank");
     if (!win) {
@@ -927,7 +896,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
     // Preserve the expanded details and its focused summary while refreshing
     // only barcode statuses. Quantity fields and confirmation stay untouched.
     if (rows) rows.innerHTML = receiptItemTable(t);
-    else if (t.items.length) list.innerHTML = receiptItems(t, !receiving);
+    else if (t.items.length) list.innerHTML = shipmentBarcodes(t.items.length, receiptItemTable(t));
     const progressLabel = d.querySelector("[data-receive-progress]");
     if (progressLabel) progressLabel.textContent = progress();
     const meter = d.querySelector("[data-receive-meter]");
@@ -1120,9 +1089,6 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
     });
   });
   return d;
-}
-function receiptItems(t, expand) {
-  return `<details ${expand && t.status === "in_transit" ? "open" : ""}><summary>Daftar barcode (${t.items.length})</summary><div data-receive-rows>${receiptItemTable(t)}</div></details>`;
 }
 function receiptItemTable(t) {
   return recordTable(

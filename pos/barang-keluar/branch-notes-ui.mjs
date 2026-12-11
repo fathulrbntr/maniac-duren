@@ -1,5 +1,5 @@
 import { barcodeField } from "../ui/barcode-field.mjs";
-import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
+import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
@@ -14,6 +14,8 @@ import {
   field,
   options,
   recordTable,
+  shipmentHeading,
+  shipmentBarcodes,
   workflowList,
   pageActions,
   noteSegments,
@@ -36,7 +38,7 @@ const statusLabel = (n) =>
   transferStatus[n.transferStatus] || statuses[n.status] || "Terkirim";
 const unitOf = (r) => (r.unit === "kg_butir" ? "kg" : r.unit);
 const btn = (key, label) =>
-  `<button type="button" data-note-action="${key}">${label}</button>`;
+  `<button type="button" data-note-action="${key}" class="${key === "approve" || key === "ship" ? "primary" : key === "cancel" ? "danger" : ""}">${label}</button>`;
 
 function branchNoteList(notes, archivedShipments = []) {
   const rows = notes.map((n) => {
@@ -428,7 +430,14 @@ function viewRows(n) {
   });
 }
 function noteHeading(n) {
-  return `<p><b>${e(n.origin.name)} → ${e(n.destination.name)}</b><br>Pengirim · ${e(n.carrier)}</p>${n.note ? `<p>${e(n.note)}</p>` : ""}`;
+  const stage = shipmentProgress(n.status, {
+    transferStatus: n.transferStatus,
+    hasPacking: n.items?.length || n.lines?.length,
+  });
+  return shipmentHeading("Rute kiriman", progressBadge(stage, statusLabel(n)), [
+    ["Dari", n.origin.name], ["Ke", n.destination.name], ["Pengirim", n.carrier],
+    ["Surat jalan", n.deliveryNo], ["Catatan", n.note],
+  ]);
 }
 function openPacking(s, n, ctx) {
   const stock = outboundInventory(s, n.sourceId, n.id),
@@ -438,13 +447,12 @@ function openPacking(s, n, ctx) {
   );
   const d = noteDialog(
     ctx,
-    "Siapkan " + n.number,
+    n.number,
     noteHeading(n) +
-      '<div class="toolbar"><button type="button" class="small" data-pack-check>Periksa transaksi</button><span role="status" data-pack-status></span></div>' +
       (fruitRequested.size
-        ? `<div class="supply-scan">${field("Scan barcode buah", barcodeField('<input data-scan autocomplete="off" placeholder="Scan barcode buah">'))}<button type="button" data-add-code>Tambah barcode</button></div><p data-scan-result role="status"></p>`
+        ? `<section class="record-section incoming-inspection"><div class="record-section-title"><h3>Penyiapan barcode</h3><strong data-packed-count></strong></div><div class="supply-scan">${barcodeField('<input data-scan autocomplete="off" aria-label="Scan barcode buah" placeholder="Scan barcode buah">')}<button type="button" data-add-code>Scan</button></div><p data-scan-result role="status"></p></section>`
         : "") +
-      recordTable(
+      '<section class="record-section"><h3>Rincian barang</h3>' + recordTable(
         ["Barang", "Permintaan", "Aktual"],
         n.requested.map((r) => [
           e(r.name),
@@ -454,9 +462,9 @@ function openPacking(s, n, ctx) {
             : `<input data-quantity="${e(r.productId)}" type="number" min="0" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "any"}" aria-label="Jumlah aktual ${e(r.name)}" value="${n.lines.filter((l) => l.productId === r.productId).reduce((v, l) => v + l.qty, 0) || ""}">`,
         ]),
       ) +
-      (fruitRequested.size
-        ? '<details><summary>Barcode yang disiapkan</summary><div data-codes class="supply-scan-list"></div></details>'
-        : ""),
+      "</section>" + (fruitRequested.size
+        ? shipmentBarcodes(codes.size, '<div data-codes class="supply-scan-list"></div>')
+        : "") + '<p role="status" data-pack-status></p>',
     "Ajukan ke Back Office",
   );
   const form = d.querySelector("form"),
@@ -471,7 +479,12 @@ function openPacking(s, n, ctx) {
     info.textContent = "Stok tersedia " + num(available) + " " + r.unit;
     input.after(info);
   }
-  const check = form.querySelector("[data-pack-check]");
+  d.classList.add("shipment-detail");
+  const footer = form.querySelector(".modal-actions");
+  if (d.hasAttribute("data-record-detail")) footer.querySelector(".close")?.remove();
+  footer.insertAdjacentHTML("beforeend", '<button type="button" data-pack-check>Periksa transaksi</button>');
+  const check = footer.querySelector("[data-pack-check]");
+  footer.prepend(check);
   const status = form.querySelector("[data-pack-status]");
   const initial = ctx.retryStatus().pending;
   let revision = n.revision;
@@ -518,14 +531,17 @@ function openPacking(s, n, ctx) {
       total.textContent = `${items.length} butir · ${num(items.reduce((v, i) => v + i.grams, 0) / 1000)} kg`;
     }
     const list = form.querySelector("[data-codes]");
-    if (list)
+    if (list) {
+      form.querySelector("[data-barcode-count]").textContent = num(codes.size);
+      form.querySelector("[data-packed-count]").textContent = num(codes.size) + " butir";
       list.innerHTML = [...codes.values()]
         .reverse()
         .map(
           (i) =>
             `<div><code>${e(i.barcode)}</code><span>${num(i.grams / 1000)} kg</span><button type="button" data-remove-code="${e(i.barcode)}">Hapus</button></div>`,
         )
-        .join("");
+        .join("") || '<p class="empty">Belum ada barcode.</p>';
+    }
   }
   if (scan) {
     const feedback = form.querySelector("[data-scan-result]");
@@ -661,33 +677,21 @@ function openPacking(s, n, ctx) {
 }
 function openReview(n, ctx, office) {
   const actions = [];
+  if (office && ["packing", "ready", "approved"].includes(n.status))
+    actions.push(btn("cancel", "Batalkan nota"));
+  if (n.deliveryNo && n.status !== "cancelled" && n.transferStatus !== "cancelled")
+    actions.push(btn("print", "Cetak surat jalan"));
   if (office && n.status === "ready")
     actions.push(
       btn("return", "Kembalikan ke toko"),
       btn("approve", "Setujui dan terbitkan surat jalan"),
     );
-  if (n.deliveryNo && n.status !== "cancelled" && n.transferStatus !== "cancelled")
-    actions.push(btn("print", "Cetak surat jalan"));
   if (!office && n.status === "approved")
     actions.push(btn("ship", "Konfirmasi barang dikirim"));
-  if (office && ["packing", "ready", "approved"].includes(n.status))
-    actions.push(btn("cancel", "Batalkan nota"));
   const d = noteDialog(
     ctx,
     n.number,
-    `<section class="record-section"><div class="record-section-title"><h3>Rute transfer</h3>${progressBadge(shipmentProgress(n.status, { transferStatus: n.transferStatus, hasPacking: n.items?.length || n.lines?.length }), statusLabel(n))}</div>
-      ${recordFacts(
-        [
-          ["Asal", n.origin.name],
-          ["Tujuan", n.destination.name],
-        ],
-        { metrics: true },
-      )}
-      ${recordFacts([
-        ["Pengirim", n.carrier],
-        ["Surat jalan", n.deliveryNo],
-        ["Catatan", n.note],
-      ])}</section>
+    `${noteHeading(n)}
     <section class="record-section transfer-comparison"><h3>Rincian barang</h3>${recordTable(
       ["Produk", "Diminta", "Aktual", "Selisih"],
       viewRows(n).map(([product, requested, actual, delta]) => [
@@ -699,22 +703,16 @@ function openReview(n, ctx, office) {
           : `<b class="${/^0(?:[,.]0+)?\s/.test(delta) ? "clean-match" : "clean-difference"}">${delta}</b>`,
       ]),
     )}</section>
-    <div class="toolbar record-actions">${actions.join("")}</div>`,
+    ${n.items?.length ? shipmentBarcodes(n.items.length, recordTable(["Barcode", "Berat"], n.items.map((i) => [
+      `<code>${e(i.barcode)}</code>`, `${num(i.grams / 1000)} kg`,
+    ]))) : ""}`,
     "Tutup",
   );
   const form = d.querySelector("form");
-  d.classList.add("clean-detail-dialog");
-  form.querySelector(".modal-actions button.close").remove();
-  const print = form.querySelector('[data-note-action="print"]');
-  if (print) {
-    const toolbar = print.closest(".toolbar");
-    print.insertAdjacentHTML(
-      "afterbegin",
-      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>',
-    );
-    form.querySelector(".modal-actions").prepend(print);
-    if (!toolbar.children.length) toolbar.remove();
-  }
+  d.classList.add("shipment-detail");
+  const footer = form.querySelector(".modal-actions");
+  footer.innerHTML = actions.join("");
+  footer.hidden = !actions.length;
   form.onsubmit = (ev) => {
     ev.preventDefault();
     d.close();

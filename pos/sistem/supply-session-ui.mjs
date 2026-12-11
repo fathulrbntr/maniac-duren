@@ -1,3 +1,4 @@
+import { recordFacts } from "../ui/workflow-ui.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { escape as e, id, num } from "./core.mjs";
 import {
@@ -6,6 +7,12 @@ import {
   saveWorkflow,
 } from "./warehouse-workflow.mjs";
 export const field = (label, html) => `<label class="field">${e(label)}${html}</label>`;
+export function shipmentHeading(title, badge, facts) {
+  return `<section class="record-section"><div class="record-section-title"><h3>${e(title)}</h3>${badge}</div>${recordFacts(facts)}</section>`;
+}
+export function shipmentBarcodes(count, content, open = false) {
+  return `<details class="shipment-barcodes"${open ? " open" : ""}><summary><span>Daftar barcode (<span data-barcode-count>${num(count)}</span>)</span></summary><div data-receive-rows>${content}</div></details>`;
+}
 export function pageActions(primary, more, label) {
   return `<div class="note-actions">${primary}<details class="note-tools"><summary aria-label="${e(label)}">${uiIcon("more")}</summary><div>${more}</div></details></div>`;
 }

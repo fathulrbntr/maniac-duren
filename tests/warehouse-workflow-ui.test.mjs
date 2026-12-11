@@ -257,7 +257,10 @@ const ctx = {
     await dialog.querySelector("[data-session-scan]").fire("click");
     assert.equal(Node.activeElement, dialog.querySelector("[data-session-code]"));
   };
+  assert.equal(dialog.querySelector(".shipment-barcodes").open, false);
   await scan(second);
+  assert.equal(dialog.querySelector(".shipment-barcodes").open, false);
+  dialog.querySelector(".shipment-barcodes").open = true;
   assert.deepEqual(rows(), [second, first]);
   await scan("8991102026352");
   const feedback = dialog.querySelector("#form-error");
@@ -265,6 +268,7 @@ const ctx = {
   assert.equal(feedback.textContent, "Gunakan barcode tracking 26 digit");
   assert.deepEqual(rows(), [second, first]);
   await scan(third);
+  assert.equal(dialog.querySelector(".shipment-barcodes").open, true);
   assert.match(feedback.textContent, new RegExp(third + ".*tersimpan"));
   assert.deepEqual(rows(), [third, second, first]);
   assert.deepEqual(
@@ -870,7 +874,7 @@ assert(d.querySelector("[data-session-code]"));
 assert(!d.textContent.includes("500.000"));
 const footerButtons = () =>
   d.querySelectorAll(".modal-actions button").map((button) => button.textContent);
-assert.deepEqual(footerButtons(), ["Jeda", "Selesai"]);
+assert.deepEqual(footerButtons(), ["Jeda", "Selesaikan penerimaan"]);
 assert(!d.querySelector("[data-receiving-session] [data-session-finish]"));
 await d.querySelector(".modal-actions [data-session-pause]").fire("click");
 assert.equal(s.receiptPlans[0].receiving.status, "paused");
@@ -878,7 +882,7 @@ assert(!d.querySelector("[data-session-code]"));
 assert.deepEqual(footerButtons(), ["Lanjutkan"]);
 await d.querySelector(".modal-actions [data-session-resume]").fire("click");
 assert.equal(s.receiptPlans[0].receiving.status, "open");
-assert.deepEqual(footerButtons(), ["Jeda", "Selesai"]);
+assert.deepEqual(footerButtons(), ["Jeda", "Selesaikan penerimaan"]);
 approveDecision = false;
 await d.querySelector(".modal-actions [data-session-finish]").fire("click");
 assert.equal(s.receiptPlans[0].receiving.status, "open");

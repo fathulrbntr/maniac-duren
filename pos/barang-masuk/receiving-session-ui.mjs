@@ -26,6 +26,8 @@ import {
   workflowList,
   table,
   name,
+  shipmentHeading,
+  shipmentBarcodes,
   submitSession,
   bindRecovery,
   pageActions,
@@ -441,10 +443,10 @@ export function openReceivingSession(
   record?.focus({ preventScroll: true });
   const d = ctx.modal(
     `Penerimaan · ${e(p.invoiceNo)}`,
-    "<div data-receiving-session><div data-session-header></div><div data-session-detail></div></div>",
+    `<div data-receiving-session><div data-session-summary></div><section data-session-header class="record-section incoming-inspection"><div class="record-section-title"><h3>Pemeriksaan barcode</h3><strong data-session-count></strong></div></section><div data-session-detail></div></div>`,
   );
   d.dataset.receivingPlan = pid;
-  d.classList.add("supply-modal", "detail-dialog", "receiving-session-dialog");
+  d.classList.add("supply-modal", "detail-dialog", "receiving-session-dialog", "shipment-detail");
   d.querySelector("form").onsubmit = (event) => event.preventDefault();
   const actions = d.querySelector(".modal-actions");
   const body = d.querySelector("[data-receiving-session]");
@@ -543,13 +545,13 @@ export function openReceivingSession(
     // Keep the scanner node and a partially typed next label intact when a
     // previous scan is acknowledged. Only the summaries and saved rows change.
     const previousScan = header.querySelector(".supply-scan");
-    let summary = header.querySelector("[data-session-summary]");
-    if (!summary) {
-      summary = document.createElement("div");
-      summary.dataset.sessionSummary = "";
-      header.prepend(summary);
-    }
-    summary.innerHTML = `<div class="receipt-session-heading"><p class="muted">${e(name(s, "suppliers", p.supplierId))} · ${e(p.date)}</p><div class="receipt-session-status">${receiptBadge(p)}<span>${receivedSummary(p)}${unitLines.length ? "" : " tersimpan"}</span></div></div><section class="receipt-session-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section>`;
+    const summary = body.querySelector("[data-session-summary]");
+    summary.innerHTML = shipmentHeading("Penerimaan supplier", receiptBadge(p), [
+      ["Dari", name(s, "suppliers", p.supplierId)], ["Ke", name(s, "stores", p.storeId)],
+      ["Tanggal", p.date], ["Diterima", receivedSummary(p)],
+    ]);
+    header.hidden = !fruit;
+    header.querySelector("[data-session-count]").textContent = num(totals.pieces) + " butir";
     if (editable && fruit) {
       if (!previousScan)
         header.insertAdjacentHTML(
@@ -565,7 +567,8 @@ export function openReceivingSession(
         node.disabled = true;
       });
     } else previousScan?.remove();
-    detail.innerHTML = `${editable && fruit ? '<p class="muted">Scan berikutnya dapat langsung dilanjutkan. Barcode menunggu di antrean sampai dikonfirmasi server; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="receipt-session-section" ${fruit ? "" : "hidden"} data-receiving-barcodes aria-label="Barcode tersimpan"><h3>Barcode tersimpan (${totals.pieces})</h3>${recordTable(
+    const barcodesOpen = detail.querySelector(".shipment-barcodes")?.open;
+    detail.innerHTML = `${editable && fruit ? '<p class="muted">Scan berikutnya dapat langsung dilanjutkan. Barcode menunggu di antrean sampai dikonfirmasi server; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="record-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section><div data-receiving-barcodes ${fruit ? "" : "hidden"}>${shipmentBarcodes(totals.pieces, recordTable(
       ["Barcode", "Produk", "Berat", ...(editable ? ["Aksi"] : [])],
       p.receiving.scans
         .slice()
@@ -580,7 +583,7 @@ export function openReceivingSession(
               ]
             : []),
         ]),
-    )}</section>`;
+    ), barcodesOpen)}</div>`;
     body.querySelectorAll("[data-session-quantity]").forEach((button) => {
       button.onclick = () => {
         if (working || queuePending()) return;
@@ -678,7 +681,7 @@ export function openReceivingSession(
       if (!actions.parentNode) d.querySelector("form").append(actions);
       if (!actions.querySelector("[data-session-finish]"))
         actions.innerHTML =
-          '<button type="button" data-session-pause>Jeda</button><button type="button" class="primary" data-session-finish>Selesai</button>';
+          '<button type="button" data-session-pause>Jeda</button><button type="button" class="primary" data-session-finish>Selesaikan penerimaan</button>';
       actions.querySelector("[data-session-pause]").onclick = () =>
         perform("receipt_pause");
       const finish = actions.querySelector("[data-session-finish]");
@@ -722,7 +725,7 @@ export function openReceivingSession(
     );
   };
   const inChangingRegion = (node) => {
-    const summary = header.querySelector("[data-session-summary]");
+    const summary = body.querySelector("[data-session-summary]");
     for (; node && node !== d; node = node.parentNode)
       if (node === summary || node === detail || node === actions) return true;
     return false;
@@ -809,6 +812,8 @@ export function openReceivingSession(
       },
       changed: updateControls,
     });
+    const queueBox = d.querySelector("[data-scan-queue]");
+    body.insertBefore(queueBox, detail);
   }
   d.addEventListener("close", () => {
     if (!list) return ctx.render();

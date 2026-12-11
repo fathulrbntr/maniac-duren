@@ -34,6 +34,8 @@ import {
   name,
   options,
   sessionDialog,
+  shipmentHeading,
+  shipmentBarcodes,
   submitSession,
   bindRecovery,
 } from "../sistem/supply-session-ui.mjs";
@@ -795,9 +797,11 @@ export function openOutbound(s, oid, ctx) {
   const d = sessionDialog(
       ctx,
       o.invoiceNo || "Penyiapan pengiriman",
-      `${showScanner ? wholesaleScanner() : ""}<div data-outbound-detail></div>`,
+      `<div data-shipment-heading></div>${showScanner ? wholesaleScanner() : ""}<div data-outbound-detail></div>`,
     ),
-    body = d.querySelector("[data-outbound-detail]");
+    body = d.querySelector("[data-outbound-detail]"),
+    footer = d.querySelector(".modal-actions");
+  d.classList.add("shipment-detail");
   let working = false;
   const reopen = () => openOutbound(ctx.getState(), oid, ctx),
     recovery = bindRecovery(d, ctx, key, reopen);
@@ -885,20 +889,18 @@ export function openOutbound(s, oid, ctx) {
     const estimated = modern && Object.hasOwn(o.rates[0] || {}, "estimateQty");
     const estimatesByProduct = new Map(o.rates.map((r) => [r.productId, r.estimateQty]));
     const displayRows = reviewed ? o.lines : o.rates;
-    body.innerHTML = `<section class="record-section"><div class="record-section-title"><h3>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</h3>${progressBadge(stage, transfer?.status === "received" ? "Diterima toko" : statusLabel(s, o))}</div>
-      ${recordFacts([
-        [
-          o.kind === "transfer" ? "Tujuan" : "Pembeli",
-          o.kind === "transfer"
-            ? name(ctx.getState(), "locations", o.targetId)
-            : o.buyer?.name,
-        ],
-        ["Cabang asal", modern ? name(s, "locations", o.sourceId) : null],
-        ["Pengirim", o.carrier],
-        ["Tanggal", invoiceDate(o.issuedAt || o.createdAt)],
-        ["Surat jalan", o.deliveryNo],
-        ["Alasan pembatalan", o.cancelReason || transfer?.cancelReason],
-      ])}</section>
+    d.querySelector("[data-shipment-heading]").innerHTML = shipmentHeading(
+      o.kind === "transfer" ? "Rute kiriman" : "Pengiriman wholesale",
+      progressBadge(stage, transfer?.status === "received" ? "Diterima toko" : statusLabel(s, o)),
+      [
+        ["Dari", name(s, "locations", o.sourceId)],
+        [o.kind === "transfer" ? "Ke" : "Pembeli", o.kind === "transfer" ? name(s, "locations", o.targetId) : o.buyer?.name],
+        ["Pengirim", o.carrier], ["Tanggal", invoiceDate(o.issuedAt || o.createdAt)],
+        ["Surat jalan", o.deliveryNo], ["Alasan pembatalan", o.cancelReason || transfer?.cancelReason],
+      ],
+    );
+    const barcodesOpen = body.querySelector(".shipment-barcodes")?.open;
+    body.innerHTML = `${packing && hasFruit && !modern ? `<section class="record-section incoming-inspection"><h3>Penyiapan barcode</h3><div class="supply-scan">${barcodeField('<input data-outbound-code aria-label="Scan barcode pengiriman" placeholder="Scan barcode buah" maxlength="26" autocomplete="off">')}<button type="button" data-outbound-add>Scan</button></div><p class="muted">Scan tersimpan otomatis. Dokumen ini dapat ditutup dan dilanjutkan dari daftar pengiriman.</p></section>` : ""}
       ${
         bo
           ? `<section class="record-section"><div class="record-section-title"><h3>Pembayaran</h3>${progressBadge(o.invoiceNo ? paymentStage(invoicePaymentStatus(o)) || "pending" : "pending", balance.label === "Pending payment" ? "Belum dibayar" : balance.label)}</div>
@@ -957,9 +959,9 @@ export function openOutbound(s, oid, ctx) {
             ...(bo && reviewed ? [money(r.total)] : []),
           ];
         }),
-      )}<p><b>${outboundContents(o)}</b></p></section>${packing && hasFruit && !modern ? `<div class="supply-scan">${barcodeField('<input data-outbound-code aria-label="Scan barcode pengiriman" placeholder="Scan barcode barang yang disiapkan" maxlength="26" autocomplete="off">')}<button type="button" data-outbound-add>Simpan</button></div><p class="muted">Scan tersimpan otomatis. Dokumen ini dapat ditutup dan dilanjutkan dari daftar pengiriman.</p>` : ""}<div class="toolbar record-actions">${bo && (o.status === "packing" || (!modern && o.status === "ready")) ? '<button type="button" data-outbound-edit>Edit dokumen & harga</button>' : ""}${bo && o.status === "ready" ? `<button type="button" data-outbound-repack>Buka ulang penyiapan</button><button type="button" class="primary" data-outbound-issue>${modern ? "Setujui & keluarkan barang" : "Terbitkan invoice & surat jalan"}</button>` : ""}${packing ? `<button type="button" class="primary" data-outbound-ready>${modern ? "Ajukan ke admin" : "Selesaikan penyiapan"}</button>` : ""}${canDispatch && o.status === "approved" ? '<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>' : ""}${bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled" ? '<button type="button" data-outbound-pay>Catat pembayaran</button>' : ""}${bo && ["packing", "ready", "approved"].includes(o.status) && !o.paid ? '<button type="button" data-outbound-cancel>Batalkan dokumen</button>' : ""}${bo && o.invoiceNo ? '<button type="button" data-outbound-print="invoice">Cetak invoice</button>' : ""}${o.deliveryNo || o.invoiceNo ? '<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>' : ""}</div>${
+      )}<p><b>${outboundContents(o)}</b></p></section>${
         hasFruit
-          ? `<details open><summary>Barcode dalam dokumen</summary>${recordTable(
+          ? shipmentBarcodes(o.items.length, recordTable(
               ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
               o.items.map((i) => [
                 `<code>${e(i.barcode)}</code>`,
@@ -971,7 +973,7 @@ export function openOutbound(s, oid, ctx) {
                     ]
                   : []),
               ]),
-            )}</details>`
+            ), barcodesOpen)
           : ""
       }${
         bo && o.payments?.length
@@ -986,6 +988,26 @@ export function openOutbound(s, oid, ctx) {
             )}`
           : ""
       }${o.note ? `<p>${e(o.note)}</p>` : ""}`;
+    const actions = [];
+    if (bo && (o.status === "packing" || (!modern && o.status === "ready")))
+      actions.push('<button type="button" data-outbound-edit>Edit dokumen & harga</button>');
+    if (bo && ["packing", "ready", "approved"].includes(o.status) && !o.paid)
+      actions.push('<button type="button" class="danger" data-outbound-cancel>Batalkan dokumen</button>');
+    if (bo && o.invoiceNo)
+      actions.push('<button type="button" data-outbound-print="invoice">Cetak invoice</button>');
+    if (o.deliveryNo || o.invoiceNo)
+      actions.push('<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>');
+    if (bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled")
+      actions.push('<button type="button" data-outbound-pay>Catat pembayaran</button>');
+    if (bo && o.status === "ready")
+      actions.push('<button type="button" data-outbound-repack>Buka ulang penyiapan</button>',
+        `<button type="button" class="primary" data-outbound-issue>${modern ? "Setujui & keluarkan barang" : "Terbitkan invoice & surat jalan"}</button>`);
+    if (packing)
+      actions.push(`<button type="button" class="primary" data-outbound-ready>${modern ? "Ajukan ke admin" : "Selesaikan penyiapan"}</button>`);
+    if (canDispatch && o.status === "approved")
+      actions.push('<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>');
+    footer.innerHTML = actions.join("");
+    footer.hidden = !actions.length;
     const input = body.querySelector("[data-outbound-code]");
     prepareBarcodeInput(input);
     const scan = () => {
@@ -1005,7 +1027,7 @@ export function openOutbound(s, oid, ctx) {
           (b.onclick = () =>
             perform("outbound_scan_remove", { barcode: b.dataset.outboundRemove })),
       );
-    body.querySelector("[data-outbound-ready]")?.addEventListener("click", async () => {
+    footer.querySelector("[data-outbound-ready]")?.addEventListener("click", async () => {
       if (working) return;
       if (scanner?.input.value.trim()) {
         ctx.toast("Tambahkan atau kosongkan barcode terlebih dahulu.");
@@ -1071,7 +1093,7 @@ export function openOutbound(s, oid, ctx) {
       if (await confirmAction("Semua barcode untuk pengiriman ini sudah lengkap?"))
         perform("outbound_ready");
     });
-    body
+    footer
       .querySelector("[data-outbound-dispatch]")
       ?.addEventListener("click", async () => {
         if (
@@ -1081,14 +1103,14 @@ export function openOutbound(s, oid, ctx) {
         )
           perform("outbound_dispatch", { confirmed: true });
       });
-    body.querySelector("[data-outbound-edit]")?.addEventListener("click", () => {
+    footer.querySelector("[data-outbound-edit]")?.addEventListener("click", () => {
       d.close();
       openOutboundForm(ctx.getState(), o.sourceId, ctx, o);
     });
-    body
+    footer
       .querySelector("[data-outbound-repack]")
       ?.addEventListener("click", () => perform("outbound_repack"));
-    body.querySelector("[data-outbound-issue]")?.addEventListener("click", () => {
+    footer.querySelector("[data-outbound-issue]")?.addEventListener("click", () => {
       const chooseWholesalePayment =
         (s.branchStockVersion >= 132 || s.branchNoteVersion >= 135) &&
         o.kind === "wholesale";
@@ -1115,7 +1137,7 @@ export function openOutbound(s, oid, ctx) {
         },
       );
     });
-    body.querySelector("[data-outbound-pay]")?.addEventListener("click", () =>
+    footer.querySelector("[data-outbound-pay]")?.addEventListener("click", () =>
       confirmForm(
         "outbound_payment",
         "Catat pembayaran invoice",
@@ -1129,7 +1151,7 @@ export function openOutbound(s, oid, ctx) {
         }),
       ),
     );
-    body
+    footer
       .querySelector("[data-outbound-cancel]")
       ?.addEventListener("click", () =>
         confirmForm(
@@ -1142,7 +1164,7 @@ export function openOutbound(s, oid, ctx) {
           (f) => ({ reason: f.elements.reason.value.trim() }),
         ),
       );
-    body
+    footer
       .querySelectorAll("[data-outbound-print]")
       .forEach((b) => (b.onclick = () => ctx.printOutbound(o, b.dataset.outboundPrint)));
   };
