@@ -193,6 +193,7 @@ try {
   await page.locator("[name=openingCash]").fill("50000");
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();
+  await page.locator("dialog.pos-sale-product-modal[open] [type=submit]").click();
   await page.locator("#save-order").click();
   assert.deepEqual(
     await page

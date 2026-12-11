@@ -28,7 +28,12 @@ import { readDeviceSettings } from "../perangkat/device-settings.mjs";
 import { pricesForBranch } from "../produk/branch-prices.mjs";
 import { barcodeProduct, bindBarcodeInput } from "../perangkat/barcode-scanner.mjs";
 import { tableLabel } from "./cashier.mjs";
-import { posMenuEntries, updatePosCards, posVariantDialog } from "./pos-menu.mjs";
+import {
+  posMenuEntries,
+  updatePosCards,
+  posSingleProductDialog,
+  posVariantDialog,
+} from "./pos-menu.mjs";
 import {
   posCategoryTabs,
   posProductCards,
@@ -386,7 +391,7 @@ export function bindOps(view, s, store, ctx) {
         s = ctx.getState?.() || updated || s;
         refreshCatalog();
         showDraft();
-        variantDialog?.refresh();
+        productDialog?.refresh();
       },
     });
     document
@@ -400,7 +405,7 @@ export function bindOps(view, s, store, ctx) {
     const countNode = document.querySelector("#order-item-count");
     const saveButton = document.querySelector("#save-order");
     let activeCategory = "all",
-      variantDialog = null,
+      productDialog = null,
       fruitDialog = null,
       updateCheckout = () => {};
     const productGrid = document.querySelector("#order-products");
@@ -460,7 +465,7 @@ export function bindOps(view, s, store, ctx) {
       s = next;
       if (changed) refreshCatalog();
       showDraft();
-      variantDialog?.refresh();
+      productDialog?.refresh();
       const template = document.createElement("template");
       template.innerHTML = orderQueue(s, store);
       const queue = template.content.querySelector(".order-queue");
@@ -544,24 +549,32 @@ export function bindOps(view, s, store, ctx) {
     }
     document.querySelector("#order-products")?.addEventListener("click", (ev) => {
       const card = ev.target.closest("[data-menu-key]");
-      if (!card || card.disabled || card.hidden) return;
+      if (
+        !card ||
+        card.disabled ||
+        card.hidden ||
+        productDialog?.dialog.hasAttribute("open") ||
+        fruitDialog?.hasAttribute("open")
+      )
+        return;
       const entry = posMenuEntries(s, activeCategory).find(
         (x) => x.key === card.dataset.menuKey,
       );
       if (!entry) return;
-      if (entry.products.every((p) => p.stockUnit === "kg_butir"))
+      if (entry.products.every((p) => p.stockUnit === "kg_butir")) {
         openFruit(entry.name, entry.products);
-      else if (entry.hasVariants)
-        variantDialog = posVariantDialog({
-          key: entry.key,
-          category: activeCategory,
-          getState: () => s,
-          getDraft: () => draft,
-          store,
-          modal: ctx.modal,
-          onConfirm: selectProduct,
-        });
-      else selectProduct(entry.products[0]);
+        return;
+      }
+      const open = entry.hasVariants ? posVariantDialog : posSingleProductDialog;
+      productDialog = open({
+        key: entry.key,
+        category: activeCategory,
+        getState: () => s,
+        getDraft: () => draft,
+        store,
+        modal: ctx.modal,
+        onConfirm: selectProduct,
+      });
     });
     bindProductFilter(document.querySelector("#order-search"), () =>
       posMenuEntries(s, activeCategory).flatMap((entry) => entry.products),

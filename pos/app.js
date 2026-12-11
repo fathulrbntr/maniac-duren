@@ -2405,7 +2405,12 @@ function presentEditor(dialog, requestClose) {
       void returnToPreviousPage();
   });
 }
-function modal(title, body, submitLabel = "Simpan", { emptyRecord = false } = {}) {
+function modal(
+  title,
+  body,
+  submitLabel = "Simpan",
+  { emptyRecord = false, centered = false } = {},
+) {
   const d = document.createElement("dialog");
   d.className = submitLabel === "Tutup" ? "modal detail-dialog" : "modal";
   if (emptyRecord) d.dataset.emptyRecord = "";
@@ -2448,7 +2453,8 @@ function modal(title, body, submitLabel = "Simpan", { emptyRecord = false } = {}
     },
   );
   d.setAttribute("aria-label", d.querySelector("h2").textContent);
-  presentEditor(d, requestClose);
+  if (centered) d.showModal();
+  else presentEditor(d, requestClose);
   return d;
 }
 function addItem(productId) {
