@@ -461,13 +461,11 @@ try {
   assert.equal(await summary.getByRole("radio", { name: "Lunas" }).isChecked(), true);
   assert.match(await settled.innerText(), /Nilai lunas · 0 nota/);
   assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 0);
-  await page.locator(".note-filter summary").click();
-  const filter = page.locator("[data-note-filter]");
-  await filter.locator("[name=payment]").selectOption("payable");
-  assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 0);
-  await filter.getByRole("button", { name: "Terapkan" }).click();
+  await summary.getByText("Tagihan", { exact: true }).click();
   assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 1);
   await page.locator(".note-filter summary").click();
+  const filter = page.locator("[data-note-filter]");
+  assert.equal(await filter.locator("[name=payment]").count(), 0);
   await filter.locator("[name=branch]").selectOption(otherStore);
   assert.equal(await page.locator(".note-list-panel [data-note-open]").count(), 1);
   await filter.getByRole("button", { name: "Terapkan" }).click();
@@ -475,7 +473,7 @@ try {
   assert.match(await summary.locator(".note-totals > div").first().innerText(), /0 nota/);
   await page.locator(".note-filter summary").click();
   await filter.getByRole("button", { name: "Reset filter" }).click();
-  assert(await summary.getByRole("radio", { name: "Semua" }).isChecked());
+  assert(await summary.getByRole("radio", { name: "Tagihan" }).isChecked());
   await lunas.tap();
   assert.equal(await debt.isVisible(), false);
   await page.locator(".note-tools summary").click();

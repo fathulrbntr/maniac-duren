@@ -201,27 +201,15 @@ export function officeInventoryPage(s, workspace) {
     <h2 class="sr-only">Inventory</h2>
     ${canOpeningStock(s, workspace) ? `<div class="opening-stock-entry"><button type="button" data-opening-stocks>${icon("add")}Stok awal</button></div>` : ""}
     ${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}
-    <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="office-inventory-options" aria-expanded="false">${filterControlContent()}</button></div>
+    <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label><div class="inv-search-actions"><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="office-inventory-options" aria-expanded="false">${filterControlContent()}</button><button type="button" data-office-stock-details data-preview-manual aria-haspopup="dialog">Rincian</button></div></div>
     <div class="inv-layout"><div class="inv-filters" id="office-inventory-options">
-      <form id="office-inventory-filter" class="filter-fields">
+      <form role="search" aria-label="Filter inventory" id="office-inventory-filter" class="filter-fields">
         <label class="inv-filter-section filter-field"><span class="inv-label">Lokasi stok</span><select name="place" data-inv-place></select></label>
-        <label class="inv-filter-section filter-field"><span class="inv-label">Jenis item</span><select name="itemType" data-inv-type><option value="">Semua jenis item</option>${options(
-          Object.entries(itemTypes)
-            .filter(([id]) => id !== "recipe")
-            .map(([id, name]) => ({ id, name })),
-          "",
-        )}</select></label>
         <label class="inv-filter-section filter-field"><span class="inv-label">Kategori</span><select name="category" data-inv-category></select></label>
-        <label class="inv-filter-section filter-field"><span class="inv-label">Urutkan</span><select name="sort" data-inv-sort><option value="az">Nama: A–Z</option><option value="za">Nama: Z–A</option></select></label>
-        <div class="inv-filter-actions filter-actions">${inventoryViewControls()}
-        <button type="button" data-inv-refresh>${icon("reset")}Perbarui stok</button>
-        <button type="submit" class="primary">Terapkan</button></div>
+        <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div>
       </form>
-      <form id="office-inventory-barcode" class="filter-fields inv-barcode-filter" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", barcodeField('<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>'))}<button type="submit">Telusuri barcode</button></form>
-      <details class="inv-office-overview"><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
-      <p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi, termasuk barang yang belum siap dipakai. Ringkasan mengikuti lokasi yang dipilih dan tetap menampilkan semua satuan meskipun daftar difilter.</p>
     </div><div class="inv-content">
-      <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span></div>
+      <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span>${inventoryViewControls()}</div>
       <div class="inv-results" data-inv-rows></div>
     </div></div></section>`;
 }
@@ -231,16 +219,11 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
   if (!root || !allowed(s, ctx.workspace)) return;
   const place = root.querySelector("[data-inv-place]"),
     search = root.querySelector("[data-inv-search]"),
-    summary = root.querySelector("[data-inv-totals]"),
     list = root.querySelector("[data-inv-rows]"),
-    refresh = root.querySelector("[data-inv-refresh]"),
     form = root.querySelector("#office-inventory-filter"),
-    type = root.querySelector("[data-inv-type]"),
     category = root.querySelector("[data-inv-category]"),
-    sort = root.querySelector("[data-inv-sort]"),
-    toggle = root.querySelector(".inv-filter-toggle"),
-    filters = { status: "", itemType: "", category: "", sort: "az" };
-  let rows;
+    toggle = root.querySelector(".inv-filter-toggle");
+  let rows, detail, statusFilter = "";
   bindProductFilter(search, () => (rows || []).map((row) => row.product));
   function drawList() {
     const q = search.value.trim().toLowerCase();
@@ -250,15 +233,14 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
           b = balanceAt(row, place.value);
         return (
           (!q || matchesSearchWords([p.name, p.sku, p.variant, p.barcode], q)) &&
-          (!filters.itemType || p.itemType === filters.itemType) &&
-          (!filters.category || inPosCategory(s, p, filters.category)) &&
-          (!filters.status ||
-            (filters.status === "onhand" ? atLocation(b) : inTransit(b)))
+          (!category.value || inPosCategory(s, p, category.value)) &&
+          (!statusFilter ||
+            (statusFilter === "onhand" ? atLocation(b) : inTransit(b)))
         );
       })
       .sort((a, b) => {
         const order = a.product.name.localeCompare(b.product.name, "id");
-        return (filters.sort === "za" ? -order : order) || a.unit.localeCompare(b.unit);
+        return order || a.unit.localeCompare(b.unit);
       });
     list.innerHTML = matches.length
       ? stockCards(s, matches, place.value)
@@ -267,17 +249,20 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       `${matches.length} dari ${rows.length} item`;
     for (const item of statusItems(rows, place.value)) {
       const button = root.querySelector(`[data-inv-status="${item.key}"]`),
-        selected = filters.status === item.key;
+        selected = statusFilter === item.key;
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
       button.querySelector("b").textContent = item.count;
     }
   }
-  function draw() {
+  function drawSummary() {
+    if (!detail?.open) return;
+    detail.querySelector("[data-inv-detail-place]").textContent =
+      place.selectedOptions[0]?.textContent || "Semua lokasi";
     const totals = [...inventoryTotals(rows, place.value)].filter(
       ([, b]) => b.onHand || b.transit || b.pieces || b.transitPieces,
     );
-    summary.innerHTML = totals.length
+    detail.querySelector("[data-inv-totals]").innerHTML = totals.length
       ? table(
           ["Satuan", ...columns],
           totals.map(
@@ -286,6 +271,9 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
           ),
         )
       : '<p class="muted">Belum ada stok di lokasi atau dalam perjalanan.</p>';
+  }
+  function draw() {
+    drawSummary();
     root.querySelector("[data-inv-scope]").textContent =
       (s.locations || s.stores || []).find((location) => location.id === place.value)
         ?.name || "";
@@ -305,7 +293,6 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       options(s.locations || s.stores || [], selected);
     category.innerHTML =
       '<option value="">Semua</option>' + options(categories, selectedCategory);
-    if (!categories.some((item) => item.id === filters.category)) filters.category = "";
     draw();
   }
   load(s, initialPlace);
@@ -322,15 +309,8 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     );
   place.onchange = draw;
   search.oninput = drawList;
-  form.onsubmit = (ev) => {
-    ev.preventDefault();
-    Object.assign(filters, {
-      itemType: type.value,
-      category: category.value,
-      sort: sort.value,
-    });
-    drawList();
-  };
+  category.onchange = drawList;
+  form.onsubmit = (ev) => ev.preventDefault();
   toggle.onclick = () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(open));
@@ -339,7 +319,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
   root.addEventListener("click", (ev) => {
     const status = ev.target.closest("[data-inv-status]");
     if (status) {
-      filters.status = status.dataset.invStatus;
+      statusFilter = status.dataset.invStatus;
       drawList();
     }
     const layout = ev.target.closest("[data-inv-view]");
@@ -353,9 +333,9 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       });
     }
     if (ev.target.closest("[data-inv-reset]")) {
-      Object.assign(filters, { status: "", itemType: "", category: "", sort: "az" });
-      place.value = search.value = type.value = category.value = "";
-      sort.value = "az";
+      statusFilter = "";
+      place.value = search.value = category.value = "";
+      for (const select of [place, category]) select.dispatchEvent(new Event("select-sync"));
       draw();
     }
   });
@@ -370,33 +350,51 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       );
   };
   bindSkuCardActivation(list, "[data-inv-trace]");
-  refresh.onclick = async () => {
-    if (refresh.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
-    refresh.disabled = true;
-    const account = s.me?.id;
-    try {
-      await ctx.refresh();
-      const current = ctx.getState();
-      if (root.isConnected && current.me?.id === account) load(current);
-    } catch (err) {
-      ctx.toast(err.message);
-    } finally {
-      refresh.disabled = false;
-    }
-  };
-  root.querySelector("[data-inv-barcode-form]").onsubmit = async (ev) => {
-    ev.preventDefault();
-    const form = ev.currentTarget,
-      button = form.querySelector("button"),
-      code = form.querySelector("input").value.trim();
-    if (!code || button.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
-    button.disabled = true;
-    try {
-      await openFruitHistory(s, code, ctx);
-    } catch (err) {
-      ctx.toast(err.message);
-    } finally {
-      button.disabled = false;
-    }
+  root.querySelector("[data-office-stock-details]").onclick = () => {
+    if (!allowed(ctx.getState(), ctx.workspace)) return;
+    detail = sessionDialog(
+      ctx,
+      "Rincian stok",
+      `<section><h3>Ringkasan stok</h3><p class="muted" data-inv-detail-place></p><div data-inv-totals></div>
+        <button type="button" data-inv-refresh>Perbarui stok</button></section>
+       <section class="inv-barcode-filter">${field("Jejak per buah", barcodeField('<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>'))}<button type="submit" data-inv-trace-submit>Telusuri barcode</button></section>`,
+    );
+    detail.classList.add("office-stock-details");
+    detail.querySelector(".modal-actions")?.remove();
+    const scanForm = detail.querySelector("form"),
+      refresh = detail.querySelector("[data-inv-refresh]");
+    scanForm.dataset.invBarcodeForm = "";
+    for (const event of ["input", "change"])
+      detail.addEventListener(event, (ev) => delete ev.currentTarget.dataset.dirty);
+    drawSummary();
+    refresh.onclick = async () => {
+      if (refresh.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
+      refresh.disabled = true;
+      const account = s.me?.id;
+      try {
+        await ctx.refresh();
+        const current = ctx.getState();
+        if (root.isConnected && current.me?.id === account) load(current);
+      } catch (err) {
+        ctx.toast(err.message);
+      } finally {
+        refresh.disabled = false;
+      }
+    };
+    scanForm.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const form = ev.currentTarget,
+        button = form.querySelector("[data-inv-trace-submit]"),
+        code = form.querySelector("[data-inv-barcode]").value.trim();
+      if (!code || button.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
+      button.disabled = true;
+      try {
+        await openFruitHistory(s, code, ctx);
+      } catch (err) {
+        ctx.toast(err.message);
+      } finally {
+        button.disabled = false;
+      }
+    };
   };
 }

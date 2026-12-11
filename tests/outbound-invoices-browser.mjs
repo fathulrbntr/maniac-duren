@@ -75,6 +75,8 @@ try {
   assert.equal(await count("issued"), 7);
   assert.equal(await count("drafts"), 2);
   assert.equal(await count("cancelled"), 2);
+  assert.equal(await page.locator("[data-invoice-from]").isVisible(), false);
+  await page.locator("[data-invoice-period]").selectOption("custom");
   await page.locator("[data-invoice-from]").fill("2026-11-16");
   await page.locator("[data-invoice-to]").fill("2026-11-16");
   await page.locator("[data-invoice-to]").press("Tab");
@@ -118,6 +120,8 @@ try {
   assert.equal(await count("issued"), 0);
   await page.locator("[data-invoice-reset]").click();
   assert.equal(await count("issued"), 7);
+  assert.equal(await page.locator("[data-invoice-to]").isVisible(), false);
+  await page.locator("[data-invoice-period]").selectOption("custom");
   for (const theme of ["light", "dark"])
     for (const width of [360, 390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });

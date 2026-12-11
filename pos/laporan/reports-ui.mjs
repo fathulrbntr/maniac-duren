@@ -169,7 +169,12 @@ export function bindReports(s, store, ctx) {
     )
   )
     filters.store = "";
+  const showCustomDates = () => {
+    const custom = $("#report-period").value === "custom";
+    for (const id of ["#report-from", "#report-to"]) $(id).closest("label").hidden = !custom;
+  };
   $("#report-period").value = filters.period;
+  showCustomDates();
   $("#report-from").value = filters.from;
   $("#report-to").value = filters.to;
   const fixedLocation =
@@ -177,6 +182,7 @@ export function bindReports(s, store, ctx) {
   if (fixedLocation) {
     filters.store = store;
     $("#report-store").disabled = true;
+    $("#report-store").closest("label").hidden = true;
   }
   $("#report-store").value = filters.store;
   if (tab === "deliveries") {
@@ -609,6 +615,7 @@ export function bindReports(s, store, ctx) {
   });
   $("#report-picker").onchange = (event) => changeTab(event.target.value);
   $("#report-period").onchange = () => {
+    showCustomDates();
     if ($("#report-period").value !== "custom") {
       const f = periodRange($("#report-period").value, today());
       $("#report-from").value = f.from;
@@ -634,9 +641,12 @@ export function bindReports(s, store, ctx) {
   $("#report-filter-reset").onclick = () => {
     const dates = periodRange("month", today());
     $("#report-period").value = "month";
+    showCustomDates();
+    $("#report-period").dispatchEvent(new Event("select-sync"));
     $("#report-from").value = dates.from;
     $("#report-to").value = dates.to;
     $("#report-store").value = fixedLocation ? store : "";
+    $("#report-store").dispatchEvent(new Event("select-sync"));
     if (tab === "deliveries") {
       $("#report-delivery-query").value = "";
       $("#report-delivery-status").value = "";

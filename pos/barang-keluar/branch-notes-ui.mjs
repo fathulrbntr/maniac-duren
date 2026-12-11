@@ -136,9 +136,9 @@ export function branchNotesWorkspace(s, store, space, canSend, shipments) {
   const create = (type, attr) =>
     `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
   const filter = `<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
-        <form class="panel filter-fields" data-branch-filter>
+        <form class="panel filter-fields" role="search" aria-label="Cari nota transfer" data-branch-filter>
           ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
-          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
+          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button></div>
         </form>
       </details>`;
   const primary = office
@@ -243,12 +243,13 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
   const apply = () => {
     query = search.value.trim().toLowerCase();
     draw(ctx.getState());
-    form.closest("details").open = false;
-    root.querySelector(".note-filter summary").focus();
   };
+  search.oninput = apply;
   form.onsubmit = (ev) => {
     ev.preventDefault();
     apply();
+    form.closest("details").open = false;
+    root.querySelector(".note-filter summary").focus();
   };
   form.querySelector("[data-branch-reset]").onclick = () => {
     search.value = "";

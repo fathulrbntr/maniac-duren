@@ -1,4 +1,4 @@
-import { recordTable } from "../sistem/supply-session-ui.mjs";
+import { pageActions, recordTable } from "../sistem/supply-session-ui.mjs";
 import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
@@ -10,7 +10,7 @@ import {
   inPosCategory,
   posCategoryName,
 } from "../produk/pos-categories.mjs";
-import { posCategoryManager, posCategoryDialog } from "../produk/pos-categories-ui.mjs";
+import { posCategoryManager } from "../produk/pos-categories-ui.mjs";
 import { showWeighingHistory } from "../barang-masuk/receipt-weighing.mjs";
 import { escape as e, money, num, today } from "../sistem/core.mjs";
 import {
@@ -356,7 +356,7 @@ export function inventoryStatusFilters(
     .join("")}</div>`;
 }
 export function inventoryViewControls(layout = "list") {
-  return `<div class="inv-layout-tools"><div class="inv-view segmented-control" role="group" aria-label="Tampilan produk">${["list", "grid"].map((v) => `<button type="button" data-inv-view="${v}" class="${layout === v ? "selected" : ""}" aria-pressed="${layout === v}" aria-label="Tampilan ${v === "list" ? "daftar" : "kisi ringkas"}" title="${v === "list" ? "Tampilan daftar" : "Tampilan kisi ringkas"}">${icon(v)}</button>`).join("")}</div><button type="button" class="inv-reset" data-inv-reset aria-label="Reset filter" title="Reset filter">${icon("reset")}</button></div>`;
+  return `<div class="inv-view segmented-control" role="group" aria-label="Tampilan produk">${["list", "grid"].map((v) => `<button type="button" data-inv-view="${v}" class="${layout === v ? "selected" : ""}" aria-pressed="${layout === v}" aria-label="Tampilan ${v === "list" ? "daftar" : "kisi ringkas"}" title="${v === "list" ? "Tampilan daftar" : "Tampilan kisi ringkas"}">${icon(v)}</button>`).join("")}</div>`;
 }
 export function inventoryPanel(state, store, filter = {}, mode = "products") {
   const rows = entries(state, store, mode),
@@ -378,6 +378,11 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
           : '<button type="button" id="movement" class="inv-transfer">Transfer</button><button type="button" class="inv-add" id="add-receipt">' +
             icon("plus") +
             "Barang masuk</button>";
+  const create = mode === "products" && canManage
+    ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`
+    : "";
+  const more = (canManage ? '<button type="button" data-inventory-category-manage>Kelola kategori</button>' : "")
+    + (mode === "stock" ? stockActions : "");
   return `<section class="inventory-workspace sku-workspace" data-inventory-mode="${mode}" data-filters-open="${Boolean(filter.filtersOpen)}">
   <h2 class="sr-only">${mode === "stock" ? "Inventory" : "Master Barang"}</h2>
   ${inventoryStatusFilters(
@@ -416,9 +421,9 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
      ],
      filter.availability || "",
    )}</select></label>
-   <details class="inv-advanced" ${filter.expired || filter.minPrice || filter.maxPrice ? "open" : ""}><summary class="filter-trigger" aria-label="Filter lainnya" title="Filter lainnya">${filterControlContent()}</summary><div class="inv-advanced-fields"><label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div>${canManage ? '<button type="button" data-inventory-category-add>+ Tambah kategori</button>' : ""}</div></details>
-   <div class="inv-filter-actions filter-actions">${inventoryViewControls(filter.layout || "list")}${canManage ? '<button type="button" data-inventory-category-manage>Kelola kategori</button>' : ""}<button type="submit" class="primary">Terapkan</button></div></form>${mode === "stock" && stockActions ? `<div class="inv-page-actions">${stockActions}</div>` : ""}<p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi. Siap dipakai memperhitungkan kondisi, kedaluwarsa, dan cadangan pesanan. Dikirim menampilkan kiriman menuju lokasi yang belum diterima.</p></div>
-  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${mode === "products" && canManage ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>` : ""}</div><div class="inv-results ${filter.layout === "grid" ? "is-grid" : ""}">${cards(shown, mode, state)}</div></div></div>
+   <details class="inv-advanced" ${filter.expired || filter.minPrice || filter.maxPrice ? "open" : ""}><summary class="filter-trigger" aria-label="Filter lainnya" title="Filter lainnya">${filterControlContent()}</summary><div class="inv-advanced-fields"><label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div></div></details>
+   <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div></form></div>
+  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${inventoryViewControls(filter.layout || "list")}${more ? pageActions(create, more, "Tindakan barang") : create}</div><div class="inv-results ${filter.layout === "grid" ? "is-grid" : ""}">${cards(shown, mode, state)}</div></div></div>
  </section>`;
 }
 export function bindInventory(state, store, filter, mode, ctx) {
@@ -483,6 +488,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
     toggle.setAttribute("aria-expanded", String(filter.filtersOpen));
     root.setAttribute("data-filters-open", String(filter.filtersOpen));
   });
+  form.onchange = update;
   form.onsubmit = (ev) => {
     ev.preventDefault();
     update();
@@ -500,13 +506,9 @@ export function bindInventory(state, store, filter, mode, ctx) {
   };
   bindSkuCardActivation(root, "[data-stock-detail]");
   root.addEventListener("click", (ev) => {
-    const manage = ev.target.closest("[data-inventory-category-manage]"),
-      add = ev.target.closest("[data-inventory-category-add]");
-    if (manage || add) {
-      if (state.access && !state.access.master) return;
-      const categoryContext = { ...ctx, state: ctx.getState?.() || state };
-      if (manage) posCategoryManager(categoryContext);
-      else posCategoryDialog(categoryContext);
+    if (ev.target.closest("[data-inventory-category-manage]")) {
+      if (!state.access || state.access.master)
+        posCategoryManager({ ...ctx, state: ctx.getState?.() || state });
       return;
     }
     const status = ev.target.closest("[data-inv-status]");
@@ -540,6 +542,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
       form.elements.category.value = "";
       form.elements.sort.value = "az";
       form.elements.availability.value = "";
+      for (const select of form.querySelectorAll("select")) select.dispatchEvent(new Event("select-sync"));
       draw();
     }
     const actionSelector =

@@ -333,7 +333,7 @@ async function assertInventoryFilterLayout(workspace, width) {
   assert.equal(
     await filters.locator("form:visible").count(),
     await forms.count(),
-    "Expanded filters must expose every filter and barcode form",
+    "Expanded filters must expose every filter form",
   );
   const panelBelowSearch = await workspace.evaluate(
     (root) =>
@@ -1172,9 +1172,7 @@ try {
       await productDialog.waitFor({ state: "hidden" });
       await nav("stock");
       step.phase = "receipt dialog";
-      const stockFilter = page.locator(".inventory-workspace .inv-filter-toggle");
-      if ((await stockFilter.getAttribute("aria-expanded")) === "false")
-        await stockFilter.click();
+      await page.locator('.inventory-workspace summary[aria-label="Tindakan barang"]').click();
       await page.locator("#add-receipt").click();
       await page.locator("dialog[open] #receive-durian").click();
       // close() clears [open] before the queued close event removes the chooser.
@@ -1663,6 +1661,7 @@ try {
   await page.locator("#report-picker").selectOption("deliveries");
   assert(!(await page.locator("#report-controls").isVisible()));
   await page.locator("#report-filter-toggle").click();
+  await page.locator("#report-period").selectOption("custom");
   await page.locator("#report-from").fill("2026-11-28");
   await page.locator("#report-to").fill("2026-11-28");
   await page.locator("#report-delivery-query").fill("000005");
@@ -2077,12 +2076,10 @@ try {
       }
       if (view === "officeInventory") {
         const inventory = page.locator("[data-office-inventory]");
-        const overview = inventory.locator(".inv-office-overview");
-        assert.equal(
-          await overview.getAttribute("open"),
-          null,
-          "Stock summary starts collapsed so item quantities appear sooner",
-        );
+        const overview = page.locator("dialog.office-stock-details[open]");
+        const openOverview = () => inventory.locator("[data-office-stock-details]").click();
+        const closeOverview = () => overview.locator(".modal-head .close").click();
+        assert.equal(await overview.count(), 0);
         assert.equal(await inventory.locator(":scope > .panel").count(), 0);
         assert.deepEqual(
           await inventoryAppearance(inventory),
@@ -2102,9 +2099,10 @@ try {
         )
           await toggle.click();
         if (exerciseInventory) {
-          await overview.locator("summary").click();
+          await openOverview();
           const search = inventory.locator("[data-inv-search]");
-          const totalText = await inventory.locator("[data-inv-totals]").innerText();
+          const totalText = await overview.locator("[data-inv-totals]").innerText();
+          await closeOverview();
           await search.fill("tidak-ada-sku-audit");
           assert.equal(await inventory.locator("[data-inv-id]").count(), 0);
           await inventory.getByText("Barang tidak ditemukan.", { exact: true }).waitFor();
@@ -2114,11 +2112,13 @@ try {
             await inventory.locator("[data-inv-id]").getAttribute("data-inv-id"),
             item.id,
           );
+          await openOverview();
           assert.equal(
-            await inventory.locator("[data-inv-totals]").innerText(),
+            await overview.locator("[data-inv-totals]").innerText(),
             totalText,
             "Searching must not change physical totals",
           );
+          await closeOverview();
           await inventory.locator("[data-inv-place]").selectOption(origin.id);
           assert.equal(await inventory.locator("[data-inv-id]").count(), 1);
           const traceCard = inventory.locator(`[data-inv-trace="${item.id}"]`);
@@ -2145,7 +2145,8 @@ try {
             await dialog.locator(".modal-head .close").click();
           }
           await inventory.locator('[data-inv-status="onhand"]').click();
-          await inventory.locator("[data-inv-refresh]").click();
+          await openOverview();
+          await overview.locator("[data-inv-refresh]").click();
           await page.waitForFunction(
             () => !document.querySelector("[data-inv-refresh]").disabled,
           );
@@ -2165,22 +2166,22 @@ try {
               .getAttribute("aria-pressed"),
             "true",
           );
+          await closeOverview();
           await inventory.locator("[data-inv-reset]").click();
           await inventory.locator("[data-inv-place]").selectOption("");
           assert.equal(await search.inputValue(), "");
+          await openOverview();
           assert.equal(
-            await inventory.locator("[data-inv-totals]").innerText(),
+            await overview.locator("[data-inv-totals]").innerText(),
             totalText,
           );
-          await inventory.locator("[data-inv-barcode]").fill(fruitLabel);
-          await inventory.locator('[data-inv-barcode-form] [type="submit"]').click();
-          await dialog
-            .getByRole("heading", { name: "Jejak buah", exact: true })
-            .waitFor();
-          assert.equal(await dialog.locator("code").innerText(), fruitLabel);
-          await assertDialogFits("Inventory barcode", width);
-          await dialog.locator(".modal-head .close").click();
-          await overview.locator("summary").click();
+          await overview.locator("[data-inv-barcode]").fill(fruitLabel);
+          await overview.locator("[data-inv-trace-submit]").click();
+          const fruitDialog = page.getByRole("dialog", { name: "Jejak buah", exact: true });
+          assert.equal(await fruitDialog.locator("code").innerText(), fruitLabel);
+          await fruitDialog.locator(".modal-head .close").click();
+          assert(await overview.isVisible());
+          await closeOverview();
         }
         await inventory.locator('[data-inv-view="grid"]').click();
         await assertInventoryNumbers(inventory, `Back Office ${theme} ${width}px grid`);
@@ -2510,7 +2511,6 @@ try {
           await catalog
             .locator('#catalog-filter [name="itemType"]')
             .selectOption("recipe");
-          await catalog.locator('#catalog-filter [type="submit"]').click();
           assert.equal(
             await catalog.locator("[data-edit-product]").count(),
             state.products.filter((product) => product.itemType === "recipe").length,
@@ -2602,7 +2602,6 @@ try {
               .sort();
             assert(expectedIds.length > 0, `Missing ${status} catalog fixture`);
             await availability.selectOption(status);
-            await catalog.locator('#catalog-filter [type="submit"]').click();
             assert.equal(await availability.inputValue(), status);
             assert.deepEqual(
               await catalog
@@ -2629,7 +2628,6 @@ try {
             await catalog
               .locator('#catalog-filter [name="itemType"]')
               .selectOption(product.itemType);
-            await catalog.locator('#catalog-filter [type="submit"]').click();
             assert.equal(await availability.inputValue(), status);
             assert.equal(await search.inputValue(), query);
             assert.deepEqual(
@@ -2975,8 +2973,8 @@ try {
       "0",
     ]);
     assert.equal(
-      await inventory.locator(".inv-office-overview").getAttribute("open"),
-      null,
+      await page.locator("dialog.office-stock-details[open]").count(),
+      0,
     );
     assert(
       (await inventory.locator(".inv-stock-quantity strong").allTextContents()).every(
