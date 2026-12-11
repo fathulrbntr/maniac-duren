@@ -2183,18 +2183,12 @@ try {
           assert(await overview.isVisible());
           await closeOverview();
         }
-        await inventory.locator('[data-inv-view="grid"]').click();
-        await assertInventoryNumbers(inventory, `Back Office ${theme} ${width}px grid`);
+        assert.equal(await inventory.getByRole("group", { name: "Tampilan produk" }).count(), 0);
         assert(
           await inventory
             .locator(".inv-results")
             .evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
         );
-        assert.equal(
-          await inventory.locator('[data-inv-view="grid"]').getAttribute("aria-pressed"),
-          "true",
-        );
-        await inventory.locator('[data-inv-view="list"]').click();
         assert(
           await inventory.locator(".inv-card-container").evaluateAll((nodes) =>
             nodes.every((node) => {
@@ -2467,7 +2461,6 @@ try {
           (await toggle.getAttribute("aria-expanded")) === "false"
         )
           await toggle.click();
-        await page.locator("[data-inv-view=list]").click();
         catalogStyle = await inventoryAppearance(catalog);
         catalogStyles.set(`${theme}:${width}`, catalogStyle);
         assert.equal(await catalog.locator(":scope > .panel").count(), 0);
@@ -2664,27 +2657,16 @@ try {
           await assertDialogFits("Master Barang add", width);
           await add.locator(".modal-head .close").click();
         }
-        await page.locator("[data-inv-view=grid]").click();
-        await assertInventoryNumbers(catalog, `Master Barang ${theme} ${width}px grid`);
+        assert.equal(await catalog.getByRole("group", { name: "Tampilan produk" }).count(), 0);
         assert(
-          await page
-            .locator(".inv-results")
-            .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-        );
-        const cardActions = await page.locator(".inv-catalog-card").evaluateAll((cards) =>
-          cards.map((card) => ({
-            row: card.offsetTop,
-            bottom: card.getBoundingClientRect().bottom,
-          })),
-        );
-        assert(cardActions.length >= 2);
-        for (const [i, action] of cardActions.entries()) {
-          if (action.row === cardActions[i - 1]?.row)
-            assert(
-              Math.abs(action.bottom - cardActions[i - 1].bottom) < 1,
-              `Uneven product card rows at ${width}px`,
+          await catalog.locator(".inv-results").evaluate((list) => {
+            const cards = [...list.children];
+            return cards.length > 1 && cards.every((card) =>
+              Math.abs(card.getBoundingClientRect().width - list.clientWidth) < 2
             );
-        }
+          }),
+          `Product rows must fill the list at ${width}px`,
+        );
         if (exerciseInventory) {
           const grouped = catalog.locator(".has-variants > .inv-variant-group > summary");
           assert.equal(await grouped.count(), 1, "Expected one grouped product fixture");
@@ -2694,7 +2676,7 @@ try {
           await groupDetail.waitFor();
           await assertInventoryNumbers(
             catalog,
-            `Master Barang ${theme} ${width}px expanded grid`,
+            `Master Barang ${theme} ${width}px expanded list`,
           );
           const addVariant = groupDetail.locator(
             ".variant-group-actions [data-add-variant]",
@@ -2707,7 +2689,6 @@ try {
           await variantDialog.locator(".modal-head .close").click();
         }
         await page.locator("[data-inv-reset]").click();
-        await page.locator("[data-inv-view=list]").click();
         if (await toggle.isVisible()) {
           await toggle.click();
           assert(!(await page.locator("#catalog-filter").isVisible()));
@@ -3092,68 +3073,64 @@ try {
           (await toggle.getAttribute("aria-expanded")) === "false"
         )
           await toggle.click();
-        for (const layout of ["list", "grid"]) {
-          await inventory.locator(`[data-inv-view="${layout}"]`).click();
-          await assertInventoryNumbers(
-            inventory,
-            `${view} long quantities ${theme} ${width}px ${layout}`,
-          );
-          const product = inventory.locator(
-            view === "products"
-              ? `[data-catalog-product="${longFruit.id}"] > details > summary`
-              : `[data-inv-id="${longFruit.id}"]`,
-          );
-          assert.deepEqual(
-            await product.locator(".inv-stock-quantity").allTextContents(),
-            ["12.345,678 kg", "9.876 butir"],
-          );
-          const largeUnit = inventory.locator(
-            view === "products"
-              ? '[data-catalog-product="inventory-large-unit"] > details > summary'
-              : '[data-inv-id="inventory-large-unit"]',
-          );
-          assert.equal(
-            await largeUnit.locator(".inv-stock-quantity").textContent(),
-            "1.234.567 ml",
-          );
-          await inventory.locator('[data-inv-status="transit"]').click();
-          assert.equal(
-            await inventory
-              .locator(view === "products" ? "[data-catalog-product]" : "[data-inv-id]")
-              .count(),
-            1,
-          );
-          const dispatched = inventory.locator(
-            view === "products"
-              ? '[data-catalog-product="inventory-short"] > details > summary'
-              : '[data-inv-id="inventory-short"]',
-          );
-          assert.equal(
-            await dispatched.locator(".inv-stock-quantity").textContent(),
-            "37 pcs",
-          );
-          await inventory.locator('[data-inv-status="onhand"]').click();
-          assert.equal(
-            await inventory
-              .locator(view === "products" ? "[data-catalog-product]" : "[data-inv-id]")
-              .count(),
-            2,
-          );
-          await inventory.locator('[data-inv-status=""]').click();
-          if ([390, 1280].includes(width) && (layout === "list" || theme === "dark")) {
-            if (await toggle.isVisible()) await toggle.click();
-            await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-            await page.screenshot({
-              path: path.join(
-                output,
-                `${view}-stock-right-${layout}-${theme}-${width}.png`,
-              ),
-              fullPage: true,
-            });
-            if (await toggle.isVisible()) await toggle.click();
-          }
+        await assertInventoryNumbers(
+          inventory,
+          `${view} long quantities ${theme} ${width}px`,
+        );
+        const product = inventory.locator(
+          view === "products"
+            ? `[data-catalog-product="${longFruit.id}"] > details > summary`
+            : `[data-inv-id="${longFruit.id}"]`,
+        );
+        assert.deepEqual(
+          await product.locator(".inv-stock-quantity").allTextContents(),
+          ["12.345,678 kg", "9.876 butir"],
+        );
+        const largeUnit = inventory.locator(
+          view === "products"
+            ? '[data-catalog-product="inventory-large-unit"] > details > summary'
+            : '[data-inv-id="inventory-large-unit"]',
+        );
+        assert.equal(
+          await largeUnit.locator(".inv-stock-quantity").textContent(),
+          "1.234.567 ml",
+        );
+        await inventory.locator('[data-inv-status="transit"]').click();
+        assert.equal(
+          await inventory
+            .locator(view === "products" ? "[data-catalog-product]" : "[data-inv-id]")
+            .count(),
+          1,
+        );
+        const dispatched = inventory.locator(
+          view === "products"
+            ? '[data-catalog-product="inventory-short"] > details > summary'
+            : '[data-inv-id="inventory-short"]',
+        );
+        assert.equal(
+          await dispatched.locator(".inv-stock-quantity").textContent(),
+          "37 pcs",
+        );
+        await inventory.locator('[data-inv-status="onhand"]').click();
+        assert.equal(
+          await inventory
+            .locator(view === "products" ? "[data-catalog-product]" : "[data-inv-id]")
+            .count(),
+          2,
+        );
+        await inventory.locator('[data-inv-status=""]').click();
+        if ([390, 1280].includes(width)) {
+          if (await toggle.isVisible()) await toggle.click();
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+          await page.screenshot({
+            path: path.join(
+              output,
+              `${view}-stock-right-list-${theme}-${width}.png`,
+            ),
+            fullPage: true,
+          });
+          if (await toggle.isVisible()) await toggle.click();
         }
-        await inventory.locator('[data-inv-view="list"]').click();
         if (await toggle.isVisible()) await toggle.click();
       }
       step = { phase: "unified price ranges", theme, width, view: "pricing" };

@@ -306,9 +306,6 @@
   line-height: 20px;
   text-overflow: ellipsis;
 }
-.inv-view {
-  display: flex;
-}
 .inventory-workspace :is([data-stock-history], [data-office-stock-details]) {
   display: inline-flex;
   align-items: center;
@@ -326,11 +323,6 @@
   font-weight: var(--weight-semibold);
   line-height: 20px;
   white-space: nowrap;
-}
-.inv-view > button {
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 8px;
 }
 .inv-advanced {
   grid-column: 1/-1;
@@ -441,7 +433,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
-.inv-results.is-grid {
+.inv-results.opname-lines {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
 }
 .inv-results:not(:has(.inv-variant-group[open])) {
@@ -854,11 +846,6 @@
   }
   .inv-advanced-fields {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  }
-  .inventory-workspace .inv-view button {
-    display: flex;
-    gap: 6px;
-    width: 56px;
   }
 }
 @media (max-width: 700px) {
