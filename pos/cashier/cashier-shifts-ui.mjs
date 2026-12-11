@@ -222,7 +222,6 @@ const options = (rows, selected) =>
 const shiftTabs = [
   ["active", "Aktif", "Kasir aktif"],
   ["history", "Riwayat", "Riwayat tutup kasir"],
-  ["entries", "Transaksi", "Transaksi kasir"],
 ];
 const selectedTabs = new Map();
 const tabScope = (s, store) => JSON.stringify([s.me?.id, store]);
@@ -242,15 +241,19 @@ function shiftRows(s, rows, active) {
     .join("")}</div>`;
 }
 
-function entryList(s, rows, inDetail = false) {
-  if (!rows.length) return '<p class="empty">Belum ada transaksi pada filter ini.</p>';
+function entryList(s, shift, rows) {
+  if (!rows.length) return '<p class="empty">Belum ada transaksi pada shift ini.</p>';
   return `<div class="shift-log" data-list-rows="shift-transaksi">${rows
-    .map((x, i) => {
+    .map((x) => {
       const refund = x.kind === "refund";
-      const action = inDetail
-        ? `data-shift-receipt="${e(x.sourceId)}" data-source="${e(x.sourceKind)}" title="Buka struk #${e(receiptCode(x.sourceId))}"`
-        : `data-shift-entry="${i}" data-record-id="${e(x.id || [x.shiftId, x.sourceKind, x.sourceId, x.kind, x.createdAt].join("/"))}"`;
-      return `<button type="button" class="shift-record" ${action}><span><strong>#${e(receiptCode(x.sourceId))} · ${e(x.cashierName)}</strong><small>${e(outlet(s, x.storeId))} · ${e(time(x.createdAt))}</small></span><span><strong>${refund ? "−" : ""}${money(x.amount)}</strong><small>${refund ? "Refund" : "Penjualan"} · ${e(x.payment)}</small></span></button>`;
+      const detail = [
+        x.cashierName !== shift.cashierName && x.cashierName,
+        x.storeId !== shift.storeId && outlet(s, x.storeId),
+        time(x.createdAt),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return `<button type="button" class="shift-record" data-shift-receipt="${e(x.sourceId)}" data-source="${e(x.sourceKind)}" title="Buka struk #${e(receiptCode(x.sourceId))}"><span><strong>#${e(receiptCode(x.sourceId))}</strong><small>${e(detail)}</small></span><span><strong>${refund ? "−" : ""}${money(x.amount)}</strong><small>${refund ? "Refund" : "Penjualan"} · ${e(x.payment)}</small></span></button>`;
     })
     .join("")}</div>`;
 }
@@ -259,6 +262,25 @@ const pageBanner = (s, store) =>
   s.access && !s.access.sell
     ? settlementButton(s, store) + depositButtons(s, store)
     : shiftBanner(s, store, { compact: true });
+
+function bindTabs(buttons, select) {
+  for (const [i, b] of buttons.entries()) {
+    b.onclick = () => select(b);
+    b.onkeydown = (event) => {
+      const n = buttons.length,
+        next = {
+          ArrowLeft: (i + n - 1) % n,
+          ArrowRight: (i + 1) % n,
+          Home: 0,
+          End: n - 1,
+        }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      buttons[next].focus({ preventScroll: true });
+      buttons[next].click();
+    };
+  }
+}
 
 export function shiftsPage(s, store) {
   const selected = selectedTabs.get(tabScope(s, store)) || "active";
@@ -278,20 +300,18 @@ export function bindShiftsPage(ctx, store) {
     banner = root.querySelector("[data-shift-banner]"),
     buttons = [...root.querySelectorAll("[data-shift-tab]")],
     scope = tabScope(ctx.getState(), store);
-  let offset = 0,
-    historyOffset = 0,
+  let historyOffset = 0,
     loading = false,
     readVersion = 0,
     period,
     filters = { storeId: "", cashierId: "" };
-  const customPeriods = {};
-  const defaultPeriod = (key) => {
+  let customPeriod;
+  const defaultPeriod = () => {
     const to = today();
-    return { from: key === "history" ? to.slice(0, 8) + "01" : to, to };
+    return { from: to.slice(0, 8) + "01", to };
   };
-  const syncPeriod = (tab, restoreInputs = false) => {
-    const key = tab === "entries" ? "entries" : "history";
-    const next = customPeriods[key] || defaultPeriod(key);
+  const syncPeriod = (restoreInputs = false) => {
+    const next = customPeriod || defaultPeriod();
     const changed = next.from !== period?.from || next.to !== period?.to;
     if (changed || restoreInputs) {
       form.elements.from.value = next.from;
@@ -299,11 +319,8 @@ export function bindShiftsPage(ctx, store) {
     }
     if (changed) {
       period = next;
-      // Both lists come from one date-filtered RPC. Discard rows for the previous period.
-      for (const list of host.querySelectorAll(
-        '[data-shift-list]:not([data-shift-list="active"])',
-      ))
-        list.replaceChildren();
+      historyOffset = 0;
+      host.querySelector('[data-shift-list="history"]').replaceChildren();
     }
     return changed;
   };
@@ -320,34 +337,19 @@ export function bindShiftsPage(ctx, store) {
       date.disabled = key === "active";
       date.closest("label").hidden = date.disabled;
     }
-    if (syncPeriod(key, true)) refresh();
+    if (syncPeriod(true)) refresh();
   };
-  for (const [i, b] of buttons.entries()) {
-    b.onclick = () => select(b.dataset.shiftTab);
-    b.onkeydown = (event) => {
-      const n = buttons.length,
-        next = {
-          ArrowLeft: (i + n - 1) % n,
-          ArrowRight: (i + 1) % n,
-          Home: 0,
-          End: n - 1,
-        }[event.key];
-      if (next == null) return;
-      event.preventDefault();
-      buttons[next].focus({ preventScroll: true });
-      buttons[next].click();
-    };
-  }
+  bindTabs(buttons, (button) => select(button.dataset.shiftTab));
   bindShiftBanner(ctx, store, root);
   const refresh = async () => {
     const version = ++readVersion;
     if (loading || !root.isConnected) return;
-    syncPeriod(selectedTabs.get(scope));
+    syncPeriod();
     loading = true;
     host.setAttribute("aria-busy", "true");
     root.querySelector("[data-shifts-refresh]").disabled = true;
     try {
-      const data = await ctx.readShifts({ ...filters, ...period, offset, historyOffset });
+      const data = await ctx.readShifts({ ...filters, ...period, historyOffset });
       if (!root.isConnected || version !== readVersion) return;
       const s = ctx.getState();
       banner.innerHTML = pageBanner({ ...s, cashierShifts: data.active }, store);
@@ -381,47 +383,17 @@ export function bindShiftsPage(ctx, store) {
       root.querySelector('[data-shift-list="history"]').innerHTML =
         shiftRows(s, data.history.slice(0, 20), false) +
         pager("history", historyOffset, data.history.length > 20);
-      const entries = data.entries.slice(0, 20);
-      root.querySelector('[data-shift-list="entries"]').innerHTML =
-        entryList(s, entries) + pager("entries", offset, data.entries.length > 20);
       status.textContent = "Diperbarui " + time(data.fetchedAt);
       bindDetails(ctx, host);
-      for (const button of host.querySelectorAll("[data-shift-entry]")) {
-        button.onclick = () => {
-          const x = entries[Number(button.dataset.shiftEntry)];
-          const d = ctx.modal(
-            "Detail transaksi kasir",
-            recordFacts([
-              ["Struk", "#" + receiptCode(x.sourceId)],
-              ["Jumlah", money(x.amount)],
-              ["Jenis", x.kind === "refund" ? "Refund" : "Penjualan"],
-              ["Pembayaran", x.payment],
-              ["Kasir", x.cashierName],
-              ["Outlet", outlet(s, x.storeId)],
-              ["Waktu", time(x.createdAt)],
-            ]),
-            "Tutup",
-          );
-          d.classList.add("shift-detail-dialog");
-          d.querySelector("form").onsubmit = (ev) => ev.preventDefault();
-          const footer = d.querySelector(".modal-actions");
-          footer.innerHTML = `<button type="button" class="primary" data-shift-receipt="${e(x.sourceId)}" data-source="${e(x.sourceKind)}">Buka struk</button>`;
-          bindDetails(ctx, d);
-        };
-      }
-      for (const [key, current, set] of [
-        ["history", historyOffset, (n) => (historyOffset = n)],
-        ["entries", offset, (n) => (offset = n)],
+      for (const [suffix, delta] of [
+        ["prev", -20],
+        ["next", 20],
       ])
-        for (const [suffix, delta] of [
-          ["prev", -20],
-          ["next", 20],
-        ])
-          host.querySelector(`[data-${key}-${suffix}]`)?.addEventListener("click", () => {
-            if (loading) return;
-            set(Math.max(0, current + delta));
-            refresh();
-          });
+        host.querySelector(`[data-history-${suffix}]`)?.addEventListener("click", () => {
+          if (loading) return;
+          historyOffset = Math.max(0, historyOffset + delta);
+          refresh();
+        });
     } catch (x) {
       if (root.isConnected && version === readVersion) status.textContent = x.message;
     } finally {
@@ -444,13 +416,12 @@ export function bindShiftsPage(ctx, store) {
     }
     form.closest("details").open = false;
     if (from && to) {
-      const key = selectedTabs.get(scope);
-      const defaults = defaultPeriod(key);
-      if (from === defaults.from && to === defaults.to) delete customPeriods[key];
-      else customPeriods[key] = { from, to };
+      const defaults = defaultPeriod();
+      customPeriod =
+        from === defaults.from && to === defaults.to ? undefined : { from, to };
     }
     filters = { storeId, cashierId };
-    offset = historyOffset = 0;
+    historyOffset = 0;
     refresh();
   };
   root.querySelector("[data-shifts-refresh]").onclick = refresh;
@@ -474,12 +445,14 @@ function bindDetails(ctx, root) {
             key = b.dataset.shiftReceipt;
           if (!(kind === "order" ? s.orders : s.sales)?.some((x) => x.id === key)) {
             await ctx.refresh();
-            if (!b.isConnected || !root.closest("dialog")?.open) return;
+            if (!b.isConnected || !root.closest("dialog")?.open || b.closest("[hidden]"))
+              return;
             s = ctx.getState();
           }
           if (!(kind === "order" ? s.orders : s.sales)?.some((x) => x.id === key))
             throw Error("Struk tidak tersedia untuk akun ini. Hubungi pengelola.");
-          root.closest("dialog")?.close();
+          b.disabled = false;
+          b.focus({ preventScroll: true });
           if (kind === "order") showReceipt(ctx, key);
           else ctx.showLegacyReceipt(key);
         } catch (x) {
@@ -498,17 +471,22 @@ async function showShiftDetail(ctx, key, current) {
     if (!sh) throw Error("Shift tidak ditemukan");
     const d = ctx.modal(
       "Detail shift kasir",
-      `${recordFacts([
-        ["Kasir", sh.cashierName],
-        ["Outlet", outlet(ctx.getState(), sh.storeId)],
-        ["Dibuka", time(sh.openedAt)],
-        ...(sh.closedAt
-          ? [
-              ["Ditutup", time(sh.closedAt)],
-              ["Ditutup oleh", sh.closedName],
-            ]
-          : []),
-      ])}
+      `<div class="segmented-control shift-detail-tabs" role="tablist" aria-label="Detail shift kasir">
+        <button type="button" role="tab" id="shift-detail-tab-summary" aria-controls="shift-detail-summary" data-shift-detail-tab="summary" aria-selected="true">Ringkasan</button>
+        <button type="button" role="tab" id="shift-detail-tab-entries" aria-controls="shift-detail-entries" data-shift-detail-tab="entries" aria-selected="false" tabindex="-1">Transaksi</button>
+      </div><section role="tabpanel" id="shift-detail-summary" aria-labelledby="shift-detail-tab-summary">${recordFacts(
+        [
+          ["Kasir", sh.cashierName],
+          ["Outlet", outlet(ctx.getState(), sh.storeId)],
+          ["Dibuka", time(sh.openedAt)],
+          ...(sh.closedAt
+            ? [
+                ["Ditutup", time(sh.closedAt)],
+                ["Ditutup oleh", sh.closedName],
+              ]
+            : []),
+        ],
+      )}
       <section><h3>Ringkasan kas</h3>${summary(sh)}</section>${
         sh.openingNote || sh.closingNote
           ? recordFacts([
@@ -517,10 +495,19 @@ async function showShiftDetail(ctx, key, current) {
             ])
           : ""
       }
-      <details class="shift-detail-entries"><summary>Transaksi shift</summary><div data-detail-log></div></details>`,
+      </section><section role="tabpanel" id="shift-detail-entries" class="shift-detail-entries" aria-labelledby="shift-detail-tab-entries" hidden><h3>Transaksi shift</h3><p class="muted">${e(sh.cashierName)} · ${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-detail-log></div></section>`,
       "Tutup",
     );
     d.classList.add("shift-detail-dialog");
+    const tabs = [...d.querySelectorAll("[data-shift-detail-tab]")];
+    bindTabs(tabs, (selected) => {
+      for (const tab of tabs) {
+        const active = tab === selected;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        d.querySelector("#" + tab.getAttribute("aria-controls")).hidden = !active;
+      }
+    });
     if (!sh.closedAt && canClose(ctx.getState(), sh)) {
       const actions = d.querySelector(".modal-actions");
       actions.innerHTML =
@@ -536,7 +523,7 @@ async function showShiftDetail(ctx, key, current) {
     const display = (rows) => {
       const host = d.querySelector("[data-detail-log]");
       host.innerHTML =
-        entryList(ctx.getState(), rows.slice(0, 20), true) +
+        entryList(ctx.getState(), sh, rows.slice(0, 20)) +
         pager("detail", offset, rows.length > 20);
       bindDetails(ctx, host);
       for (const [suffix, delta] of [
