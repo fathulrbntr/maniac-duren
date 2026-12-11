@@ -294,6 +294,8 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
       </section>`
           : filter
       }
+      </div>
+      <div data-document-list data-note-section="notes" class="outgoing-notes">
       ${["drafts", "issued"].map((group) => `<div data-invoice-table="${group}">${wholesaleGroup(s, view, bo, group)}</div>`).join("")}
       </div>
       ${["cancelled", "delivery"].map((group) => `<div data-note-section="${group}" data-invoice-table="${group}" hidden>${wholesaleGroup(s, view, bo, group)}</div>`).join("")}

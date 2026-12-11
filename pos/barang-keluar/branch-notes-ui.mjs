@@ -19,7 +19,6 @@ import {
   workflowList,
   pageActions,
   noteSegments,
-  noteToolbar,
   noteFigures,
 } from "../sistem/supply-session-ui.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
@@ -140,7 +139,17 @@ export function branchNotesWorkspace(s, store, space, canSend, shipments) {
   const filter = `<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
         <form class="panel filter-fields" role="search" aria-label="Cari nota transfer" data-branch-filter>
           ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
-          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button></div>
+          <div class="field"><span>Status transfer</span>${noteSegments(
+            "branch-stage",
+            "Status transfer",
+            [
+              ["all", "Semua"],
+              ["active", "Aktif"],
+              ["done", "Selesai"],
+            ],
+            "all",
+          )}</div>
+          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
         </form>
       </details>`;
   const primary = office
@@ -157,36 +166,24 @@ export function branchNotesWorkspace(s, store, space, canSend, shipments) {
       </div>
       ${pageActions(primary, '<button type="button" data-supply-refresh>Perbarui</button>', "Tindakan nota lainnya")}
     </header>
-    <div class="note-document-tabs segmented-control" role="group" aria-label="Daftar dokumen">
-      ${[
-        ["notes", "Daftar nota"],
-        ["cancelled", "Dibatalkan"],
-        ["delivery", "Surat jalan"],
-      ]
-        .map(
-          ([key, label]) =>
-            `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
-        )
-        .join("")}
-    </div>
     <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
-      <section class="note-summary" data-note-section="notes" aria-label="Ringkasan transfer">
-        ${noteToolbar(
-          noteSegments(
-            "branch-stage",
-            "Status transfer",
-            [
-              ["all", "Semua"],
-              ["active", "Aktif"],
-              ["done", "Selesai"],
-            ],
-            "all",
-          ),
-          filter,
-        )}
+      <section class="note-summary transfer-summary" data-note-section="notes" aria-label="Ringkasan transfer">
         <div class="outgoing-notes" data-branch-summary>${overview.summary}</div>
+        ${filter}
       </section>
-      <div class="outgoing-notes" data-branch-list data-note-section="notes">${overview.list}</div>
+      <div class="note-document-tabs segmented-control" role="group" aria-label="Daftar dokumen">
+        ${[
+          ["notes", "Daftar nota"],
+          ["delivery", "Surat jalan"],
+          ["cancelled", "Dibatalkan"],
+        ]
+          .map(
+            ([key, label]) =>
+              `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
+          )
+          .join("")}
+      </div>
+      <div class="outgoing-notes" data-branch-list data-document-list data-note-section="notes">${overview.list}</div>
       <section class="panel note-list-panel" data-note-section="cancelled" hidden><h3>Nota transfer dibatalkan</h3><div data-branch-archive>${overview.archive}</div></section>
       <div class="outgoing-notes" data-note-section="delivery" hidden>${shipments}</div>
     </div>
@@ -198,6 +195,7 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
   const key = tabKey(s, store, ctx.workspace);
   const pageTitle = root.closest("main")?.querySelector(".workspace-title h1");
   let { kind, section } = selectedTabs.get(key) || { kind: "transfer", section: "notes" };
+  const documentTabs = root.querySelector(".note-document-tabs");
   const select = () => {
     selectedTabs.set(key, { kind, section });
     if (pageTitle)
@@ -209,8 +207,13 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
         "aria-pressed",
         String(button.dataset.noteSectionTab === section),
       );
-    for (const pane of root.querySelectorAll("[data-note-pane]"))
+    for (const pane of root.querySelectorAll("[data-note-pane]")) {
       pane.hidden = pane.dataset.notePane !== kind;
+      if (!pane.hidden) {
+        const list = pane.querySelector("[data-document-list]");
+        if (list.previousElementSibling !== documentTabs) list.before(documentTabs);
+      }
+    }
     for (const panel of root.querySelectorAll("[data-note-section]"))
       panel.hidden = panel.dataset.noteSection !== section;
     for (const btn of root.querySelectorAll("[data-create-kind]"))
@@ -225,6 +228,7 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
       select();
     };
   const form = root.querySelector("[data-branch-filter]");
+  const trigger = form.closest("details").querySelector("summary");
   const search = form.querySelector("[data-branch-search]");
   const list = root.querySelector("[data-branch-list]");
   let selected = "all",
@@ -240,11 +244,12 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
     root.querySelector("[data-branch-summary]").innerHTML = overview.summary;
     list.innerHTML = overview.list;
     root.querySelector("[data-branch-archive]").innerHTML = overview.archive;
-    root.querySelector(".note-filter summary").innerHTML = filterControlContent(
-      query ? 1 : 0,
+    trigger.innerHTML = filterControlContent(
+      Number(Boolean(query)) + Number(selected !== "all"),
     );
   };
   const apply = () => {
+    selected = form.elements["branch-stage"].value;
     query = search.value.trim().toLowerCase();
     draw(ctx.getState());
   };
@@ -253,19 +258,13 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
     ev.preventDefault();
     apply();
     form.closest("details").open = false;
-    root.querySelector(".note-filter summary").focus();
+    trigger.focus();
   };
   form.querySelector("[data-branch-reset]").onclick = () => {
-    search.value = "";
+    form.reset();
     apply();
   };
-  for (const input of root.querySelectorAll('[name="branch-stage"]'))
-    input.onchange = () => {
-      if (input.checked) {
-        selected = input.value;
-        draw(ctx.getState());
-      }
-    };
+  for (const input of form.elements["branch-stage"]) input.onchange = apply;
   root.addEventListener("click", (event) => {
     const button = event.target.closest("[data-branch-note]");
     if (button) openNote(button);

@@ -623,6 +623,26 @@
   background: var(--glass-panel);
   box-shadow: var(--glass-shadow);
 }
+.transfer-summary {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.transfer-summary .note-figures > summary {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.transfer-summary > .note-filter {
+  margin: 0;
+}
+@container supply-workspace (max-width: 335px) {
+  .transfer-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .transfer-summary > .note-filter {
+    justify-self: end;
+  }
+}
 .note-segments {
   display: inline-flex;
   justify-self: start;
