@@ -2311,6 +2311,37 @@ try {
           await page.locator("dialog[open] .modal-head .close").click();
           await details.waitFor({ state: "detached" });
         }
+        if (exerciseInventory) {
+          const rows = catalog.locator(".inv-results[data-scroll-list]");
+          await rows.waitFor();
+          const movement = await rows.evaluate(async (list) => {
+            const item = list.firstElementChild;
+            const extra = Array.from({ length: 32 }, () => item.cloneNode(true));
+            const nextFrame = () =>
+              new Promise((resolve) => requestAnimationFrame(resolve));
+            list.append(...extra);
+            await nextFrame();
+            await nextFrame();
+            const top = window.scrollY;
+            const search = document.querySelector(".inv-search");
+            const searchTop = search.getBoundingClientRect().top;
+            list.scrollTop = list.scrollHeight;
+            await nextFrame();
+            const result = [
+              list.scrollTop > 0,
+              window.scrollY === top,
+              Math.abs(search.getBoundingClientRect().top - searchTop) < 1,
+            ];
+            list.scrollTop = 0;
+            extra.forEach((node) => node.remove());
+            return result;
+          });
+          assert.deepEqual(
+            movement,
+            [true, true, true],
+            "Scrolling the SKU list keeps search and page in place",
+          );
+        }
         await assertInventoryFilterLayout(catalog, width);
         const toggle = page.locator(".inv-filter-toggle");
         if (

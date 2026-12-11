@@ -1084,3 +1084,20 @@
   border: 0;
   border-radius: 0;
 }
+
+@media screen and (min-width: 761px) {
+  .order-screen:has([data-scroll-list]) .order-summary {
+    min-height: 0;
+    max-height: var(
+      --checkout-height,
+      calc(100dvh - var(--dock-clearance) - var(--order-summary-top))
+    );
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .workspace-content .order-summary #order-draft[data-scroll-list] {
+    max-height: var(--record-list-height);
+    overflow: auto;
+  }
+}

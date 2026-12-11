@@ -26,7 +26,7 @@ export function pettyPanel(s, store, office = false, pending = null) {
              `<tr><td>${e(branch(k))}</td><td class="numeric">${money(v)}</td></tr>`,
          )
          .join("")}</tbody></table></div></section>`
-    : `<section class="panel"><div class="header-row"><div><h2>Saldo petty cash</h2><strong>${money(s.pettyBalances?.[store] || 0)}</strong></div>${hasPending ? '<span class="pill">Menunggu Back Office</span>' : '<button data-petty-action="petty_request">Ajukan pengisian dana</button>'}</div></section>`;
+    : `<section class="panel" data-list-options="Saldo petty cash"><div class="header-row"><div><h2>Saldo petty cash</h2><strong>${money(s.pettyBalances?.[store] || 0)}</strong></div>${hasPending ? '<span class="pill">Menunggu Back Office</span>' : '<button data-petty-action="petty_request">Ajukan pengisian dana</button>'}</div></section>`;
   const requests = rows.length
     ? recordTable(
         ["Tanggal", ...(office ? ["Toko"] : []), "Keperluan", "Jumlah", "Status"],

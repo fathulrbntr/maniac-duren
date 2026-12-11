@@ -55,19 +55,20 @@ Browser menggunakan URL publik yang sudah ada. Build mengubah referensi impor,
 CSS, HTML, dan aset `new URL(..., import.meta.url)` berdasarkan lokasi source.
 Tidak ada wrapper JavaScript duplikat untuk setiap modul.
 
-| Source                                          | URL yang dipakai browser                                                                  |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `web/index.html`                                | `/`                                                                                       |
-| `web/menu/index.html`                           | `/menu/`                                                                                  |
-| `pos/cashier/checkout-sync.mjs`                 | `/pos/checkout-sync.mjs`                                                                  |
-| `pos/barang-keluar/outbound-ui.mjs`             | `/pos/outbound-ui.mjs`                                                                    |
-| `pos/ui/workspace-editor.mjs`                   | `/pos/workspace-editor.mjs` · editor daftar di desktop/tablet dan dialog tengah di ponsel |
-| `pos/ui/record-preview.mjs`                     | Pemilihan detail pertama pada daftar POS, tab aktif, dan penanda baris terpilih           |
-| `pos/ui/ui-tokens.css`                          | `/pos/ui-tokens.css`                                                                      |
-| `shared/assets/logo.png`                        | `/assets/logo.png`                                                                        |
-| `pos/pemeliharaan/pos-recover.html`             | `/pos-recover.html`                                                                       |
-| `pos/perangkat/Maniac-Duren-Cetak-Otomatis.cmd` | `/pos/downloads/Maniac-Duren-Cetak-Otomatis.cmd`                                          |
-| `pos/server/pos-login.js`                       | `/api/pos-login` melalui adapter server                                                   |
+| Source                                          | URL yang dipakai browser                                                                       |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `web/index.html`                                | `/`                                                                                            |
+| `web/menu/index.html`                           | `/menu/`                                                                                       |
+| `pos/cashier/checkout-sync.mjs`                 | `/pos/checkout-sync.mjs`                                                                       |
+| `pos/barang-keluar/outbound-ui.mjs`             | `/pos/outbound-ui.mjs`                                                                         |
+| `pos/ui/workspace-editor.mjs`                   | `/pos/workspace-editor.mjs` · editor daftar di desktop/tablet dan dialog tengah di ponsel      |
+| `pos/ui/record-preview.mjs`                     | Pemilihan detail pertama pada daftar POS, tab aktif, dan penanda baris terpilih                |
+| `pos/ui/list-scroll.mjs`                        | Gulir daftar POS, ruang untuk filter dan navigasi, serta pemulihan posisi saat data diperbarui |
+| `pos/ui/ui-tokens.css`                          | `/pos/ui-tokens.css`                                                                           |
+| `shared/assets/logo.png`                        | `/assets/logo.png`                                                                             |
+| `pos/pemeliharaan/pos-recover.html`             | `/pos-recover.html`                                                                            |
+| `pos/perangkat/Maniac-Duren-Cetak-Otomatis.cmd` | `/pos/downloads/Maniac-Duren-Cetak-Otomatis.cmd`                                               |
+| `pos/server/pos-login.js`                       | `/api/pos-login` melalui adapter server                                                        |
 
 Nama file publik harus unik. Menambahkan `pos/cashier/example.mjs` dan
 `pos/inventory/example.mjs` sekaligus akan ditolak karena keduanya mempunyai URL

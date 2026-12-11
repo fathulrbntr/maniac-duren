@@ -852,7 +852,7 @@ function kitchenPage(s, store) {
     ]
       .map(
         ([status, label]) =>
-          `<section class="kitchen-lane" data-status="${status}"><h3>${label}<span>${orders.filter((o) => o.status === status).length}</span></h3>${
+          `<section class="kitchen-lane" data-status="${status}"><h3>${label}<span>${orders.filter((o) => o.status === status).length}</span></h3><div data-list-rows="kitchen">${
             orders
               .filter((o) => o.status === status)
               .map(
@@ -868,7 +868,7 @@ function kitchenPage(s, store) {
                     )}</ul>${status === "queued" && (allowed(s, "kitchen") || !o.lines.some((l) => l.itemType === "recipe")) ? button("Diproses", "order_start", o.id, "primary full") : ""}${status === "preparing" && (allowed(s, "kitchen") || !o.lines.some((l) => l.itemType === "recipe")) ? button("Selesai", "order_ready", o.id, "primary full") : ""}${status === "ready" ? '<p class="muted">Siap disajikan / diserahkan</p>' : ""}</article>`,
               )
               .join("") || '<p class="empty">Belum ada pesanan</p>'
-          }</section>`,
+          }</div></section>`,
       )
       .join("")}</div>`
   );

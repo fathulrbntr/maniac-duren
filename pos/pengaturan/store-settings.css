@@ -279,3 +279,15 @@
     padding: 12px 14px;
   }
 }
+
+@container record-list (max-width: 21rem) {
+  .location-section-head {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 6px;
+  }
+  .location-section-head > button {
+    align-self: start;
+  }
+}
