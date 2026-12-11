@@ -150,12 +150,13 @@ export function branchNotesWorkspace(s, store, space, canSend, shipments) {
       : ""
     : '<button type="button" data-transfer-check>Periksa transaksi</button>';
   return `<section class="supply-workspace note-office" data-branch-workspace>
-    <header class="note-heading" data-transfer-heading><h2>${wholesale ? "Nota wholesale" : "Nota transfer"}</h2>
-    ${pageActions(primary, '<button type="button" data-supply-refresh>Perbarui</button>', "Tindakan nota lainnya")}</header>
-    <div class="note-type-tabs" role="group" aria-label="Jenis nota">
-      <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer stok</button>
-      <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
-    </div>
+    <header class="note-heading">
+      <div class="note-type-tabs" role="group" aria-label="Jenis nota">
+        <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer stok</button>
+        <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
+      </div>
+      ${pageActions(primary, '<button type="button" data-supply-refresh>Perbarui</button>', "Tindakan nota lainnya")}
+    </header>
     <div class="note-document-tabs segmented-control" role="group" aria-label="Daftar dokumen">
       ${[
         ["notes", "Daftar nota"],
@@ -195,11 +196,12 @@ export function branchNotesWorkspace(s, store, space, canSend, shipments) {
 
 function bindNoteWorkspace(root, s, store, ctx, openNote) {
   const key = tabKey(s, store, ctx.workspace);
+  const pageTitle = root.closest("main")?.querySelector(".workspace-title h1");
   let { kind, section } = selectedTabs.get(key) || { kind: "transfer", section: "notes" };
   const select = () => {
     selectedTabs.set(key, { kind, section });
-    root.querySelector("[data-transfer-heading] h2").textContent =
-      kind === "transfer" ? "Nota transfer" : "Nota wholesale";
+    if (pageTitle)
+      pageTitle.textContent = kind === "transfer" ? "Nota transfer" : "Nota wholesale";
     for (const button of root.querySelectorAll("[data-note-tab]"))
       button.setAttribute("aria-pressed", String(button.dataset.noteTab === kind));
     for (const button of root.querySelectorAll("[data-note-section-tab]"))
