@@ -2374,13 +2374,24 @@ try {
         await page.locator("[data-invoice-reset]").click();
         await transferTab.click();
         await showList();
-        await page.locator('[name="branch-stage"][value="done"] + span').click();
+        const branchFilter = page.locator("[data-branch-filter]");
+        const chooseStatus = async (status) => {
+          await page.locator(".transfer-summary .filter-trigger").click();
+          await branchFilter.locator('[name="branch-stage"][value="' + status + '"] + span').click();
+          await branchFilter.getByRole("button", { name: "Terapkan" }).click();
+          assert(await branchFilter.isHidden());
+        };
+        assert(await branchFilter.isHidden());
+        assert.deepEqual(await page.locator("[data-note-section-tab]").allTextContents(), [
+          "Daftar nota", "Surat jalan", "Dibatalkan",
+        ]);
+        await chooseStatus("done");
         assert.equal(await page.locator('[data-branch-note="note"]').count(), 0);
         await showList();
-        await page.locator('[name="branch-stage"][value="active"] + span').click();
+        await chooseStatus("active");
         assert(await page.locator('[data-branch-note="note"]').isVisible());
         await showList();
-        await page.locator('[name="branch-stage"][value="all"] + span').click();
+        await chooseStatus("all");
         if (width <= 390) {
           const record = page
             .locator(".record-table tr[data-progress]")

@@ -201,7 +201,10 @@ try {
   });
   await login("worker");
   await nav("transferPrep");
-  await page.locator('[name="branch-stage"][value="active"] + span').click();
+  await page.locator(".transfer-summary .filter-trigger").click();
+  const branchFilter = page.locator("[data-branch-filter]");
+  await branchFilter.locator('[name="branch-stage"][value="active"] + span').click();
+  await branchFilter.getByRole("button", { name: "Terapkan" }).click();
   assert(
     await page.locator(`[data-branch-note="${noteId}"]`).isVisible(),
     "New transfers are active even before the first scan",
