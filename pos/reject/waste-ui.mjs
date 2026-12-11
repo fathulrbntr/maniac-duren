@@ -1,3 +1,4 @@
+import { uploadField } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
@@ -23,7 +24,7 @@ const input = (name, extra = "") =>
 const proof = (key, label) =>
   field(
     label,
-    `<input type="file" accept="image/jpeg,image/png,image/webp" data-proof-file="${key}"><small data-proof-status="${key}">Ambil atau pilih foto bukti</small><img data-proof-preview="${key}" alt="Pratinjau ${e(label)}" hidden>`,
+    `${uploadField("Unggah foto bukti", `accept="image/jpeg,image/png,image/webp" data-proof-file="${key}"`)}<small data-proof-status="${key}">Ambil atau pilih foto bukti</small><img data-proof-preview="${key}" alt="Pratinjau ${e(label)}" hidden>`,
   );
 const lookup = (s, key, value) => s[key]?.find((x) => x.id === value)?.name || "—";
 const lotLabel = (s, l) =>

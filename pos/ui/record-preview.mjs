@@ -46,6 +46,7 @@ const tabs = {
   storeExpenses: ["expense-tab", "aria-selected"],
   reports: ["report-tab", "aria-pressed"],
   orders: ["order-tab", "aria-selected"],
+  production: ["production-tab", "aria-selected"],
   crm: ["crm-tab", "aria-pressed"],
   transfers: ["note-tab", "aria-pressed"],
   transferPrep: ["note-tab", "aria-pressed"],
@@ -135,7 +136,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         root.querySelector(
           '[data-order-tab]:not([data-order-tab="cashier"])[aria-selected="true"]',
         )) &&
-      (view !== "reports" || !root.querySelector('[data-report-kind="summary"]')) &&
+      (view !== "production" || !root.querySelector('[data-production-tab="overview"][aria-selected="true"]')) &&
       !(view === "attendance" && root.querySelector("#office-branch")?.value === "");
     root.toggleAttribute("data-record-workspace", !!pinned);
     if (pinned && header) bounds.observe(header);
@@ -153,6 +154,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         : null;
     const title =
       (view === "shifts" && "Detail shift kasir") ||
+      (view === "reports" && root.querySelector("#report-result")?.getAttribute("aria-label")) ||
       expensePane?.dataset.expenseDetail ||
       (voidTab
         ? "Detail void"
@@ -170,7 +172,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     const message = hasRecords
       ? "Pilih data dari daftar untuk melihat detailnya."
       : expensePane?.dataset.emptyHint ||
-        [...(section || root).querySelectorAll(".empty")]
+        [...(section || root).querySelectorAll(".empty, .flat-empty, .inv-empty")]
           .find(visible)
           ?.textContent.trim() ||
         "Belum ada data untuk ditampilkan.";
@@ -178,7 +180,6 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       body = empty.lastElementChild;
     if (heading.textContent !== title) heading.textContent = title;
     if (body.textContent !== message) body.textContent = message;
-    return { title, message };
   };
   const identity = (node) => {
     if (node.hasAttribute("data-summary-open"))
@@ -260,14 +261,8 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     const firstVisible = [...records].find(
       (node) => !node.hasAttribute("data-preview-manual") && visible(node),
     );
-    const info = pinned ? emptyContent(!!firstVisible) : null;
+    if (pinned) emptyContent(!!firstVisible);
     const dialog = document.querySelector("dialog[open]");
-    if (dialog?.hasAttribute("data-empty-record")) {
-      if (firstVisible || !pinned || media.matches) {
-        dialog.close();
-      }
-      return;
-    }
     if (!dialog && visit.used) {
       // Keep the focused row selected while its detail is being read.
       if (visit.picking || marked !== document.activeElement) setMark(null);
@@ -303,7 +298,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       document.activeElement.matches("input, textarea, select, [contenteditable=true]")
     )
       return;
-    if (visit.refreshRoot === root) return;
+    if (!media.matches || !pinned || visit.refreshRoot === root) return;
     visit.refreshRoot = null;
     const first =
       (visit.preferred &&
@@ -311,23 +306,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
           (node) => identity(node) === visit.preferred && visible(node),
         )) ||
       firstVisible;
-    if (!first) {
-      if (
-        pinned &&
-        !media.matches &&
-        !visit.picking &&
-        !root.querySelector('[data-shifts-data][aria-busy="true"]')
-      ) {
-        const blank = modal(
-          e(info.title),
-          `<p class="empty">${e(info.message)}</p>`,
-          "Tutup",
-          { emptyRecord: true },
-        );
-        blank.querySelector("form").onsubmit = (event) => event.preventDefault();
-      }
-      return;
-    }
+    if (!first) return;
     visit.preferred = null;
     first.setAttribute("data-opening-preview", "");
     try {

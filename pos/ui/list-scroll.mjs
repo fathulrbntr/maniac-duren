@@ -26,11 +26,6 @@ const compactSections = [
   [".team-stats, .summary-grid, .petty-balances", "Ringkasan"],
   [".report-sales-chart", "Tren penjualan"],
   [".flat-report-breakdown", "Rincian penjualan"],
-  [".production-guide", "Panduan produksi"],
-  [
-    ".team-filters, .recipe-filters, .crm-toolbar, .attendance-filters, .production-filters, .shift-filters",
-    "Filter",
-  ],
   ["[data-list-options]", ""],
 ];
 let active;

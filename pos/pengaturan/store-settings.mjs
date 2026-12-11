@@ -1,10 +1,11 @@
+import { uploadField } from "../ui/workflow-ui.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { escape as e, id } from "../sistem/core.mjs";
 import { compressPhoto } from "../pemeliharaan/photo-compression.mjs";
 import { storeProfile, receiptHeader, loadStoreLogo } from "./store-profile.mjs";
 const isWarehouse = (location) => location?.locationType === "warehouse";
 export const locationTypeLabel = (location) =>
-  isWarehouse(location) ? "Gudang" : "Branch Outlet";
+  isWarehouse(location) ? "Gudang" : "Cabang";
 export const locationLabel = (location) =>
   location ? `${locationTypeLabel(location)} · ${location.name}` : "—";
 export function locationOptions(locations, selected) {
@@ -12,7 +13,7 @@ export function locationOptions(locations, selected) {
     .map((warehouse) => {
       const rows = locations.filter((location) => isWarehouse(location) === warehouse);
       if (!rows.length) return "";
-      return `<optgroup label="${warehouse ? "Gudang" : "Branch Outlet"}">${rows.map((location) => `<option value="${e(location.id)}" ${location.id === selected ? "selected" : ""}>${e(locationLabel(location))}</option>`).join("")}</optgroup>`;
+      return `<optgroup label="${warehouse ? "Gudang" : "Cabang"}">${rows.map((location) => `<option value="${e(location.id)}" ${location.id === selected ? "selected" : ""}>${e(locationLabel(location))}</option>`).join("")}</optgroup>`;
     })
     .join("");
 }
@@ -35,10 +36,10 @@ export function storesPage(state) {
     warehouses = locations.filter(isWarehouse);
   const section = (rows, warehouse) => {
     const type = warehouse ? "warehouse" : "branch",
-      label = warehouse ? "Gudang" : "Branch Outlet";
-    return `<section class="panel location-section ${type}" data-location-section="${type}" aria-labelledby="location-heading-${type}"><header class="location-section-head"><div class="location-section-title"><span class="location-section-icon" aria-hidden="true">${uiIcon(warehouse ? "warehouse" : "store")}</span><div><h2 id="location-heading-${type}">${label} <span class="location-count" aria-label="${rows.length} lokasi">${rows.length}</span></h2><p>${warehouse ? "Pusat penerimaan supplier dan pengiriman barang ke branch." : "Cabang penjualan, pelayanan pelanggan, dan penerimaan kiriman gudang."}</p></div></div>${!warehouse && state.me?.role === "owner" ? '<button type="button" class="primary" data-master="stores">Tambah branch outlet</button>' : ""}</header><div class="table-wrap"><table class="location-table"><thead><tr><th>${warehouse ? "NAMA GUDANG" : "NAMA BRANCH OUTLET"}</th><th>ALAMAT</th><th>NOMOR TELEPON</th><th>LOGO</th><th>AKSI</th></tr></thead><tbody>${rows.map((location) => `<tr data-location-kind="${type}"><td><span class="location-type ${type}">${label}</span><b>${e(location.name)}</b>${sameNameAcrossTypes(location, locations) ? `<small class="location-name-note">Nama sama dengan ${warehouse ? "branch outlet" : "gudang"}.</small>` : ""}</td><td class="store-address-cell">${e(location.address || location.location || "Belum diisi")}</td><td>${e(location.phone || "Belum diisi")}</td><td>${location.hasLogo || location.logo ? "Tersimpan" : "Belum diunggah"}</td><td><button type="button" class="small" data-edit-kind="stores" data-edit-id="${e(location.id)}">${warehouse ? "Edit gudang" : "Edit branch"}</button></td></tr>`).join("") || `<tr><td colspan="5" class="empty">${warehouse ? "Belum ada gudang pada daftar lokasi ini." : "Belum ada branch outlet."}</td></tr>`}</tbody></table></div></section>`;
+      label = warehouse ? "Gudang" : "Cabang";
+    return `<section class="panel location-section ${type}" data-location-section="${type}" aria-labelledby="location-heading-${type}"><header class="location-section-head"><div class="location-section-title"><span class="location-section-icon" aria-hidden="true">${uiIcon(warehouse ? "warehouse" : "store")}</span><div><h2 id="location-heading-${type}">${label} <span class="location-count" aria-label="${rows.length} lokasi">${rows.length}</span></h2><p>${warehouse ? "Pusat penerimaan supplier dan pengiriman barang ke cabang." : "Cabang penjualan, pelayanan pelanggan, dan penerimaan kiriman gudang."}</p></div></div>${!warehouse && state.me?.role === "owner" ? '<button type="button" class="primary" data-master="stores">Tambah cabang</button>' : ""}</header><div class="table-wrap"><table class="location-table"><thead><tr><th>${warehouse ? "NAMA GUDANG" : "NAMA CABANG"}</th><th>ALAMAT</th><th>NOMOR TELEPON</th><th>LOGO</th><th>AKSI</th></tr></thead><tbody>${rows.map((location) => `<tr data-location-kind="${type}"><td><span class="location-type ${type}">${label}</span><b>${e(location.name)}</b>${sameNameAcrossTypes(location, locations) ? `<small class="location-name-note">Nama sama dengan ${warehouse ? "cabang" : "gudang"}.</small>` : ""}</td><td class="store-address-cell">${e(location.address || location.location || "Belum diisi")}</td><td>${e(location.phone || "Belum diisi")}</td><td>${location.hasLogo || location.logo ? "Tersimpan" : "Belum diunggah"}</td><td><button type="button" class="small" data-edit-kind="stores" data-edit-id="${e(location.id)}">${warehouse ? "Edit gudang" : "Edit cabang"}</button></td></tr>`).join("") || `<tr><td colspan="5" class="empty">${warehouse ? "Belum ada gudang pada daftar lokasi ini." : "Belum ada cabang."}</td></tr>`}</tbody></table></div></section>`;
   };
-  return `<div class="location-directory"><div class="location-directory-intro"><h2>Kelola lokasi</h2><p>Branch outlet dan gudang ditampilkan terpisah sesuai fungsi operasionalnya.</p></div>${locations.some((location) => sameNameAcrossTypes(location, locations)) ? '<aside class="location-name-notice" role="note"><b>Periksa nama lokasi</b><p>Ada branch outlet dan gudang dengan nama yang sama. Periksa nama branch agar lokasi mudah dikenali saat dipilih.</p></aside>' : ""}${section(branches, false)}${section(warehouses, true)}</div>`;
+  return `<div class="location-directory"><div class="location-directory-intro"><h2>Kelola lokasi</h2><p>Cabang dan gudang ditampilkan terpisah sesuai fungsi operasionalnya.</p></div>${locations.some((location) => sameNameAcrossTypes(location, locations)) ? '<aside class="location-name-notice" role="note"><b>Periksa nama lokasi</b><p>Ada cabang dan gudang dengan nama yang sama. Periksa nama cabang agar lokasi mudah dikenali saat dipilih.</p></aside>' : ""}${section(branches, false)}${section(warehouses, true)}</div>`;
 }
 export function storeDialog(state, ctx, record) {
   if (!state.access?.master) {
@@ -58,11 +59,11 @@ export function storeDialog(state, ctx, record) {
     requestId = id(),
     storeId = initial.id || id(),
     warehouse = isWarehouse(initial);
-  const label = warehouse ? "gudang" : "branch outlet",
+  const label = warehouse ? "gudang" : "cabang",
     previewTitle = warehouse ? "Pratinjau identitas gudang" : "Pratinjau header struk";
   const d = ctx.modal(
     `${creating ? "Tambah" : "Edit"} ${label}`,
-    `<p class="store-kind-summary"><span class="location-type ${warehouse ? "warehouse" : "branch"}">${locationTypeLabel(initial)}</span>${warehouse ? "Pusat penerimaan dan distribusi barang." : "Cabang penjualan dan pelayanan pelanggan."}</p><div class="store-editor"><div class="store-fields"><label class="field">Nama ${label}<input name="name" required maxlength="100" autocomplete="organization" value="${e(initial.name || "")}" placeholder="${warehouse ? "PT. ALTARA RASA NUSANTARA" : "MANIAC DUREN JABABEKA"}"></label><label class="field">Alamat ${label}<textarea name="address" required maxlength="300" rows="3" autocomplete="street-address" placeholder="Alamat lengkap lokasi">${e(initial.address ?? initial.location ?? "")}</textarea></label><label class="field">Nomor telepon<input name="phone" type="tel" required maxlength="40" autocomplete="tel" value="${e(initial.phone || "")}" placeholder="08… atau +62…"></label><label class="field">${warehouse ? "Logo lokasi" : "Logo header struk"}<input type="file" data-store-logo-file accept="image/png,image/jpeg,image/webp"></label><p class="form-help">PNG, JPG, atau WebP. Logo dikompres otomatis, maksimal 70 KB. Logo boleh dikosongkan.</p><p data-store-logo-status role="status"></p><button type="button" data-store-logo-remove>Hapus logo</button></div><aside class="store-preview"><b>${previewTitle}</b><div class="store-receipt-preview"></div><p class="form-help">${warehouse ? "Nama, alamat, dan telepon digunakan pada invoice dan surat jalan baru. Dokumen yang sudah terbit mempertahankan identitas saat pengiriman." : "Perubahan digunakan pada cetak berikutnya, termasuk cetak ulang transaksi lama."}</p></aside></div>`,
+    `<p class="store-kind-summary"><span class="location-type ${warehouse ? "warehouse" : "branch"}">${locationTypeLabel(initial)}</span>${warehouse ? "Pusat penerimaan dan distribusi barang." : "Cabang penjualan dan pelayanan pelanggan."}</p><div class="store-editor"><div class="store-fields"><label class="field">Nama ${label}<input name="name" required maxlength="100" autocomplete="organization" value="${e(initial.name || "")}" placeholder="${warehouse ? "PT. ALTARA RASA NUSANTARA" : "MANIAC DUREN JABABEKA"}"></label><label class="field">Alamat ${label}<textarea name="address" required maxlength="300" rows="3" autocomplete="street-address" placeholder="Alamat lengkap lokasi">${e(initial.address ?? initial.location ?? "")}</textarea></label><label class="field">Nomor telepon<input name="phone" type="tel" required maxlength="40" autocomplete="tel" value="${e(initial.phone || "")}" placeholder="08… atau +62…"></label><label class="field">${warehouse ? "Logo lokasi" : "Logo header struk"}${uploadField(warehouse ? "Unggah logo lokasi" : "Unggah logo struk", 'data-store-logo-file accept="image/png,image/jpeg,image/webp"')}</label><p class="form-help">PNG, JPG, atau WebP. Logo dikompres otomatis, maksimal 70 KB. Logo boleh dikosongkan.</p><p data-store-logo-status role="status"></p><button type="button" data-store-logo-remove>Hapus logo</button></div><aside class="store-preview"><b>${previewTitle}</b><div class="store-receipt-preview"></div><p class="form-help">${warehouse ? "Nama, alamat, dan telepon digunakan pada invoice dan surat jalan baru. Dokumen yang sudah terbit mempertahankan identitas saat pengiriman." : "Perubahan digunakan pada cetak berikutnya, termasuk cetak ulang transaksi lama."}</p></aside></div>`,
   );
   d.classList.add("store-dialog");
   const form = d.querySelector("form"),
@@ -169,7 +170,7 @@ export function storeDialog(state, ctx, record) {
         ctx.toast(
           warehouse
             ? "Profil gudang tersimpan."
-            : "Data branch outlet dan header struk tersimpan.",
+            : "Data cabang dan header struk tersimpan.",
         );
       }
     } catch (err) {

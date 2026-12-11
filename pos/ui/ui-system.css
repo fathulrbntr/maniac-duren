@@ -1529,3 +1529,42 @@ body [data-filter-popup][data-filter-popup] {
 [data-filter-popup].filter-fields {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.list-filter-bar, .crm-query-row {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.list-filter-bar { margin-bottom: 12px; }
+.list-filter-bar > :first-child, .crm-query-row > label { flex: 1 1 10rem; min-width: 0; }
+.list-filter-bar > details, .crm-query-row > button { flex: none; }
+
+.upload-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  min-height: var(--control-height);
+  max-width: 100%;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-control);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+.upload-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.upload-field:has(:disabled) { opacity: .55; }
+.upload-field > input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}

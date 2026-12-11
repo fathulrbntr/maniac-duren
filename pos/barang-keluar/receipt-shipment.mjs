@@ -80,7 +80,7 @@ export function validateShipment(payload, state) {
     !state.stores.some((x) => x.id === payload.storeId) ||
     !state.suppliers.some((x) => x.id === payload.supplierId)
   )
-    throw Error("Pilih store dan supplier yang tersedia");
+    throw Error("Pilih cabang dan supplier yang tersedia");
   const invoice = String(payload.invoiceNo || "").trim();
   if (!invoice || invoice.length > 100)
     throw Error("Nomor nota wajib diisi, maksimal 100 karakter");

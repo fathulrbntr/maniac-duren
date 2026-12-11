@@ -1,3 +1,4 @@
+import { closeWorkspaceEditor } from "../ui/workspace-editor.mjs";
 import { periodOptions } from "../ui/date-filter-ui.mjs";
 import { quickPeriods } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
@@ -607,8 +608,16 @@ export function bindReports(s, store, ctx) {
         }),
     );
   };
-  const changeTab = (target) => {
-    if (!allowed(s, target, ctx.workspace)) return;
+  let reportSelection = 0;
+  const changeTab = async (target) => {
+    const selection = ++reportSelection;
+    if (target === tab || !allowed(s, target, ctx.workspace)) return;
+    if (!(await closeWorkspaceEditor())) {
+      $("#report-picker").value = tab;
+      $("#report-picker").dispatchEvent(new Event("select-sync"));
+      return;
+    }
+    if (!result.isConnected || selection !== reportSelection) return;
     selectReportTab(target);
     ctx.render();
   };
@@ -628,13 +637,14 @@ export function bindReports(s, store, ctx) {
     $("#report-" + k).onchange = () => {
       $("#report-period").value = "custom";
     };
-  const apply = () => {
+  const apply = async () => {
     const next = filter();
     if (!next.from || !next.to || next.from > next.to) {
       $("#report-error").textContent =
         "Isi periode yang valid: tanggal awal tidak boleh melewati akhir.";
       return;
     }
+    if (!(await closeWorkspaceEditor()) || !result.isConnected) return;
     filters = next;
     page = 0;
     draw();

@@ -7,7 +7,7 @@ import { itemTypes, productDefaults } from "./catalog.mjs";
 import { productWithRate } from "./branch-prices.mjs";
 import { costCatalog } from "./cost-prices.mjs";
 import { costPriceSummary, openCostBatches } from "./cost-prices-ui.mjs";
-import { field, options, sessionDialog, table } from "../sistem/supply-session-ui.mjs";
+import { field, options, sessionDialog } from "../sistem/supply-session-ui.mjs";
 import { uiIcon as icon } from "../ui/ui-icons.mjs";
 import { skuCardHeader, skuCardRows, bindSkuCardActivation } from "./sku-card-ui.mjs";
 
@@ -37,7 +37,7 @@ function saleSummary(s, product, location) {
   if (!categoryEligible(product)) return { price: "—", source: "Bahan internal" };
   const rates = branchRates(s, product, location);
   if (location && !rates.length)
-    return { price: "—", source: "Harga jual di cabang toko" };
+    return { price: "—", source: "Harga jual di cabang" };
   const effective = rates.length ? rates.map((row) => row.effective) : [product];
   let missing = false;
   const price = priceFields(product)
@@ -211,23 +211,11 @@ function openPriceDetail(productId, location, ctx, draw) {
   const sale = !categoryEligible(product)
     ? '<p class="muted">Bahan internal tidak dijual di POS.</p>'
     : !rates.length
-      ? '<p class="muted">Pilih cabang toko untuk mengatur harga jual.</p>'
-      : table(
-          ["Cabang", "Harga jual", "Pengaturan"],
-          rates.map(
-            ({ shop, effective }) =>
-              `<tr><td><b>${e(shop.name)}</b><small>${effective === row.product ? "Master Barang" : "Khusus cabang"}</small></td><td>${priceFields(
-                product,
-              )
-                .map(
-                  ([key, unit]) =>
-                    `<span class="sku-price-value">${displayPrice(effective[key], unit)}</span>`,
-                )
-                .join(
-                  "",
-                )}</td><td><button type="button" data-edit-retail="${e(product.id)}" data-price-branch="${e(shop.id)}" ${s.branchPricingVersion >= 123 ? "" : "disabled"}>Atur harga</button></td></tr>`,
-          ),
-        );
+      ? '<p class="muted">Pilih cabang untuk mengatur harga jual.</p>'
+      : `<ul class="branch-rate-list">${rates.map(({ shop, effective }) => `
+          <li><div class="branch-rate-name"><strong>${e(shop.name)}</strong><small>${effective === row.product ? "Master Barang" : "Khusus cabang"}</small></div>
+          <div class="branch-rate-values">${priceFields(product).map(([key, unit]) => `<span>${displayPrice(effective[key], unit)}</span>`).join("")}</div>
+          <button type="button" data-edit-retail="${e(product.id)}" data-price-branch="${e(shop.id)}" ${s.branchPricingVersion >= 123 ? "" : "disabled"}>Atur harga</button></li>`).join("")}</ul>`;
   const dialog = sessionDialog(
     ctx,
     "Harga · " + product.name,

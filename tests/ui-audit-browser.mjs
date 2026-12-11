@@ -1668,8 +1668,17 @@ try {
   );
   assert.equal(await page.locator("#report-store").inputValue(), origin.id);
   assert.equal(await page.locator("#report-period").inputValue(), "day");
-  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  for (const [kind, title] of [["payments", "Pembayaran"], ["stores", "Per toko"]]) {
+    await page.locator("#report-picker").selectOption(kind);
+    await page.locator(`#report-result[data-report-kind="${kind}"]`).waitFor();
+    const detail = page.locator('dialog[open][data-editor-layout="panel"], .record-placeholder:visible');
+    await detail.getByRole("heading", { name: title, exact: true }).first().waitFor();
+  }
   await page.locator("#report-picker").selectOption("deliveries");
+  await page.setViewportSize({ width: 360, height: 800 });
+  const recordList = page.locator('dialog[open] .record-list-picker');
+  if (await recordList.isVisible()) await recordList.click();
   assert(!(await page.locator("#report-controls").isVisible()));
   await page.locator("#report-filter-toggle").click();
   await page.locator("#report-period").selectOption("custom");
@@ -2329,8 +2338,8 @@ try {
         await showList();
         await page.locator('[data-note-section-tab="cancelled"]').click();
         if (width < 600) {
-          await page.locator("dialog[data-empty-record]:modal").waitFor();
-          await showList();
+          await page.getByText("Belum ada nota wholesale yang dibatalkan.", { exact: true }).filter({ visible: true }).waitFor();
+          assert.equal(await page.locator("dialog[open]").count(), 0);
         } else {
           const placeholder = page.locator(".record-placeholder");
           await placeholder

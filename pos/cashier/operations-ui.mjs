@@ -767,7 +767,7 @@ export function bindOps(view, s, store, ctx) {
           ["Tanggal / struk", "Item", "Pembayaran", "Total"],
           rows.map(
             (o) =>
-              `<tr><td>${e(o.date)}<small>${e(receiptCode(o.id))}</small></td><td>${o.lines.map((l) => `${e(l.name)} × ${num(l.qty)} ${e(l.unit)}`).join("<br>")}</td><td>${e(o.payment)}</td><td>${money(o.total)}</td></tr>`,
+              `<tr data-record-id="${e(o.id)}"><td><b>#${e(receiptCode(o.id))}</b><small>${e(o.date)}</small></td><td>${o.lines.map((l) => `${e(l.name)} × ${num(l.qty)} ${e(l.unit)}`).join("<br>")}</td><td>${e(o.payment)}</td><td>${money(o.total)}</td></tr>`,
           ),
         )}`;
     };

@@ -1,3 +1,4 @@
+import { listFilter } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
@@ -42,23 +43,33 @@ const recipeState = (s, r) => {
 };
 export function recipesPage(s, store) {
   const recipes = s.recipes || [];
-  return `<div class="intro recipe-workspace"><div><div class="eyebrow">MASTER DATA GLOBAL</div><h2>Master Resep</h2><p class="muted">Resep berlaku untuk semua store. Stok baru diperiksa saat produksi di store tujuan.</p></div><div class="intro-actions"><button data-view="stock">Lihat stok</button><button data-view="production">Produksi bahan</button><button class="primary" id="new-recipe">Tambah resep</button></div></div><div class="summary-grid"><div class="summary-card"><span>Total resep global</span><b>${recipes.length}</b></div><div class="summary-card"><span>Cakupan</span><b class="positive">Semua store</b></div><div class="summary-card"><span>Status</span><b>Aktif</b></div></div><section class="panel"><div class="recipe-filters filter-fields filter-row"><label class="filter-field">Cari resep<input aria-label="Cari resep" id="recipe-search" placeholder="Cari nama resep atau hasil..." autocomplete="off"></label><label class="filter-field">Status resep<select aria-label="Status resep" id="recipe-status"><option value="all">Semua resep</option></select></label></div><div class="recipe-grid" id="recipe-cards">${
+  return `<div class="intro recipe-workspace"><div><div class="eyebrow">MASTER DATA GLOBAL</div><h2>Master Resep</h2><p class="muted">Resep berlaku untuk semua cabang. Stok baru diperiksa saat produksi di cabang tujuan.</p></div><div class="intro-actions"><button data-view="stock">Lihat stok</button><button data-view="production">Produksi bahan</button><button class="primary" id="new-recipe">Tambah resep</button></div></div><div class="summary-grid"><div class="summary-card"><span>Total resep global</span><b>${recipes.length}</b></div><div class="summary-card"><span>Cakupan</span><b class="positive">Semua cabang</b></div><div class="summary-card"><span>Status</span><b>Aktif</b></div></div><section class="panel"><div class="recipe-search"><label class="filter-field">Cari resep<input aria-label="Cari resep" id="recipe-search" placeholder="Cari nama resep atau hasil..." autocomplete="off"></label></div><div class="recipe-grid" id="recipe-cards">${
     recipes
       .map((r) => {
         const out = item(s, r.outputId),
           state = recipeState(s, r);
-        return `<article class="recipe-card" data-recipe-card data-recipe-search="${e(`${r.name} ${out?.name || ""} ${out?.sku || ""}`.toLowerCase())}" data-recipe-status="global"><div class="card-heading"><div><h3>${e(r.name)}</h3><small>Versi ${e(r.version)} · Berlaku semua store</small></div><span class="status-pill status-success">Global</span></div><div class="recipe-output"><span>Hasil per batch</span><b>${num(r.yieldQty)} ${e(unitLabel[out?.stockUnit] || out?.stockUnit || "")}</b><small>${e(out?.name || "Item tidak ditemukan")}</small></div><div class="recipe-ingredients">${ingredientsText(state.needs)}</div><p class="muted">Ketersediaan bahan ditentukan di halaman Produksi berdasarkan store aktif.</p><button class="small" data-edit-recipe="${e(r.id)}">Edit resep</button></article>`;
+        return `<article class="recipe-card" data-recipe-card data-recipe-search="${e(`${r.name} ${out?.name || ""} ${out?.sku || ""}`.toLowerCase())}"><div class="card-heading"><div><h3>${e(r.name)}</h3><small>Versi ${e(r.version)} · Berlaku semua cabang</small></div><span class="status-pill status-success">Global</span></div><div class="recipe-output"><span>Hasil per batch</span><b>${num(r.yieldQty)} ${e(unitLabel[out?.stockUnit] || out?.stockUnit || "")}</b><small>${e(out?.name || "Item tidak ditemukan")}</small></div><div class="recipe-ingredients">${ingredientsText(state.needs)}</div><p class="muted">Ketersediaan bahan ditentukan di halaman Produksi berdasarkan cabang aktif.</p><button class="small" data-edit-recipe="${e(r.id)}">Edit resep</button></article>`;
       })
       .join("") ||
     '<div class="empty">Belum ada resep. Daftarkan bahan dan hasil produksi di Master data.</div>'
   }</div></section>`;
 }
+let productionSection = {};
 export function productionPage(s, store) {
   const rows = (s.productions || [])
     .filter((r) => r.storeId === store)
     .slice()
     .reverse();
-  return `<div class="intro production-workspace"><div><div class="eyebrow">STOK BAHAN</div><h2>Produksi dari resep</h2><p class="muted">Potong bahan dan masukkan hasil produksi ke stok dalam satu transaksi. Daging dari Coral dicatat melalui Reject & Waste.</p></div><div class="intro-actions"><button data-view="recipes">Master resep</button><button data-view="stock">Lihat stok</button><button id="refresh-production">Perbarui stok</button></div></div><div class="summary-grid"><div class="summary-card"><span>Total produksi</span><b>${rows.length}</b></div><div class="summary-card"><span>Produksi aktif</span><b class="positive">${rows.filter((r) => !r.voided).length}</b></div><div class="summary-card"><span>Dibatalkan</span><b>${rows.filter((r) => r.voided).length}</b></div></div><section class="production-layout"><section class="panel"><div class="section-heading"><div><h3>Catat produksi</h3><p class="muted">Stok bahan diperiksa otomatis sebelum disimpan.</p></div></div><form id="production-form" data-page-editor="Catat produksi"><div class="form-grid">${field("Resep", `<select name="recipeId" required><option value="">Pilih resep</option>${opts((s.recipes || []).filter((r) => !(item(s, r.outputId)?.durianOutput === "daging" && r.ingredients.some((i) => item(s, i.productId)?.durianOutput === "coral"))))}</select>`)}${field("Tanggal produksi", `<input name="date" type="date" value="${today()}" required>`)}${field("Berapa kali resep dibuat?", '<input name="batches" type="number" min="1" max="10000" step="1" value="1" required>')}${field("Hasil aktual (sesuai satuan resep)", '<input name="actualQty" type="number" min="0.000001" step="any" required>')}${field("Kedaluwarsa hasil (opsional)", '<input name="expiry" type="date">')}${field("Catatan", '<input name="note" maxlength="300" placeholder="Contoh: produksi pagi">')}</div><div id="production-preview" aria-live="polite"><p class="muted">Pilih resep untuk melihat kebutuhan bahan.</p></div><p class="error" id="production-error"></p><button type="submit" class="primary" ${store ? "" : "disabled"}>Simpan</button></form></section><aside class="panel production-guide"><h3>Alur stok</h3><div class="flow-step"><b>1</b><span>Pilih resep dan jumlah batch.</span></div><div class="flow-step"><b>2</b><span>Sistem cek stok bahan layak pakai.</span></div><div class="flow-step"><b>3</b><span>Simpan: bahan berkurang, hasil masuk stok.</span></div><button data-view="stock">Tambah stok bahan</button></aside></section><section class="panel"><div class="section-heading"><div><h3>Riwayat produksi store ini</h3><p class="muted">Klik batal hanya untuk salah pencatatan sebelum hasil dipakai.</p></div></div><div class="production-filters filter-fields filter-row"><label class="filter-field">Cari produksi<input id="production-search" placeholder="Cari resep atau tanggal..." autocomplete="off"></label><label class="filter-field">Status produksi<select id="production-status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="voided">Dibatalkan</option></select></label></div><div class="production-history" id="production-history">${rows.map((r) => `<article class="production-card" data-production-card data-production-search="${e(`${r.date} ${r.recipeName} ${r.outputName} ${item(s, r.outputId)?.sku || ""}`.toLowerCase())}" data-production-status="${r.voided ? "voided" : "active"}"><div class="card-heading"><div><h3><button type="button" class="record-title" data-summary-open="${e(r.id)}">${e(r.recipeName)}</button></h3><small>${e(r.date)} · ${e(r.id.slice(0, 8))} · v${e(r.recipeVersion)} · ${num(r.batches)} batch</small></div><span class="status-pill ${r.voided ? "status-danger" : "status-success"}">${r.voided ? "Dibatalkan" : "Aktif"}</span></div><div class="production-result"><b>${num(r.actualQty)} ${e(unitLabel[r.unit])}</b><span>${e(r.outputName)}</span><small>Target ${num(r.expectedQty)}</small></div><div class="recipe-ingredients">${ingredientsText(r.ingredients)}</div>${r.voided ? `<p class="muted">${e(r.voidReason || "Tanpa alasan")}</p>` : `<button class="small danger" data-void-production="${e(r.id)}">Batalkan pencatatan</button>`}</article>`).join("") || '<div class="empty">Belum ada produksi di store ini.</div>'}</div></section>`;
+  const history = productionSection.store === store && productionSection.tab === "history";
+  const statusFilter = '<label class="filter-field">Status produksi<select id="production-status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="voided">Dibatalkan</option></select></label>';
+  return `<header class="production-heading"><h2>Produksi dari resep</h2><div class="production-tools"><form id="production-form" data-page-editor="Catat produksi"><div class="form-grid">${field("Resep", `<select name="recipeId" required><option value="">Pilih resep</option>${opts((s.recipes || []).filter((r) => !(item(s, r.outputId)?.durianOutput === "daging" && r.ingredients.some((i) => item(s, i.productId)?.durianOutput === "coral"))))}</select>`)}${field("Tanggal produksi", `<input name="date" type="date" value="${today()}" required>`)}${field("Berapa kali resep dibuat?", '<input name="batches" type="number" min="1" max="10000" step="1" value="1" required>')}${field("Hasil aktual (sesuai satuan resep)", '<input name="actualQty" type="number" min="0.000001" step="any" required>')}${field("Kedaluwarsa hasil (opsional)", '<input name="expiry" type="date">')}${field("Catatan", '<input name="note" maxlength="300" placeholder="Contoh: produksi pagi">')}</div><div id="production-preview" aria-live="polite"><p class="muted">Pilih resep untuk melihat kebutuhan bahan.</p></div><p class="error" id="production-error"></p><button type="submit" class="primary" ${store ? "" : "disabled"}>Simpan</button></form>
+    <details class="production-options"><summary aria-label="Opsi produksi">•••</summary><div><button type="button" id="refresh-production">Perbarui stok</button><button type="button" data-view="stock">Lihat stok</button><button type="button" data-view="recipes">Master resep</button><details><summary>Panduan produksi</summary><p>Pilih resep dan jumlah batch. Periksa kebutuhan bahan dan hasil aktual sebelum menyimpan.</p></details></div></details></div></header>
+    <nav class="note-type-tabs" aria-label="Tampilan produksi" role="tablist">${[["overview", "Produksi"], ["history", "Riwayat"]].map(([key, label]) => `<button type="button" role="tab" id="production-tab-${key}" data-production-tab="${key}" aria-controls="${key === "history" ? "production-log" : "production-overview"}" aria-selected="${(key === "history") === history}">${label}</button>`).join("")}</nav>
+    <section id="production-overview" role="tabpanel" aria-labelledby="production-tab-overview" ${history ? "hidden" : ""}><div class="summary-grid"><div class="summary-card"><span>Total produksi</span><b>${rows.length}</b></div><div class="summary-card"><span>Produksi aktif</span><b class="positive">${rows.filter((r) => !r.voided).length}</b></div><div class="summary-card"><span>Dibatalkan</span><b>${rows.filter((r) => r.voided).length}</b></div></div></section>
+    <section class="panel" id="production-log" role="tabpanel" aria-labelledby="production-tab-history" ${history ? "" : "hidden"}><h3>Riwayat produksi</h3>
+    ${listFilter('<label class="filter-field">Cari produksi<input id="production-search" placeholder="Cari resep atau tanggal…" autocomplete="off"></label>', statusFilter)}
+    <div class="production-history" id="production-history">${rows.map((r) => `<article class="production-card" data-production-card data-production-search="${e(`${r.date} ${r.recipeName} ${r.outputName} ${item(s, r.outputId)?.sku || ""}`.toLowerCase())}" data-production-status="${r.voided ? "voided" : "active"}"><div class="card-heading"><div><h3><button type="button" class="record-title" data-summary-open="${e(r.id)}">${e(r.recipeName)}</button></h3><small>${e(r.date)} · ${e(r.id.slice(0, 8))} · v${e(r.recipeVersion)} · ${num(r.batches)} batch</small></div><span class="status-pill ${r.voided ? "status-danger" : "status-success"}">${r.voided ? "Dibatalkan" : "Aktif"}</span></div><div class="production-result"><b>${num(r.actualQty)} ${e(unitLabel[r.unit])}</b><span>${e(r.outputName)}</span><small>Target ${num(r.expectedQty)}</small></div><div class="recipe-ingredients">${ingredientsText(r.ingredients)}</div>${r.voided ? `<p class="muted">${e(r.voidReason || "Tanpa alasan")}</p>` : `<button class="small danger" data-void-production="${e(r.id)}">Batalkan pencatatan</button>`}</article>`).join("") || '<div class="empty">Belum ada produksi di cabang ini.</div>'}</div></section>`;
+
 }
 export function unitStockPanel(s, store) {
   const lots = (s.unitLots || []).filter((l) => l.storeId === store);
@@ -175,7 +186,7 @@ export function receiptDialog(s, store, ctx) {
     return ctx.toast("Buka Penerimaan dan pilih nota supplier untuk mencatat barang.");
   const products = s.products.filter(scalar);
   if (!store || !products.length)
-    return ctx.toast("Pilih store dan daftarkan item terlebih dahulu");
+    return ctx.toast("Pilih cabang dan daftarkan item terlebih dahulu");
   const requestId = id();
   const d = ctx.modal(
     "Stok bahan / stok awal",
@@ -231,15 +242,11 @@ export function bindProduction(view, s, store, ctx) {
       const q = (document.querySelector("#recipe-search")?.value || "")
         .toLowerCase()
         .trim();
-      const status = document.querySelector("#recipe-status")?.value || "all";
       document.querySelectorAll("[data-recipe-card]").forEach((card) => {
-        card.hidden =
-          (q && !matchesSearchWords(card.dataset.recipeSearch, q)) ||
-          (status !== "all" && card.dataset.recipeStatus !== status);
+        card.hidden = !matchesSearchWords(card.dataset.recipeSearch, q);
       });
     };
     document.querySelector("#recipe-search")?.addEventListener("input", filterRecipes);
-    document.querySelector("#recipe-status")?.addEventListener("change", filterRecipes);
     document.querySelector("#new-recipe").onclick = () => recipeDialog(s, ctx);
     document.querySelectorAll("[data-edit-recipe]").forEach(
       (b) =>
@@ -275,6 +282,16 @@ export function bindProduction(view, s, store, ctx) {
   document
     .querySelector("#production-status")
     ?.addEventListener("change", filterProduction);
+  const tabButtons = [...document.querySelectorAll("[data-production-tab]")];
+  for (const button of tabButtons) {
+    button.onclick = () => {
+      productionSection = { store, tab: button.dataset.productionTab };
+      for (const tab of tabButtons) {
+        tab.setAttribute("aria-selected", String(tab === button));
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = tab !== button;
+      }
+    };
+  }
   document.querySelector("#refresh-production").onclick = async () => {
     if (hasUnsavedForm() && !(await confirmLeave())) return;
     try {
@@ -332,6 +349,7 @@ export function bindProduction(view, s, store, ctx) {
         recipeVersion: recipe.version,
       })
     ) {
+      f.closest("dialog")?.close();
       ctx.render();
       ctx.toast("Produksi tersimpan: bahan berkurang dan hasil masuk stok");
     }
