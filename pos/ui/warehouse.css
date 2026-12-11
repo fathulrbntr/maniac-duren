@@ -433,6 +433,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .note-office [data-note-pane][hidden],
+.note-office [data-note-section][hidden],
 .note-actions [data-create-kind][hidden],
 .outgoing-notes > [data-invoice-table]:empty,
 .supply-modal [data-transfer-line] [hidden] {
@@ -460,6 +461,18 @@
 .note-type-tabs > button[aria-pressed="true"] {
   border-bottom-color: var(--action-bg);
   color: var(--ink);
+}
+.note-document-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-self: start;
+  width: min(100%, 23rem);
+}
+.note-document-tabs > button {
+  min-width: 0;
+  min-height: var(--control-height);
+  padding-inline: 4px;
+  line-height: 1.2;
 }
 .note-toolbar {
   position: relative;

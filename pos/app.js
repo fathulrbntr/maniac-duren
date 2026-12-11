@@ -32,12 +32,12 @@ import { createCheckoutSync } from "./cashier/checkout-sync.mjs";
 import { localCheckoutActions } from "./cashier/checkout-local.mjs";
 import { updateCheckoutStatus, showCheckoutQueue } from "./cashier/checkout-sync-ui.mjs";
 import { showReceipt } from "./cashier/cashier-ui.mjs";
-import { branchPreparationPage } from "./barang-keluar/branch-notes-ui.mjs";
 import { supplyActions, location } from "./sistem/warehouse-flow.mjs";
 import {
   supplyHome,
   warehouseNotice,
   transfersPage,
+  branchPreparationPage,
   pricingPage,
   supplierNotesPage,
   servicePage,

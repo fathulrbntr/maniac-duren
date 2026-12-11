@@ -6,7 +6,7 @@ import { closeWorkspaceEditor } from "./workspace-editor.mjs";
 const readers = {
   supplierNotes: ["note-open", "session-open"],
   transfers: ["branch-note", "outbound-open", "transfer"],
-  transferPrep: ["branch-note", "outbound-open"],
+  transferPrep: ["branch-note", "outbound-open", "transfer"],
   receiving: ["transfer", "outbound-open"],
   legacyTransfers: ["outbound-open", "transfer"],
   stock: ["stock-detail"],
@@ -133,11 +133,14 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
   };
   const currentSection = () => {
     const tab = tabs[view];
-    return tab
+    const kind = tab
       ? root
           .querySelector("[data-" + tab[0] + "][" + tab[1] + '="true"]')
           ?.getAttribute("data-" + tab[0]) || ""
       : "";
+    if (tab?.[0] !== "note-tab") return kind;
+    const section = root.querySelector('[data-note-section-tab][aria-pressed="true"]');
+    return [kind, section?.dataset.noteSectionTab].join("/");
   };
   const updateSection = () => {
     const section = currentSection();
