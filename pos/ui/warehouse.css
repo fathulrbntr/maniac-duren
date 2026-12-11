@@ -1157,33 +1157,33 @@
   min-height: var(--control-height);
   margin: 0;
 }
-.incoming-shipment .modal-head h2 {
+.shipment-detail .modal-head h2 {
   overflow-wrap: anywhere;
 }
-dialog.incoming-shipment[data-editor-layout="panel"][open],
-.incoming-shipment > form {
+dialog.shipment-detail[data-editor-layout="panel"][open],
+.shipment-detail > form {
   display: flex;
   flex-direction: column;
 }
-.incoming-shipment > form {
+.shipment-detail > form {
   gap: var(--section-space);
   min-width: 0;
   flex: 1 0 auto;
 }
-.incoming-shipment form > :is(.record-section, .supply-check, .toolbar, p) {
+.shipment-detail form > :is(.record-section, .supply-check, .toolbar, p) {
   margin: 0;
 }
-.incoming-shipment .record-facts {
+.shipment-detail .record-facts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 }
-.incoming-shipment .incoming-inspection {
+.shipment-detail .incoming-inspection {
   gap: 10px;
   padding: var(--panel-inset);
   border: 1px solid var(--glass-rim);
   border-radius: var(--radius-card);
   background: var(--glass-panel);
 }
-.incoming-inspection [data-receive-progress] {
+.incoming-inspection .record-section-title strong {
   color: var(--action-bg);
   font-variant-numeric: tabular-nums;
 }
@@ -1225,10 +1225,10 @@ dialog.incoming-shipment[data-editor-layout="panel"][open],
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.incoming-shipment [data-receive-list] summary {
+.shipment-barcodes > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   width: fit-content;
   min-height: var(--control-height);
   list-style: none;
@@ -1236,44 +1236,64 @@ dialog.incoming-shipment[data-editor-layout="panel"][open],
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
-.incoming-shipment [data-receive-list] summary::-webkit-details-marker {
+.shipment-barcodes > summary::-webkit-details-marker {
   display: none;
 }
-.incoming-shipment [data-receive-list] summary::after {
+.shipment-barcodes > summary::after {
   content: "";
+  margin-inline-start: 8px;
   width: 7px;
   height: 7px;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(45deg);
 }
-.incoming-shipment [data-receive-list] details[open] summary::after {
+.shipment-barcodes[open] > summary::after {
   transform: rotate(225deg);
 }
-.incoming-shipment [data-receive-rows] .table-wrap {
+.shipment-barcodes [data-receive-rows] > :is(.table-wrap, .supply-scan-list) {
   max-height: min(32dvh, 18rem);
   overflow: auto;
   overscroll-behavior: contain;
 }
-.incoming-shipment .record-table td {
+.shipment-detail .record-table td {
   overflow-wrap: anywhere;
 }
-.incoming-shipment form > :is(.toolbar, #form-error, [data-receive-list]):empty,
+.shipment-detail form > :is(.toolbar, #form-error, [data-receive-list]):empty,
 .incoming-inspection [data-receive-message]:empty,
 .incoming-shipment[data-receive-finished] [data-receive-entry] {
   display: none;
 }
-dialog.incoming-shipment[data-editor-layout] .modal-actions {
-  margin-top: auto;
+
+.shipment-detail [hidden] {
+  display: none !important;
 }
-dialog.incoming-shipment[data-editor-layout] .modal-actions > :first-child {
-  margin-inline-end: auto;
+.shipment-detail :is([data-outbound-detail], [data-receiving-session], [data-session-detail]) {
+  display: grid;
+  gap: var(--section-space);
+  min-width: 0;
+}
+.shipment-detail :is([data-pack-status], [data-scan-result], #form-error):empty {
+  display: none;
+}
+dialog.modal.shipment-detail[data-editor-layout] .modal-actions {
+  margin-top: auto;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+dialog.modal.shipment-detail[data-editor-layout] .modal-actions > button {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: min(6rem, 100%);
+  max-width: 100%;
+  min-height: var(--control-height);
+  margin-inline: 0;
 }
 @container record-editor (max-width: 24rem) {
-  dialog.incoming-shipment .modal-actions > button {
-    flex: 1 1 6rem;
-    width: auto;
-    max-width: 100%;
+  dialog.modal.shipment-detail[data-editor-layout] .modal-actions > button {
+    flex: 1 1 7rem;
   }
 }
 
@@ -1286,7 +1306,6 @@ dialog.incoming-shipment[data-editor-layout] .modal-actions > :first-child {
   background: transparent;
   box-shadow: none;
 }
-.receiving-session-dialog > form,
 [data-receiving-session],
 [data-session-header],
 [data-session-detail] {
@@ -1296,31 +1315,6 @@ dialog.incoming-shipment[data-editor-layout] .modal-actions > :first-child {
 }
 [data-receiving-session] :is(p, h3) {
   margin: 0;
-}
-.receipt-session-heading {
-  display: grid;
-  gap: 10px;
-}
-.receipt-session-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.receipt-session-section {
-  display: grid;
-  min-width: 0;
-  gap: 12px;
-}
-.receipt-session-section[hidden] {
-  display: none;
-}
-.receipt-session-section h3 {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--muted);
 }
 .receiving-session-dialog .table-wrap {
   border: 0;
@@ -1675,9 +1669,6 @@ dialog.detail-dialog .record-table td small {
   color: var(--muted);
   margin-top: 4px;
 }
-dialog.transfer-detail-dialog form > .toolbar:empty {
-  display: none;
-}
 @container record-panel (max-width: 48rem) {
   dialog.detail-dialog .record-table tr:has(> td:nth-child(2):last-child) {
     grid-template-columns: minmax(0, 1fr) minmax(0, auto);
@@ -1699,54 +1690,6 @@ dialog.transfer-detail-dialog form > .toolbar:empty {
   }
 }
 
-/* Approved compact detail composition; no changes to receiving/input dialogs. */
-dialog.clean-detail-dialog .modal-head {
-  padding-bottom: 12px;
-  border: 0;
-}
-dialog.clean-detail-dialog .modal-head h2 {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-dialog.clean-detail-dialog .modal-head .close {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-dialog.clean-detail-dialog form {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats, .clean-detail-heading) {
-  margin: 0;
-}
-dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats):empty {
-  display: none;
-}
-.clean-detail-heading {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-}
-.clean-detail-heading strong {
-  font-size: var(--text-md);
-}
-.clean-detail-heading small,
-.clean-detail-items small {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-}
-.clean-detail-items {
-  display: grid;
-  gap: 16px;
-}
-.clean-detail-items h3 {
-  font: 400 var(--text-sm) var(--font-ui);
-  color: var(--muted);
-  margin: 0;
-}
 .clean-shipment-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, auto);
@@ -1766,52 +1709,11 @@ dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats):empty {
 .clean-difference {
   color: var(--warning);
 }
-dialog.clean-detail-dialog .modal-actions {
-  background: transparent;
-  box-shadow: none;
-  border: 0;
-  margin-top: 0;
-  display: flex;
-  gap: 10px;
-}
-dialog.clean-detail-dialog .modal-actions > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 1 1 0;
-  min-width: 0;
-  padding-inline: 8px;
-  font-size: var(--text-sm);
-}
-dialog.clean-detail-dialog .modal-actions > button.close {
-  display: none;
-}
-dialog.clean-detail-dialog :is(.modal-actions, summary) svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-dialog.clean-detail-dialog [data-receive-list] summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--action-bg);
-  cursor: pointer;
-  list-style: none;
-}
-dialog.clean-detail-dialog [data-receive-list] summary::-webkit-details-marker {
-  display: none;
-}
-
 .wholesale-scan {
   display: grid;
   gap: 8px;
   min-width: 0;
   margin: 16px 0;
-}
-.wholesale-scan .toolbar {
-  justify-content: space-between;
 }
 .wholesale-scan [data-scan-result] {
   margin: 0;
