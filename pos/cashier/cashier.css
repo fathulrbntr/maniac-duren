@@ -6,26 +6,34 @@
   height: 20px;
   vertical-align: middle;
 }
-.shell[data-page="orders"] .workspace-content {
-  max-width: 1800px;
+/* The cashier and the narrower record list share the same edge below the top bar. */
+.shell[data-page="orders"] #pos-main .workspace-content {
+  max-width: none;
+  margin-inline-start: 0;
+  padding: 12px 10px var(--dock-clearance);
 }
 .order-workspace {
   --order-tabs-top: 96px;
   --order-summary-top: calc(var(--order-tabs-top) + var(--control-height) + 24px);
   min-width: 0;
 }
+.order-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
 .order-page-head:not(:has([data-order-tab="cashier"][aria-selected="true"]))
   > [data-shift-banner] {
   display: none;
 }
 .order-page-tabs {
-  position: sticky;
-  top: var(--order-tabs-top);
-  z-index: 5;
   display: inline-flex;
+  flex: none;
   max-width: 100%;
-  margin-bottom: 10px;
-  scroll-margin-top: var(--order-tabs-top);
+  margin: 0;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
@@ -708,10 +716,6 @@
   }
 }
 @media (max-width: 760px) {
-  .order-page-tabs {
-    width: 100%;
-    margin-bottom: 10px;
-  }
   .order-page-tabs > [role="tab"] {
     flex: 1 1 auto;
     padding-inline: 12px;
@@ -982,23 +986,11 @@
 
 /* Put navigation and shift actions on the same line when the workspace fits both. */
 @media screen and (min-width: 1100px) {
-  .order-page-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 12px;
-  }
   .order-page-head > [data-shift-banner] {
-    order: 1;
     min-width: 0;
   }
   .order-page-head .shift-banner > :first-child {
     flex: 0 1 auto;
-  }
-  .order-page-head .order-page-tabs {
-    flex: none;
-    margin: 0;
   }
   .shell[data-page="orders"] .order-page-head .shift-banner {
     margin: 0;
@@ -1108,10 +1100,29 @@
   }
 }
 
-@container record-list (max-width: 23rem) {
+/* Size the tabs from the screen, so opening a receipt cannot resize them. */
+@media (min-width: 600px) and (max-width: 1250px) {
   .order-page-tabs > [role="tab"] {
     gap: 4px;
-    padding-inline: 9px;
-    font-size: var(--text-sm);
+    padding-inline: clamp(3px, calc(1vw - 3px), 9px);
+    font-size: clamp(12px, 1.35vw, var(--text-sm));
+  }
+  .order-tab-count {
+    min-width: 0;
+    padding-inline: 3px;
+  }
+}
+
+@media (max-width: 599px) {
+  .order-page-tabs {
+    width: 100%;
+  }
+}
+@media (max-width: 1099px) {
+  .order-page-head > [data-shift-banner] {
+    width: 100%;
+  }
+  .shell[data-page="orders"] .order-page-head .shift-banner {
+    margin-bottom: 0;
   }
 }
