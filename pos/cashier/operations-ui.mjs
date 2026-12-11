@@ -124,7 +124,7 @@ const opts = (rows, value = "") =>
 const table = (heads, rows) =>
   `<div class="table-wrap"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${heads.length}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`;
 const header = (name, description, buttons = "") =>
-  `<div class="intro"><div><h2>${name}</h2><p class="muted">${description}</p></div><div class="toolbar">${buttons}<button id="ops-refresh">Perbarui</button></div></div>`;
+  `<div class="intro"><div><h2>${name}</h2><p class="muted">${description}</p></div><div class="toolbar">${buttons}</div></div>`;
 const fruitSupplier = (s, supplierId) =>
   supplierId ? nm(s, "suppliers", supplierId) : "Stok awal tanpa supplier";
 const nm = (s, key, value) =>
@@ -350,14 +350,6 @@ export function bindOps(view, s, store, ctx) {
     bindDiscounts(ctx);
     return;
   }
-  document.querySelector("#ops-refresh")?.addEventListener("click", async () => {
-    try {
-      await ctx.refresh();
-      ctx.render();
-    } catch (err) {
-      ctx.toast(err.message);
-    }
-  });
   const save = async (action, p) => {
     if (!s.opsVersion) {
       ctx.toast("Hubungkan database versi 009 untuk fitur ini.");

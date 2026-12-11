@@ -17,7 +17,6 @@ import {
   shipmentHeading,
   shipmentBarcodes,
   workflowList,
-  pageActions,
   noteSegments,
   noteFigures,
 } from "../sistem/supply-session-ui.mjs";
@@ -164,7 +163,7 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
         <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer stok</button>
         <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
       </div>
-      ${pageActions(primary, '<button type="button" data-supply-refresh>Perbarui</button>', "Tindakan nota lainnya")}
+      ${primary ? `<div class="note-actions">${primary}</div>` : ""}
     </header>
     <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
       <section class="note-summary transfer-summary" aria-label="Ringkasan transfer">
@@ -220,7 +219,6 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
       panel.hidden = (panel.dataset.noteSection || panel.dataset.documentFor) !== section;
     for (const btn of root.querySelectorAll("[data-create-kind]"))
       btn.hidden = btn.dataset.createKind !== kind;
-    root.querySelector(".note-tools").open = false;
   };
   select();
   for (const button of root.querySelectorAll("[data-note-tab], [data-note-section-tab]"))

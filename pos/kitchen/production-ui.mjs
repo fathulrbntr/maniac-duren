@@ -3,7 +3,6 @@ import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { itemTypes } from "../produk/catalog.mjs";
-import { hasUnsavedForm, confirmLeave } from "../sistem/navigation.mjs";
 import { escape as e, num, today, id } from "../sistem/core.mjs";
 import {
   scalar,
@@ -63,7 +62,7 @@ export function productionPage(s, store) {
   const history = productionSection.store === store && productionSection.tab === "history";
   const statusFilter = '<label class="filter-field">Status produksi<select id="production-status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="voided">Dibatalkan</option></select></label>';
   return `<header class="production-heading"><h2>Produksi dari resep</h2><div class="production-tools"><form id="production-form" data-page-editor="Catat produksi"><div class="form-grid">${field("Resep", `<select name="recipeId" required><option value="">Pilih resep</option>${opts((s.recipes || []).filter((r) => !(item(s, r.outputId)?.durianOutput === "daging" && r.ingredients.some((i) => item(s, i.productId)?.durianOutput === "coral"))))}</select>`)}${field("Tanggal produksi", `<input name="date" type="date" value="${today()}" required>`)}${field("Berapa kali resep dibuat?", '<input name="batches" type="number" min="1" max="10000" step="1" value="1" required>')}${field("Hasil aktual (sesuai satuan resep)", '<input name="actualQty" type="number" min="0.000001" step="any" required>')}${field("Kedaluwarsa hasil (opsional)", '<input name="expiry" type="date">')}${field("Catatan", '<input name="note" maxlength="300" placeholder="Contoh: produksi pagi">')}</div><div id="production-preview" aria-live="polite"><p class="muted">Pilih resep untuk melihat kebutuhan bahan.</p></div><p class="error" id="production-error"></p><button type="submit" class="primary" ${store ? "" : "disabled"}>Simpan</button></form>
-    <details class="production-options"><summary aria-label="Opsi produksi">•••</summary><div><button type="button" id="refresh-production">Perbarui stok</button><button type="button" data-view="stock">Lihat stok</button><button type="button" data-view="recipes">Master resep</button><details><summary>Panduan produksi</summary><p>Pilih resep dan jumlah batch. Periksa kebutuhan bahan dan hasil aktual sebelum menyimpan.</p></details></div></details></div></header>
+    <details class="production-options"><summary aria-label="Opsi produksi">•••</summary><div><button type="button" data-view="stock">Lihat stok</button><button type="button" data-view="recipes">Master resep</button><details><summary>Panduan produksi</summary><p>Pilih resep dan jumlah batch. Periksa kebutuhan bahan dan hasil aktual sebelum menyimpan.</p></details></div></details></div></header>
     <div class="note-summary"><div class="list-view-toolbar"><nav class="segmented-control" aria-label="Tampilan produksi" role="tablist">${[["overview", "Produksi"], ["history", "Riwayat"]].map(([key, label]) => `<button type="button" role="tab" id="production-tab-${key}" data-production-tab="${key}" aria-controls="${key === "history" ? "production-log" : "production-overview"}" aria-selected="${(key === "history") === history}">${label}</button>`).join("")}</nav><div data-production-history-filter ${history ? "" : "hidden"}>${filterDisclosure(`<div class="filter-fields">${statusFilter}</div>`)}</div></div></div>
     <section id="production-overview" role="tabpanel" aria-labelledby="production-tab-overview" ${history ? "hidden" : ""}><div class="summary-grid"><div class="summary-card"><span>Total produksi</span><b>${rows.length}</b></div><div class="summary-card"><span>Produksi aktif</span><b class="positive">${rows.filter((r) => !r.voided).length}</b></div><div class="summary-card"><span>Dibatalkan</span><b>${rows.filter((r) => r.voided).length}</b></div></div></section>
     <section class="panel" id="production-log" role="tabpanel" aria-labelledby="production-tab-history" ${history ? "" : "hidden"}><h3>Riwayat produksi</h3>
@@ -293,15 +292,6 @@ export function bindProduction(view, s, store, ctx) {
       }
     };
   }
-  document.querySelector("#refresh-production").onclick = async () => {
-    if (hasUnsavedForm() && !(await confirmLeave())) return;
-    try {
-      await ctx.refresh();
-      ctx.render();
-    } catch (err) {
-      ctx.toast(err.message);
-    }
-  };
   const f = document.querySelector("#production-form"),
     c = (n) => f.elements.namedItem(n),
     submit = f.querySelector('button[type="submit"]'),

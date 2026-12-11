@@ -306,7 +306,7 @@ const { chromium } = require("playwright");
       });
     await cashier.locator("[data-op=order_complete]").click();
     await cashier.locator("[data-op=order_complete]").waitFor({ state: "hidden" });
-    await cook.locator("#ops-refresh").click();
+    await cook.locator("#pos-refresh").click();
     await cook.locator(".kitchen-ticket").waitFor({ state: "detached" });
     assert.equal(await cook.locator(".kitchen-ticket").count(), 0);
     await selectOrderTab(cashier, "cashier");
@@ -320,7 +320,7 @@ const { chromium } = require("playwright");
     await cashier.locator("dialog[open]").waitFor({ state: "hidden" });
     assert.equal(state.orders.at(-1).status, "paid");
     assert.equal(state.unitLots.find((x) => x.productId === "water").qty, 1);
-    await cook.locator("#ops-refresh").click();
+    await cook.locator("#pos-refresh").click();
     assert.equal(await cook.locator(".kitchen-ticket").count(), 0);
     assert.deepEqual(errors, []);
     console.log(

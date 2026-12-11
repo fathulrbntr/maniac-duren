@@ -92,8 +92,7 @@
   width: 146px;
   margin: 0;
 }
-.dash-print,
-.dash-refresh {
+.dash-print {
   min-height: var(--control-height);
   height: var(--control-height);
   padding: 8px 12px;
@@ -102,24 +101,6 @@
   border-radius: var(--radius-pill);
   color: var(--ink);
   font-size: 12px;
-}
-.dash-refresh {
-  display: grid;
-  place-items: center;
-  width: var(--control-height);
-  padding: 10px;
-}
-.dash-refresh svg {
-  width: 18px;
-  height: 18px;
-}
-.dash-refresh[aria-busy="true"] svg {
-  animation: dash-spin 1s linear infinite;
-}
-@keyframes dash-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .dash-custom {
   display: grid;
@@ -869,19 +850,13 @@
   }
   .dash-period-row > div {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
     width: 100%;
     gap: 6px;
-  }
-  .dash-period-row > div:has(.dash-refresh:first-child) {
-    grid-template-columns: 44px minmax(0, 1fr);
   }
   .dash-period-row :is(button, select) {
     height: 44px;
     min-height: 44px;
-  }
-  .dash-period-row .dash-refresh {
-    width: 44px;
   }
   .dash-period {
     width: auto;
@@ -985,11 +960,6 @@
   }
   .dash-period select {
     font-size: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dash-refresh[aria-busy="true"] svg {
-    animation: none;
   }
 }
 

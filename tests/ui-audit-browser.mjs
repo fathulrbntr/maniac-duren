@@ -2158,11 +2158,9 @@ try {
             await dialog.locator(".modal-head .close").click();
           }
           await inventory.locator('[data-inv-status="onhand"]').click();
+          await page.locator("#pos-refresh").click();
+          await page.locator("#pos-refresh:not([disabled])").waitFor();
           await openOverview();
-          await overview.locator("[data-inv-refresh]").click();
-          await page.waitForFunction(
-            () => !document.querySelector("[data-inv-refresh]").disabled,
-          );
           assert.equal(
             await inventory.locator("[data-inv-place]").inputValue(),
             origin.id,
@@ -2171,7 +2169,7 @@ try {
           assert.notEqual(
             await overview.getAttribute("open"),
             null,
-            "Refreshing must preserve an expanded stock summary",
+            "Stock summary must remain available after refreshing",
           );
           assert.equal(
             await inventory

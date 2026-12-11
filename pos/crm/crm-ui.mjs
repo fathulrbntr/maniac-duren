@@ -346,6 +346,7 @@ export function bindCrm(ctx) {
       );
     } catch (error) {
       if (ticket === seq) box.textContent = error.message;
+      return false;
     }
   };
   root.querySelector("#crm-search").onclick = () => {
@@ -411,5 +412,8 @@ export function bindCrm(ctx) {
       btn.disabled = false;
     }
   };
-  if (ctx.getState().crmVersion >= 85) load();
+  if (ctx.getState().crmVersion >= 85) {
+    ctx.onPageRefresh?.(load);
+    load();
+  }
 }

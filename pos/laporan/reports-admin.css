@@ -423,15 +423,6 @@
 .flat-report .report-tabs[hidden] {
   display: none;
 }
-.flat-report #report-refresh {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: var(--radius-pill);
-  display: grid;
-  place-items: center;
-}
 .flat-report svg:not(.dash-line-chart) {
   width: 20px;
   height: 20px;

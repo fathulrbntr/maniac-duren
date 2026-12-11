@@ -296,7 +296,7 @@ test("customer names come only from issued invoices linked to scoped paid sales,
     ["transactions", "suppliers"],
   );
 });
-test("dashboard handlers switch period/store/tabs without requests, validate dates, show chart details and recover refresh errors", async () => {
+test("dashboard handlers switch period/store/tabs without requests, validate dates, show chart details without a duplicate refresh control", async () => {
   const s = fixture(),
     root = new Node(),
     globals = { document: globalThis.document, fetch: globalThis.fetch };
@@ -366,11 +366,9 @@ test("dashboard handlers switch period/store/tabs without requests, validate dat
     await root.querySelector("#dash-store").fire("change");
     assert.equal(active, "b");
     busy = false;
-    const reload = root.querySelector("#dash-refresh");
-    await reload.fire("click");
-    assert.equal(reads, 1);
-    assert(!reload.disabled);
-    assert.equal(messages[0], "Jaringan terputus");
+    assert.equal(root.querySelector("#dash-refresh"), null);
+    assert.equal(reads, 0);
+    assert.deepEqual(messages, []);
     resetDashboard();
     assert.equal(
       (

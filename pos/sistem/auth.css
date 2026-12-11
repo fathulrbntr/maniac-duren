@@ -128,7 +128,7 @@
   justify-content: center;
   min-height: 36px;
 }
-.shell .workspace-tools .theme-toggle svg {
+.shell .workspace-tools :is(.theme-toggle, .workspace-refresh) svg {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
@@ -172,7 +172,7 @@
     .stock-demo-track::after {
     transform: translateX(10px);
   }
-  .shell .workspace-tools .theme-toggle {
+  .shell .workspace-tools :is(.theme-toggle, .workspace-refresh) {
     padding: 7px;
   }
 }

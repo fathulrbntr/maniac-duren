@@ -245,7 +245,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
             .join("")}</div>`
         : ""
     }</section>
-    <div class="home-scope">${locations.length ? dashboardStorePicker(s, store, space, locations) : ""}<button type="button" id="dash-refresh" data-supply-refresh aria-label="Perbarui Beranda">${uiIcon("reset")}</button></div>
+    <div class="home-scope">${locations.length ? dashboardStorePicker(s, store, space, locations) : ""}</div>
     <section class="home-work" aria-labelledby="home-work" ${queueCards || depositRows ? "" : "hidden"}><h2 id="home-work">Perlu ditindaklanjuti</h2>
       <div class="home-work-grid" ${queueCards ? "" : "hidden"}>${queueCards}</div>
       ${depositRows}

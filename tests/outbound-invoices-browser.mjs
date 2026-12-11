@@ -106,7 +106,7 @@ try {
   assert.equal(await count("issued"), 3);
   assert.equal(await page.locator("[data-invoice-from]").inputValue(), "2026-11-16");
   state.outboundOrders.find((o) => o.id === "partial").paid = 200000;
-  await page.locator("[data-supply-refresh]").click();
+  await page.locator("#pos-refresh").click();
   await page.waitForFunction(
     () =>
       document.querySelectorAll('[data-invoice-table="issued"] [data-outbound-open]')

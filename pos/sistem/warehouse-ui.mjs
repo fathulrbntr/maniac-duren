@@ -8,7 +8,7 @@ import {
   branchNotesWorkspace,
   openBranchEstimate,
 } from "../barang-keluar/branch-notes-ui.mjs";
-import { pageActions, recordTable, shipmentBarcodes, shipmentHeading, table, workflowList } from "./supply-session-ui.mjs";
+import { recordTable, shipmentBarcodes, shipmentHeading, table, workflowList } from "./supply-session-ui.mjs";
 import { openBranchDispatch } from "../barang-keluar/branch-dispatch-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { dashboardPage } from "../laporan/dashboard-ui.mjs";
@@ -21,7 +21,7 @@ import {
 } from "../perangkat/barcode-scanner.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { bindScanQueue } from "../barang-masuk/scan-queue-ui.mjs";
-import { bindLiveData, dispatchLiveData } from "./live-data.mjs";
+import { bindLiveData } from "./live-data.mjs";
 import {
   workflowReady,
   backOffice,
@@ -392,7 +392,7 @@ export function supplyHome(s, store, space) {
       : "";
     const heading = dashboard
       ? "<h2>Operasional saat ini</h2>"
-      : `<div class="header-row"><h2>${central ? "Operasional pusat" : space === "warehouse" ? "Operasional gudang" : e(location(s, store)?.name || "Operasional toko")}</h2><button data-supply-refresh>Perbarui</button></div>`;
+      : `<div class="header-row"><h2>${central ? "Operasional pusat" : space === "warehouse" ? "Operasional gudang" : e(location(s, store)?.name || "Operasional toko")}</h2></div>`;
     const metrics =
       balance +
       (dashboard && (central || s.access?.sell || s.access?.reports) ? "" : stats);
@@ -404,7 +404,7 @@ export function supplyHome(s, store, space) {
       : space === "warehouse"
         ? "Terima barang berdasarkan nota supplier. Siapkan transfer toko atau wholesale, dan catat reject gudang."
         : "Setelah kiriman diterima, jual barang yang layak. Catat reject dari batch toko saat ditemukan.";
-  return `${dashboard}<section class="supply-workspace dash-operations">${warehouseNotice(s)}${dashboard ? "<h2>Operasional saat ini</h2>" : `<div class="supply-hero"><div><span class="supply-eyebrow">MANIAC DUREN / ${e(space === "backoffice" ? "ADMINISTRASI" : space === "warehouse" ? "DISTRIBUSI" : "PELAYANAN")}</span><h2>${title}</h2><p>${desc}</p></div><button type="button" data-supply-refresh>Perbarui</button></div>`}${taskGuide}<div class="supply-stats">${stats}</div>${
+  return `${dashboard}<section class="supply-workspace dash-operations">${warehouseNotice(s)}${dashboard ? "<h2>Operasional saat ini</h2>" : `<div class="supply-hero"><div><span class="supply-eyebrow">MANIAC DUREN / ${e(space === "backoffice" ? "ADMINISTRASI" : space === "warehouse" ? "DISTRIBUSI" : "PELAYANAN")}</span><h2>${title}</h2><p>${desc}</p></div></div>`}${taskGuide}<div class="supply-stats">${stats}</div>${
     space === "backoffice" ? locationStockTable(s, store) : ""
   }${operational ? "" : `<section class="panel"><h3>Kiriman yang belum diterima</h3>${transferTable(active.slice(0, 8), !workflowReady(s) || space === "backoffice")}</section>`}</section>`;
 }
@@ -457,7 +457,7 @@ function shipmentList(branch, incoming) {
   const filter = shipmentFilter(branch, incoming, false);
   if (incoming)
     return `<section class="panel receipt-list-panel incoming-list">
-    <header class="note-heading"><h2>Kiriman masuk</h2><button type="button" data-supply-refresh>Perbarui</button></header>
+    <header class="note-heading"><h2>Kiriman masuk</h2></header>
     ${filter}<div data-transfer-list></div></section>`;
   return filter + '<section class="panel" data-transfer-list></section>';
 }
@@ -491,14 +491,9 @@ export function transfersPage(s, store, incoming = false, space) {
   const shipments = shipmentList(branch, incoming);
   if (incoming)
     return `<section class="supply-workspace incoming-workspace">${warehouseNotice(s)}${shipments}${afterReceipt ? `<section class="incoming-shortcuts"><h3>Setelah diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
-  const refresh = '<button type="button" data-supply-refresh>Perbarui</button>';
   const actions = canSend
-    ? pageActions(
-        '<button type="button" class="primary" data-transfer-new>+ Buat pengiriman</button>',
-        refresh,
-        "Tindakan transfer lainnya",
-      )
-    : refresh;
+    ? '<button type="button" class="primary" data-transfer-new>+ Buat pengiriman</button>'
+    : "";
   return `<section class="supply-workspace">${warehouseNotice(s)}<header class="note-heading" data-transfer-heading><h2>${branch ? "Kirim ke cabang" : "Pengiriman & tagihan"}</h2>${actions}</header><p class="transfer-instructions">${branch ? "Surat jalan seluruh cabang" : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${shipments}</section>`;
 }
 export function pricingPage(s, store, workspace = "backoffice") {
@@ -525,7 +520,7 @@ export function supplierNotesPage(s, store, space) {
     !p.receivedId
       ? `<button type="button" data-note-receive="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"}>Scan penerimaan</button>`
       : "";
-  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${s.access?.backoffice ? `<button type="button" data-legacy-labels>Registrasi barcode stok lama</button><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button>` : ""}</div></div>${
+  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div><div class="toolbar">${s.access?.backoffice ? `<button type="button" data-legacy-labels>Registrasi barcode stok lama</button><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button>` : ""}</div></div>${
     backOffice(s, space) && !s.stockDemo
       ? officeNoteOverview(s, plans, store, space, receiveAction)
       : `<section class="panel">${table(
@@ -1225,7 +1220,7 @@ function noteDialog(s, ctx) {
 }
 export function servicePage(s, store) {
   const orders = serviceOrders(s, store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / PELAYANAN</span><h2>Pelayanan meja</h2><p>Pantau pesanan lunas, cek nomor meja, lalu tandai selesai setelah diantar.</p></div><button type="button" data-supply-refresh>Perbarui</button></div><div class="supply-task-grid">${
+  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / PELAYANAN</span><h2>Pelayanan meja</h2><p>Pantau pesanan lunas, cek nomor meja, lalu tandai selesai setelah diantar.</p></div></div><div class="supply-task-grid">${
     orders
       .map((o) => {
         const progress = o.status === "queued" ? "pending" : "active";
@@ -1245,8 +1240,6 @@ export function cuttingPage(s, store) {
   )}</section></section>`;
 }
 export function bindSupply(s, store, view, ctx) {
-  const receivingList =
-    view === "supplierNotes" && document.querySelector("[data-supplier-receipts]");
   if (view === "supplierNotes") bindNoteSummary(ctx);
   if (
     view === "pricing" &&
@@ -1288,18 +1281,6 @@ export function bindSupply(s, store, view, ctx) {
         ),
       ),
     );
-  document.querySelectorAll("[data-supply-refresh]").forEach(
-    (b) =>
-      (b.onclick = async () => {
-        try {
-          if ((await ctx.refresh()) === false || !b.isConnected) return;
-          if (receivingList) dispatchLiveData(ctx.getState());
-          else ctx.render();
-        } catch (err) {
-          ctx.toast(err.message);
-        }
-      }),
-  );
   const incoming = view === "receiving";
   const rows = () =>
     (s.transfers || []).filter((t) =>

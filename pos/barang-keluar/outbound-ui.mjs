@@ -286,7 +286,7 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
   const legacy = kind === "legacy";
   return `<section class="supply-workspace" data-outbound-page data-outbound-kind="${legacy ? "legacy" : "all"}">
     <div class="supply-hero"><h2>${legacy ? "Dokumen distribusi lama" : "Transfer toko & invoice wholesale"}</h2>
-      <div class="toolbar"><button type="button" data-supply-refresh>Perbarui</button>${bo && showCreate && !legacy ? '<button type="button" class="primary" data-outbound-new="">+ Transaksi baru</button>' : ""}</div>
+      <div class="toolbar">${bo && showCreate && !legacy ? '<button type="button" class="primary" data-outbound-new="">+ Transaksi baru</button>' : ""}</div>
     </div><section class="note-summary"><div class="note-toolbar document-toolbar">
       <div class="segmented-control note-document-tabs" role="group" aria-label="Daftar invoice">
         ${[["issued", "Daftar invoice"], ["drafts", "Dalam proses"], ["cancelled", "Dibatalkan"]].map(([key, label]) =>

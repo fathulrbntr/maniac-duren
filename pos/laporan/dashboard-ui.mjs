@@ -69,7 +69,6 @@ const initials = (name) =>
     .join("")
     .toUpperCase();
 const arrow = uiIcon("arrow");
-const refreshIcon = uiIcon("reset");
 const empty = (title, detail) =>
   `<div class="dash-empty"><span class="dash-empty-mark" aria-hidden="true">${uiIcon("report")}</span><strong>${e(title)}</strong><p>${e(detail)}</p></div>`;
 const units = (map) => [...map].map(([unit, qty]) => num(qty) + " " + unit).join(" · ");
@@ -325,7 +324,7 @@ export function dashboardPage(s, activeStore, workspace, embedded = false) {
           : tab === "reject"
             ? rejectPanel(s, f, workspace)
             : customerPanel(s, a);
-  return `<section class="dash-workspace" data-report-store="${e(f.store)}" data-report-from="${e(f.from)}" data-report-to="${e(f.to)}" data-report-period="${e(period)}" aria-label="Ringkasan operasional"><div class="dash-heading"><h2>Ringkasan operasional</h2>${embedded ? "" : dashboardStorePicker(s, activeStore, workspace)}</div><div class="dash-tabs segmented-control" style="--dash-tabs:${tabs.length}" role="group" aria-label="Ringkasan dashboard">${tabs.map(([key, label]) => `<button type="button" data-dash-tab="${key}" aria-pressed="${key === tab}">${label}</button>`).join("")}</div><div class="dash-period-row"><span class="dash-date-caption">${e(tab === "stock" ? "Posisi stok saat ini" : f.from === f.to ? dateLabel(f.from) : dateLabel(f.from) + " – " + dateLabel(f.to))}</span><div>${reportAccess(s) ? '<button type="button" class="dash-print" id="dash-print">Cetak laporan A4</button>' : ""}<button type="button" class="dash-refresh" id="dash-refresh" aria-label="Perbarui data dashboard" title="Perbarui data">${refreshIcon}</button><label class="dash-period"><select id="dash-period" aria-label="Periode dashboard" ${tab === "stock" ? "disabled" : ""}>${Object.entries(
+  return `<section class="dash-workspace" data-report-store="${e(f.store)}" data-report-from="${e(f.from)}" data-report-to="${e(f.to)}" data-report-period="${e(period)}" aria-label="Ringkasan operasional"><div class="dash-heading"><h2>Ringkasan operasional</h2>${embedded ? "" : dashboardStorePicker(s, activeStore, workspace)}</div><div class="dash-tabs segmented-control" style="--dash-tabs:${tabs.length}" role="group" aria-label="Ringkasan dashboard">${tabs.map(([key, label]) => `<button type="button" data-dash-tab="${key}" aria-pressed="${key === tab}">${label}</button>`).join("")}</div><div class="dash-period-row"><span class="dash-date-caption">${e(tab === "stock" ? "Posisi stok saat ini" : f.from === f.to ? dateLabel(f.from) : dateLabel(f.from) + " – " + dateLabel(f.to))}</span><div>${reportAccess(s) ? '<button type="button" class="dash-print" id="dash-print">Cetak laporan A4</button>' : ""}<label class="dash-period"><select id="dash-period" aria-label="Periode dashboard" ${tab === "stock" ? "disabled" : ""}>${Object.entries(
     periods,
   )
     .map(
@@ -399,21 +398,6 @@ export function bindDashboard(s, activeStore, ctx) {
       custom = next;
       ctx.render();
     });
-  $("#dash-refresh").onclick = async (ev) => {
-    if (!canChange()) return;
-    const b = ev.currentTarget;
-    b.disabled = true;
-    b.setAttribute("aria-busy", "true");
-    try {
-      await ctx.refresh();
-      ctx.render();
-    } catch (error) {
-      ctx.toast(error.message);
-    } finally {
-      b.disabled = false;
-      b.removeAttribute("aria-busy");
-    }
-  };
   $("#dash-print")?.addEventListener("click", async (ev) => {
     if (!canChange() || !reportAccess(s)) return;
     const f = filter(s, activeStore, ctx.workspace);

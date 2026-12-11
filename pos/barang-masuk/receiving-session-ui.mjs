@@ -269,12 +269,12 @@ export function receivingPage(s, store, space) {
   if (backOffice(s, space)) {
     return `<section class="supply-workspace note-office supplier-note-office">
       <header class="note-heading"><h2>${s.branchStockVersion >= 132 ? "Nota supplier" : "Nota barang masuk gudang"}</h2>
-        ${pageActions('<button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>', '<button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button>', "Tindakan nota lainnya")}</header>
+        ${pageActions('<button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>', '<button type="button" data-legacy-labels>Registrasi barcode stok lama</button>', "Tindakan nota lainnya")}</header>
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}
     </section>`;
   }
   return `<section class="supply-workspace"><section class="panel receipt-list-panel">
-    <header class="note-heading"><h2>Daftar nota</h2><button type="button" data-supply-refresh data-editor-list-refresh>Perbarui</button></header>
+    <header class="note-heading"><h2>Daftar nota</h2></header>
     <div data-supplier-receipts>${receivingRows(s, store)}</div></section></section>`;
 }
 function receivingRows(s, store) {
@@ -788,7 +788,7 @@ export function openReceivingSession(
           await ctx.refresh();
           if (!acknowledged())
             throw Error(
-              "Scan sudah dikonfirmasi, tetapi data sesi belum terbaru. Perbarui status lalu kirim ulang antrean yang sama.",
+              "Scan sudah dikonfirmasi, tetapi data sesi belum terbaru. Periksa hasil penyimpanan lalu kirim ulang antrean yang sama.",
             );
         }
       },

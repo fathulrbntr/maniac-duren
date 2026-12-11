@@ -95,7 +95,9 @@ assert.match(
 );
 globalThis.document = { querySelector: (q) => root.querySelector(q) };
 root.innerHTML = branchPricingPage(state, a);
+let refreshPage;
 const ctx = {
+  onPageRefresh(update) { refreshPage = update; },
   workspace: "backoffice",
   getState: () => state,
   modal: modal.modal,
@@ -296,7 +298,9 @@ ctx.refresh = async () => {
   );
 };
 await filter.fire("click");
-await root.querySelector("[data-retail-refresh]").fire("click");
+assert.equal(root.querySelector("[data-retail-refresh]"), null);
+await ctx.refresh();
+await refreshPage();
 assert.equal(refreshSelect.value, b);
 assert.equal(refreshSearch.value, "DP500");
 assert.equal(guardedList.querySelectorAll("[data-price-product]").length, 1);

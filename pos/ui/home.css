@@ -584,16 +584,6 @@
 .home-scope .dash-store {
   flex: 1;
 }
-.home-scope [data-supply-refresh] {
-  width: var(--control-height);
-  height: var(--control-height);
-  flex: none;
-  padding: 10px;
-}
-.home-scope [data-supply-refresh] svg {
-  width: 20px;
-  height: 20px;
-}
 .home-work-documents[open] > summary .home-arrow {
   transform: rotate(90deg);
 }

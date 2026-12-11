@@ -56,7 +56,7 @@ function rejectProgress(lot, originalKg) {
 export function wastePage(s, store) {
   const ready = s.rejectFlowVersion >= 63,
     waiting = rejectLots(s, store, "process");
-  return `<section class="reject-workspace"><div class="intro"><div><h2>Reject & Waste</h2><p class="muted">Scan buah reject, catat hasil Durpas dan Coral, lalu simpan ke inventory.</p></div><button id="waste-refresh">Perbarui stok</button></div>${!ready ? '<p class="notice">Pembaruan database Reject & Waste 063 belum terpasang. Riwayat tetap dapat dibaca.</p>' : ""}<div class="reject-actions">${action("mark", "Proses reject", "", !ready)}</div><details class="reject-secondary-actions"><summary>Tindakan lainnya</summary><div class="reject-secondary-controls">${action("coral", "Olah Coral", "", !ready)}${action("loss", "Catat waste", "", !ready)}<button type="button" data-view="batches">Laporan batch</button></div></details><div class="summary-grid"><div class="summary-card"><span>Reject menunggu diolah</span><b>${num(waiting.reduce((n, l) => n + l.kg, 0))} kg</b></div><div class="summary-card"><span>Buah reject</span><b>${waiting.reduce((n, l) => n + l.pieces, 0)} butir</b></div><div class="summary-card"><span>Batch reject aktif</span><b>${waiting.length}</b></div></div><section class="panel"><h3>Menunggu diolah</h3><p class="muted">Stok ini sudah terpisah dari stok siap jual di kasir.</p><div class="table-wrap"><table><thead><tr><th>Buah / batch</th><th>Supplier / masuk</th><th>Sisa reject</th><th>Tindakan</th></tr></thead><tbody>${
+  return `<section class="reject-workspace"><div class="intro"><div><h2>Reject & Waste</h2><p class="muted">Scan buah reject, catat hasil Durpas dan Coral, lalu simpan ke inventory.</p></div></div>${!ready ? '<p class="notice">Pembaruan database Reject & Waste 063 belum terpasang. Riwayat tetap dapat dibaca.</p>' : ""}<div class="reject-actions">${action("mark", "Proses reject", "", !ready)}</div><details class="reject-secondary-actions"><summary>Tindakan lainnya</summary><div class="reject-secondary-controls">${action("coral", "Olah Coral", "", !ready)}${action("loss", "Catat waste", "", !ready)}<button type="button" data-view="batches">Laporan batch</button></div></details><div class="summary-grid"><div class="summary-card"><span>Reject menunggu diolah</span><b>${num(waiting.reduce((n, l) => n + l.kg, 0))} kg</b></div><div class="summary-card"><span>Buah reject</span><b>${waiting.reduce((n, l) => n + l.pieces, 0)} butir</b></div><div class="summary-card"><span>Batch reject aktif</span><b>${waiting.length}</b></div></div><section class="panel"><h3>Menunggu diolah</h3><p class="muted">Stok ini sudah terpisah dari stok siap jual di kasir.</p><div class="table-wrap"><table><thead><tr><th>Buah / batch</th><th>Supplier / masuk</th><th>Sisa reject</th><th>Tindakan</th></tr></thead><tbody>${
     waiting
       .map((l) => {
         const progress = rejectProgress(l, l.receivedKg);
@@ -448,14 +448,6 @@ export function bindWaste(view, s, store, ctx) {
             b.dataset.lot,
           )),
     );
-  document.querySelector("#waste-refresh").onclick = async () => {
-    try {
-      await ctx.refresh();
-      ctx.render();
-    } catch (err) {
-      ctx.toast(err.message);
-    }
-  };
   let page = 0;
   const history = rows(s).filter((r) => r.storeId === store),
     target = document.querySelector("#reject-history");

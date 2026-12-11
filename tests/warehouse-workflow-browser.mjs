@@ -475,9 +475,8 @@ try {
   await filter.getByRole("button", { name: "Reset filter" }).click();
   assert.equal(await payment.inputValue(), "all");
   await selectPayment("settled");
-  await page.locator(".note-tools summary").click();
-  await page.getByRole("button", { name: "Perbarui", exact: true }).click();
-  await page.locator(".note-tools:not([open])").waitFor();
+  await page.getByRole("button", { name: "Perbarui data POS" }).click();
+  await page.locator("#pos-refresh:not([disabled])").waitFor();
   assert(await settled.isVisible());
   await selectPayment("payable");
   assert(await debt.isVisible());

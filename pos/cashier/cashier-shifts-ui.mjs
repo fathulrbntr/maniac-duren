@@ -144,7 +144,7 @@ export async function closeShiftDialog(ctx, key) {
   }
   const d = ctx.modal(
     "Tutup kasir",
-    `<p><b>${e(sh.cashierName)}</b><br>${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-close-summary>${summary(sh)}</div><p class="muted">Kas seharusnya = uang awal + penjualan tunai − refund tunai. Pembayaran non-tunai dan petty cash terpisah dari laci kasir.</p><button type="button" data-recount>Perbarui perhitungan</button>${field("Uang tunai yang dihitung (Rp)", cashInput("closingCash"))}<p data-cash-difference role="status">Hitung uang tunai di laci, lalu isi jumlah aktual.</p>${field("Catatan / alasan selisih", noteInput())}<p class="muted">Catatan wajib jika ada selisih atau menutup shift kasir lain. Setelah ditutup, buka shift baru untuk pembayaran berikutnya.</p>`,
+    `<p><b>${e(sh.cashierName)}</b><br>${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-close-summary>${summary(sh)}</div><p class="muted">Kas seharusnya = uang awal + penjualan tunai − refund tunai. Pembayaran non-tunai dan petty cash terpisah dari laci kasir.</p><button type="button" data-recount>Hitung ulang kas</button>${field("Uang tunai yang dihitung (Rp)", cashInput("closingCash"))}<p data-cash-difference role="status">Hitung uang tunai di laci, lalu isi jumlah aktual.</p>${field("Catatan / alasan selisih", noteInput())}<p class="muted">Catatan wajib jika ada selisih atau menutup shift kasir lain. Setelah ditutup, buka shift baru untuk pembayaran berikutnya.</p>`,
     "Konfirmasi tutup kasir",
   );
   d.classList.add("shift-dialog");
@@ -293,7 +293,7 @@ export function shiftsPage(s, store) {
     </div></div>
     <div data-shift-banner ${selected !== "active" ? "hidden" : ""}>${pageBanner(s, store)}</div>
     <div data-shifts-data aria-busy="true">${shiftTabs.map(([key, , heading]) => `<section class="panel" role="tabpanel" id="shift-panel-${key}" aria-labelledby="shift-tab-${key}" ${selected !== key ? "hidden" : ""}><h3>${heading}</h3><div data-shift-list="${key}"></div></section>`).join("")}</div>
-    <div class="shift-tools"><small class="muted" data-shifts-status role="status">Memuat data shift…</small><button type="button" data-shifts-refresh>Perbarui</button></div></section>`;
+    <div class="shift-tools"><small class="muted" data-shifts-status role="status">Memuat data shift…</small></div></section>`;
 }
 export function bindShiftsPage(ctx, store) {
   const root = document.querySelector(".shifts-page");
@@ -351,11 +351,10 @@ export function bindShiftsPage(ctx, store) {
   bindShiftBanner(ctx, store, root);
   const refresh = async () => {
     const version = ++readVersion;
-    if (loading || !root.isConnected) return;
+    if (loading || !root.isConnected) return false;
     syncPeriod();
     loading = true;
     host.setAttribute("aria-busy", "true");
-    root.querySelector("[data-shifts-refresh]").disabled = true;
     try {
       const data = await ctx.readShifts({ ...filters, ...period, historyOffset });
       if (!root.isConnected || version !== readVersion) return;
@@ -404,12 +403,12 @@ export function bindShiftsPage(ctx, store) {
         });
     } catch (x) {
       if (root.isConnected && version === readVersion) status.textContent = x.message;
+      return false;
     } finally {
       loading = false;
       if (root.isConnected && version !== readVersion) {
         refresh();
       } else if (root.isConnected) {
-        root.querySelector("[data-shifts-refresh]").disabled = false;
         host.setAttribute("aria-busy", "false");
       }
     }
@@ -431,7 +430,7 @@ export function bindShiftsPage(ctx, store) {
     historyOffset = 0;
     refresh();
   };
-  root.querySelector("[data-shifts-refresh]").onclick = refresh;
+  ctx.onPageRefresh?.(refresh);
   select(selectedTabs.get(scope) || "active");
 }
 function bindDetails(ctx, root) {
