@@ -58,7 +58,6 @@ export const storePageTitles = {
   stock: "Inventory",
   waste: "Reject",
   orders: "POS",
-  salesreport: "Penjualan",
   production: "Produksi",
   cutting: "Pemeriksaan Buah",
 };
@@ -138,7 +137,7 @@ export function workspaceGroups(a) {
               {
                 id: "cashier",
                 label: "Kasir",
-                pages: ["orders", "salesreport", "storeExpenses", "shifts"],
+                pages: ["orders", "storeExpenses", "shifts"],
               },
               { id: "kitchen", label: "Kitchen", pages: ["kitchen", "production"] },
               { id: "service", label: "Waiters", pages: ["service"] },
@@ -163,7 +162,6 @@ export function workspaceGroups(a) {
     stock: a.viewStock || a.stock || a.produce || a.receive,
     shifts: a.sell,
     orders: a.sell,
-    salesreport: a.sell || a.reports,
     storeExpenses: a.sell && a.cashierExpenses,
     kitchen: a.kitchen,
     production: a.produce,

@@ -224,12 +224,10 @@ try {
   await login("cashier");
   assert.equal(await page.locator(".nav-item[data-view=pricing]").count(), 0);
   assert.equal(await page.locator(".nav-item[data-view=products]").count(), 0);
-  await nav("salesreport");
-  await page.locator('.shell[data-page="salesreport"] #sales-result').waitFor();
-  assert.equal(
-    await page.locator('#pos-navigation [aria-current="page"]').innerText(),
-    "Penjualan",
-  );
+  assert.equal(await page.locator('[data-view="salesreport"]').count(), 0);
+  await nav("orders");
+  await page.getByRole("tab", { name: /^Transaksi/ }).click();
+  await page.locator("#order-panel-transactions").waitFor();
   await page.reload();
   await page.locator('.shell[data-page="home"] .home-page').waitFor();
   await nav("home");

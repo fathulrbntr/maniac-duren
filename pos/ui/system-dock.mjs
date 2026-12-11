@@ -24,7 +24,6 @@ const captions = {
   receiving: "Kiriman",
   kitchen: "Dapur",
   scan: "Timbang",
-  salesreport: "Penjualan",
   cutting: "Periksa buah",
   waste: "Reject",
   service: "Pelayanan",

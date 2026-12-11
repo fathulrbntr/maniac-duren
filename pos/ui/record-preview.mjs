@@ -22,7 +22,6 @@ const readers = {
   shifts: ["shift-detail"],
   orders: ["op=order_receipt", "op=void_record"],
   cashier: ["receipt"],
-  salesreport: ["op=order_receipt", "receipt"],
   employees: ["employee-preview", "detail"],
   kitchen: [],
   service: [],

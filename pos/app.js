@@ -111,6 +111,7 @@ import {
 import { inventoryPanel, bindInventory } from "./inventory/inventory-ui.mjs";
 import {
   opsPages,
+  openOrderTransactions,
   opsPage,
   bindOps,
   clearOrderDraft,
@@ -1795,6 +1796,8 @@ function bindPageNavigation(root) {
               : { store: workspace === "backoffice" ? officeBranch : store },
           );
         }
+        if (b.dataset.openTransactions !== undefined && b.dataset.view === "orders")
+          openOrderTransactions(state, store);
         view = canonicalPageId(b.dataset.view);
         sidebar.navigate();
         render();
@@ -1850,6 +1853,15 @@ function render() {
     const locations = workspaceLocations();
     if (!locations.some((x) => x.id === store)) store = locations[0]?.id || "";
     const permitted = new Set(visibleSections(workspaceAccess()).flatMap((g) => g.pages));
+    if (view === "salesreport") {
+      if (workspace === "store" && permitted.has("orders")) {
+        openOrderTransactions(state, store);
+        view = "orders";
+      } else {
+        selectReportTab("summary");
+        view = "reports";
+      }
+    }
     if (
       workspace === "backoffice" &&
       workspaceAccess().pettyCash &&
@@ -1862,7 +1874,7 @@ function render() {
 
   if (
     ["finance", "batches", "trace"].includes(view) ||
-    (view === "salesreport" && workspaceAccess().workspace !== "store")
+    view === "salesreport"
   ) {
     selectReportTab(
       {
@@ -1914,7 +1926,6 @@ function render() {
               ? { ...state, orders: state.orders.filter((o) => o.status !== "ready") }
               : state,
             pageStore,
-            key === "salesreport" && homeTarget ? today() : undefined,
           ),
       ]),
     ),
