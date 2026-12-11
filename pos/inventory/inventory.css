@@ -831,15 +831,60 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.inventory-history {
-  margin-top: 24px;
-  border-top: 1px solid var(--inv-line);
-  padding-top: 18px;
+.stock-history-open {
+  justify-self: start;
+  align-self: start;
+  min-height: var(--control-height);
 }
-.inventory-history > summary {
+[data-stock-report] > details {
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+[data-stock-report] > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  padding: 10px 4px;
+  min-height: var(--control-height);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
-  font-size: 14px;
-  margin-bottom: 16px;
+}
+[data-stock-report] > details > summary::-webkit-details-marker {
+  display: none;
+}
+[data-stock-report] > details > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 3px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+[data-stock-report] > details[open] > summary::after {
+  transform: rotate(225deg);
+}
+[data-stock-report] > details > summary:focus-visible {
+  border-radius: var(--radius-control);
+  outline: 1px solid var(--field-focus);
+  outline-offset: -1px;
+}
+[data-stock-report] > details[open] {
+  padding-bottom: 12px;
+}
+[data-stock-report] .table-wrap {
+  max-width: 100%;
+  max-height: min(42dvh, 28rem);
+  overflow: auto;
+}
+[data-stock-report] th {
+  position: sticky;
+  top: 0;
+  background-color: var(--surface);
 }
 @media (min-width: 1100px) {
   .inventory-workspace {
