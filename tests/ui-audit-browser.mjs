@@ -1730,6 +1730,7 @@ try {
   assert.doesNotMatch(await page.locator("#report-result").innerText(), /SJ-CBG/);
   await nav("home");
   await nav("reports");
+  await page.getByRole("button", { name: "Pilih laporan" }).click();
   await page.locator('[data-report-tab="batches"]').click();
   assert.equal(await page.locator('[data-report-tab="batches"]').getAttribute("aria-pressed"), "true");
   await page.locator(".flat-batch-filter > summary").click();
@@ -1738,6 +1739,7 @@ try {
   await page.locator("#batch-from").fill("2026-11-29");
   await page.locator("#batch-to").fill("2026-11-28");
   assert(await page.locator("#report-pdf").isDisabled());
+  await page.getByRole("button", { name: "Pilih laporan" }).click();
   await page.locator('[data-report-tab="expenses"]').click();
   await page.locator('#report-result [data-view="retailFunds"]').click();
   await page.locator('.shell[data-page="retailFunds"]').waitFor();

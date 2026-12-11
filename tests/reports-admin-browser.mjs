@@ -238,7 +238,14 @@ try {
     view = "reports";
     draw();
   });
+  const picker = page.getByRole("button", { name: "Pilih laporan" });
+  await picker.click();
   await page.locator('[data-report-tab="summary"]').click();
+  assert.equal(await picker.getAttribute("aria-expanded"), "false");
+  await page.locator('[data-report-pane="sources"]').click();
+  assert(await page.locator(".report-source-list").isVisible());
+  await page.locator('[data-report-pane="results"]').click();
+  assert(await page.locator(".report-sales-summary").isVisible());
   await page.screenshot({ path: output + "/reports-mobile.png", fullPage: true });
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
