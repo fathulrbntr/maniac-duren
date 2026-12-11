@@ -28,12 +28,7 @@ import { readDeviceSettings } from "../perangkat/device-settings.mjs";
 import { pricesForBranch } from "../produk/branch-prices.mjs";
 import { barcodeProduct, bindBarcodeInput } from "../perangkat/barcode-scanner.mjs";
 import { tableLabel } from "./cashier.mjs";
-import {
-  posMenuEntries,
-  updatePosCards,
-  posSingleProductDialog,
-  posVariantDialog,
-} from "./pos-menu.mjs";
+import { posMenuEntries, updatePosCards, posVariantDialog } from "./pos-menu.mjs";
 import {
   posCategoryTabs,
   posProductCards,
@@ -391,7 +386,7 @@ export function bindOps(view, s, store, ctx) {
         s = ctx.getState?.() || updated || s;
         refreshCatalog();
         showDraft();
-        productDialog?.refresh();
+        variantDialog?.refresh();
       },
     });
     document
@@ -405,7 +400,7 @@ export function bindOps(view, s, store, ctx) {
     const countNode = document.querySelector("#order-item-count");
     const saveButton = document.querySelector("#save-order");
     let activeCategory = "all",
-      productDialog = null,
+      variantDialog = null,
       fruitDialog = null,
       updateCheckout = () => {};
     const productGrid = document.querySelector("#order-products");
@@ -465,7 +460,7 @@ export function bindOps(view, s, store, ctx) {
       s = next;
       if (changed) refreshCatalog();
       showDraft();
-      productDialog?.refresh();
+      variantDialog?.refresh();
       const template = document.createElement("template");
       template.innerHTML = orderQueue(s, store);
       const queue = template.content.querySelector(".order-queue");
@@ -553,7 +548,7 @@ export function bindOps(view, s, store, ctx) {
         !card ||
         card.disabled ||
         card.hidden ||
-        productDialog?.dialog.hasAttribute("open") ||
+        variantDialog?.dialog.hasAttribute("open") ||
         fruitDialog?.hasAttribute("open")
       )
         return;
@@ -565,8 +560,11 @@ export function bindOps(view, s, store, ctx) {
         openFruit(entry.name, entry.products);
         return;
       }
-      const open = entry.hasVariants ? posVariantDialog : posSingleProductDialog;
-      productDialog = open({
+      if (!entry.hasVariants) {
+        selectProduct(entry.products[0]);
+        return;
+      }
+      variantDialog = posVariantDialog({
         key: entry.key,
         category: activeCategory,
         getState: () => s,

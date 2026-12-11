@@ -138,8 +138,6 @@ try {
   await root.querySelector("#order-products").listeners.click[0]({
     target: root.querySelector(`[data-menu-key="product:${f.water.id}"]`),
   });
-  assert(!hasOrderDraft());
-  await modal.latest.querySelector("form").fire("submit");
   const search = root.querySelector("#order-search"),
     note = root.querySelector("#order-note"),
     table = root.querySelector("#order-table"),

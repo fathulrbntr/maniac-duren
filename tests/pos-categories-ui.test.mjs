@@ -379,11 +379,9 @@ try {
   await choose(cat("Minuman"));
   assert.equal(waterCard.hidden, false);
   await root.querySelector("#order-products").listeners.click[0]({ target: waterCard });
-  await m.latest.querySelector("form").fire("submit");
   await choose(cat("Makan"));
   assert.equal(waterCard.hidden, false);
   await root.querySelector("#order-products").listeners.click[0]({ target: waterCard });
-  await m.latest.querySelector("form").fire("submit");
   assert.equal(
     root.querySelectorAll("[data-remove-line]").length,
     1,

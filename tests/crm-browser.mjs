@@ -107,7 +107,6 @@ try {
   await page.locator("[name=openingCash]").fill("0");
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();
-  await page.locator("dialog.pos-sale-product-modal[open] [type=submit]").click();
   await openCheckoutOptions(page);
   await page.locator("[data-member-search]").fill("Nadia");
   await page.locator("[data-member-find]").click();
@@ -144,7 +143,6 @@ try {
   assert.match(await page.locator("[data-member-selected]").innerText(), /Saldo 5 poin/);
   await page.locator("[data-member-clear]").click();
   await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();
-  await page.locator("dialog.pos-sale-product-modal[open] [type=submit]").click();
   await page.locator("#save-order").click();
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator("dialog[open] [type=submit]").click();
