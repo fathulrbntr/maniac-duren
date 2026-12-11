@@ -1998,10 +1998,9 @@ function render() {
     banner.dataset.shiftBanner = "";
     shiftMarkup = shiftBanner(state, store, { compact: view === "orders" });
     banner.innerHTML = shiftMarkup;
-    const header =
-      document.querySelector(".order-page-head") ||
-      document.querySelector(".workspace-content");
-    header.prepend(banner);
+    const orderHeader = document.querySelector(".order-page-head");
+    if (orderHeader) orderHeader.append(banner);
+    else document.querySelector(".workspace-content").prepend(banner);
   }
   const shiftContext = {
     ...storeContext(),
