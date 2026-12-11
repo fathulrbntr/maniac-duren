@@ -1586,28 +1586,6 @@ dialog.clean-detail-dialog form > :is(p, .toolbar, .supply-stats):empty {
 .clean-shipment-item > div:last-child {
   text-align: right;
 }
-.clean-note-item {
-  display: grid;
-  gap: 8px;
-}
-.clean-note-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.clean-note-metrics > div {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  overflow-wrap: anywhere;
-}
-.clean-note-metrics b {
-  font-weight: 600;
-}
-.clean-note-metrics b small {
-  display: block;
-  margin-top: 4px;
-}
 .clean-match {
   color: var(--success);
 }

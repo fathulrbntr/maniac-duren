@@ -1,3 +1,4 @@
+import { recordFacts } from "./workflow-ui.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import { closeWorkspaceEditor } from "./workspace-editor.mjs";
 
@@ -41,6 +42,7 @@ const tabs = {
   orders: ["order-tab", "aria-selected"],
   crm: ["crm-tab", "aria-pressed"],
   transfers: ["note-tab", "aria-pressed"],
+  transferPrep: ["note-tab", "aria-pressed"],
   history: ["history-type", "aria-pressed"],
 };
 let visit;
@@ -78,11 +80,9 @@ function summaryContent(button) {
         .forEach((node) => node.remove());
       const label = heads[i]?.textContent.trim();
       const value = copy.textContent.trim();
-      return label && value
-        ? "<div><dt>" + e(label) + "</dt><dd>" + e(value) + "</dd></div>"
-        : "";
+      return [label, value];
     });
-    return '<dl class="record-facts">' + fields.join("") + "</dl>";
+    return recordFacts(fields);
   }
   const card = button.closest("article");
   const copy = card.cloneNode(true);

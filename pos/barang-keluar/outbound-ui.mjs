@@ -1,3 +1,4 @@
+import { recordFacts } from "../ui/workflow-ui.mjs";
 import { isWarehouseDocument } from "../sistem/workspaces.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 import { wholesaleRates, wholesaleRateRows } from "./wholesale-scan.mjs";
@@ -36,7 +37,7 @@ import {
   submitSession,
   bindRecovery,
 } from "../sistem/supply-session-ui.mjs";
-import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
+import { paymentStage, progressBadge, progressButton } from "../ui/progress-ui.mjs";
 
 function invoiceScope(s, store, space, kind = null) {
   const bo = backOffice(s, space);
@@ -842,15 +843,11 @@ export function openOutbound(s, oid, ctx) {
       units = o.rates.filter((r) => r.kind === "unit"),
       hasFruit = o.rates.some((r) => r.kind !== "unit");
     const transfer = ctx.getState().transfers?.find((t) => t.id === o.id);
-    const metadata = [
-      o.deliveryNo,
-      invoiceDate(o.issuedAt || o.createdAt),
-      transfer?.status === "received" ? "Diterima toko" : "",
-      o.cancelReason || transfer?.cancelReason,
-    ]
-      .filter(Boolean)
-      .map(e)
-      .join(" · ");
+    const stage = shipmentProgress(o.status, {
+      transferStatus: transfer?.status,
+      hasPacking: o.items.length,
+      wholesale: o.kind === "wholesale",
+    });
     if (scanner && !packing) {
       scanner.stop();
       scanner.root.hidden = true;
@@ -859,76 +856,107 @@ export function openOutbound(s, oid, ctx) {
     const estimated = modern && Object.hasOwn(o.rates[0] || {}, "estimateQty");
     const estimatesByProduct = new Map(o.rates.map((r) => [r.productId, r.estimateQty]));
     const displayRows = reviewed ? o.lines : o.rates;
-    body.innerHTML = `<p><b>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</b> · ${e(o.kind === "transfer" ? name(ctx.getState(), "locations", o.targetId) : o.buyer?.name)}</p>${metadata ? `<p class="muted">${metadata}</p>` : ""}<p>${modern ? e(name(s, "locations", o.sourceId)) + " · " : ""}${e(o.carrier)} · ${e(statusLabel(s, o))}</p>${bo ? `<div class="notice">${e(balance.label)}${o.total != null ? ` · Total ${money(balance.total)} · Dibayar ${money(balance.paid)} · Sisa ${money(balance.remaining)}` : ""}</div>` : ""}${recordTable(
-      [
-        "Produk",
-        "Batch asal",
-        ...(bo ? ["Harga jual"] : []),
-        ...(bo && reviewed ? ["Subtotal"] : []),
-      ],
-      displayRows.map((r) => {
-        const lot = (
-          r.kind === "unit" ? ctx.getState().unitLots : ctx.getState().lots
-        )?.find((l) => l.id === r.sourceLotId);
-        const batch = lot
-          ? batchLabel(ctx.getState(), lot)
-          : r.sourceLotId ||
-            (estimated && r.kind === "unit"
-              ? "FIFO saat diajukan"
-              : modern
-                ? "Sesuai scan cabang"
-                : "Mengikuti barcode (dokumen lama)");
-        const scans =
-          modern && !reviewed ? o.items.filter((i) => i.productId === r.productId) : [];
-        const qty =
-          r.kind === "unit"
-            ? r.qty == null
-              ? "Belum disiapkan"
-              : `${num(r.qty)} ${e(r.unit)}`
-            : reviewed
-              ? `${num(r.pieces)} butir · ${num(r.kg)} kg`
-              : modern
-                ? `${num(scans.length)} butir · ${num(scans.reduce((n, i) => n + i.grams, 0) / 1000)} kg`
-                : "";
-        return [
-          e(name(ctx.getState(), "products", r.productId)) +
-            (estimatesByProduct.get(r.productId) != null && !reviewed
-              ? `<small>Estimasi ${num(estimatesByProduct.get(r.productId))} ${e(r.unit)}</small>`
-              : ""),
-          `${e(batch)}${qty ? `<small>${estimated && (reviewed || r.kind !== "unit") ? "Aktual " : ""}${qty}</small>` : ""}`,
-          ...(bo ? [`${money(r.price)} / ${e(r.unit)}`] : []),
-          ...(bo && reviewed ? [money(r.total)] : []),
-        ];
-      }),
-    )}<p><b>${outboundContents(o)}</b></p>${packing && hasFruit && !modern ? '<div class="supply-scan"><input data-outbound-code aria-label="Scan barcode pengiriman" placeholder="Scan barcode barang yang disiapkan" maxlength="26" autocomplete="off"><button type="button" data-outbound-add>Simpan</button></div><p class="muted">Scan tersimpan otomatis. Dokumen ini dapat ditutup dan dilanjutkan dari daftar pengiriman.</p>' : ""}<div class="toolbar">${bo && (o.status === "packing" || (!modern && o.status === "ready")) ? '<button type="button" data-outbound-edit>Edit dokumen & harga</button>' : ""}${bo && o.status === "ready" ? `<button type="button" data-outbound-repack>Buka ulang penyiapan</button><button type="button" class="primary" data-outbound-issue>${modern ? "Setujui & keluarkan barang" : "Terbitkan invoice & surat jalan"}</button>` : ""}${packing ? `<button type="button" class="primary" data-outbound-ready>${modern ? "Ajukan ke admin" : "Selesaikan penyiapan"}</button>` : ""}${canDispatch && o.status === "approved" ? '<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>' : ""}${bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled" ? '<button type="button" data-outbound-pay>Catat pembayaran</button>' : ""}${bo && ["packing", "ready", "approved"].includes(o.status) && !o.paid ? '<button type="button" data-outbound-cancel>Batalkan dokumen</button>' : ""}${o.invoiceNo ? `${bo ? '<button type="button" data-outbound-print="invoice">Cetak invoice</button>' : ""}<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>` : ""}</div>${
-      hasFruit
-        ? `<details open><summary>Barcode dalam dokumen</summary>${recordTable(
-            ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
-            o.items.map((i) => [
-              `<code>${e(i.barcode)}</code>`,
-              e(name(ctx.getState(), "products", i.productId)),
-              `${num(i.grams / 1000)} kg`,
-              ...(packing
-                ? [
-                    `<button type="button" aria-label="Hapus barcode ${e(i.barcode)}" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
-                  ]
-                : []),
-            ]),
-          )}</details>`
-        : ""
-    }${
-      bo && o.payments?.length
-        ? `<h3>Riwayat pembayaran</h3>${recordTable(
-            ["Tanggal", "Jumlah", "Metode / referensi", "Dicatat oleh"],
-            o.payments.map((p) => [
-              e(p.date),
-              money(p.amount),
-              `${e(p.method)} · ${e(p.reference)}`,
-              e(p.actor),
-            ]),
-          )}`
-        : ""
-    }<p>${e(o.note)}</p>`;
+    body.innerHTML = `<section class="record-section"><div class="record-section-title"><h3>${o.kind === "transfer" ? "Transfer toko" : "Penjualan wholesale"}</h3>${progressBadge(stage, transfer?.status === "received" ? "Diterima toko" : statusLabel(s, o))}</div>
+      ${recordFacts([
+        [
+          o.kind === "transfer" ? "Tujuan" : "Pembeli",
+          o.kind === "transfer"
+            ? name(ctx.getState(), "locations", o.targetId)
+            : o.buyer?.name,
+        ],
+        ["Cabang asal", modern ? name(s, "locations", o.sourceId) : null],
+        ["Pengirim", o.carrier],
+        ["Tanggal", invoiceDate(o.issuedAt || o.createdAt)],
+        ["Surat jalan", o.deliveryNo],
+        ["Alasan pembatalan", o.cancelReason || transfer?.cancelReason],
+      ])}</section>
+      ${
+        bo
+          ? `<section class="record-section"><div class="record-section-title"><h3>Pembayaran</h3>${progressBadge(o.invoiceNo ? paymentStage(invoicePaymentStatus(o)) || "pending" : "pending", balance.label === "Pending payment" ? "Belum dibayar" : balance.label)}</div>
+      ${
+        o.total == null
+          ? ""
+          : recordFacts(
+              [
+                ["Total invoice", money(balance.total)],
+                ["Sudah dibayar", money(balance.paid)],
+                ["Sisa tagihan", money(balance.remaining)],
+              ],
+              { metrics: true },
+            )
+      }</section>`
+          : ""
+      }
+      <section class="record-section"><h3>Rincian barang</h3>${recordTable(
+        [
+          "Produk",
+          "Batch asal",
+          ...(bo ? ["Harga jual"] : []),
+          ...(bo && reviewed ? ["Subtotal"] : []),
+        ],
+        displayRows.map((r) => {
+          const lot = (
+            r.kind === "unit" ? ctx.getState().unitLots : ctx.getState().lots
+          )?.find((l) => l.id === r.sourceLotId);
+          const batch = lot
+            ? batchLabel(ctx.getState(), lot)
+            : r.sourceLotId ||
+              (estimated && r.kind === "unit"
+                ? "FIFO saat diajukan"
+                : modern
+                  ? "Sesuai scan cabang"
+                  : "Mengikuti barcode (dokumen lama)");
+          const scans =
+            modern && !reviewed ? o.items.filter((i) => i.productId === r.productId) : [];
+          const qty =
+            r.kind === "unit"
+              ? r.qty == null
+                ? "Belum disiapkan"
+                : `${num(r.qty)} ${e(r.unit)}`
+              : reviewed
+                ? `${num(r.pieces)} butir · ${num(r.kg)} kg`
+                : modern
+                  ? `${num(scans.length)} butir · ${num(scans.reduce((n, i) => n + i.grams, 0) / 1000)} kg`
+                  : "";
+          return [
+            e(name(ctx.getState(), "products", r.productId)) +
+              (estimatesByProduct.get(r.productId) != null && !reviewed
+                ? `<small>Estimasi ${num(estimatesByProduct.get(r.productId))} ${e(r.unit)}</small>`
+                : ""),
+            `${e(batch)}${qty ? `<small>${estimated && (reviewed || r.kind !== "unit") ? "Aktual " : ""}${qty}</small>` : ""}`,
+            ...(bo ? [`${money(r.price)} / ${e(r.unit)}`] : []),
+            ...(bo && reviewed ? [money(r.total)] : []),
+          ];
+        }),
+      )}<p><b>${outboundContents(o)}</b></p></section>${packing && hasFruit && !modern ? '<div class="supply-scan"><input data-outbound-code aria-label="Scan barcode pengiriman" placeholder="Scan barcode barang yang disiapkan" maxlength="26" autocomplete="off"><button type="button" data-outbound-add>Simpan</button></div><p class="muted">Scan tersimpan otomatis. Dokumen ini dapat ditutup dan dilanjutkan dari daftar pengiriman.</p>' : ""}<div class="toolbar record-actions">${bo && (o.status === "packing" || (!modern && o.status === "ready")) ? '<button type="button" data-outbound-edit>Edit dokumen & harga</button>' : ""}${bo && o.status === "ready" ? `<button type="button" data-outbound-repack>Buka ulang penyiapan</button><button type="button" class="primary" data-outbound-issue>${modern ? "Setujui & keluarkan barang" : "Terbitkan invoice & surat jalan"}</button>` : ""}${packing ? `<button type="button" class="primary" data-outbound-ready>${modern ? "Ajukan ke admin" : "Selesaikan penyiapan"}</button>` : ""}${canDispatch && o.status === "approved" ? '<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>' : ""}${bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled" ? '<button type="button" data-outbound-pay>Catat pembayaran</button>' : ""}${bo && ["packing", "ready", "approved"].includes(o.status) && !o.paid ? '<button type="button" data-outbound-cancel>Batalkan dokumen</button>' : ""}${o.invoiceNo ? `${bo ? '<button type="button" data-outbound-print="invoice">Cetak invoice</button>' : ""}<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>` : ""}</div>${
+        hasFruit
+          ? `<details open><summary>Barcode dalam dokumen</summary>${recordTable(
+              ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
+              o.items.map((i) => [
+                `<code>${e(i.barcode)}</code>`,
+                e(name(ctx.getState(), "products", i.productId)),
+                `${num(i.grams / 1000)} kg`,
+                ...(packing
+                  ? [
+                      `<button type="button" aria-label="Hapus barcode ${e(i.barcode)}" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
+                    ]
+                  : []),
+              ]),
+            )}</details>`
+          : ""
+      }${
+        bo && o.payments?.length
+          ? `<h3>Riwayat pembayaran</h3>${recordTable(
+              ["Tanggal", "Jumlah", "Metode / referensi", "Dicatat oleh"],
+              o.payments.map((p) => [
+                e(p.date),
+                money(p.amount),
+                `${e(p.method)} · ${e(p.reference)}`,
+                e(p.actor),
+              ]),
+            )}`
+          : ""
+      }${o.note ? `<p>${e(o.note)}</p>` : ""}`;
     const input = body.querySelector("[data-outbound-code]");
     prepareBarcodeInput(input);
     const scan = () => {

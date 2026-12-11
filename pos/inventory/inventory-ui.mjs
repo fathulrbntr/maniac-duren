@@ -1,3 +1,5 @@
+import { recordTable } from "../sistem/supply-session-ui.mjs";
+import { recordFacts } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon as icon } from "../ui/ui-icons.mjs";
@@ -174,7 +176,7 @@ function stockSummary(group) {
 }
 function stockQuantity(row, transit = false) {
   const dual = isLegacyStock(row.p);
-  return `${num(transit ? row.transit : row.qty)} ${e(dual ? "kg" : row.p.stockUnit)}${dual ? ` · ${num(transit ? row.transitPieces : row.pieces)} butir` : ""}`;
+  return `${num(transit ? row.transit : row.qty)} ${dual ? "kg" : row.p.stockUnit}${dual ? ` · ${num(transit ? row.transitPieces : row.pieces)} butir` : ""}`;
 }
 function cardMeta(state, p, variant = "") {
   const category = posCategoryName(state, p);
@@ -204,12 +206,12 @@ function leafCards(rows, mode, state) {
       ? skuCardRows([
           {
             label: "Tersedia",
-            value: stockQuantity(row),
+            value: e(stockQuantity(row)),
             attributes: { "data-inv-onhand": "" },
           },
           {
             label: "Dikirim",
-            value: stockQuantity(row, true),
+            value: e(stockQuantity(row, true)),
             attributes: { "data-inv-transit": "" },
           },
         ])
@@ -563,6 +565,8 @@ export function bindInventory(state, store, filter, mode, ctx) {
       for (const section of details.children) {
         if (section !== summary) host.append(section.cloneNode(true));
       }
+      const actions = host.querySelector(".variant-group-actions");
+      if (actions) host.append(actions);
       host.onclick = (event) => {
         const control = event.target.closest(actionSelector);
         if (!control) return;
@@ -577,15 +581,69 @@ export function bindInventory(state, store, filter, mode, ctx) {
     }
     const detail = ev.target.closest("[data-stock-detail]");
     if (detail) {
-      const { p, own, usable, availablePieces } = rows.find(
-          (x) => x.p.id === detail.dataset.stockDetail,
-        ),
+      const row = rows.find((x) => x.p.id === detail.dataset.stockDetail);
+      const { p, own, usable, availablePieces } = row,
         dual = isLegacyStock(p);
+      const showCost = state.supplierStockVersion >= 122 && state.access?.finance;
       const d = ctx.modal(
         "Stok " + e(p.name),
-        `<p>${e(itemTypes[p.itemType])} · ${e(p.sku)}</p><p>Siap dipakai: ${num(usable)} ${e(dual ? "kg" : p.stockUnit)}${dual ? ` · ${num(availablePieces)} butir` : ""}</p><p>Kategori: ${e(posCategoryName(state, p))}</p><div class="table-wrap"><table><thead><tr><th>Tanggal / lot</th><th>Supplier / asal</th>${state.supplierStockVersion >= 122 && state.access?.finance ? "<th>Modal batch</th>" : ""}<th>Sisa fisik</th><th>Kondisi / kedaluwarsa</th></tr></thead><tbody>${own.map((l) => `<tr><td>${e(l.date)}<small>${e(l.id)}</small></td><td>${e((state.suppliers || []).find((s) => s.id === l.supplierId)?.name || l.kind || "—")}<small>${e(l.invoiceNo || "")}</small></td>${state.supplierStockVersion >= 122 && state.access?.finance ? `<td>${l.unitCost == null ? "—" : `${money(l.unitCost)} /${e(dual ? "kg" : p.stockUnit)}`}</td>` : ""}<td>${dual ? `${num(l.kg)} kg / ${num(l.pieces)} butir` : `${num(l.qty)} ${e(p.stockUnit)}`}</td><td>${dual ? e({ ready: "Matang / siap jual", unripe: "Belum matang", unsorted: "Belum disortir", reject: "Reject" }[l.quality] || l.quality || "—") : e(l.expiry || "Tanpa tanggal")}<small>${e(l.note || "")}</small>${l.weighings?.length ? `<button type="button" data-weigh-log="${e(l.id)}">Riwayat timbang</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4">Belum ada penerimaan di toko ini.</td></tr>'}</tbody></table></div>`,
+        `<section class="record-section"><h3>Ringkasan stok</h3>
+          ${recordFacts(
+            [
+              ["Tersedia", stockQuantity(row)],
+              ["Dikirim", stockQuantity(row, true)],
+              [
+                "Siap dipakai",
+                `${num(usable)} ${dual ? "kg" : p.stockUnit}${dual ? ` · ${num(availablePieces)} butir` : ""}`,
+              ],
+            ],
+            { metrics: true },
+          )}
+          ${recordFacts([
+            ["SKU", p.sku],
+            ["Jenis barang", itemTypes[p.itemType]],
+            ["Kategori", posCategoryName(state, p)],
+          ])}</section>
+        <section class="record-section"><h3>Rincian lot</h3>${
+          own.length
+            ? recordTable(
+                [
+                  "Tanggal / lot",
+                  "Supplier / asal",
+                  ...(showCost ? ["Modal batch"] : []),
+                  "Sisa fisik",
+                  "Kondisi / kedaluwarsa",
+                ],
+                own.map((l) => [
+                  e(l.date) + `<small>${e(l.id)}</small>`,
+                  e(
+                    (state.suppliers || []).find(
+                      (supplier) => supplier.id === l.supplierId,
+                    )?.name ||
+                      l.kind ||
+                      "—",
+                  ) + `<small>${e(l.invoiceNo || "")}</small>`,
+                  ...(showCost
+                    ? [
+                        l.unitCost == null
+                          ? "—"
+                          : `${money(l.unitCost)} /${e(dual ? "kg" : p.stockUnit)}`,
+                      ]
+                    : []),
+                  dual
+                    ? `${num(l.kg)} kg / ${num(l.pieces)} butir`
+                    : `${num(l.qty)} ${e(p.stockUnit)}`,
+                  `${dual ? e({ ready: "Matang / siap jual", unripe: "Belum matang", unsorted: "Belum disortir", reject: "Reject" }[l.quality] || l.quality || "—") : e(l.expiry || "Tanpa tanggal")}<small>${e(l.note || "")}</small>${l.weighings?.length ? `<button type="button" data-weigh-log="${e(l.id)}">Riwayat timbang</button>` : ""}`,
+                ]),
+              )
+            : '<p class="muted">Belum ada penerimaan di toko ini.</p>'
+        }</section>`,
+        "Tutup",
       );
-      d.querySelector("[type=submit]").hidden = true;
+      d.querySelector("form").onsubmit = (event) => {
+        event.preventDefault();
+        d.close();
+      };
       d.querySelectorAll("[data-weigh-log]").forEach(
         (b) =>
           (b.onclick = () =>
