@@ -841,11 +841,37 @@
   border-bottom: 1px solid var(--line);
 }
 [data-stock-report] > details > summary {
-  padding-block: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  padding: 10px 4px;
   min-height: var(--control-height);
   color: var(--ink);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+}
+[data-stock-report] > details > summary::-webkit-details-marker {
+  display: none;
+}
+[data-stock-report] > details > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 3px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+[data-stock-report] > details[open] > summary::after {
+  transform: rotate(225deg);
+}
+[data-stock-report] > details > summary:focus-visible {
+  border-radius: var(--radius-control);
+  outline: 1px solid var(--field-focus);
+  outline-offset: -1px;
 }
 [data-stock-report] > details[open] {
   padding-bottom: 12px;
