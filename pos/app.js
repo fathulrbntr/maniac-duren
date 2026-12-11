@@ -1742,6 +1742,13 @@ function bindPageNavigation(root) {
   root.querySelectorAll("[data-view]").forEach(
     (b) =>
       (b.onclick = async () => {
+        if (
+          b.closest("#pos-navigation, .system-dock") &&
+          canonicalPageId(b.dataset.view) === view
+        ) {
+          sidebar.navigate();
+          return;
+        }
         if (busy || (hasUnsavedForm() && !(await confirmLeave()))) return;
         if (canonicalPageId(b.dataset.view) !== view) rememberBackPage();
         if (
@@ -2391,10 +2398,11 @@ function presentEditor(dialog, requestClose) {
       void returnToPreviousPage();
   });
 }
-function modal(title, body, submitLabel = "Simpan") {
+function modal(title, body, submitLabel = "Simpan", { emptyRecord = false } = {}) {
   const d = document.createElement("dialog");
   d.className = submitLabel === "Tutup" ? "modal detail-dialog" : "modal";
-  d.innerHTML = `<div class="modal-head"><h2>${mode === "stock-demo" ? "DEMO · " : ""}${title}</h2><button type="button" class="close" aria-label="Tutup">${uiIcon("close")}</button></div><form>${body}<p class="error" id="form-error"></p><div class="modal-actions"><button type="button" class="close">Batal</button><button class="primary" type="submit">${submitLabel}</button></div></form>`;
+  if (emptyRecord) d.dataset.emptyRecord = "";
+  d.innerHTML = `<div class="modal-head"><h2>${mode === "stock-demo" ? "DEMO · " : ""}${title}</h2><button type="button" class="close" aria-label="Tutup">${uiIcon("close")}</button></div><form>${body}<p class="error" id="form-error"></p><div class="modal-actions"><button type="button" class="close">Batal</button><button class="primary" type="submit" ${submitLabel === "Tutup" ? "data-record-dismiss" : ""}>${submitLabel}</button></div></form>`;
   document.body.append(d);
   const requestClose = async (leavePage = false) => {
     if (busy) return;
