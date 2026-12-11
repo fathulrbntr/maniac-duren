@@ -137,14 +137,13 @@ try {
     render();
   });
   assert.match(await page.locator(".shift-card").innerText(), /250.000/);
-  await page.getByRole("tab", { name: "Transaksi", exact: true }).click();
-  await page.locator(".shift-log [data-shift-entry]").waitFor();
+  assert.deepEqual(await page.locator(".shifts-page [role=tab]").allTextContents(), [
+    "Aktif",
+    "Riwayat",
+  ]);
   const day = await page.evaluate(() =>
     new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
   );
-  assert.deepEqual(await page.evaluate(() => window.shiftListPeriod), [day, day]);
-  assert.equal(await page.locator(".shift-card").isVisible(), false);
-  await page.getByRole("tab", { name: "Aktif", exact: true }).click();
   // Layout and theme checks use real existing CSS and responsive dialog controls.
   for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -210,10 +209,15 @@ try {
   assert.equal(await page.locator("[data-shift-filters] [name=to]").inputValue(), day);
   await page.locator("#shift-panel-history [data-shift-detail]").click();
   assert.match(await page.locator(".shift-detail-dialog").innerText(), /Kas aktual/);
-  await page.locator("dialog[open] .shift-detail-entries > summary").click();
+  const shift = page.locator("dialog.shift-detail-dialog[open]");
+  const transactions = shift.getByRole("tab", { name: "Transaksi" });
+  await transactions.click();
   await page.locator("dialog[open] [data-shift-receipt]").first().click();
   assert.match(await page.locator(".receipt-print").innerText(), /Kasir: Siti <Kasir>/);
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog.receipt-dialog[open] [type=submit]").click();
+  assert.equal(await transactions.getAttribute("aria-selected"), "true");
+  assert.equal(await shift.locator("[data-shift-receipt]:focus").count(), 1);
+  await shift.locator(".modal-head .close").click();
   await page.evaluate(() => {
     state.me.name = "Nama diubah";
     view = "orders";

@@ -19,7 +19,7 @@ const readers = {
   products: ["catalog-detail"],
   pricing: ["price-product", "transfer-price", "cost-detail"],
   history: ["history-index"],
-  shifts: ["shift-detail", "shift-entry"],
+  shifts: ["shift-detail"],
   orders: ["op=order_receipt", "op=void_record"],
   cashier: ["receipt"],
   salesreport: ["op=order_receipt", "receipt"],
@@ -152,10 +152,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         ? root.querySelector("[data-expense-detail]:not([hidden])")
         : null;
     const title =
-      (view === "shifts" &&
-        (currentSection() === "entries"
-          ? "Detail transaksi kasir"
-          : "Detail shift kasir")) ||
+      (view === "shifts" && "Detail shift kasir") ||
       expensePane?.dataset.expenseDetail ||
       (voidTab
         ? "Detail void"
