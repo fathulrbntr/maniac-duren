@@ -14,7 +14,7 @@ const validDate = (d) => {
     throw Error("Tanggal tidak valid");
 };
 export function wastePlan(s, p) {
-  if (!s.stores.some((x) => x.id === p.storeId)) throw Error("Pilih store");
+  if (!s.stores.some((x) => x.id === p.storeId)) throw Error("Pilih cabang");
   validDate(p.date);
   validDate(p.receivedDate);
   if (!p.processedBy?.trim() || p.processedBy.trim().length > 100)

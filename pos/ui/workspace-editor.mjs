@@ -35,8 +35,7 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
     dialog.dataset.previewRecord = opener.dataset.currentRecord;
   const events = new AbortController();
   const options = { signal: events.signal };
-  const fromRecord =
-    opener?.matches("[data-current-record]") || dialog.hasAttribute("data-empty-record");
+  const fromRecord = opener?.matches("[data-current-record]");
   if (fromRecord) {
     dialog.dataset.recordDetail = "";
     const picker = document.createElement("button");
@@ -95,7 +94,7 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
         return;
       }
       if (activeEditor?.dialog === dialog) activeEditor = undefined;
-      if (fromRecord && dialog.returnValue === "exit-record") setTimeout(returnToPage, 0);
+      if (fromRecord && media.matches && dialog.returnValue === "exit-record") setTimeout(returnToPage, 0);
       resize.disconnect();
       shellChanges.disconnect();
       events.abort();
@@ -145,7 +144,7 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
       )
         return;
       const filter = target.closest(
-        ".filter-fields, .page-filter, .note-summary, .note-archive > summary, .inv-search, .filter-trigger, .history-filter, .page-actions > summary",
+        ".list-filter-bar, .recipe-search, .filter-fields, .page-filter, .note-summary, .note-archive > summary, .inv-search, .filter-trigger, .history-filter, .page-actions > summary",
       );
       if (filter && !dialog.hasAttribute("data-page-form")) return;
       if (switching) {

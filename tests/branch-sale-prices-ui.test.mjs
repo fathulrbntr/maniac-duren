@@ -228,7 +228,7 @@ assert.ok(modal.latest.querySelector('[data-cost-detail="menu"]').disabled);
 const allSelect = root.querySelector("[data-retail-store]");
 allSelect.value = "wh";
 await allSelect.fire("change");
-assert.match(allRows.textContent, /Harga jual di cabang toko/);
+assert.match(allRows.textContent, /Harga jual di cabang/);
 allRows.listeners.click[0]({
   target: allRows.querySelector('[data-price-product="pack"]'),
 });

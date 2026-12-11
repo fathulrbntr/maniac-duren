@@ -46,7 +46,7 @@ export const pageTitles = {
   documents: "Admin Dokumen",
   employees: "Karyawan & Akses",
   attendance: "Absensi",
-  stores: "Branch Outlet & Gudang",
+  stores: "Cabang & Gudang",
   suppliers: "Supplier",
   guide: "Panduan",
   cashier: "Kasir buah cepat",

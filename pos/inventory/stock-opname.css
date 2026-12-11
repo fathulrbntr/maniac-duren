@@ -2,13 +2,6 @@
 .opname-modal {
   font-size: 1rem;
 }
-.opname-filters {
-  display: grid;
-  grid-template-columns: minmax(9rem, 1fr) minmax(10rem, 1fr) minmax(12rem, 1.5fr) auto;
-  align-items: end;
-  gap: 0.8rem;
-  margin-block-end: 1rem;
-}
 .opname-modal {
   width: min(70rem, calc(100vw - 2rem));
 }
@@ -145,15 +138,6 @@
   line-height: 1.6;
 }
 @media (max-width: 760px) {
-  .opname-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .opname-filters .field:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-  .opname-filters > button {
-    justify-self: start;
-  }
   .opname-modal {
     width: calc(100vw - 1rem);
   }
@@ -163,4 +147,20 @@
   .opname-actions > button {
     flex: 1 1 auto;
   }
+}
+
+.stock-opname-workspace .supply-hero .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stock-opname-workspace .supply-hero .toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+  height: var(--control-height);
+  white-space: nowrap;
 }

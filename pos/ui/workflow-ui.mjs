@@ -10,6 +10,11 @@ export function filterDisclosure(fields) {
   return `<details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary>${fields}</details>`;
 }
 
+// Search stays in the list toolbar while criteria share the anchored filter popup.
+export function listFilter(search, fields) {
+  return `<div class="list-filter-bar">${search}${filterDisclosure(`<div class="filter-fields">${fields}</div>`)}</div>`;
+}
+
 export function formSection(number, title, description = "") {
   return `<div class="form-section-heading"><span class="workflow-number" aria-hidden="true">${number}</span><div><h3>${title}</h3>${description ? `<p>${description}</p>` : ""}</div></div>`;
 }
@@ -21,4 +26,8 @@ export function recordFacts(entries, { metrics = false } = {}) {
   return `<dl class="record-facts${metrics ? " record-metrics" : ""}">${rows
     .map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`)
     .join("")}</dl>`;
+}
+
+export function uploadField(label, attributes) {
+  return `<span class="upload-field"><span aria-hidden="true">${e(label)}</span><input type="file" aria-label="${e(label)}" ${attributes}></span>`;
 }

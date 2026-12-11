@@ -954,3 +954,18 @@
 .inv-ready-dot.is-transit {
   background: var(--info);
 }
+
+.branch-rate-list { list-style: none; margin: 0; padding: 0; }
+.branch-rate-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.branch-rate-name { grid-column: 1; overflow-wrap: anywhere; }
+.branch-rate-name small, .branch-rate-values span { display: block; }
+.branch-rate-name small { color: var(--muted); }
+.branch-rate-values { grid-column: 1; font-variant-numeric: tabular-nums; }
+.branch-rate-list button { grid-column: 2; grid-row: 1 / 3; white-space: nowrap; }

@@ -1,3 +1,4 @@
+import { listFilter } from "../ui/workflow-ui.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { confirmAction, requestReason } from "../../shared/confirmation.mjs";
 import {
@@ -90,8 +91,9 @@ export function stockOpnamePage(s, storeId, workspace) {
   return `<section class="supply-workspace stock-opname-workspace" data-stock-opname>
     <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div><div class="toolbar"><button type="button" data-opname-refresh>${uiIcon("reset")}Perbarui</button><button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></div></div>
     <section class="panel opname-panel">
-      <form class="filter-fields opname-filters" role="search" aria-label="Filter stock opname">
-        ${workspace !== "backoffice" && stores.length <= 1 ? `<input type="hidden" data-opname-store value="${e(stores[0]?.id || "")}">` : field("Cabang", `<select data-opname-store>${workspace === "backoffice" ? '<option value="">Semua cabang</option>' : ""}${options(stores)}</select>`)}
+      <form role="search" aria-label="Cari dan filter opname">${listFilter(
+        field("Cari opname", '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">'),
+        `${workspace !== "backoffice" && stores.length <= 1 ? `<input type="hidden" data-opname-store value="${e(stores[0]?.id || "")}">` : field("Cabang", `<select data-opname-store>${workspace === "backoffice" ? '<option value="">Semua cabang</option>' : ""}${options(stores)}</select>`)}
         ${field(
           "Status",
           `<select data-opname-status><option value="">Semua status</option>${Object.entries(
@@ -99,9 +101,8 @@ export function stockOpnamePage(s, storeId, workspace) {
           )
             .map(([key, label]) => `<option value="${key}">${label}</option>`)
             .join("")}</select>`,
-        )}
-        ${field("Cari opname", '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">')}
-      </form>
+        )}`,
+      )}</form>
       <div data-opname-sessions>${sessions.length ? sessionRows(s, sessions) : emptyOpname(s, workspace)}</div>
     </section>
     <p class="inv-footnote">Buah dihitung melalui barcode. Barang satuan dihitung per batch. Stok berubah hanya setelah disetujui Back Office; bila ada mutasi selama penghitungan, buat sesi baru dengan stok terbaru.</p>

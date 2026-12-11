@@ -59,7 +59,7 @@ export function adjustProductStock(s, p) {
     dual = product.stockUnit === "kg_butir",
     keys = dual ? ["kg", "pieces"] : ["qty"];
   if (!a.id || !s.stores.some((x) => x.id === a.storeId))
-    throw Error("Pilih store untuk penyesuaian");
+    throw Error("Pilih cabang untuk penyesuaian");
   if (!a.reason?.trim() || a.reason.length > 300)
     throw Error("Alasan penyesuaian wajib, maksimal 300 karakter");
   const before = productStock(s, p.id, a.storeId, dual),

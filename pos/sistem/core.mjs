@@ -139,7 +139,7 @@ export function applyAction(input, action, payload) {
       throw Error("Pembayaran tidak valid");
     const lines = p.lines.map((line) => {
       const l = s.lots.find((x) => x.id === line.lotId);
-      if (!l || l.storeId !== p.storeId) throw Error("Barang bukan milik store ini");
+      if (!l || l.storeId !== p.storeId) throw Error("Barang bukan milik cabang ini");
       if (!isLegacyStock(s.products.find((x) => x.id === l.productId)))
         throw Error("Operasional item ini belum aktif");
       if (p.date < l.date) throw Error("Penjualan sebelum barang masuk");
@@ -212,7 +212,7 @@ export function applyAction(input, action, payload) {
     l.pieces -= pieces;
     if (p.kind === "Transfer") {
       if (p.toStoreId === l.storeId || !s.stores.some((x) => x.id === p.toStoreId))
-        throw Error("Pilih store tujuan berbeda");
+        throw Error("Pilih cabang tujuan berbeda");
       s.lots.push({
         ...l,
         id: p.id,

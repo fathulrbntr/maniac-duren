@@ -1,3 +1,4 @@
+import { uploadField, listFilter } from "../ui/workflow-ui.mjs";
 import { recordReadGuard } from "../ui/record-preview.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
@@ -49,7 +50,7 @@ export function documentsPage(s, store = "") {
             `<button class="primary" data-new-document="${k}" ${s.reportsAdminVersion >= 71 ? "" : "disabled"}>+ ${v}</button>`,
         )
         .join("")}</div>`;
-  return `${introduction}<section class="panel" style="margin-top:18px"><div class="report-filter-grid document-filters filter-fields">${field("Cari nomor / referensi", '<input id="doc-search" type="search" placeholder="Nomor surat atau ID transaksi…">')}${field(
+  return `${introduction}<section class="panel" style="margin-top:18px">${listFilter(field("Cari nomor / referensi", '<input id="doc-search" type="search" placeholder="Nomor surat atau ID transaksi…">'), `${field(
     "Jenis",
     `<select id="doc-kind"><option value="">Semua jenis</option>${Object.entries(
       documentKinds,
@@ -64,7 +65,7 @@ export function documentsPage(s, store = "") {
     )
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
       .join("")}</select>`,
-  )}${field("Toko", `<select id="doc-store"><option value="">Semua toko yang dapat diakses</option>${opts(s.stores)}</select>`)}</div><div id="documents-list"></div></section>`;
+  )}${field("Toko", `<select id="doc-store"><option value="">Semua toko yang dapat diakses</option>${opts(s.stores)}</select>`)}`)}<div id="documents-list"></div></section>`;
 }
 function documentReference(d, label, fallback = d.source_id || "—") {
   if (label && label !== d.source_id) return label;
@@ -686,7 +687,7 @@ export function bindDocuments(s, store, ctx) {
         )
         .join(
           "",
-        )}</div>${field("Alamat", '<textarea name="address" required maxlength="500"></textarea>')}${field("Catatan kaki", '<textarea name="footer" maxlength="500"></textarea>')}${field("Logo (PNG/JPEG/WebP)", '<input type="file" id="head-logo" accept="image/png,image/jpeg,image/webp">')}<img id="head-preview" class="letterhead-preview" alt="Preview logo"><button type="button" id="head-remove">Hapus logo</button>`,
+        )}</div>${field("Alamat", '<textarea name="address" required maxlength="500"></textarea>')}${field("Catatan kaki", '<textarea name="footer" maxlength="500"></textarea>')}${field("Logo (PNG/JPEG/WebP)", uploadField("Unggah logo kop surat", 'id="head-logo" accept="image/png,image/jpeg,image/webp"'))}<img id="head-preview" class="letterhead-preview" alt="Preview logo"><button type="button" id="head-remove">Hapus logo</button>`,
     );
     let logo = "";
     const form = d.querySelector("form");
