@@ -1,6 +1,10 @@
 import { recordFacts } from "./workflow-ui.mjs";
 import { escape as e } from "../sistem/core.mjs";
-import { closeWorkspaceEditor } from "./workspace-editor.mjs";
+import {
+  closeWorkspaceEditor,
+  measureEditor,
+  workspaceEditorMedia,
+} from "./workspace-editor.mjs";
 
 // Only record readers and existing editors belong here. Never use a row's first button.
 const readers = {
@@ -101,12 +105,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     intent++;
     visit = { pageKey };
   }
-  // The supplier receiving screen also manages its persistent scanner and recovery controls.
-  if (
-    !root ||
-    (view === "supplierNotes" && root.querySelector("[data-supplier-receipts]"))
-  )
-    return;
+  if (!root) return;
   const selectors = (readers[view] || []).map((key) => "[data-" + key + "]");
   selectors.push("[data-summary-open]");
   if (!readers[view] && !root.querySelector("[data-summary-open], [data-preview-table]"))
@@ -116,6 +115,53 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
   const options = { signal: controller.signal };
   let frame = 0;
   let marked;
+  const media = workspaceEditorMedia();
+  const header = root.parentElement.querySelector(".topbar");
+  const measure = () => measureEditor(header);
+  const bounds = new ResizeObserver(measure);
+  const empty = document.createElement("aside");
+  empty.className = "panel record-placeholder";
+  empty.setAttribute("aria-label", "Panel detail");
+  empty.innerHTML = '<h2></h2><p class="muted" role="status"></p>';
+  root.after(empty);
+  let pinned = false;
+  const updateLayout = () => {
+    // Cash registers, report summaries and branch selection have their own working surfaces.
+    pinned =
+      view !== "cashier" &&
+      (view !== "orders" ||
+        root.querySelector('[data-order-tab="transactions"][aria-selected="true"]')) &&
+      (view !== "reports" || !root.querySelector('[data-report-kind="summary"]')) &&
+      !(view === "attendance" && root.querySelector("#office-branch")?.value === "");
+    root.toggleAttribute("data-record-workspace", !!pinned);
+    if (pinned && header) bounds.observe(header);
+    else bounds.disconnect();
+  };
+  const emptyContent = (hasRecords) => {
+    const pane = root.querySelector("[data-note-pane]:not([hidden])");
+    const section = pane?.querySelector("[data-note-section]:not([hidden])");
+    const title = pane
+      ? section?.dataset.noteSection === "delivery"
+        ? "Detail surat jalan"
+        : "Detail nota " +
+          (pane.dataset.notePane === "wholesale" ? "wholesale" : "transfer")
+      : "Detail " +
+        (view === "supplierNotes"
+          ? root.querySelector("[data-supplier-receipts]")
+            ? "penerimaan"
+            : "nota supplier"
+          : "data");
+    const message = hasRecords
+      ? "Pilih data dari daftar untuk melihat detailnya."
+      : [...(section || root).querySelectorAll(".empty")]
+          .find(visible)
+          ?.textContent.trim() || "Belum ada data untuk ditampilkan.";
+    const heading = empty.firstElementChild,
+      body = empty.lastElementChild;
+    if (heading.textContent !== title) heading.textContent = title;
+    if (body.textContent !== message) body.textContent = message;
+    return { title, message };
+  };
   const identity = (node) => {
     if (node.hasAttribute("data-summary-open"))
       return ["summary", node.dataset.summaryOpen].join(":");
@@ -150,8 +196,11 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     visit.used = false;
     visit.selected = null;
     visit.preferred = null;
+    visit.picking = false;
   };
   updateSection();
+  updateLayout();
+  if (pinned) measure();
   const setMark = (node) => {
     if (marked === node) return;
     marked?.removeAttribute("data-current-record");
@@ -188,12 +237,21 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       }
     }
     updateSection();
+    updateLayout();
+    const records = root.querySelectorAll(selector);
+    const firstVisible = [...records].find(visible);
+    const info = pinned ? emptyContent(!!firstVisible) : null;
     const dialog = document.querySelector("dialog[open]");
+    if (dialog?.hasAttribute("data-empty-record")) {
+      if (firstVisible || !pinned || media.matches) {
+        dialog.close();
+      }
+      return;
+    }
     if (!dialog && visit.used) {
       setMark(null);
       return;
     }
-    const records = root.querySelectorAll(selector);
     if (dialog) {
       if (visit.selected) {
         const selected = [...records].find(
@@ -231,8 +289,19 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         [...records].find(
           (node) => identity(node) === visit.preferred && visible(node),
         )) ||
-      [...records].find(visible);
-    if (!first) return;
+      firstVisible;
+    if (!first) {
+      if (pinned && !media.matches && !visit.picking) {
+        const blank = modal(
+          e(info.title),
+          `<p class="empty">${e(info.message)}</p>`,
+          "Tutup",
+          { emptyRecord: true },
+        );
+        blank.querySelector("form").onsubmit = (event) => event.preventDefault();
+      }
+      return;
+    }
     visit.preferred = null;
     first.setAttribute("data-opening-preview", "");
     try {
@@ -292,6 +361,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       visit.refreshRoot = null;
       visit.preferred = null;
       visit.used = true;
+      visit.picking = false;
       visit.selected = identity(node);
       setMark(node);
       node.focus({ preventScroll: true });
@@ -308,10 +378,41 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     { capture: true, ...options },
   );
   root.addEventListener("focusout", schedule, options);
-  document.addEventListener("close", schedule, { capture: true, ...options });
+  document.addEventListener(
+    "close",
+    (event) => {
+      const dialog = event.target;
+      if (
+        dialog.matches?.("dialog[data-editor-layout]") &&
+        !dialog.open &&
+        (dialog.returnValue !== "exit-record" ||
+          !dialog.hasAttribute("data-record-detail"))
+      ) {
+        visit.picking = !media.matches && dialog.hasAttribute("data-pick-record");
+        visit.used = visit.picking;
+        visit.preferred = visit.selected;
+      }
+      schedule();
+    },
+    { capture: true, ...options },
+  );
+  media.addEventListener(
+    "change",
+    () => {
+      if (media.matches && visit.picking) {
+        visit.used = visit.picking = false;
+        visit.preferred = visit.selected;
+      }
+      schedule();
+    },
+    options,
+  );
   detach = () => {
     controller.abort();
     observer.disconnect();
+    bounds.disconnect();
+    empty.remove();
+    root.removeAttribute("data-record-workspace");
     cancelAnimationFrame(frame);
     setMark(null);
     detach = null;

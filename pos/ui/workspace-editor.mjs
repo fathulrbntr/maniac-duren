@@ -6,6 +6,13 @@ export function workspaceEditorMedia() {
   );
 }
 
+export function measureEditor(header) {
+  if (!header) return;
+  const box = header.getBoundingClientRect();
+  document.body.style.setProperty("--editor-width", Math.round(box.width * 0.65) + "px");
+  document.body.style.setProperty("--editor-top", Math.ceil(box.height) + 10 + "px");
+}
+
 export async function closeWorkspaceEditor() {
   if (!activeEditor?.dialog.open) return true;
   const { dialog, requestClose } = activeEditor;
@@ -28,47 +35,26 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
     dialog.dataset.previewRecord = opener.dataset.currentRecord;
   const events = new AbortController();
   const options = { signal: events.signal };
-  const fromRecord = opener?.matches(
-    "[data-current-record], [data-supplier-receipts] [data-session-open]",
-  );
+  const fromRecord =
+    opener?.matches("[data-current-record]") || dialog.hasAttribute("data-empty-record");
   if (fromRecord) {
+    dialog.dataset.recordDetail = "";
     const picker = document.createElement("button");
     picker.type = "button";
     picker.className = "record-list-picker";
     picker.textContent = "Daftar";
     picker.setAttribute("aria-label", "Lihat daftar");
-    picker.onclick = () => requestClose();
+    picker.onclick = async () => {
+      dialog.dataset.pickRecord = "";
+      await requestClose();
+      if (dialog.open) delete dialog.dataset.pickRecord;
+    };
     dialog.querySelector(".modal-head")?.append(picker);
-    // Read-only forms use their own submit handlers to close with the footer button.
-    dialog.addEventListener(
-      "submit",
-      (event) => {
-        if (
-          dialog.classList.contains("detail-dialog") &&
-          event.submitter?.textContent.trim() === "Tutup"
-        ) {
-          dialog.returnValue = "exit-record";
-          queueMicrotask(() => {
-            if (dialog.open) dialog.returnValue = "";
-          });
-        }
-      },
-      { capture: true, ...options },
-    );
   }
   let presentationCloses = 0;
   let switching = false;
 
-  const measure = () => {
-    const header = app.querySelector("#pos-main > .topbar");
-    if (!header) return;
-    const box = header.getBoundingClientRect();
-    document.body.style.setProperty(
-      "--editor-width",
-      Math.round(box.width * 0.65) + "px",
-    );
-    document.body.style.setProperty("--editor-top", Math.ceil(box.height) + 10 + "px");
-  };
+  const measure = () => measureEditor(app.querySelector("#pos-main > .topbar"));
   const resize = new ResizeObserver(measure);
   const observeHeader = () => {
     resize.disconnect();
@@ -144,6 +130,15 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
         target.closest("[data-sidebar-toggle], #active-store, #office-branch")
       )
         return;
+      // The active navigation item and tab already point to this detail.
+      if (
+        target.closest('[data-view][aria-current="page"]')?.dataset.view ===
+          app.querySelector(".shell")?.dataset.page ||
+        target.closest(
+          '[data-note-tab][aria-pressed="true"], [data-note-section-tab][aria-pressed="true"]',
+        )
+      )
+        return;
       if (
         dialog.hasAttribute("data-receiving-plan") &&
         target.closest("[data-editor-list-refresh]")
@@ -179,10 +174,10 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
         dialog.open &&
         dialog.dataset.editorLayout === "panel" &&
         !document.querySelector("dialog:modal") &&
-        !event.target.closest('[aria-expanded="true"][role="combobox"]')
+        !event.target.closest?.('[aria-expanded="true"][role="combobox"]')
       ) {
         event.preventDefault();
-        requestClose(true);
+        if (!fromRecord) requestClose(true);
       }
     },
     options,

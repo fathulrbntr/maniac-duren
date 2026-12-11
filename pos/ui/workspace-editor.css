@@ -28,6 +28,50 @@ body:has(dialog[data-editor-layout="panel"][open]) .shell #pos-main .workspace-c
   min-width: 0;
   container: record-list / inline-size;
 }
+.record-placeholder {
+  display: none;
+}
+@media (min-width: 600px) and (min-height: 540px), (min-width: 960px) and (hover: hover) {
+  .shell #pos-main .workspace-content[data-record-workspace] {
+    margin-inline: 0 calc(65% + 12px);
+    padding: 12px 10px var(--dock-clearance);
+    min-width: 0;
+    container: record-list / inline-size;
+  }
+  .workspace-content[data-record-workspace] + .record-placeholder {
+    position: fixed;
+    inset: var(--editor-top) 10px calc(var(--dock-clearance) + 4px) auto;
+    width: var(--editor-width);
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    padding: 20px;
+    margin: 0;
+  }
+  body:has(dialog[data-editor-layout="panel"][open]) .record-placeholder {
+    visibility: hidden;
+  }
+  .record-placeholder h2 {
+    margin: 0;
+    font-size: var(--text-xl);
+  }
+  .record-placeholder p {
+    place-self: center;
+    text-align: center;
+  }
+}
+dialog.modal[data-editor-layout][data-record-detail]
+  .modal-head
+  > :is(.close, #close-receipt),
+dialog.modal[data-editor-layout][data-record-detail]
+  .modal-actions
+  > [data-record-dismiss],
+dialog.modal[data-editor-layout][data-record-detail]
+  .modal-actions:has(> [data-record-dismiss]):not(
+    :has(> :not(.close, [data-record-dismiss]))
+  ) {
+  display: none;
+}
 dialog.modal[data-editor-layout="panel"][open] {
   position: fixed;
   z-index: 18;

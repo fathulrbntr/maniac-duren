@@ -301,44 +301,6 @@ function receivingRows(s, store) {
     }),
   );
 }
-function markReceiptRow(list, planId) {
-  for (const button of list.querySelectorAll("[data-session-open]")) {
-    if (button.dataset.sessionOpen === planId)
-      button.setAttribute("aria-current", "true");
-    else button.removeAttribute("aria-current");
-  }
-}
-// Keep a dismissal for this visit, including live refreshes and page redraws.
-let receiptVisit;
-export function bindReceiptPreview(s, store, view, ctx) {
-  const list =
-    view === "supplierNotes" && document.querySelector("[data-supplier-receipts]");
-  if (!list) {
-    receiptVisit = null;
-    return;
-  }
-  const scope = JSON.stringify([
-    s.me?.userId || s.me?.id,
-    s.dataEpoch,
-    ctx.workspace,
-    store,
-  ]);
-  if (receiptVisit?.scope !== scope) receiptVisit = { scope, opened: false };
-  const visit = receiptVisit;
-  const sync = () => {
-    if (!list.isConnected || receiptVisit !== visit) return;
-    const current = document.querySelector("dialog[open][data-receiving-plan]");
-    markReceiptRow(list, current?.dataset.receivingPlan);
-    if (visit.opened || document.querySelector("dialog[open]")) return;
-    const first = list.querySelector("[data-session-open]");
-    if (!first) return;
-    openReceivingSession(ctx.getState(), first.dataset.sessionOpen, ctx, false, {
-      automatic: true,
-    });
-  };
-  queueMicrotask(sync);
-  return sync;
-}
 export function bindReceivingLive(s, store, space, onRows) {
   const root = document.querySelector(".supply-workspace");
   if (!root) return;
@@ -480,10 +442,6 @@ export function openReceivingSession(
     "<div data-receiving-session><div data-session-header></div><div data-session-detail></div></div>",
   );
   d.dataset.receivingPlan = pid;
-  if (list && receiptVisit) {
-    receiptVisit.opened = true;
-    markReceiptRow(list, pid);
-  }
   d.classList.add("supply-modal", "detail-dialog", "receiving-session-dialog");
   d.querySelector("form").onsubmit = (event) => event.preventDefault();
   const actions = d.querySelector(".modal-actions");
