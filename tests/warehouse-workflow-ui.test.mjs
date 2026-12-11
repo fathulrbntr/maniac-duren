@@ -507,6 +507,7 @@ for (const status of ["completed", "paused"]) {
   body.append(page);
   const filter = page.querySelector('[name="period"]');
   filter.value = "yesterday";
+  page.querySelector(".note-list-panel .table-wrap").scrollTop = 140;
   const dialog = ctx.modal(
     "Form tetap terbuka",
     '<input name="draft" value="belum disimpan">',
@@ -529,6 +530,7 @@ for (const status of ["completed", "paused"]) {
   assert.equal(dialog.querySelector('[name="draft"]'), draft);
   assert.equal(draft.value, "belum disimpan");
   assert(page.querySelector(".note-list-panel").textContent.includes("SUP-LIVE"));
+  assert.equal(page.querySelector(".note-list-panel .table-wrap").scrollTop, 140);
   dialog.close();
   page.remove();
 }
