@@ -24,6 +24,8 @@ export function showWorkspaceEditor(dialog, requestClose) {
   const media = workspaceEditorMedia();
   const app = document.getElementById("app");
   const opener = document.activeElement;
+  if (opener?.hasAttribute("data-current-record"))
+    dialog.dataset.previewRecord = opener.dataset.currentRecord;
   const events = new AbortController();
   const options = { signal: events.signal };
   let presentationCloses = 0;

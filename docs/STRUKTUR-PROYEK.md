@@ -62,6 +62,7 @@ Tidak ada wrapper JavaScript duplikat untuk setiap modul.
 | `pos/cashier/checkout-sync.mjs`                 | `/pos/checkout-sync.mjs`                                                                  |
 | `pos/barang-keluar/outbound-ui.mjs`             | `/pos/outbound-ui.mjs`                                                                    |
 | `pos/ui/workspace-editor.mjs`                   | `/pos/workspace-editor.mjs` · editor daftar di desktop/tablet dan dialog tengah di ponsel |
+| `pos/ui/record-preview.mjs`                     | Pemilihan detail pertama pada daftar POS, tab aktif, dan penanda baris terpilih           |
 | `pos/ui/ui-tokens.css`                          | `/pos/ui-tokens.css`                                                                      |
 | `shared/assets/logo.png`                        | `/assets/logo.png`                                                                        |
 | `pos/pemeliharaan/pos-recover.html`             | `/pos-recover.html`                                                                       |

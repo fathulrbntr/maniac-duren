@@ -289,7 +289,7 @@ export function bindHistory(s, store, workspace, ctx) {
       [...groups]
         .map(
           ([date, items]) =>
-            `<section class="history-day"><h3>${date === today() ? "Hari ini · " : ""}${e(date)}</h3>${items.map(([r, i]) => `<button type="button" class="history-row" data-history-index="${i}"><span class="history-icon">${uiIcon(r.type === "Stok" ? "box" : "receipt")}</span><span class="history-copy"><b>${e(r.title)}</b><small>${e(label(s, "stores", r.storeId))} · ${e(r.sub)}</small></span><strong data-tone="${r.tone}">${e(r.value)}</strong></button>`).join("")}</section>`,
+            `<section class="history-day"><h3>${date === today() ? "Hari ini · " : ""}${e(date)}</h3>${items.map(([r, i]) => `<button type="button" class="history-row" data-history-index="${i}" data-record-id="${e(JSON.stringify([r.type, r.ref, r.date, r.time, r.title]))}"><span class="history-icon">${uiIcon(r.type === "Stok" ? "box" : "receipt")}</span><span class="history-copy"><b>${e(r.title)}</b><small>${e(label(s, "stores", r.storeId))} · ${e(r.sub)}</small></span><strong data-tone="${r.tone}">${e(r.value)}</strong></button>`).join("")}</section>`,
         )
         .join("") ||
       '<div class="history-empty"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2"/></svg><b>Belum ada aktivitas</b><small>Riwayat yang tersedia akan muncul di sini.</small></div>';

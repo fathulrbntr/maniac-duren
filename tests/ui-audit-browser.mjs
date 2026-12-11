@@ -2285,6 +2285,32 @@ try {
       }
       if (view === "products") {
         const catalog = page.locator('[data-inventory-mode="products"]');
+        if (exerciseInventory) {
+          const details = page.locator("dialog[open] .catalog-detail");
+          if (width === 1280) {
+            await details.waitFor();
+            assert.equal(
+              await catalog
+                .locator("[data-catalog-detail]")
+                .first()
+                .getAttribute("aria-current"),
+              "true",
+            );
+            const next = catalog.locator("[data-catalog-detail]").nth(1);
+            await next.click();
+            await details.waitFor();
+            assert.equal(await next.getAttribute("aria-current"), "true");
+          } else {
+            await catalog.locator("[data-catalog-detail]").first().waitFor();
+            assert.equal(await details.count(), 0);
+            await catalog.locator("[data-catalog-detail]").first().click();
+            await page
+              .locator('dialog:modal[data-editor-layout="center"] .catalog-detail')
+              .waitFor();
+          }
+          await page.locator("dialog[open] .modal-head .close").click();
+          await details.waitFor({ state: "detached" });
+        }
         await assertInventoryFilterLayout(catalog, width);
         const toggle = page.locator(".inv-filter-toggle");
         if (
@@ -2317,12 +2343,13 @@ try {
           const summary = catalog.locator(".inv-variant-group > summary");
           await summary.focus();
           await summary.press("Enter");
-          assert(await catalog.locator(".inv-variant-group[open]").isVisible());
+          const skuDetail = page.locator("dialog[open] .catalog-detail");
+          await skuDetail.waitFor();
           await assertInventoryNumbers(
             catalog,
             `Master Barang ${theme} ${width}px expanded list`,
           );
-          await catalog.locator(`[data-edit-product="${item.id}"]`).click();
+          await skuDetail.locator(`[data-edit-product="${item.id}"]`).click();
           const edit = page.locator("dialog.product-entry-modal[open]");
           await edit.waitFor();
           assert.equal(await edit.locator('[name="name"]').inputValue(), item.name);
@@ -2517,13 +2544,14 @@ try {
           assert.equal(await grouped.count(), 1, "Expected one grouped product fixture");
           await grouped.focus();
           await grouped.press("Enter");
-          assert(await catalog.locator(".has-variants > details[open]").isVisible());
+          const groupDetail = page.locator("dialog[open] .catalog-detail");
+          await groupDetail.waitFor();
           await assertInventoryNumbers(
             catalog,
             `Master Barang ${theme} ${width}px expanded grid`,
           );
-          const addVariant = catalog.locator(
-            ".has-variants .variant-group-actions [data-add-variant]",
+          const addVariant = groupDetail.locator(
+            ".variant-group-actions [data-add-variant]",
           );
           assert(await addVariant.isVisible());
           await addVariant.click();
@@ -2531,7 +2559,6 @@ try {
           await variantDialog.waitFor();
           await assertSaveFooter(variantDialog);
           await variantDialog.locator(".modal-head .close").click();
-          await grouped.press("Enter");
         }
         await page.locator("[data-inv-reset]").click();
         await page.locator("[data-inv-view=list]").click();

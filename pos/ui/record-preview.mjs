@@ -1,0 +1,319 @@
+import { escape as e } from "../sistem/core.mjs";
+import { closeWorkspaceEditor, workspaceEditorMedia } from "./workspace-editor.mjs";
+
+// Only record readers and existing editors belong here. Never use a row's first button.
+const readers = {
+  supplierNotes: ["note-open", "session-open"],
+  transfers: ["branch-note", "outbound-open", "transfer"],
+  transferPrep: ["branch-note", "outbound-open"],
+  receiving: ["transfer", "outbound-open"],
+  legacyTransfers: ["outbound-open", "transfer"],
+  stock: ["stock-detail"],
+  officeInventory: ["inv-trace"],
+  stockOpname: ["opname-open"],
+  products: ["catalog-detail"],
+  pricing: ["price-product", "transfer-price", "cost-detail"],
+  history: ["history-index"],
+  shifts: ["shift-detail"],
+  orders: ["op=order_receipt"],
+  cashier: ["receipt"],
+  salesreport: ["op=order_receipt", "receipt"],
+  employees: ["employee-preview", "detail"],
+  kitchen: [],
+  service: [],
+  cutting: [],
+  production: [],
+  attendance: [],
+  retailFunds: [],
+  storeExpenses: [],
+  crm: ["member-detail", "point-rule"],
+  recipes: ["edit-recipe"],
+  waste: ["reject-detail"],
+  losses: ["reject-detail"],
+  documents: ["open-document"],
+  reports: ["batch-detail", "sales-day", "outbound-open", "transfer"],
+  discounts: ["review-approval", "edit-discount"],
+  stores: ["edit-kind=stores"],
+  suppliers: ["edit-kind=suppliers"],
+};
+const tabs = {
+  reports: ["report-tab", "aria-pressed"],
+  orders: ["order-tab", "aria-selected"],
+  crm: ["crm-tab", "aria-pressed"],
+  transfers: ["note-tab", "aria-pressed"],
+  history: ["history-type", "aria-pressed"],
+};
+let visit;
+let detach;
+let intent = 0;
+
+// Async readers may finish after the operator has selected another record or page.
+export function recordReadGuard(source) {
+  const ticket = intent;
+  const fromList = source?.closest(".workspace-content");
+  return () =>
+    !fromList ||
+    (source.isConnected &&
+      visible(source) &&
+      intent === ticket &&
+      !document.querySelector("dialog[open]"));
+}
+
+function visible(node) {
+  if (node.disabled || node.closest("[hidden], [inert]")) return false;
+  const folded = node.closest("details:not([open])");
+  if (folded && !folded.firstElementChild?.contains(node)) return false;
+  return node.getClientRects().length > 0;
+}
+
+function summaryContent(button) {
+  const row = button.closest("tr");
+  if (row) {
+    const heads = row.closest("table").tHead?.rows[0]?.cells || [];
+    const fields = Array.from(row.cells, (cell, i) => {
+      const copy = cell.cloneNode(true);
+      copy.querySelector("[data-summary-open]")?.replaceWith(button.textContent);
+      copy
+        .querySelectorAll("button, input, select, .record-label, [hidden]")
+        .forEach((node) => node.remove());
+      const label = heads[i]?.textContent.trim();
+      const value = copy.textContent.trim();
+      return label && value
+        ? "<div><dt>" + e(label) + "</dt><dd>" + e(value) + "</dd></div>"
+        : "";
+    });
+    return '<dl class="record-facts">' + fields.join("") + "</dl>";
+  }
+  const card = button.closest("article");
+  const copy = card.cloneNode(true);
+  copy.querySelector("[data-summary-open]")?.closest("h3, .header-row > b")?.remove();
+  copy
+    .querySelectorAll("button, form, input, select, details, [hidden], svg")
+    .forEach((node) => node.remove());
+  copy.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+  return copy.innerHTML;
+}
+
+export function bindRecordPreviews(root, { view, scope, modal }) {
+  detach?.();
+  const pageKey = JSON.stringify([scope, view]);
+  if (visit?.pageKey !== pageKey) {
+    intent++;
+    visit = { pageKey };
+  }
+  // The supplier receiving screen also manages its persistent scanner and recovery controls.
+  if (
+    !root ||
+    (view === "supplierNotes" && root.querySelector("[data-supplier-receipts]"))
+  )
+    return;
+  const selectors = (readers[view] || []).map((key) => "[data-" + key + "]");
+  selectors.push("[data-summary-open]");
+  if (!readers[view] && !root.querySelector("[data-summary-open], [data-preview-table]"))
+    return;
+  const selector = selectors.join(",");
+  const media = workspaceEditorMedia();
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  let frame = 0;
+  let marked;
+  const identity = (node) => {
+    if (node.hasAttribute("data-summary-open"))
+      return ["summary", node.dataset.summaryOpen].join(":");
+    const attr = readers[view]
+      ?.find((key) => node.matches("[data-" + key + "]"))
+      ?.split("=")[0];
+    return (
+      attr +
+      ":" +
+      (node.dataset.recordId ||
+        node.dataset.editId ||
+        node.dataset.id ||
+        node.getAttribute("data-" + attr))
+    );
+  };
+  const currentSection = () => {
+    const tab = tabs[view];
+    return tab
+      ? root
+          .querySelector("[data-" + tab[0] + "][" + tab[1] + '="true"]')
+          ?.getAttribute("data-" + tab[0]) || ""
+      : "";
+  };
+  const updateSection = () => {
+    const section = currentSection();
+    if (section === visit.section) return;
+    intent++;
+    visit.section = section;
+    visit.used = false;
+    visit.selected = null;
+    visit.preferred = null;
+  };
+  updateSection();
+  const setMark = (node) => {
+    if (marked === node) return;
+    marked?.removeAttribute("data-current-record");
+    marked?.removeAttribute("aria-current");
+    marked = node;
+    if (node) {
+      node.setAttribute("data-current-record", identity(node));
+      node.setAttribute("aria-current", "true");
+    }
+  };
+  const sync = () => {
+    frame = 0;
+    if (!root.isConnected) return;
+    for (const table of root.querySelectorAll("[data-preview-table]")) {
+      for (const row of table.querySelectorAll("tbody > tr")) {
+        const cell = row.cells[0];
+        if (
+          !cell ||
+          cell.colSpan > 1 ||
+          cell.querySelector("button") ||
+          row.querySelector(selector)
+        )
+          continue;
+        const label =
+          cell.querySelector("b, strong, code") ||
+          [...cell.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!label) continue;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "record-title";
+        button.dataset.summaryOpen = row.dataset.recordId || row.textContent.trim();
+        button.textContent = label.textContent.trim();
+        label.replaceWith(button);
+      }
+    }
+    updateSection();
+    const dialog = document.querySelector("dialog[open]");
+    if (!dialog && (!media.matches || visit.used)) {
+      setMark(null);
+      return;
+    }
+    const records = root.querySelectorAll(selector);
+    if (dialog) {
+      if (visit.selected) {
+        const selected = [...records].find(
+          (node) => identity(node) === visit.selected && visible(node),
+        );
+        setMark(selected);
+        if (
+          !selected &&
+          dialog.dataset.previewRecord === visit.selected &&
+          dialog.classList.contains("detail-dialog") &&
+          dialog.dataset.editorLayout === "panel" &&
+          !dialog.matches('[data-dirty="true"], [data-scan-queue-pending="true"]') &&
+          !dialog.querySelector('[data-dirty="true"]') &&
+          document.querySelectorAll("dialog[open]").length === 1
+        ) {
+          void closeWorkspaceEditor().then((closed) => {
+            if (closed && root.isConnected) {
+              visit.used = false;
+              schedule();
+            }
+          });
+        }
+      }
+      return;
+    }
+    if (
+      root.contains(document.activeElement) &&
+      document.activeElement.matches("input, textarea, select, [contenteditable=true]")
+    )
+      return;
+    if (visit.refreshRoot === root) return;
+    visit.refreshRoot = null;
+    const first =
+      (visit.preferred &&
+        [...records].find(
+          (node) => identity(node) === visit.preferred && visible(node),
+        )) ||
+      [...records].find(visible);
+    if (!first) return;
+    visit.preferred = null;
+    first.setAttribute("data-opening-preview", "");
+    try {
+      first.click();
+    } finally {
+      first.removeAttribute("data-opening-preview");
+    }
+  };
+  const schedule = () => {
+    if (!frame && root.isConnected) frame = requestAnimationFrame(sync);
+  };
+  const observer = new MutationObserver((changes) => {
+    if (
+      visit.refreshRoot === root &&
+      changes.some((change) => change.type === "childList")
+    )
+      visit.refreshRoot = null;
+    schedule();
+  });
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "aria-selected", "aria-pressed", "open"],
+  });
+  const refresh =
+    "[data-supply-refresh],[data-refresh],[data-inv-refresh],[data-opname-refresh],[data-cost-refresh],[data-shifts-refresh],[data-retail-refresh],#refresh-production,#documents-refresh,#waste-refresh,#ops-refresh,#report-refresh";
+  document.addEventListener(
+    "click",
+    (event) => {
+      const button = event.target.closest?.(refresh);
+      const dialog = document.querySelector('dialog[open][data-editor-layout="panel"]');
+      if (
+        !button ||
+        !root.contains(button) ||
+        !dialog ||
+        !visit.selected ||
+        dialog.dataset.previewRecord !== visit.selected ||
+        document.querySelector("dialog:modal") ||
+        dialog.matches('[data-dirty="true"], [data-scan-queue-pending="true"]') ||
+        dialog.querySelector('[data-dirty="true"]')
+      )
+        return;
+      visit.preferred = visit.selected;
+      visit.used = false;
+      visit.refreshRoot = root;
+    },
+    { capture: true, ...options },
+  );
+  root.addEventListener(
+    "click",
+    (event) => {
+      const node = event.target.closest(selector);
+      if (!node || !root.contains(node)) return;
+      updateSection();
+      intent++;
+      visit.refreshRoot = null;
+      visit.preferred = null;
+      visit.used = true;
+      visit.selected = identity(node);
+      setMark(node);
+      node.focus({ preventScroll: true });
+      if (node.hasAttribute("data-summary-open")) {
+        const title =
+          node.closest("[data-preview-table]")?.dataset.previewTable || node.textContent;
+        const d = modal(e(title), summaryContent(node), "Tutup");
+        d.querySelector("form").onsubmit = (ev) => {
+          ev.preventDefault();
+          d.close();
+        };
+      }
+    },
+    { capture: true, ...options },
+  );
+  root.addEventListener("focusout", schedule, options);
+  document.addEventListener("close", schedule, { capture: true, ...options });
+  media.addEventListener("change", schedule, options);
+  detach = () => {
+    controller.abort();
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    setMark(null);
+    detach = null;
+  };
+  schedule();
+}

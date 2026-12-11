@@ -47,7 +47,7 @@ export function pettyPanel(s, store, office = false, pending = null) {
         }),
       )
     : '<p class="empty">Belum ada pengajuan.</p>';
-  return `${header}<section class="panel"><h3>Pengajuan petty cash</h3>${requests}</section>`;
+  return `${header}<section class="panel" data-preview-table="Pengajuan petty cash"><h3>Pengajuan petty cash</h3>${requests}</section>`;
 }
 
 export function bindPetty(s, store, ctx) {

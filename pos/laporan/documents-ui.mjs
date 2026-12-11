@@ -1,3 +1,4 @@
+import { recordReadGuard } from "../ui/record-preview.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
@@ -216,7 +217,10 @@ export function bindDocuments(s, store, ctx) {
     };
     document
       .querySelectorAll("[data-open-document]")
-      .forEach((b) => (b.onclick = run(() => detail(b.dataset.openDocument))));
+      .forEach(
+        (b) =>
+          (b.onclick = run(() => detail(b.dataset.openDocument, recordReadGuard(b)))),
+      );
   };
   for (const key of ["kind", "status", "search", "store"])
     $("#doc-" + key).addEventListener(key === "search" ? "input" : "change", () => {
@@ -258,8 +262,9 @@ export function bindDocuments(s, store, ctx) {
     "click",
     run(() => letterheadEditor()),
   );
-  async function detail(key) {
+  async function detail(key, current = () => true) {
     const d = await ctx.rpc("pos_document_get", { document_id: key });
+    if (!current()) return;
     const archive = s.pettyCashVersion >= 130 && !s.stockDemo;
     if (!archive && d.status === "draft") previewDraft(d, ctx.getState());
     const related = (ctx.getState().documents || []).filter(

@@ -5,7 +5,7 @@ import { confirmAction } from "../../shared/confirmation.mjs";
 export function bindScanQueue(
   dialog,
   ctx,
-  { kind, documentId, prepare, send, changed, saved },
+  { kind, documentId, prepare, send, changed, saved, automatic = false },
 ) {
   const initial = ctx.getState();
   const actor = initial.me?.userId || initial.me?.id;
@@ -35,6 +35,17 @@ export function bindScanQueue(
     box.innerHTML = status.error
       ? `<p class="error">${e(status.error)}</p>`
       : `${status.pending ? `<p>${status.rows.length} scan menunggu konfirmasi server${status.sending ? " · Mengirim…" : ""}. Stok bertambah setelah penerimaan diselesaikan.</p>` : ""}${first?.error ? `<p class="error"><code>${e(first.code)}</code> · ${e(first.error)}</p><button type="button" data-scan-queue-retry>Kirim ulang scan</button>${first.discardable ? '<button type="button" data-scan-queue-discard>Lewati scan yang ditolak</button>' : ""}` : ""}`;
+    if (automatic && first && !first.error && !status.sending && !status.error) {
+      const resume = document.createElement("button");
+      resume.type = "button";
+      resume.textContent = "Lanjutkan antrean scan";
+      resume.onclick = () => {
+        automatic = false;
+        resume.remove();
+        void queue.flush();
+      };
+      box.append(resume);
+    }
     if (status.pending || status.error)
       box.insertAdjacentHTML(
         "beforeend",
@@ -97,5 +108,6 @@ export function bindScanQueue(
   }
   dialog.addEventListener("close", () => queue.close());
   update(queue.status());
+  if (!automatic) void queue.flush();
   return queue;
 }
