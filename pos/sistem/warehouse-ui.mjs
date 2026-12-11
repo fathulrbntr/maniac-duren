@@ -19,7 +19,7 @@ import {
 } from "../perangkat/barcode-scanner.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { bindScanQueue } from "../barang-masuk/scan-queue-ui.mjs";
-import { bindLiveData } from "./live-data.mjs";
+import { bindLiveData, dispatchLiveData } from "./live-data.mjs";
 import {
   workflowReady,
   backOffice,
@@ -32,6 +32,7 @@ import {
   officeNoteOverview,
   bindNoteSummary,
   bindReceivingLive,
+  bindReceiptPreview,
 } from "../barang-masuk/receiving-session-ui.mjs";
 import {
   outboundPage,
@@ -1185,6 +1186,7 @@ export function cuttingPage(s, store) {
   )}</section></section>`;
 }
 export function bindSupply(s, store, view, ctx) {
+  const syncReceiptPreview = bindReceiptPreview(s, store, view, ctx);
   if (view === "supplierNotes") bindNoteSummary(ctx);
   if (
     view === "pricing" &&
@@ -1230,8 +1232,9 @@ export function bindSupply(s, store, view, ctx) {
     (b) =>
       (b.onclick = async () => {
         try {
-          await ctx.refresh();
-          ctx.render();
+          if ((await ctx.refresh()) === false || !b.isConnected) return;
+          if (syncReceiptPreview) dispatchLiveData(ctx.getState());
+          else ctx.render();
         } catch (err) {
           ctx.toast(err.message);
         }
@@ -1418,6 +1421,7 @@ export function bindSupply(s, store, view, ctx) {
     bindReceivingLive(s, store, ctx.workspace, () => {
       bindSessionButtons();
       bindNoteButtons();
+      syncReceiptPreview?.();
     });
   document.querySelectorAll("[data-note-receive]").forEach(
     (b) =>

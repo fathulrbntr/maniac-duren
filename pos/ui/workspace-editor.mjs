@@ -1,5 +1,11 @@
 let activeEditor;
 
+export function workspaceEditorMedia() {
+  return matchMedia(
+    "(min-width: 600px) and (min-height: 540px), (min-width: 960px) and (hover: hover)",
+  );
+}
+
 export async function closeWorkspaceEditor() {
   if (!activeEditor?.dialog.open) return true;
   const { dialog, requestClose } = activeEditor;
@@ -15,9 +21,7 @@ export function showWorkspaceEditor(dialog, requestClose) {
     dialog.showModal();
     return;
   }
-  const media = matchMedia(
-    "(min-width: 600px) and (min-height: 540px), (min-width: 960px) and (hover: hover)",
-  );
+  const media = workspaceEditorMedia();
   const app = document.getElementById("app");
   const opener = document.activeElement;
   const events = new AbortController();
@@ -107,6 +111,11 @@ export function showWorkspaceEditor(dialog, requestClose) {
       if (
         !target ||
         target.closest("[data-sidebar-toggle], #active-store, #office-branch")
+      )
+        return;
+      if (
+        dialog.hasAttribute("data-receiving-plan") &&
+        target.closest("[data-editor-list-refresh]")
       )
         return;
       const filter = target.closest(

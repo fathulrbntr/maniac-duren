@@ -1800,6 +1800,26 @@ try {
   );
   assert(await depositDialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await depositDialog.getByRole("button", { name: "Batal", exact: true }).click();
+  const receiptPreview = page.locator('dialog[open][data-receiving-plan="receipt"]');
+  for (const width of [768, 1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await nav("supplierNotes");
+    const row = page.locator('[data-supplier-receipts] [data-session-open="receipt"]');
+    await row.waitFor();
+    if (width === 390) {
+      assert.equal(await receiptPreview.count(), 0);
+      await row.click();
+    }
+    await receiptPreview.waitFor();
+    assert.equal(await row.getAttribute("aria-current"), "true");
+    assert.equal(
+      await receiptPreview.getAttribute("data-editor-layout"),
+      width === 390 ? "center" : "panel",
+    );
+    await receiptPreview.getByRole("button", { name: "Tutup", exact: true }).click();
+    await receiptPreview.waitFor({ state: "detached" });
+    await nav("home");
+  }
   await nav("cutting");
   await page.locator('[data-open-page-editor="Periksa buah"]').click();
   const cuttingEditor = page.locator("dialog[data-page-form][open]");
