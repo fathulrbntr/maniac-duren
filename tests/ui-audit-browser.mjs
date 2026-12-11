@@ -1055,24 +1055,50 @@ try {
           await assertSaveFooter(page.locator("dialog[data-page-form][open]"));
           await page.locator("dialog[data-page-form] .modal-head .close").click();
         }
-        if (view === "orders" && [1600, 360].includes(width)) {
-          const card = page.locator("#order-products .order-product:visible").first();
-          const geometry = await card.evaluate((el) => {
-            const rect = (selector) => el.querySelector(selector).getBoundingClientRect();
-            const info = rect(".order-product-info");
-            const photo = rect(".order-product-photo");
-            const footer = rect(".order-product-footer");
-            return {
-              photoRightOfText: photo.left >= info.right,
-              footerBelow: footer.top >= Math.max(info.bottom, photo.bottom) - 1,
-              fitsCard: el.scrollWidth <= el.clientWidth + 1,
-            };
-          });
-          assert.deepEqual(geometry, {
-            photoRightOfText: true,
-            footerBelow: true,
-            fitsCard: true,
-          });
+        if (view === "orders") {
+          const cards = await page
+            .locator("#order-products .order-product:visible")
+            .evaluateAll((nodes) =>
+              nodes.map((card) => {
+                const rect = (selector) =>
+                  card.querySelector(selector).getBoundingClientRect();
+                const box = card.getBoundingClientRect();
+                const info = rect(".order-product-info");
+                const photo = rect(".order-product-photo");
+                const footer = rect(".order-product-footer");
+                const action = rect(".order-product-add");
+                return {
+                  name: card.querySelector("strong").textContent,
+                  top: box.top,
+                  actionBottom: action.bottom,
+                  width: action.width,
+                  height: action.height,
+                  fits:
+                    photo.left >= info.right - 1 &&
+                    footer.top >= Math.max(info.bottom, photo.bottom) - 1 &&
+                    action.bottom <=
+                      box.bottom - parseFloat(getComputedStyle(card).paddingBottom) + 1 &&
+                    action.right <=
+                      box.right - parseFloat(getComputedStyle(card).paddingRight) + 1 &&
+                    rect(".order-stock-status").right <= action.left + 1 &&
+                    card.scrollWidth <= card.clientWidth + 1,
+                };
+              }),
+            );
+          assert(cards.length > 0, "Missing catalogue cards");
+          const rowBottoms = new Map();
+          for (const card of cards) {
+            assert(card.fits, `Catalogue content overlaps on ${card.name} at ${width}px`);
+            assert(card.height >= 44);
+            assert.equal(card.width, cards[0].width);
+            assert.equal(card.height, cards[0].height);
+            if (rowBottoms.has(card.top))
+              assert(
+                Math.abs(rowBottoms.get(card.top) - card.actionBottom) <= 1,
+                `Misaligned catalogue action on ${card.name}`,
+              );
+            rowBottoms.set(card.top, card.actionBottom);
+          }
         }
         layouts.push({ theme, width, view, ...result });
         assert(
