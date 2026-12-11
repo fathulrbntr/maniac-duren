@@ -148,7 +148,7 @@ export function posProductCards(s, store, draft = []) {
                   .join("")
                   .toUpperCase(),
               )}</span>`
-        }</span><span class="order-product-info"><span class="order-product-category">${e(entryCategoryName(s, entry))}</span><strong>${e(entry.name)}</strong><span class="order-variant-count ${entry.hasVariants ? "" : "is-placeholder"}" ${entry.hasVariants ? "" : 'aria-hidden="true"'}>${entry.hasVariants ? `${entry.products.length} pilihan varian` : ""}</span><span class="order-product-price">${e(entryPrice(entry))}</span></span><span class="order-product-footer"><span class="order-stock-status">${e(status.reason)}</span><span class="order-product-add">${uiIcon("bag")}${entry.hasVariants ? "Pilih" : "Tambah"}</span></span></button>`;
+        }</span><span class="order-product-info"><strong>${e(entry.name)}</strong><span class="order-product-meta"><span class="order-product-category">${e(entryCategoryName(s, entry))}</span>${entry.hasVariants ? `<span class="order-variant-count">${entry.products.length} pilihan varian</span>` : ""}</span><span class="order-product-price">${e(entryPrice(entry))}</span></span><span class="order-product-footer"><span class="order-stock-status">${e(status.reason)}</span><span class="order-product-add">${uiIcon("bag")}${entry.hasVariants ? "Pilih" : "Tambah"}</span></span></button>`;
       })
       .join("") || '<div class="empty">Belum ada produk jual di Master Barang.</div>'
   );
