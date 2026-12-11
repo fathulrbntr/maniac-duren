@@ -172,6 +172,30 @@
   color: var(--muted);
 }
 
+.modal.pos-sale-product-modal {
+  width: min(27rem, calc(100vw - 24px));
+}
+.pos-sale-product {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pos-sale-product img {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  object-fit: contain;
+  border-radius: var(--radius-control);
+}
+.pos-sale-product h3 {
+  margin: 0 0 4px;
+  font-size: var(--text-lg);
+}
+.pos-sale-product p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
 .modal.pos-sale-variant-modal {
   width: min(620px, calc(100vw - 32px));
   max-width: 620px;

@@ -271,6 +271,7 @@ try {
   await click(b0);
   assert.equal(m.latest, undefined, "Unavailable group click cannot open a modal");
   await click(z);
+  await m.latest.querySelector("form").fire("submit");
   assert.equal(root.querySelectorAll("[data-remove-line]").length, 1);
   assert.equal(names(root.querySelector("#order-products")).at(-1), "Z Siap");
   const remove = root.querySelector("[data-remove-line]");

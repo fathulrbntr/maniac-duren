@@ -84,6 +84,7 @@ try {
       root.querySelector(`[data-menu-key="product:${f.water.id}"]`) ||
       root.querySelector(`[data-product="${f.water.id}"]`),
   });
+  await submit(m.latest);
   assert(hasOrderDraft());
   assert.match(root.querySelector("#order-draft").textContent, /Air mineral/);
   await root.querySelector("#save-order").fire("click");

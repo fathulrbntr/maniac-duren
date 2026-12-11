@@ -329,8 +329,27 @@ try {
   );
   d.close();
   await choose(cat("Minuman"));
-  await open(water);
-  assert.equal(cartSize(), 4, "Nonvariant direct product keeps existing flow");
+  d = await open(water);
+  assert.equal(cartSize(), 3, "Opening a single product leaves the cart untouched");
+  d.close();
+  await submit(d);
+  assert.equal(cartSize(), 3, "Dismissed selection cannot be submitted");
+  d = await open(water);
+  const currentPrices = structuredClone(state);
+  const unpriced = structuredClone(state);
+  unpriced.products.find((p) => p.id === water.id).salePrice = 0;
+  await poll(unpriced);
+  assert(d.querySelector('[type="submit"]').disabled);
+  await submit(d);
+  assert.equal(
+    cartSize(),
+    3,
+    "An unavailable product cannot be added from an open dialog",
+  );
+  await poll(currentPrices);
+  await submit(d);
+  await submit(d);
+  assert.equal(cartSize(), 4, "Confirmation adds the single product exactly once");
   // Restore the fixture master price before paying an older draft; the new checkout rejects stale prices.
   const aligned = structuredClone(state);
   aligned.products.find((p) => p.id === bawor[0].id).salePrice = 40000;

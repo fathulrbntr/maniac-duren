@@ -1266,6 +1266,22 @@ try {
     await page.setViewportSize({ width: 1600, height: 1000 });
     step = { ...step, phase: "POS tabs and preserved draft", width: 1600 };
     await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();
+    const productDialog = page.locator("dialog.pos-sale-product-modal[open]");
+    for (const width of [1600, 820, 390, 1600]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert(
+        await productDialog.evaluate((d) => {
+          const rect = d.getBoundingClientRect();
+          return (
+            d.matches(":modal") &&
+            Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 2 &&
+            Math.abs(rect.top + rect.height / 2 - innerHeight / 2) < 2
+          );
+        }),
+        `Product dialog off center at ${width}px`,
+      );
+    }
+    await productDialog.locator("[type=submit]").click();
     await openCheckoutOptions(page);
     await page.locator("#order-table").selectOption("11");
     await page.locator("#order-note").fill("Pesanan berikutnya tetap tersimpan");
