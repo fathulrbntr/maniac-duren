@@ -1,4 +1,10 @@
 import { escape as e } from "../sistem/core.mjs";
+import { uiIcon } from "./ui-icons.mjs";
+
+export function filterControlContent(activeCount = 0) {
+  const active = activeCount ? `${activeCount} filter aktif` : "";
+  return `${uiIcon("settings")}<span${active ? ` title="${active}"` : ""}>Filter</span>${active ? `<span class="sr-only" data-filter-count>${active}</span>` : ""}`;
+}
 
 export function formSection(number, title, description = "") {
   return `<div class="form-section-heading"><span class="workflow-number" aria-hidden="true">${number}</span><div><h3>${title}</h3>${description ? `<p>${description}</p>` : ""}</div></div>`;

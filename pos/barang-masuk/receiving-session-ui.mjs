@@ -1,3 +1,4 @@
+import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
@@ -154,7 +155,7 @@ function noteFilterPanel(s, filters) {
     { id: "yesterday", name: "Kemarin" },
   ];
   const locations = s.locations || s.stores || [];
-  return `<details class="page-filter note-filter" name="supplier-options"><summary>Filter${count ? ` (${count})` : ""}</summary><form class="panel filter-fields" data-note-filter>
+  return `<details class="page-filter note-filter" name="supplier-options"><summary class="filter-trigger">${filterControlContent(count)}</summary><form class="panel filter-fields" data-note-filter>
     ${field("Pembayaran", `<select name="payment">${options(paymentOptions, filters.payment)}</select>`)}
     ${field("Periode", `<select name="period">${options(periods, filters.period)}</select>`)}
     ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}

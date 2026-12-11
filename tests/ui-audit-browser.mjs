@@ -165,6 +165,22 @@ async function inspectPageFilters(page, description, screenshotPath) {
       opened.push(summary);
     }
   }
+  const filterControls = page.locator(
+    ".inv-filter-toggle, #report-filter-toggle, .page-filter > summary, .history-filter > summary, .flat-batch-filter > summary, .inv-advanced > summary",
+  );
+  for (const control of await filterControls.all()) {
+    if (!(await control.isVisible())) continue;
+    assert.deepEqual(
+      await control.evaluate((node) => ({
+        label: node.querySelector("span:not(.sr-only)")?.textContent,
+        icon: node.querySelector("svg.ui-icon")?.getBoundingClientRect().width,
+        height: node.getBoundingClientRect().height,
+        chevron: getComputedStyle(node, "::after").content,
+      })),
+      { label: "Filter", icon: 18, height: 44, chevron: "none" },
+      `${description}: consistent filter trigger`,
+    );
+  }
   await assertFilterGeometry(page.locator(".workspace-content"), description);
   if (screenshotPath && (await page.locator(".filter-fields:visible").count())) {
     await page.screenshot({ path: screenshotPath, fullPage: true });
@@ -2373,7 +2389,7 @@ try {
         await showList();
         await page.locator('[data-note-section-tab="delivery"]').click();
         await showList();
-        const transferFilter = page.getByText("Filter kiriman", { exact: true });
+        const transferFilter = page.locator('summary[aria-label="Filter kiriman"]');
         assert.equal(await page.locator("[data-transfer-search]").isVisible(), false);
         await transferFilter.focus();
         await transferFilter.press("Enter");

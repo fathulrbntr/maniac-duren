@@ -145,7 +145,7 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
       )
         return;
       const filter = target.closest(
-        ".filter-fields, .page-filter, .note-summary, .note-archive > summary, .inv-search, .inv-filter-toggle, .history-filter, .page-actions > summary",
+        ".filter-fields, .page-filter, .note-summary, .note-archive > summary, .inv-search, .filter-trigger, .history-filter, .page-actions > summary",
       );
       if (filter && !dialog.hasAttribute("data-page-form")) return;
       if (switching) {

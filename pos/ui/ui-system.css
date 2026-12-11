@@ -1356,37 +1356,45 @@ input[data-product][data-product-suggestions],
 .workspace-content :is(.intro, .inv-heading, .crm-heading, .team-heading) p {
   margin: 6px 0 0;
 }
-.page-filter > summary {
+:is(button, summary).filter-trigger {
   display: inline-flex;
+  box-sizing: border-box;
   align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 8px;
+  width: max-content;
+  min-width: 0;
+  height: var(--control-height);
   min-height: var(--control-height);
-  padding: 6px 16px;
+  margin: 0;
+  padding: 0 14px;
   list-style: none;
   cursor: pointer;
-  color: var(--action-bg);
-  background: var(--glass-control);
+  white-space: nowrap;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
+  box-shadow: none;
+  background: var(--glass-control);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
   font-weight: var(--weight-semibold);
+  line-height: 20px;
+  letter-spacing: normal;
 }
-.page-filter > summary::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  margin: 0 0 3px 8px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
+.filter-trigger > svg.ui-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
-.page-filter[open] > summary::after {
-  transform: rotate(225deg);
-  margin-block: 4px 0;
-}
-.page-filter > summary::-webkit-details-marker {
+.filter-trigger::-webkit-details-marker {
   display: none;
 }
-.page-filter[open] > summary {
-  border-color: var(--focus);
+details[open] > .filter-trigger,
+.filter-trigger[aria-expanded="true"],
+.filter-trigger:has([data-filter-count]) {
+  border-color: var(--action-bg);
 }
 .page-filter > .panel {
   margin-top: 8px;

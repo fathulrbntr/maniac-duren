@@ -345,25 +345,6 @@ body:has(.system-dock) #toast {
   min-width: 0;
   position: static;
 }
-.history-filter > summary {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--control-height);
-  min-height: var(--control-height);
-  cursor: pointer;
-  padding: 10px 16px;
-  border-radius: var(--radius-pill);
-  background: var(--glass-control);
-  border: 1px solid var(--line);
-  font-size: var(--text-control);
-  line-height: 20px;
-  list-style: none;
-}
-.history-filter > summary::-webkit-details-marker {
-  display: none;
-}
 .history-filter[open] {
   display: contents;
 }

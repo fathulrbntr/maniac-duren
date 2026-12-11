@@ -1,4 +1,4 @@
-import { recordFacts } from "../ui/workflow-ui.mjs";
+import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { openFruitHistory } from "../perangkat/fruit-history-ui.mjs";
@@ -91,7 +91,7 @@ function projectionHTML(s, r) {
   )}`;
 }
 export function batchReportPage(s, store = "", fixedLocation = false) {
-  return `<section class="reject-workspace flat-batch"><details class="flat-batch-filter"><summary>Filter laporan</summary><div class="flat-batch-controls filter-fields"><label class="filter-field"><span>Outlet</span><select id="batch-outlet" aria-label="Outlet" ${fixedLocation ? "disabled" : ""}><option value="">Semua outlet</option>${s.stores.map((st) => `<option value="${e(st.id)}" ${st.id === store ? "selected" : ""}>${e(st.name)}</option>`).join("")}</select></label><label class="filter-field"><span>Supplier</span><select id="batch-supplier" aria-label="Supplier"><option value="">Semua supplier</option>${s.suppliers.map((p) => `<option value="${e(p.id)}">${e(p.name)}</option>`).join("")}</select></label><label class="filter-field"><span>Status batch</span><select id="batch-status" aria-label="Status batch"><option value="">Semua status</option>${Object.entries(
+  return `<section class="reject-workspace flat-batch"><details class="flat-batch-filter"><summary class="filter-trigger" aria-label="Filter laporan">${filterControlContent()}</summary><div class="flat-batch-controls filter-fields"><label class="filter-field"><span>Outlet</span><select id="batch-outlet" aria-label="Outlet" ${fixedLocation ? "disabled" : ""}><option value="">Semua outlet</option>${s.stores.map((st) => `<option value="${e(st.id)}" ${st.id === store ? "selected" : ""}>${e(st.name)}</option>`).join("")}</select></label><label class="filter-field"><span>Supplier</span><select id="batch-supplier" aria-label="Supplier"><option value="">Semua supplier</option>${s.suppliers.map((p) => `<option value="${e(p.id)}">${e(p.name)}</option>`).join("")}</select></label><label class="filter-field"><span>Status batch</span><select id="batch-status" aria-label="Status batch"><option value="">Semua status</option>${Object.entries(
     states,
   )
     .map(([k, v]) => `<option value="${k}">${v}</option>`)

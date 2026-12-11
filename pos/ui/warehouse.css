@@ -540,8 +540,7 @@
     padding: 1px;
     gap: 0;
   }
-  .note-toolbar .note-segments > label > span,
-  .note-toolbar .note-filter > summary {
+  .note-toolbar .note-segments > label > span {
     padding-inline: 8px;
     font-size: var(--text-xs);
   }
