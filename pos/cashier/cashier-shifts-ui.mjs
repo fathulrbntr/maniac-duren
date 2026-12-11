@@ -265,7 +265,7 @@ export function shiftsPage(s, store) {
   return `<section class="shifts-page supply-workspace">
     <div class="note-type-tabs" role="tablist" aria-label="Shift kasir">${shiftTabs.map(([key, label]) => `<button type="button" role="tab" id="shift-tab-${key}" data-shift-tab="${key}" aria-controls="shift-panel-${key}" aria-selected="${key === selected}" tabindex="${key === selected ? 0 : -1}">${label}</button>`).join("")}</div>
     <div data-shift-banner ${selected !== "active" ? "hidden" : ""}>${pageBanner(s, store)}</div>
-    <div class="shift-tools"><details class="page-filter"><summary>Filter</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${field("Dari tanggal", `<input name="from" type="date" value="${today()}" required>`)}${field("Sampai tanggal", `<input name="to" type="date" value="${today()}" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details><button type="button" data-shifts-refresh>Perbarui</button></div>
+    <div class="shift-tools"><details class="page-filter"><summary>Filter</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${field("Dari tanggal", `<input name="from" type="date" required>`)}${field("Sampai tanggal", `<input name="to" type="date" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details><button type="button" data-shifts-refresh>Perbarui</button></div>
     <div data-shifts-data aria-busy="true">${shiftTabs.map(([key, , heading]) => `<section class="panel" role="tabpanel" id="shift-panel-${key}" aria-labelledby="shift-tab-${key}" ${selected !== key ? "hidden" : ""}><h3>${heading}</h3><div data-shift-list="${key}"></div></section>`).join("")}</div>
     <small class="muted" data-shifts-status role="status">Memuat data shift…</small></section>`;
 }
@@ -281,7 +281,32 @@ export function bindShiftsPage(ctx, store) {
   let offset = 0,
     historyOffset = 0,
     loading = false,
-    filters = { from: today(), to: today(), storeId: "", cashierId: "" };
+    readVersion = 0,
+    period,
+    filters = { storeId: "", cashierId: "" };
+  const customPeriods = {};
+  const defaultPeriod = (key) => {
+    const to = today();
+    return { from: key === "history" ? to.slice(0, 8) + "01" : to, to };
+  };
+  const syncPeriod = (tab, restoreInputs = false) => {
+    const key = tab === "entries" ? "entries" : "history";
+    const next = customPeriods[key] || defaultPeriod(key);
+    const changed = next.from !== period?.from || next.to !== period?.to;
+    if (changed || restoreInputs) {
+      form.elements.from.value = next.from;
+      form.elements.to.value = next.to;
+    }
+    if (changed) {
+      period = next;
+      // Both lists come from one date-filtered RPC. Discard rows for the previous period.
+      for (const list of host.querySelectorAll(
+        '[data-shift-list]:not([data-shift-list="active"])',
+      ))
+        list.replaceChildren();
+    }
+    return changed;
+  };
   const select = (key) => {
     selectedTabs.set(scope, key);
     for (const b of buttons) {
@@ -295,6 +320,7 @@ export function bindShiftsPage(ctx, store) {
       date.disabled = key === "active";
       date.closest("label").hidden = date.disabled;
     }
+    if (syncPeriod(key, true)) refresh();
   };
   for (const [i, b] of buttons.entries()) {
     b.onclick = () => select(b.dataset.shiftTab);
@@ -312,15 +338,17 @@ export function bindShiftsPage(ctx, store) {
       buttons[next].click();
     };
   }
-  select(selectedTabs.get(scope) || "active");
   bindShiftBanner(ctx, store, root);
   const refresh = async () => {
+    const version = ++readVersion;
     if (loading || !root.isConnected) return;
+    syncPeriod(selectedTabs.get(scope));
     loading = true;
+    host.setAttribute("aria-busy", "true");
     root.querySelector("[data-shifts-refresh]").disabled = true;
     try {
-      const data = await ctx.readShifts({ ...filters, offset, historyOffset });
-      if (!root.isConnected) return;
+      const data = await ctx.readShifts({ ...filters, ...period, offset, historyOffset });
+      if (!root.isConnected || version !== readVersion) return;
       const s = ctx.getState();
       banner.innerHTML = pageBanner({ ...s, cashierShifts: data.active }, store);
       bindShiftBanner(ctx, store, root);
@@ -395,10 +423,12 @@ export function bindShiftsPage(ctx, store) {
             refresh();
           });
     } catch (x) {
-      if (root.isConnected) status.textContent = x.message;
+      if (root.isConnected && version === readVersion) status.textContent = x.message;
     } finally {
       loading = false;
-      if (root.isConnected) {
+      if (root.isConnected && version !== readVersion) {
+        refresh();
+      } else if (root.isConnected) {
         root.querySelector("[data-shifts-refresh]").disabled = false;
         host.setAttribute("aria-busy", "false");
       }
@@ -407,18 +437,24 @@ export function bindShiftsPage(ctx, store) {
   form.onsubmit = (ev) => {
     ev.preventDefault();
     if (loading) return;
-    const values = { ...filters, ...Object.fromEntries(new FormData(form)) };
-    if (values.from > values.to) {
+    const { from, to, storeId, cashierId } = Object.fromEntries(new FormData(form));
+    if (from && from > to) {
       status.textContent = "Tanggal awal harus sebelum atau sama dengan tanggal akhir.";
       return;
     }
     form.closest("details").open = false;
-    filters = values;
+    if (from && to) {
+      const key = selectedTabs.get(scope);
+      const defaults = defaultPeriod(key);
+      if (from === defaults.from && to === defaults.to) delete customPeriods[key];
+      else customPeriods[key] = { from, to };
+    }
+    filters = { storeId, cashierId };
     offset = historyOffset = 0;
     refresh();
   };
   root.querySelector("[data-shifts-refresh]").onclick = refresh;
-  refresh();
+  select(selectedTabs.get(scope) || "active");
 }
 function bindDetails(ctx, root) {
   root
