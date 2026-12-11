@@ -119,7 +119,12 @@ try {
   await page.locator("#result-receipt").click();
   assert.match(await page.locator(".receipt-print").innerText(), /Kasir: Siti <Kasir>/);
   assert.equal(await page.locator(".receipt-print kasir").count(), 0);
-  await page.locator("#print-order").click();
+  const receipt = page.locator("dialog.receipt-dialog[open]");
+  assert.deepEqual(await receipt.locator(".modal-actions button").allTextContents(), [
+    "Cetak struk",
+  ]);
+  assert.equal(await receipt.locator("button.close").count(), 1);
+  await receipt.locator(".modal-actions #print-order").click();
   const printedReceipts = page
     .frameLocator('iframe[title="Cetak struk"]')
     .locator(".receipt-print");
@@ -129,7 +134,7 @@ try {
   for (const text of printedText) assert.match(text, /Kasir: Siti <Kasir>/);
   assert.match(printedText[0], /SALINAN PELANGGAN/);
   assert.match(printedText[1], /ARSIP KASIR/);
-  await page.locator("dialog[open] [type=submit]").click();
+  await receipt.locator(".modal-head .close").click();
   await selectOrderTab(page, "transactions");
   assert.match(await page.locator(".order-queue").innerText(), /Kasir: Siti <Kasir>/);
   await page.evaluate(() => {
@@ -214,7 +219,7 @@ try {
   await transactions.click();
   await page.locator("dialog[open] [data-shift-receipt]").first().click();
   assert.match(await page.locator(".receipt-print").innerText(), /Kasir: Siti <Kasir>/);
-  await page.locator("dialog.receipt-dialog[open] [type=submit]").click();
+  await receipt.locator(".modal-head .close").click();
   assert.equal(await transactions.getAttribute("aria-selected"), "true");
   assert.equal(await shift.locator("[data-shift-receipt]:focus").count(), 1);
   await shift.locator(".modal-head .close").click();

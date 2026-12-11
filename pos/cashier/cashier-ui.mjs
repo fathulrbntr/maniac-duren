@@ -135,35 +135,30 @@ export function showReceipt(ctx, orderId, autoPrint = false, result) {
   const profile = s.stores.find((x) => x.id === o.store_id);
   const outlet = fastReceipt ? { ...profile, logo: cachedStoreLogo(profile) } : profile,
     logoContext = { ...ctx, demo: !!s.stockDemo };
+  const printLabel = result?.transaction ? "Cetak" : "Cetak struk";
   const d = ctx.modal(
     result?.title || "Detail / struk",
-    `${result?.message ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}${result?.request ? voidRequestSummary(o, result.request) : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p class="receipt-meta">${e(o.paid_date || o.business_date)}<br>#${e(receiptCode(o.id))}<br>Kasir: ${e(cashierName(o))}${o.table_no ? ` · ${e(tableLabel(o.table_no))}` : ""}${o.note ? `<br>${e(o.note)}` : ""}</p>${memberReceipt(o)}${saleReceiptTable(o)}${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div>${result?.transaction ? "" : '<p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p><button id="print-order" type="button">Cetak struk</button>'}${isOwner(s) && !s.stockDemo && s.voidStockVersion >= 152 && o.status === "cancelled" && o.void_meta ? '<button id="correct-void-stock" type="button">Koreksi stok void</button>' : ""}`,
-    result?.transaction ? "Cetak" : "Selesai",
+    `${result?.message ? `<p class="checkout-success" role="status">✓ ${e(result.message)}</p>` : ""}${result?.request ? voidRequestSummary(o, result.request) : ""}<div class="receipt-print">${s.stockDemo ? "<h3>DEMO · BUKAN TRANSAKSI NYATA</h3>" : ""}${receiptHeader(outlet)}${o.status === "cancelled" ? "<h3>VOID / DIBATALKAN</h3>" : ""}<p class="receipt-meta">${e(o.paid_date || o.business_date)}<br>#${e(receiptCode(o.id))}<br>Kasir: ${e(cashierName(o))}${o.table_no ? ` · ${e(tableLabel(o.table_no))}` : ""}${o.note ? `<br>${e(o.note)}` : ""}</p>${memberReceipt(o)}${saleReceiptTable(o)}${o.void_meta ? `<p>Alasan void: ${e(o.void_meta.reason)}<br>Pelaksana: ${e(o.void_meta.byName)}<br>Persetujuan: ${e(o.void_meta.approvedName)}</p>` : ""}</div>${result?.transaction ? "" : '<p class="muted no-print">Transaksi sudah tersimpan. Menutup dialog printer hanya membatalkan cetak.</p>'}${isOwner(s) && !s.stockDemo && s.voidStockVersion >= 152 && o.status === "cancelled" && o.void_meta ? '<button id="correct-void-stock" type="button">Koreksi stok void</button>' : ""}`,
+    printLabel,
   );
   // The POS print stylesheet hides every body child except a receipt dialog.
   d.classList.add("receipt-dialog", "cashier-receipt-dialog");
-  if (result?.transaction) {
-    d.classList.add("detail-dialog");
-    const canVoid =
-      (!s.access || s.access.sell) &&
-      o.status !== "cancelled" &&
-      (!result.request || activeVoidApproval(s, orderId)?.id === result.request.id) &&
-      s.orders.some((order) => order.id === orderId && order.store_id === o.store_id);
-    d.querySelector(".modal-actions").innerHTML =
-      `${canVoid ? `<button type="button" class="danger" data-receipt-void data-id="${e(o.id)}" title="${e(voidActionLabel(s, o.id))}">Void</button>` : ""}<button type="button" id="print-order" class="primary">Cetak</button>`;
-    const voidButton = d.querySelector("[data-receipt-void]");
-    if (voidButton)
-      voidButton.onclick = () => {
-        d.close();
-        voidDialog(ctx, o.store_id, o.id);
-      };
-  } else {
-    d.querySelectorAll(".modal-actions .close").forEach((b) => (b.textContent = "Tutup"));
-  }
-  d.querySelector("form").onsubmit = (ev) => {
-    ev.preventDefault();
-    if (!result?.transaction) d.close();
-  };
+  if (result?.transaction) d.classList.add("detail-dialog");
+  const canVoid =
+    result?.transaction &&
+    (!s.access || s.access.sell) &&
+    o.status !== "cancelled" &&
+    (!result.request || activeVoidApproval(s, orderId)?.id === result.request.id) &&
+    s.orders.some((order) => order.id === orderId && order.store_id === o.store_id);
+  d.querySelector(".modal-actions").innerHTML =
+    `${canVoid ? `<button type="button" class="danger" data-receipt-void data-id="${e(o.id)}" title="${e(voidActionLabel(s, o.id))}">Void</button>` : ""}<button type="button" id="print-order" class="primary">${printLabel}</button>`;
+  const voidButton = d.querySelector("[data-receipt-void]");
+  if (voidButton)
+    voidButton.onclick = () => {
+      d.close();
+      voidDialog(ctx, o.store_id, o.id);
+    };
+  d.querySelector("form").onsubmit = (ev) => ev.preventDefault();
   if (!fastReceipt)
     fillReceiptLogo(d, outlet, logoContext).catch((error) => ctx.toast(error.message));
   const button = d.querySelector("#print-order");

@@ -904,6 +904,10 @@
   font-size: 14px;
 }
 @media screen {
+  .cashier-receipt-dialog:not(.detail-dialog) .modal-actions > #print-order {
+    flex: 0 1 auto;
+    margin-inline-start: auto;
+  }
   dialog.cashier-receipt-dialog.detail-dialog[data-editor-layout][open] {
     display: flex;
     flex-direction: column;
