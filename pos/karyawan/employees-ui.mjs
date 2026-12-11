@@ -75,7 +75,7 @@ function employeeDetailsInfo(x) {
   return detailGroups
     .map(
       (group) =>
-        `<h3>${group.title}</h3><dl class="employee-info">${group.fields.map(([label, , column]) => `<div><dt>${label}</dt><dd>${e(x[column] || "Belum diisi")}</dd></div>`).join("")}</dl>`,
+        `<h3>${group.title}</h3><dl class="employee-info record-facts">${group.fields.map(([label, , column]) => `<div><dt>${label}</dt><dd>${e(x[column] || "Belum diisi")}</dd></div>`).join("")}</dl>`,
     )
     .join("");
 }
@@ -440,7 +440,7 @@ export function bindEmployees(view, s, store, ctx) {
         );
         const d = ctx.modal(
           "Detail karyawan",
-          `<div class="employee-detail-head">${x.profile_photo ? `<img class="employee-avatar employee-photo" src="${e(x.profile_photo)}" alt="Foto ${e(x.name)}">` : `<span class="employee-avatar">${e(x.name.slice(0, 1))}</span>`}<div><h3>${e(x.name)}</h3><p>${e(roles[x.role] || "Staff")}</p></div></div><dl class="employee-info">${[
+          `<div class="employee-detail-head">${x.profile_photo ? `<img class="employee-avatar employee-photo" src="${e(x.profile_photo)}" alt="Foto ${e(x.name)}">` : `<span class="employee-avatar">${e(x.name.slice(0, 1))}</span>`}<div><h3>${e(x.name)}</h3><p>${e(roles[x.role] || "Staff")}</p></div></div><dl class="employee-info record-facts">${[
             ["Username", x.username],
             ["Nama", x.name],
             ["Tanggal lahir", x.birth_date],

@@ -1,3 +1,4 @@
+import { recordFacts } from "../ui/workflow-ui.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
@@ -630,14 +631,31 @@ function openReview(n, ctx, office) {
   const d = noteDialog(
     ctx,
     n.number,
-    `<div class="clean-detail-heading"><strong>${e(n.origin.name)} → ${e(n.destination.name)}</strong><small>Pengirim · ${e(n.carrier)}</small>${progressBadge(shipmentProgress(n.status, { transferStatus: n.transferStatus, hasPacking: n.items?.length || n.lines?.length }), statusLabel(n))}${n.deliveryNo ? `<small>${e(n.deliveryNo)}</small>` : ""}${n.note ? `<small>${e(n.note)}</small>` : ""}</div>
-    <section class="clean-detail-items"><h3>Rincian barang</h3>${viewRows(n)
-      .map(
-        ([name, requested, actual, delta]) =>
-          `<div class="clean-note-item"><strong>${name}</strong><div class="clean-note-metrics"><div><small>Diminta</small><b>${requested}</b></div><div><small>Aktual</small><b>${actual}</b></div><div><small>Selisih</small><b class="${delta === "—" ? "" : /^0(?:[,.]0+)?\\s/.test(delta) ? "clean-match" : "clean-difference"}">${delta}</b></div></div></div>`,
-      )
-      .join("")}</section>
-    <div class="toolbar">${actions.join("")}</div>`,
+    `<section class="record-section"><div class="record-section-title"><h3>Rute transfer</h3>${progressBadge(shipmentProgress(n.status, { transferStatus: n.transferStatus, hasPacking: n.items?.length || n.lines?.length }), statusLabel(n))}</div>
+      ${recordFacts(
+        [
+          ["Asal", n.origin.name],
+          ["Tujuan", n.destination.name],
+        ],
+        { metrics: true },
+      )}
+      ${recordFacts([
+        ["Pengirim", n.carrier],
+        ["Surat jalan", n.deliveryNo],
+        ["Catatan", n.note],
+      ])}</section>
+    <section class="record-section transfer-comparison"><h3>Rincian barang</h3>${recordTable(
+      ["Produk", "Diminta", "Aktual", "Selisih"],
+      viewRows(n).map(([product, requested, actual, delta]) => [
+        product,
+        requested,
+        actual,
+        delta === "—"
+          ? delta
+          : `<b class="${/^0(?:[,.]0+)?\s/.test(delta) ? "clean-match" : "clean-difference"}">${delta}</b>`,
+      ]),
+    )}</section>
+    <div class="toolbar record-actions">${actions.join("")}</div>`,
     "Tutup",
   );
   const form = d.querySelector("form");

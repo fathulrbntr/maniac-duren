@@ -1,3 +1,5 @@
+import { recordFacts } from "../ui/workflow-ui.mjs";
+import { progressBadge } from "../ui/progress-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, id, num, money, receiptCode } from "../sistem/core.mjs";
@@ -234,7 +236,20 @@ function ruleDialog(ctx, productId) {
 async function memberDetail(ctx, m) {
   const d = ctx.modal(
     "Detail member",
-    `<h3>${e(m.name)}</h3><p>${e(m.phone)}${m.email ? "<br>" + e(m.email) : ""}</p><p><b>${num(m.balance)} poin</b> · ${m.active ? "Aktif" : "Nonaktif"}</p><p>Promosi WhatsApp: ${m.waOptIn ? "Setuju" : "Tidak setuju"}<br><small>Dicatat: ${e(when(m.consentAt))}</small></p><button type="button" data-member-edit>Ubah data / persetujuan</button><h3>Riwayat transaksi & poin</h3><p class="muted">Saldo mencakup seluruh outlet. Riwayat menampilkan outlet yang dapat Anda akses.</p><div data-member-history role="status">Memuat…</div><div class="crm-pagination"><button type="button" data-history-prev>Sebelumnya</button><span data-history-page></span><button type="button" data-history-next>Berikutnya</button></div>`,
+    `<section class="record-section"><div class="record-section-title"><h3>${e(m.name)}</h3>${progressBadge(m.active ? "done" : "cancelled", m.active ? "Aktif" : "Nonaktif")}</div>
+      ${recordFacts(
+        [
+          ["Saldo poin", num(m.balance) + " poin"],
+          ["Promosi WhatsApp", m.waOptIn ? "Setuju" : "Tidak setuju"],
+        ],
+        { metrics: true },
+      )}
+      ${recordFacts([
+        ["Nomor telepon", m.phone],
+        ["Email", m.email],
+        ["Persetujuan dicatat", when(m.consentAt)],
+      ])}
+      <div class="record-actions"><button type="button" data-member-edit>Ubah data / persetujuan</button></div></section><h3>Riwayat transaksi & poin</h3><p class="muted">Saldo mencakup seluruh outlet. Riwayat menampilkan outlet yang dapat Anda akses.</p><div data-member-history role="status">Memuat…</div><div class="crm-pagination"><button type="button" data-history-prev>Sebelumnya</button><span data-history-page></span><button type="button" data-history-next>Berikutnya</button></div>`,
     "Tutup",
   );
   d.querySelector("form").onsubmit = (ev) => {

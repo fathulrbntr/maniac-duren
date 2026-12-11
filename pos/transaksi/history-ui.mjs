@@ -1,3 +1,4 @@
+import { recordFacts } from "../ui/workflow-ui.mjs";
 import { escape as e, money, num, today, receiptCode } from "../sistem/core.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 import {
@@ -323,17 +324,16 @@ export function bindHistory(s, store, workspace, ctx) {
     if (!r) return;
     const d = ctx.modal(
       e(r.title),
-      `<div class="history-detail"><strong>${e(r.value)}</strong>${[
-        ["Tanggal", r.date],
-        ["Waktu", r.time],
-        ["Cabang", label(s, "stores", r.storeId)],
-        [r.receipt ? "Kode struk" : "Referensi", r.receipt || r.ref],
-        ["Keterangan", r.sub],
-        ...r.details,
-      ]
-        .filter((x) => x[1] != null && x[1] !== "")
-        .map(([k, v]) => `<div><small>${e(k)}</small><b>${e(v)}</b></div>`)
-        .join("")}</div>`,
+      `<div class="history-detail"><strong class="record-value">${e(r.value)}</strong>${recordFacts(
+        [
+          ["Tanggal", r.date],
+          ["Waktu", r.time],
+          ["Cabang", label(s, "stores", r.storeId)],
+          [r.receipt ? "Kode struk" : "Referensi", r.receipt || r.ref],
+          ["Keterangan", r.sub],
+          ...r.details,
+        ],
+      )}</div>`,
       "Tutup",
     );
     d.querySelector("form").onsubmit = (ev) => {
