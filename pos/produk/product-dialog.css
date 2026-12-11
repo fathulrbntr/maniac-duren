@@ -240,7 +240,7 @@
 }
 .product-entry-modal #remove-photo {
   padding: 4px;
-  min-height: 28px;
+  min-height: var(--control-height);
   border: 0;
   background: transparent;
   color: var(--product-muted);

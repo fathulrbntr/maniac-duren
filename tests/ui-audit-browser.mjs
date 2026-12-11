@@ -1020,10 +1020,13 @@ try {
           }
         }
         if (["devices", "payments", "production"].includes(view)) {
+          await page.locator("[data-open-page-editor]").click();
           const save = page
             .locator("#device-settings, #payment-settings-form, #production-form")
             .getByRole("button", { name: "Simpan", exact: true });
           assert(await save.isVisible(), `Missing save action on ${view}`);
+          await assertSaveFooter(page.locator("dialog[data-page-form][open]"));
+          await page.locator("dialog[data-page-form] .modal-head .close").click();
         }
         if (view === "orders" && [1600, 360].includes(width)) {
           const card = page.locator("#order-products .order-product:visible").first();
@@ -1798,7 +1801,39 @@ try {
   assert(await depositDialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await depositDialog.getByRole("button", { name: "Batal", exact: true }).click();
   await nav("cutting");
-  await page.locator('[data-cut-form] [name="tableNo"]').fill("Meja 8");
+  await page.locator('[data-open-page-editor="Periksa buah"]').click();
+  const cuttingEditor = page.locator("dialog[data-page-form][open]");
+  const tableInput = cuttingEditor.locator('[name="tableNo"]');
+  await tableInput.fill("Meja 8");
+  for (const [width, layout] of [
+    [768, "panel"],
+    [1280, "panel"],
+    [390, "center"],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector("dialog[data-page-form][open]")?.dataset.editorLayout ===
+        expected,
+      layout,
+    );
+    assert.equal(await tableInput.inputValue(), "Meja 8");
+    assert.equal(
+      await cuttingEditor.evaluate((el) => el.matches(":modal")),
+      layout === "center",
+    );
+    assert(
+      await cuttingEditor.evaluate((el) => {
+        const editor = el.getBoundingClientRect();
+        const list = document.querySelector(".workspace-content").getBoundingClientRect();
+        return el.matches(":modal")
+          ? Math.abs(editor.left - (innerWidth - editor.width) / 2) <= 1
+          : list.right <= editor.left + 1;
+      }),
+    );
+  }
+  await cuttingEditor.locator(".modal-head .close").click();
+  await cuttingEditor.waitFor({ state: "hidden" });
   await menu.click();
   await page.locator('.shell[data-mobile-open="true"]').waitFor();
   assert.equal(
@@ -1807,10 +1842,7 @@ try {
   );
   await page.keyboard.press("Escape");
   await page.locator("#pos-sidebar").waitFor({ state: "hidden" });
-  assert.equal(
-    await page.locator('[data-cut-form] [name="tableNo"]').inputValue(),
-    "Meja 8",
-  );
+
   await assertFixedDock();
   assert.equal(await dock.locator('[aria-current="page"]').count(), 0);
   await page.evaluate(() =>

@@ -866,7 +866,7 @@ td small {
 td button {
   margin: 3px 4px 3px 0;
   white-space: nowrap;
-  min-height: 40px;
+  min-height: var(--control-height);
   font-size: 13px;
   padding: 8px 12px;
 }
@@ -1267,7 +1267,7 @@ button:not(.primary):not(.danger):not(:disabled):hover {
   margin-bottom: 24px;
 }
 .auth-workspace .auth-form input {
-  min-height: 48px;
+  min-height: var(--control-height);
 }
 .stock-demo-banner {
   border-color: var(--line);

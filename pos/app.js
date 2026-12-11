@@ -1,3 +1,8 @@
+import {
+  bindPageEditors,
+  closeWorkspaceEditor,
+  showWorkspaceEditor,
+} from "./ui/workspace-editor.mjs";
 import { matchesSearchWords } from "./produk/product-search.mjs";
 import { historyPage, bindHistory } from "./transaksi/history-ui.mjs";
 import { uiIcon } from "./ui/ui-icons.mjs";
@@ -1707,6 +1712,7 @@ async function changeStore(next) {
   if (
     !state.stores.some((x) => x.id === next) ||
     busy ||
+    !(await closeWorkspaceEditor()) ||
     (hasUnsavedForm() && !(await confirmLeave()))
   )
     return false;
@@ -1811,6 +1817,11 @@ function bindPageNavigation(root) {
 }
 
 function render() {
+  // Inline page forms are rebuilt with the page, including after a successful save.
+  for (const editor of document.querySelectorAll("dialog[data-page-form][open]")) {
+    editor.close();
+    editor.remove();
+  }
   view = canonicalPageId(view);
   if (state.warehouseVersion && !state.stockDemo) {
     if (!spacesFor(state).includes(workspace)) {
@@ -1939,6 +1950,7 @@ function render() {
     if (
       busy ||
       (next && !state.stores.some((l) => l.id === next)) ||
+      !(await closeWorkspaceEditor()) ||
       (hasUnsavedForm() && !(await confirmLeave()))
     )
       return false;
@@ -2341,6 +2353,7 @@ function render() {
       .querySelectorAll("[data-master]")
       .forEach((b) => (b.onclick = () => addMaster(b.dataset.master)));
   }
+  bindPageEditors(document.querySelector(".workspace-content"), modal, render);
   updateConnectionBanner();
   if (["orders", "cashier"].includes(view)) void activateCheckoutTerminal(true);
 }
@@ -2358,7 +2371,7 @@ function modal(title, body, submitLabel = "Simpan") {
       return;
     }
     if (
-      d.dataset.dirty === "true" &&
+      (d.dataset.dirty === "true" || d.querySelector('form[data-dirty="true"]')) &&
       !(await confirmAction("Isian belum disimpan. Tutup form ini?"))
     )
       return;
@@ -2385,7 +2398,8 @@ function modal(title, body, submitLabel = "Simpan") {
       });
     },
   );
-  d.showModal();
+  d.setAttribute("aria-label", d.querySelector("h2").textContent);
+  showWorkspaceEditor(d, requestClose);
   return d;
 }
 function addItem(productId) {
@@ -2563,7 +2577,9 @@ function receipt(saleId) {
       toast("Transaksi dibatalkan dan stok dikembalikan");
     }
   });
-  d.showModal();
+  showWorkspaceEditor(d, () => {
+    if (!busy) d.close();
+  });
 }
 
 async function bootstrap() {

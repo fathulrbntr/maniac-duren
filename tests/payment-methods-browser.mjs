@@ -87,6 +87,7 @@ try {
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=payments]").click();
+  await page.locator("[data-open-page-editor=payment-settings-form]").click();
   await page.locator("#payment-settings-form").waitFor();
   assert.equal(await page.locator("[data-payment-group=bank] [data-method]").count(), 1);
   assert.equal(
@@ -106,7 +107,7 @@ try {
   await page.locator("[data-payment-edit=debit_bca]").click();
   await page.locator("dialog[open] [name=accountName]").fill("Pemilik <Toko>");
   await page.locator("dialog[open] [name=accountNumber]").fill("0012345678");
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator(".payment-detail-dialog [type=submit]").click();
   assert.match(
     await page.locator("[data-method-info=debit_bca]").innerText(),
     /0012345678/,
@@ -122,6 +123,7 @@ try {
   assert.equal(calls.filter((x) => x === "payment_settings_save").length, 1);
   await page.reload();
   await page.locator("#pos-navigation [data-view=payments]").click();
+  await page.locator("[data-open-page-editor=payment-settings-form]").click();
   assert.equal(await page.locator("[data-method=debit_bca]").isChecked(), true);
   assert.equal(
     state.paymentSettings[0].config.methods.debit_bca.accountNumber,
@@ -139,13 +141,6 @@ try {
     ["mobile", 390, 844],
   ]) {
     await page.setViewportSize({ width, height });
-    if (size === "mobile") {
-      await page.keyboard.press("Escape");
-      await page.waitForFunction(
-        () =>
-          document.querySelector("#pos-sidebar").getAttribute("aria-hidden") === "true",
-      );
-    }
     for (const theme of ["light", "dark"]) {
       await page.evaluate(
         (value) => (document.documentElement.dataset.theme = value),
@@ -163,10 +158,13 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   // Outlet switch presents independent defaults and returning preserves saved values.
+  await page.locator("dialog[data-page-form] .modal-head .close").click();
   await openSidebar(page);
   await page.locator("#active-store").selectOption(f.otherStore);
+  await page.locator("[data-open-page-editor=payment-settings-form]").click();
   assert.equal(await page.locator("[data-group=ewallet]").isChecked(), false);
   await page.locator("#active-store").selectOption(f.store);
+  await page.locator("[data-open-page-editor=payment-settings-form]").click();
   assert.equal(await page.locator("[data-group=ewallet]").isChecked(), true);
   // Prevent disabling every payment method.
   for (const group of [

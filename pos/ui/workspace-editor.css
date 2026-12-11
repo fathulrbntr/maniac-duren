@@ -1,0 +1,191 @@
+form[data-page-editor][hidden] {
+  display: none;
+}
+dialog.modal input[type="file"]:not([hidden], .product-upload input, .sr-only) {
+  max-width: 100%;
+}
+dialog.modal input[type="file"]::file-selector-button {
+  min-height: var(--control-height);
+}
+/* A record opens beside its original list. Both keep their real actions and data. */
+body:has(dialog[data-editor-layout="panel"][open]) .shell #pos-main .workspace-content {
+  margin-inline: 0 calc(var(--editor-width) + 12px);
+  padding: 12px 10px var(--dock-clearance);
+  min-width: 0;
+  container: record-list / inline-size;
+}
+dialog.modal[data-editor-layout="panel"][open] {
+  position: fixed;
+  z-index: 18;
+  inset: var(--editor-top) 10px calc(var(--dock-clearance) + 4px) auto;
+  width: var(--editor-width);
+  max-width: var(--editor-width);
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  container: record-editor / inline-size;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+dialog.modal[data-editor-layout="center"][open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(42rem, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  box-sizing: border-box;
+  container: record-editor / inline-size;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workspace-content [data-editor-selected] {
+  outline: 1px solid var(--action-bg);
+  outline-offset: -1px;
+}
+dialog.modal[data-editor-layout] .modal-actions {
+  position: sticky;
+  z-index: 3;
+  bottom: -20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+  margin: 16px -20px -20px;
+  padding: 12px 20px;
+  background: var(--surface);
+}
+dialog.modal[data-editor-layout="center"] .modal-actions {
+  bottom: -16px;
+  margin: 16px -16px -16px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+}
+dialog.modal[data-editor-layout] .modal-actions > button {
+  min-height: var(--control-height);
+  padding: 6px 14px;
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+dialog.modal[data-editor-layout]
+  .modal-actions:has(> .close:first-child + [type="submit"]:last-child)
+  > button {
+  flex: 0 1 auto;
+  width: max(7rem, 28%);
+  max-width: calc(50% - 4px);
+}
+dialog.modal[data-editor-layout="center"]
+  .modal-actions:has(> .close:first-child + [type="submit"]:last-child)
+  > button {
+  flex: 1 1 0;
+}
+dialog.modal[data-editor-layout] .modal-head > button,
+dialog.modal[data-editor-layout] :where(input, select, textarea, .field, .form-grid) {
+  max-width: 100%;
+  min-width: 0;
+}
+dialog.modal[data-editor-layout] .modal-head > button {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+}
+dialog.modal[data-editor-layout]
+  :is(
+    [data-note-remove],
+    [data-remove],
+    [data-rate-remove],
+    [data-remove-line],
+    [data-remove-code]
+  ) {
+  width: fit-content;
+  min-width: var(--control-height);
+  align-self: end;
+  justify-self: start;
+}
+@container record-editor (max-width: 44rem) {
+  .modal .form-grid,
+  .product-entry-modal .product-price-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .modal :is([data-note-line], [data-transfer-line], [data-rate-row]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .modal
+    :is([data-note-line], [data-transfer-line], [data-rate-row])
+    > .field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@container record-editor (min-width: 33rem) {
+  .modal.supply-modal [data-note-line] {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+  .modal.supply-modal [data-note-line] > .field:first-child {
+    grid-column: auto;
+  }
+}
+@container record-editor (min-width: 25rem) and (max-width: 32.999rem) {
+  .modal.supply-modal [data-note-line] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container record-editor (max-width: 25rem) {
+  .modal .form-grid,
+  .modal .product-entry-top,
+  .modal .product-price-grid,
+  .modal .device-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modal .toolbar,
+  .modal .supply-scan {
+    flex-wrap: wrap;
+  }
+}
+@container record-list (max-width: 36rem) {
+  .workspace-content
+    :is(
+      .intro,
+      .toolbar,
+      .note-heading,
+      .inv-heading,
+      .header-row,
+      .team-heading,
+      .crm-heading,
+      .supply-hero
+    ) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .workspace-content
+    :is(
+      .filter-fields,
+      .stats,
+      .summary-grid,
+      .team-stats,
+      .inv-layout,
+      .sku-card-grid,
+      .order-screen,
+      .inventory-grid,
+      .supply-task-grid,
+      .attendance-layout,
+      .device-grid
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace-content
+    :is(.panel, .filter-fields, .table-wrap, .toolbar, .order-summary, .inv-search-row) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .workspace-content .table-wrap {
+    overflow-x: auto;
+  }
+  .workspace-content .order-summary {
+    position: static;
+  }
+}
