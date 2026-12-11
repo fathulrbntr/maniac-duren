@@ -420,7 +420,8 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
    )}</select></label>
    <label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div>
    <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div></form></div>
-  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${more ? pageActions(create, more, "Tindakan barang") : create}</div><div class="inv-results">${cards(shown, mode, state)}</div></div></div>
+  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${more ? pageActions(more, "Tindakan barang") : ""}</div><div class="inv-results">${cards(shown, mode, state)}</div></div></div>
+  ${create ? `<footer class="page-action-row">${create}</footer>` : ""}
  </section>`;
 }
 export function bindInventory(state, store, filter, mode, ctx) {

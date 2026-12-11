@@ -708,6 +708,22 @@ try {
   await db.exec("reset role;set role anon");
   await assert.rejects(read(), /permission denied/);
   await db.exec("reset role");
+  await db.exec(fs.readFileSync("database/supplier-notes-112.sql", "utf8"));
+  const registrationHistory = () =>
+    db.query("select barcode, grams, lot_id, status from public.md_pos_fruit_units where lot_id=$1 order by barcode", [legacy]);
+  const originalUnits = (await registrationHistory()).rows;
+  assert(originalUnits.length > 0);
+  const removal = fs.readFileSync("database/remove-legacy-label-registration-168.sql", "utf8");
+  await db.exec(removal);
+  await db.exec(removal);
+  await as(owner);
+  await assert.rejects(
+    mut("legacy_labels_register", {
+      id: id(), lotId: legacy, barcodes: [code(1)], reason: "Pemeriksaan stok fisik lama",
+    }),
+    /Operasi gudang tidak dikenal/,
+  );
+  assert.deepEqual((await registrationHistory()).rows, originalUnits);
   console.log(
     "PASS warehouse database: receipts, centralized prices, transfer transit, strict full receiving, duplicate/retry, wrong outlet, invoices, cancellation, cut checks, ACL and reinstall",
   );

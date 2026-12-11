@@ -436,7 +436,7 @@
 .note-office [data-note-section][hidden],
 .note-office [data-document-for][hidden],
 .supply-workspace [data-supplier-section][hidden],
-.note-actions [data-create-kind][hidden],
+.page-action-row [data-create-kind][hidden],
 .outgoing-notes > [data-invoice-table]:empty,
 .supply-modal [data-transfer-line] [hidden] {
   display: none;
@@ -860,18 +860,18 @@
     flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     column-gap: var(--panel-inset);
   }
-  .supplier-note-office .note-heading {
-    grid-area: 1 / 1;
+  .supplier-note-office > .page-action-row {
+    grid-area: 2 / 1 / 3 / -1;
   }
   .supplier-note-office > .note-summary {
-    grid-area: 2 / 1 / 4;
+    grid-area: 1 / 1;
     align-self: start;
   }
   .supplier-note-office > .note-list-panel {
-    grid-area: 1 / 2 / 3;
+    grid-area: 1 / 2;
   }
   .supplier-note-office + .page-foot {
     display: none;

@@ -494,7 +494,7 @@ export function transfersPage(s, store, incoming = false, space) {
   const actions = canSend
     ? '<button type="button" class="primary" data-transfer-new>+ Buat pengiriman</button>'
     : "";
-  return `<section class="supply-workspace">${warehouseNotice(s)}${actions ? `<header class="note-heading page-action-row" data-transfer-heading>${actions}</header>` : ""}<p class="transfer-instructions">${branch ? "Surat jalan seluruh cabang" : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${shipments}</section>`;
+  return `<section class="supply-workspace">${warehouseNotice(s)}<p class="transfer-instructions">${branch ? "Surat jalan seluruh cabang" : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${shipments}${actions ? `<footer class="page-action-row" data-transfer-heading>${actions}</footer>` : ""}</section>`;
 }
 export function pricingPage(s, store, workspace = "backoffice") {
   if (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
@@ -520,7 +520,7 @@ export function supplierNotesPage(s, store, space) {
     !p.receivedId
       ? `<button type="button" data-note-receive="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"}>Scan penerimaan</button>`
       : "";
-  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div><div class="toolbar">${s.access?.backoffice ? `<button type="button" data-legacy-labels>Registrasi barcode stok lama</button><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button>` : ""}</div></div>${
+  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div></div>${
     backOffice(s, space) && !s.stockDemo
       ? officeNoteOverview(s, plans, store, space, receiveAction)
       : `<section class="panel">${table(
@@ -537,7 +537,7 @@ export function supplierNotesPage(s, store, space) {
             return `<tr data-progress="${progress}"><td><b>${e(p.invoiceNo)}</b><small>${e(name(s, "suppliers", p.supplierId))}</small></td><td>${e(p.date)}</td><td>${notePaymentCell(p, "invoice")}</td><td>${notePaymentCell(p, "shipping")}</td><td>${progressBadge(progress)}</td><td>${progressButton(progress, "note-open", p.id, `nota ${p.invoiceNo}`)}${receiveAction(p)}</td></tr>`;
           }),
         )}</section>`
-  }</section>`;
+  }${s.access?.backoffice ? `<footer class="page-action-row"><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button></footer>` : ""}</section>`;
 }
 function savingForm(d, callback) {
   let saving = false;
@@ -1231,13 +1231,13 @@ export function servicePage(s, store) {
 }
 export function cuttingPage(s, store) {
   const checks = (s.cutChecks || []).filter((c) => c.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", barcodeField('<input name="barcode" placeholder="Scan barcode buah" maxlength="26" autocomplete="off" required>'))}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></section><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
+  return `<section class="supply-workspace"><div class="supply-hero"><div><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
     ["Barcode", "Meja", "Catatan", "Petugas"],
     checks.map(
       (c) =>
         `<tr><td><code>${e(c.barcode)}</code></td><td>${e(c.tableNo)}</td><td>${e(c.note)}</td><td>${e(c.actor)}</td></tr>`,
     ),
-  )}</section></section>`;
+  )}</section><footer class="page-action-row"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", barcodeField('<input name="barcode" placeholder="Scan barcode buah" maxlength="26" autocomplete="off" required>'))}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></footer></section>`;
 }
 export function bindSupply(s, store, view, ctx) {
   if (view === "supplierNotes") bindNoteSummary(ctx);
@@ -1417,51 +1417,6 @@ export function bindSupply(s, store, view, ctx) {
         });
       }),
   );
-  document.querySelector("[data-legacy-labels]")?.addEventListener("click", () => {
-    const lots = s.lots.filter((l) => {
-      const tracked = (s.fruitUnits || []).filter(
-        (u) => u.lotId === l.id && ["available", "reject"].includes(u.status),
-      );
-      return (
-        l.kg > tracked.reduce((n, u) => n + u.grams / 1000, 0) + 0.0001 &&
-        ["ready", "reject"].includes(l.quality)
-      );
-    });
-    if (!lots.length) return ctx.toast("Tidak ada sisa stok lama tanpa barcode.");
-    const d = ctx.modal(
-      "Registrasi barcode stok lama",
-      field(
-        "Batch yang diperiksa",
-        `<select name="lotId">${lots.map((l) => `<option value="${e(l.id)}">${e(name(s, "stores", l.storeId))} · ${e(name(s, "products", l.productId))} · ${e(name(s, "suppliers", l.supplierId))} · ${e(l.id.slice(0, 8))}</option>`).join("")}</select>`,
-      ) +
-        field(
-          "Scan seluruh label, satu barcode per baris",
-          barcodeField(
-            '<textarea name="codes" rows="1" required placeholder="Scan lalu Enter"></textarea>',
-          ),
-        ) +
-        field(
-          "Alasan / hasil pemeriksaan fisik",
-          '<textarea name="reason" minlength="10" maxlength="500" required></textarea>',
-        ) +
-        '<p class="notice">Khusus stok lama. Total berat dan butir harus tepat sama dengan stok belum berlabel. Barcode milik batch lain ditolak. Tidak menambah stok.</p>',
-    );
-    const eid = id();
-    savingForm(d, async (f) => {
-      await ctx.mutate(
-        "legacy_labels_register",
-        {
-          id: eid,
-          lotId: f.elements.lotId.value,
-          barcodes: f.elements.codes.value.trim().split(/\s+/),
-          reason: f.elements.reason.value,
-        },
-        { throwOnError: true },
-      );
-      d.close();
-      ctx.render();
-    });
-  });
   document
     .querySelector("[data-note-new]")
     ?.addEventListener("click", () => noteDialog(s, ctx));

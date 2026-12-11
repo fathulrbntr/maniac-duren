@@ -39,12 +39,12 @@ export function depositPanel(s, store = "") {
   const v = depositTotals(s, store),
     fmt = (x) => (x == null ? "Belum tersedia" : money(x));
   return `<section class="cash-deposit-panel" aria-label="Setoran omzet cabang">
-    <div class="dash-section-head"><div><h2>Setoran omzet cabang</h2><p>Penjualan tunai dan nontunai setelah pengembalian dana${v?.wholesaleCollected != null ? ", ditambah pembayaran wholesale yang sudah diterima cabang" : ""}.</p></div>${depositButtons(s, store)}</div>
+    <div class="dash-section-head"><div><h2>Setoran omzet cabang</h2><p>Penjualan tunai dan nontunai setelah pengembalian dana${v?.wholesaleCollected != null ? ", ditambah pembayaran wholesale yang sudah diterima cabang" : ""}.</p></div></div>
     <div class="dash-metrics">
       <article class="dash-metric"><h2>${v?.wholesaleCollected != null ? "Penerimaan hari ini" : "Omzet hari ini"}</h2><strong class="dash-metric-value">${fmt(v?.receiptsToday)}</strong><p class="dash-metric-note">Berdasarkan tanggal pembayaran dan pengembalian dana (WIB).${v?.wholesaleToday != null ? ` Wholesale: ${money(v.wholesaleToday)}.` : ""}</p></article>
       <article class="dash-metric"><h2>Belum disetor</h2><strong class="dash-metric-value">${fmt(v?.pending)}</strong><p class="dash-metric-note">Akumulasi penerimaan dikurangi setoran yang sudah tercatat. Piutang wholesale yang belum dibayar tidak dihitung.</p>${v?.pending < 0 ? '<p class="cash-deposit-warning">Saldo negatif. Periksa pengembalian dana atau koreksi setoran.</p>' : ""}</article>
       <article class="dash-metric"><h2>Sudah disetor ke PT</h2><strong class="dash-metric-value">${fmt(v?.deposited)}</strong><p class="dash-metric-note">${v?.count ?? 0} setoran aktif</p></article>
-    </div></section>`;
+    </div>${depositButtons(s, store)}</section>`;
 }
 const fail = (d, error) => {
   const el = d.querySelector("#form-error");

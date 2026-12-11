@@ -57,11 +57,12 @@ export function storeExpensesPage(s, store) {
     : '<p class="empty">Belum ada pengeluaran yang Anda catat di cabang ini.</p>';
   return `<div class="supply-workspace">${navigation}
     <section class="panel receipt-list-panel" ${panel("expenses", "Detail pengeluaran", "Pilih Catat pengeluaran untuk menambahkan biaya toko.")}>
-      <header class="note-heading"><h2>Pengeluaran saya</h2>
+      <header class="note-heading"><h2>Pengeluaran saya</h2></header>${list}
+      <footer class="page-action-row">
       <form id="store-expense-form" data-page-editor="Catat pengeluaran"><p class="muted">${e(branch.name)} · ${e(s.me?.name)} · ${e(today())} WIB</p>${expenseFields("", true, petty)}
         <p class="muted" data-expense-source></p><p class="error" role="alert" data-expense-error></p>
         <button type="submit" class="primary" ${petty && balance <= 0 ? "disabled" : ""}>Simpan</button>
-      </form></header>${list}</section>
+      </form></footer></section>
     ${petty ? `<div ${panel("petty", "Detail pengajuan petty cash", "Pilih Ajukan pengisian dana untuk meminta tambahan saldo.")}>${pettyPanel(s, store)}</div>` : ""}</div>`;
 }
 

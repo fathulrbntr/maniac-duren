@@ -63,7 +63,7 @@ const batchLabel = (line) =>
     .join(" · ");
 
 function emptyOpname(s, workspace) {
-  return `<div class="inv-empty"><strong>Belum ada stock opname untuk pilihan ini</strong><small>Buat sesi baru atau periksa filter. ${canOpeningStock(s, workspace) ? "Catat stok awal beserta modal sebelum menghitung persediaan yang belum tercatat." : "Stok awal beserta modal dicatat oleh Back Office. Pembelian baru tetap melalui penerimaan nota supplier."}</small>${canOpeningStock(s, workspace) ? '<button type="button" data-opening-create>Input stok awal</button>' : ""}</div>`;
+  return `<div class="inv-empty"><strong>Belum ada stock opname untuk pilihan ini</strong><small>Buat sesi baru atau periksa filter. ${canOpeningStock(s, workspace) ? "Catat stok awal beserta modal sebelum menghitung persediaan yang belum tercatat." : "Stok awal beserta modal dicatat oleh Back Office. Pembelian baru tetap melalui penerimaan nota supplier."}</small></div>`;
 }
 
 function sessionRows(s, sessions) {
@@ -89,7 +89,7 @@ export function stockOpnamePage(s, storeId, workspace) {
     scoped = new Set(stores.map((store) => store.id)),
     sessions = (s.stockOpnames || []).filter((session) => scoped.has(session.storeId));
   return `<section class="supply-workspace stock-opname-workspace" data-stock-opname>
-    <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div><div class="toolbar"><button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></div></div>
+    <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div></div>
     <section class="panel opname-panel">
       <form role="search" aria-label="Cari dan filter opname">${listFilter(
         field("Cari opname", '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">'),
@@ -106,7 +106,7 @@ export function stockOpnamePage(s, storeId, workspace) {
       <div data-opname-sessions>${sessions.length ? sessionRows(s, sessions) : emptyOpname(s, workspace)}</div>
     </section>
     <p class="inv-footnote">Buah dihitung melalui barcode. Barang satuan dihitung per batch. Stok berubah hanya setelah disetujui Back Office; bila ada mutasi selama penghitungan, buat sesi baru dengan stok terbaru.</p>
-  </section>`;
+  <footer class="page-action-row">${canOpeningStock(s, workspace) ? `<button type="button" data-opening-create ${sessions.length ? "hidden" : ""}>Input stok awal</button>` : ""}<button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></footer></section>`;
 }
 
 function bindSave(dialog, ctx, task, onSaved) {
@@ -444,6 +444,8 @@ export function bindStockOpname(s, storeId, ctx) {
   const stores = new Set(
     stockOpnameStores(s, storeId, ctx.workspace).map((entry) => entry.id),
   );
+  const opening = root.querySelector("[data-opening-create]");
+  if (opening) opening.onclick = () => openNewOpeningStock(ctx.getState(), store.value || storeId, ctx);
   function draw() {
     const current = ctx.getState(),
       query = search.value.trim().toLowerCase(),
@@ -463,11 +465,7 @@ export function bindStockOpname(s, storeId, ctx) {
     list.innerHTML = sessions.length
       ? sessionRows(current, sessions)
       : emptyOpname(current, ctx.workspace);
-    list
-      .querySelector("[data-opening-create]")
-      ?.addEventListener("click", () =>
-        openNewOpeningStock(ctx.getState(), store.value || storeId, ctx),
-      );
+    if (opening) opening.hidden = sessions.length > 0;
     list.querySelectorAll("[data-opname-open]").forEach((button) => {
       button.onclick = () =>
         openStockOpname(ctx.getState(), button.dataset.opnameOpen, ctx);

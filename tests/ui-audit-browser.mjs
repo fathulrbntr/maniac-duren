@@ -891,6 +891,17 @@ try {
       const inventoryStyles = new Map();
       for (const view of views) {
         await nav(view);
+        if (view === "supplierNotes") {
+          assert.equal(await page.locator("[data-legacy-labels]").count(), 0);
+          const create = page.locator("[data-note-new]");
+          if (await create.count()) {
+            assert(await create.evaluate((button) => {
+              const footer = button.closest("footer.page-action-row");
+              const list = footer?.parentElement.querySelector(".note-list-panel");
+              return !!list && list.getBoundingClientRect().bottom <= button.getBoundingClientRect().top + 1;
+            }), "Buat nota belongs below the supplier note list");
+          }
+        }
         const duplicateHeading = await page.locator("#pos-main").evaluate((main) => {
           const normalize = (value) => value.trim().toLowerCase().replace(/^master\s+/, "");
           const title = normalize(main.querySelector(".topbar h1").textContent);

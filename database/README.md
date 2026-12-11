@@ -1,5 +1,13 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Penghapusan registrasi barcode stok lama (168)
+
+Pasang `remove-legacy-label-registration-168.sql` setelah 167. Salinan CLI ada di
+`supabase/migrations/20261211184515_remove_legacy_label_registration_168.sql`.
+Patch menghapus operasi registrasi dari dispatcher gudang. Riwayat barcode dan
+batch yang sudah tercatat tetap tersedia. Jalankan `node tests/warehouse-flow-db.test.mjs`
+untuk memeriksa penolakan registrasi baru dan pembacaan barcode historis.
+
 ## Pembaca snapshot skalar (167)
 
 Pasang `read-snapshot-scalar-167.sql` setelah 166. Salinan CLI ada di

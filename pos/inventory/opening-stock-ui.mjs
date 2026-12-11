@@ -53,9 +53,9 @@ export function openOpeningStocks(s, storeId, ctx) {
   const dialog = sessionDialog(
     ctx,
     "Stok awal",
-    `<div class="opening-stock-heading"><p class="muted">Catat barang yang sudah ada beserta modalnya. Setiap baris produk menjadi satu batch.</p><button type="button" class="primary" data-opening-new>${uiIcon("add")}Input stok awal</button></div>
+    `<div class="opening-stock-heading"><p class="muted">Catat barang yang sudah ada beserta modalnya. Setiap baris produk menjadi satu batch.</p></div>
     ${listFilter(field("Cari stok awal", '<input type="search" data-opening-search placeholder="Nama barang, SKU, nomor, atau catatan">'), field("Lokasi", `<select data-opening-store><option value="">Semua lokasi</option>${options(s.stores || [], storeId)}</select>`) + field("Status", '<select data-opening-status><option value="">Semua status</option><option value="posted">Tercatat</option><option value="voided">Dibatalkan</option></select>'))}
-    <div data-opening-history></div>`,
+    <div data-opening-history></div><footer class="page-action-row"><button type="button" class="primary" data-opening-new>${uiIcon("add")}Input stok awal</button></footer>`,
   );
   dialog.classList.add("opening-stock-dialog");
   const store = dialog.querySelector("[data-opening-store]"),

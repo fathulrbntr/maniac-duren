@@ -23,7 +23,6 @@ export const supplyActions = new Set([
   "transfer_payment",
   "fruit_cut_check",
   "service_complete",
-  "legacy_labels_register",
 ]);
 const mergeScans = (old, changes, removed) => {
   const rows = new Map((old || []).map((x) => [x.barcode, x]));

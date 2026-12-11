@@ -285,14 +285,12 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
   }
   const legacy = kind === "legacy";
   return `<section class="supply-workspace" data-outbound-page data-outbound-kind="${legacy ? "legacy" : "all"}">
-    ${legacy ? "" : `<div class="supply-hero"><h2>Transfer toko & invoice wholesale</h2>
-      ${bo && showCreate ? '<div class="toolbar"><button type="button" class="primary" data-outbound-new="">+ Transaksi baru</button></div>' : ""}
-    </div>`}<section class="note-summary"><div class="note-toolbar document-toolbar">
+    ${legacy ? "" : `<div class="supply-hero"><h2>Transfer toko & invoice wholesale</h2></div>`}<section class="note-summary"><div class="note-toolbar document-toolbar">
       <div class="segmented-control note-document-tabs" role="group" aria-label="Daftar invoice">
         ${[["issued", "Daftar invoice"], ["drafts", "Dalam proses"], ["cancelled", "Dibatalkan"]].map(([key, label]) =>
           `<button type="button" data-invoice-tab="${key}" aria-pressed="${key === "issued"}">${label}</button>`).join("")}
       </div>${filter}
-    </div>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}</section>${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" ${group === "issued" ? "" : "hidden"} aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}</section>`;
+    </div>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}</section>${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" ${group === "issued" ? "" : "hidden"} aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}${!legacy && bo && showCreate ? '<footer class="page-action-row"><button type="button" class="primary" data-outbound-new="">+ Transaksi baru</button></footer>' : ""}</section>`;
 }
 export function bindOutboundPage(s, store, ctx) {
   for (const button of document.querySelectorAll(".home-work [data-outbound-open]")) {
