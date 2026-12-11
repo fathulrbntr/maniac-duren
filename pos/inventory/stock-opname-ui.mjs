@@ -88,10 +88,10 @@ export function stockOpnamePage(s, storeId, workspace) {
     scoped = new Set(stores.map((store) => store.id)),
     sessions = (s.stockOpnames || []).filter((session) => scoped.has(session.storeId));
   return `<section class="supply-workspace stock-opname-workspace" data-stock-opname>
-    <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div><button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></div>
+    <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div><div class="toolbar"><button type="button" data-opname-refresh>${uiIcon("reset")}Perbarui</button><button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></div></div>
     <section class="panel opname-panel">
       <form class="filter-fields opname-filters" role="search" aria-label="Filter stock opname">
-        ${field("Cabang", `<select data-opname-store>${workspace === "backoffice" ? '<option value="">Semua cabang</option>' : ""}${options(stores)}</select>`)}
+        ${workspace !== "backoffice" && stores.length <= 1 ? `<input type="hidden" data-opname-store value="${e(stores[0]?.id || "")}">` : field("Cabang", `<select data-opname-store>${workspace === "backoffice" ? '<option value="">Semua cabang</option>' : ""}${options(stores)}</select>`)}
         ${field(
           "Status",
           `<select data-opname-status><option value="">Semua status</option>${Object.entries(
@@ -101,7 +101,6 @@ export function stockOpnamePage(s, storeId, workspace) {
             .join("")}</select>`,
         )}
         ${field("Cari opname", '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">')}
-        <button type="button" data-opname-refresh>${uiIcon("reset")}Perbarui</button>
       </form>
       <div data-opname-sessions>${sessions.length ? sessionRows(s, sessions) : emptyOpname(s, workspace)}</div>
     </section>

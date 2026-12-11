@@ -128,9 +128,9 @@ export function branchPricingPage(state, activeStore, workspace = "backoffice") 
           .map(([value, label]) => `<option value="${e(value)}">${e(label)}</option>`)
           .join("")}</select>`,
       )}
-      <div class="inv-filter-actions filter-actions"><button type="button" data-retail-refresh>${icon("reset")}Perbarui harga</button><button type="button" data-price-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
+      <div class="inv-filter-actions filter-actions"><button type="button" data-price-reset>Reset filter</button></div>
     </form></div>
-    <div class="inv-context"><span data-price-location>${e(shops.find((shop) => shop.id === selected)?.name || "Semua cabang")}</span><span data-price-count aria-live="polite">${num(result.count)} barang</span></div>
+    <div class="inv-context"><span data-price-location>${e(shops.find((shop) => shop.id === selected)?.name || "Semua cabang")}</span><span data-price-count aria-live="polite">${num(result.count)} barang</span><button type="button" data-retail-refresh>${icon("reset")}Perbarui harga</button></div>
     <div class="inv-results" data-retail-rows>${result.html}</div>
     <p class="inv-footnote">Harga jual mengikuti cabang yang dipilih. Modal berasal dari batch; rentang menunjukkan perbedaan antarbatch. Ketuk kartu untuk melihat rincian.</p>
   </section>`;

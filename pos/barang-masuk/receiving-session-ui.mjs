@@ -130,11 +130,6 @@ function cancelledNotes(s) {
     ),
   );
 }
-const paymentOptions = [
-  { id: "all", name: "Semua" },
-  { id: "payable", name: "Tagihan" },
-  { id: "settled", name: "Lunas" },
-];
 const defaultFilters = { payment: "all", period: "", branch: "" };
 let filterScope, noteFilters;
 function filtersFor(s, store, space) {
@@ -146,7 +141,7 @@ function filtersFor(s, store, space) {
   return noteFilters;
 }
 function noteFilterPanel(s, filters) {
-  const count = Object.keys(defaultFilters).filter(
+  const count = ["period", "branch"].filter(
     (k) => filters[k] !== defaultFilters[k],
   ).length;
   const periods = [
@@ -155,8 +150,7 @@ function noteFilterPanel(s, filters) {
     { id: "yesterday", name: "Kemarin" },
   ];
   const locations = s.locations || s.stores || [];
-  return `<details class="page-filter note-filter" name="supplier-options"><summary class="filter-trigger">${filterControlContent(count)}</summary><form class="panel filter-fields" data-note-filter>
-    ${field("Pembayaran", `<select name="payment">${options(paymentOptions, filters.payment)}</select>`)}
+  return `<details class="page-filter note-filter" name="supplier-options"><summary class="filter-trigger">${filterControlContent(count)}</summary><form class="panel filter-fields" role="search" aria-label="Filter nota supplier" data-note-filter>
     ${field("Periode", `<select name="period">${options(periods, filters.period)}</select>`)}
     ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}
     <div class="filter-actions"><button type="button" data-note-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
@@ -188,11 +182,11 @@ export function bindNoteSummary(ctx) {
     redraw(Object.fromEntries(new FormData(form)), ".note-filter summary");
   };
   form.querySelector("[data-note-reset]").onclick = () =>
-    redraw(defaultFilters, ".note-filter summary");
+    redraw({ period: "", branch: "" }, ".note-filter summary");
   const panel = form.closest(".note-filter");
   panel.ontoggle = () => {
     if (!panel.open)
-      for (const k of Object.keys(defaultFilters))
+      for (const k of ["period", "branch"])
         form.elements[k].value = noteFilters[k];
   };
   document.querySelectorAll('input[name="note-summary-balance"]').forEach((input) => {

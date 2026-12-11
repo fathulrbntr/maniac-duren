@@ -253,25 +253,19 @@
 .inv-filters .filter-fields {
   margin: 0;
 }
-.inv-filters .inv-barcode-filter {
-  grid-template-columns: minmax(0, 1fr) auto;
-  margin-top: 16px;
+.office-stock-details .inv-barcode-filter {
+  display: grid;
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 10px;
+  margin-top: 20px;
 }
 .inv-filter-actions.filter-actions {
   align-items: center;
 }
-.inv-page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.inv-page-actions {
-  margin-top: 16px;
-}
 .inv-filter-actions > button,
 .inv-barcode-filter > button,
-.inv-filters [data-inv-refresh] {
+.office-stock-details [data-inv-refresh] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -284,11 +278,6 @@
   padding-block: 0;
   line-height: 20px;
   white-space: nowrap;
-}
-.inv-filters > .inv-office-overview {
-  margin: 16px 0 0;
-  background: var(--glass-control);
-  box-shadow: none;
 }
 .inventory-workspace .inv-label {
   display: block;
@@ -317,17 +306,10 @@
   line-height: 20px;
   text-overflow: ellipsis;
 }
-.inv-layout-tools {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  min-width: 0;
-}
 .inv-view {
   display: flex;
 }
-.inventory-workspace [data-stock-history] {
+.inventory-workspace :is([data-stock-history], [data-office-stock-details]) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -345,27 +327,10 @@
   line-height: 20px;
   white-space: nowrap;
 }
-.inventory-workspace .inv-reset {
-  display: grid;
-  place-items: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  min-width: 0;
-  margin: 0;
-  padding: 10px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--inv-ink);
-}
 .inv-view > button {
   width: var(--control-height);
   height: var(--control-height);
   padding: 8px;
-}
-.inv-reset svg {
-  width: 20px;
-  height: 20px;
 }
 .inv-advanced {
   grid-column: 1/-1;
@@ -446,6 +411,7 @@
 }
 .inv-context {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -915,7 +881,7 @@
   .inv-filters {
     padding: 14px;
   }
-  .inventory-workspace [data-stock-history] {
+  .inventory-workspace :is([data-stock-history], [data-office-stock-details]) {
     padding: 8px 12px;
   }
   .inv-filters .filter-fields {
@@ -926,10 +892,6 @@
   .inv-variant-group > summary {
     padding: 14px;
     gap: 12px;
-  }
-  .inv-layout-tools {
-    flex: 1 1 100%;
-    justify-content: space-between;
   }
   .inv-context {
     flex-wrap: wrap;
@@ -1006,47 +968,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.inv-office-overview {
-  min-width: 0;
-  margin: 0 0 16px;
-  padding: var(--panel-inset);
-  border: 1px solid var(--inv-line);
-  border-radius: var(--radius-card);
-  background: var(--glass-panel);
-  box-shadow: var(--glass-shadow);
-}
-.inv-office-overview > summary {
-  min-height: var(--control-height);
-  align-content: center;
-  cursor: pointer;
-  font-weight: var(--weight-semibold);
-}
-.inv-office-overview[open] > summary {
-  margin-bottom: 12px;
-}
-.inv-office-overview .table-wrap {
+.office-stock-details [data-inv-totals] .table-wrap {
   margin: 0;
 }
-.inv-office-overview :is(th, td) {
+.office-stock-details [data-inv-totals] :is(th, td) {
   white-space: nowrap;
 }
-.inv-office-overview :is(th, td):not(:first-child) {
+.office-stock-details [data-inv-totals] :is(th, td):not(:first-child) {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-[data-office-inventory] [data-inv-barcode-form] {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--inv-line);
-}
-[data-office-inventory] [data-inv-barcode-form] label {
-  min-width: 0;
-}
-[data-office-inventory] [data-inv-barcode-form] > button {
-  width: 100%;
-  min-height: var(--control-height);
 }
 .inv-ready-dot.is-transit {
   background: var(--info);

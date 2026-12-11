@@ -436,7 +436,7 @@ function transferTable(rows, finance = true, showOrigin = false, incoming = fals
   );
 }
 function shipmentList(branch, incoming, notes) {
-  const filter = `<details class="page-filter"><summary class="filter-trigger" aria-label="Filter kiriman">${filterControlContent()}</summary><form class="supply-filters panel filter-fields" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  const filter = `<details class="page-filter"><summary class="filter-trigger" aria-label="Filter kiriman">${filterControlContent()}</summary><form class="supply-filters panel filter-fields" role="search" aria-label="Filter kiriman" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     notes
       ? {
           approved: "Siap dikirim",
@@ -451,7 +451,7 @@ function shipmentList(branch, incoming, notes) {
     )
     .join(
       "",
-    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
+    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button></div></form></details>`;
   if (incoming)
     return `<section class="panel receipt-list-panel incoming-list">
     <header class="note-heading"><h2>Kiriman masuk</h2><button type="button" data-supply-refresh>Perbarui</button></header>
@@ -1347,8 +1347,8 @@ export function bindSupply(s, store, view, ctx) {
     const controls = document.querySelector("[data-transfer-controls]");
     const noteWorkspace = list.closest("[data-branch-workspace]");
     const statusInput = controls.querySelector("[data-transfer-filter]");
-    let status = statusInput.value;
     const draw = () => {
+      const status = statusInput.value;
       const q = document
         .querySelector("[data-transfer-search]")
         .value.trim()
@@ -1400,14 +1400,12 @@ export function bindSupply(s, store, view, ctx) {
             );
     };
     document.querySelector("[data-transfer-search]").oninput = draw;
-    controls.onsubmit = (event) => {
-      event.preventDefault();
-      status = statusInput.value;
-      draw();
-    };
+    statusInput.onchange = draw;
+    controls.onsubmit = (event) => event.preventDefault();
     controls.querySelector("[data-transfer-reset]").onclick = () => {
       controls.querySelector("[data-transfer-search]").value = "";
-      statusInput.value = status = "";
+      statusInput.value = "";
+      statusInput.dispatchEvent(new Event("select-sync"));
       draw();
     };
     draw();

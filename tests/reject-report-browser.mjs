@@ -66,6 +66,7 @@ try {
     "false"
   )
     await page.locator("#report-filter-toggle").click();
+  await page.locator("#report-period").selectOption("custom");
   await page.locator("#report-from").fill("2026-10-01");
   await page.locator("#report-to").fill("2026-10-31");
   await page.locator("#report-to").press("Tab");
