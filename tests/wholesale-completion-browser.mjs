@@ -302,14 +302,21 @@ try {
   await nav("transfers");
   const wholesaleTab = page.locator('[data-note-tab="wholesale"]');
   const transferTab = page.locator('[data-note-tab="transfer"]');
+  const pageTitle = page.locator("#pos-main .workspace-title h1");
+  assert.equal(await pageTitle.innerText(), "Nota transfer");
+  assert.equal(
+    await page.getByRole("heading", { name: "Nota transfer", exact: true }).count(),
+    1,
+  );
   assert(await page.locator("[data-transfer-new]").isVisible());
   assert(await page.locator("[data-invoice-summary]").isHidden());
   await wholesaleTab.click();
   assert(await page.locator("[data-transfer-new]").isHidden());
   assert(await page.locator("[data-invoice-summary]").isVisible());
+  assert.equal(await pageTitle.innerText(), "Nota wholesale");
   assert.equal(
-    await page.locator("[data-transfer-heading] h2").innerText(),
-    "Nota wholesale",
+    await page.getByRole("heading", { name: "Nota wholesale", exact: true }).count(),
+    1,
   );
   const create = page.locator('[data-outbound-new="wholesale"]');
   assert.equal(await create.count(), 1, "Transfer exposes one wholesale creation action");
