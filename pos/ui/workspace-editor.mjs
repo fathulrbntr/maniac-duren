@@ -1,0 +1,210 @@
+let activeEditor;
+
+export async function closeWorkspaceEditor() {
+  if (!activeEditor?.dialog.open) return true;
+  const { dialog, requestClose } = activeEditor;
+  if (document.querySelector("dialog:modal") && !dialog.matches(":modal")) return false;
+  await requestClose();
+  return !dialog.open;
+}
+
+// Keep the same form and its scan/upload listeners when a device changes orientation.
+export function showWorkspaceEditor(dialog, requestClose) {
+  const shell = document.querySelector("#pos-main");
+  if (!shell || document.querySelector("dialog[open]")) {
+    dialog.showModal();
+    return;
+  }
+  const media = matchMedia(
+    "(min-width: 600px) and (min-height: 540px), (min-width: 960px) and (hover: hover)",
+  );
+  const app = document.getElementById("app");
+  const opener = document.activeElement;
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  let presentationCloses = 0;
+  let switching = false;
+
+  const measure = () => {
+    const header = app.querySelector("#pos-main > .topbar");
+    if (!header) return;
+    const box = header.getBoundingClientRect();
+    document.body.style.setProperty(
+      "--editor-width",
+      Math.round(box.width * 0.65) + "px",
+    );
+    document.body.style.setProperty("--editor-top", Math.ceil(box.height) + 10 + "px");
+  };
+  const resize = new ResizeObserver(measure);
+  const observeHeader = () => {
+    resize.disconnect();
+    const header = app.querySelector("#pos-main > .topbar");
+    if (header) resize.observe(header);
+    measure();
+  };
+  const shellChanges = new MutationObserver(observeHeader);
+  shellChanges.observe(app, { childList: true });
+  observeHeader();
+
+  const present = () => {
+    if (dialog.dataset.editorLayout && !dialog.open) return;
+    const mode = media.matches ? "panel" : "center";
+    if (dialog.open && dialog.dataset.editorLayout === mode) return;
+    // A nested native dialog must keep its place at the top of the browser's modal stack.
+    if (document.querySelector("dialog:modal") && !dialog.matches(":modal")) return;
+    if ([...document.querySelectorAll("dialog:modal")].some((node) => node !== dialog))
+      return;
+    const focus = dialog.contains(document.activeElement) ? document.activeElement : null;
+    const scroll = dialog.scrollTop;
+    if (dialog.open) {
+      presentationCloses++;
+      dialog.close();
+    }
+    dialog.dataset.editorLayout = mode;
+    if (media.matches) dialog.show();
+    else dialog.showModal();
+    if (focus?.isConnected) focus.focus({ preventScroll: true });
+    dialog.scrollTop = scroll;
+  };
+  dialog.addEventListener(
+    "close",
+    (event) => {
+      if (presentationCloses) {
+        presentationCloses--;
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (activeEditor?.dialog === dialog) activeEditor = undefined;
+      resize.disconnect();
+      shellChanges.disconnect();
+      events.abort();
+      opener?.removeAttribute("data-editor-selected");
+      if (opener?.isConnected && document.activeElement === document.body)
+        opener.focus({ preventScroll: true });
+    },
+    { capture: true },
+  );
+  activeEditor = { dialog, requestClose };
+  opener?.setAttribute("data-editor-selected", "");
+  media.addEventListener("change", present, options);
+  document.addEventListener(
+    "close",
+    (event) => {
+      if (event.target !== dialog && dialog.open)
+        queueMicrotask(() => dialog.open && present());
+    },
+    { capture: true, ...options },
+  );
+
+  // List filters stay usable. Leaving the record uses its normal busy, dirty and scan guards.
+  app.addEventListener(
+    "click",
+    (event) => {
+      if (!dialog.open || dialog.dataset.editorLayout !== "panel") return;
+      const target = event.target.closest?.(
+        "button, a, summary, input, select, textarea, label, tr, [role=button], [tabindex]",
+      );
+      if (
+        !target ||
+        target.closest("[data-sidebar-toggle], #active-store, #office-branch")
+      )
+        return;
+      const filter = target.closest(
+        ".filter-fields, .page-filter, .inv-search, .inv-filter-toggle, .history-filter, .page-actions > summary",
+      );
+      if (filter && !dialog.hasAttribute("data-page-form")) return;
+      if (switching) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      const result = requestClose();
+      if (!dialog.open) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      switching = true;
+      Promise.resolve(result).then(() => {
+        switching = false;
+        if (!dialog.open && target.isConnected && !target.disabled) target.click();
+      });
+    },
+    { capture: true, ...options },
+  );
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        dialog.open &&
+        dialog.dataset.editorLayout === "panel" &&
+        !document.querySelector("dialog:modal") &&
+        !event.target.closest('[aria-expanded="true"][role="combobox"]')
+      ) {
+        event.preventDefault();
+        requestClose();
+      }
+    },
+    options,
+  );
+  present();
+}
+
+// Keep feature-specific submit handlers, button states, form ownership and validation intact.
+export function bindPageEditors(root, modal, render) {
+  for (const form of root.querySelectorAll("form[data-page-editor]")) {
+    const title = form.dataset.pageEditor;
+    const opener = document.createElement("button");
+    opener.type = "button";
+    opener.className = "primary";
+    opener.textContent = title;
+    opener.dataset.openPageEditor = form.id || title;
+    form.before(opener);
+    form.hidden = true;
+    let reopenFresh = false;
+    opener.onclick = () => {
+      if (reopenFresh) {
+        render();
+        document
+          .querySelector(
+            `[data-open-page-editor="${CSS.escape(opener.dataset.openPageEditor)}"]`,
+          )
+          ?.click();
+        return;
+      }
+      opener.disabled = true;
+      const dialog = modal(title, "");
+      dialog.dataset.pageForm = "";
+      const actions = dialog.querySelector(".modal-actions");
+      const submit = form.querySelector('[type="submit"]');
+      const originalSubmitPosition = document.createComment("submit");
+      if (submit) {
+        if (submit.matches(":disabled")) submit.disabled = true;
+        submit.before(originalSubmitPosition);
+        actions.querySelector('[type="submit"]').replaceWith(submit);
+      }
+      dialog.querySelector("form").replaceWith(form);
+      form.append(actions);
+      form.hidden = false;
+      dialog.addEventListener(
+        "close",
+        () => {
+          if (!opener.isConnected) return;
+          opener.disabled = false;
+          if (submit) originalSubmitPosition.replaceWith(submit);
+          actions.remove();
+          form.hidden = true;
+          form.dataset.dirty = "false";
+          opener.after(form);
+          reopenFresh = true;
+        },
+        { once: true },
+      );
+      (
+        form.querySelector(
+          "input:not([hidden]):not([type=hidden]):not(:disabled), select:not([hidden], .sku-select-source, :disabled)",
+        ) || form.querySelector("button")
+      )?.focus();
+    };
+  }
+}

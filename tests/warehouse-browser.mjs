@@ -388,6 +388,7 @@ try {
   assert.match(await page.locator("main").innerText(), /Pelayanan meja/);
   await login("cutter");
   await nav("cutting");
+  await page.locator('[data-open-page-editor="Periksa buah"]').click();
   await page.locator("[name=barcode]").fill(code(1));
   await page.locator("[name=tableNo]").fill("7");
   await page.locator("[data-cut-form] [type=submit]").click();

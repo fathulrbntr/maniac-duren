@@ -155,7 +155,7 @@
   flex: 1;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: var(--control-height);
   margin: 0;
   padding: 8px 10px;
   font-size: 12px;
@@ -163,7 +163,7 @@
 }
 .pos-scan-controls button {
   flex: none;
-  min-height: 40px;
+  min-height: var(--control-height);
   padding: 8px 12px;
   font-size: 12px;
   background: var(--surface-raised);
@@ -313,9 +313,9 @@
 .order-display-button {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  min-height: 42px;
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: var(--control-height);
   flex: none;
   padding: 10px;
   background: var(--glass-control);
@@ -406,8 +406,8 @@
   width: auto;
   max-width: 100%;
   min-width: 0;
-  min-height: 34px;
-  height: 34px;
+  min-height: var(--control-height);
+  height: var(--control-height);
   padding: 0 32px 0 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -432,9 +432,9 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 34px;
-  min-height: 34px;
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: var(--control-height);
   padding: 0;
   background: transparent;
   color: var(--ink);
@@ -580,9 +580,9 @@
 }
 .order-checkout-footer .order-save {
   width: 100%;
-  min-height: 48px;
+  min-height: var(--control-height);
   font-size: 15px;
-  padding: 12px 8px;
+  padding: 8px;
   border-radius: var(--radius-pill);
 }
 .order-payment-hint {
@@ -826,7 +826,7 @@
   }
   .order-cart-actions button,
   .order-cart-actions .order-line-promo {
-    min-height: 40px;
+    min-height: var(--control-height);
   }
   .order-bill {
     margin-top: 4px;

@@ -157,6 +157,7 @@ try {
   const openPayments = async () => {
     await navigate("payments");
     await page.locator("#office-branch").selectOption(fixture.store);
+    await page.locator("[data-open-page-editor=payment-settings-form]").click();
     await page.locator("#payment-settings-form").waitFor({ state: "visible" });
   };
   await openPayments();
@@ -165,7 +166,7 @@ try {
   await page.locator('[data-payment-edit="debit_bca"]').click();
   await page.locator('dialog[open] [name="accountName"]').fill("Pemilik Uji Penyimpanan");
   await page.locator('dialog[open] [name="accountNumber"]').fill("0012345678");
-  await page.locator('dialog[open] button[type="submit"]').click();
+  await page.locator('.payment-detail-dialog button[type="submit"]').click();
   const [saved] = await Promise.all([
     page.waitForResponse((response) =>
       response.url().endsWith("/rest/v1/rpc/pos_payment_settings_save"),
