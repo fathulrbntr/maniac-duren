@@ -1356,7 +1356,7 @@ input[data-product][data-product-suggestions],
 }
 /* Page headings, disclosures and grouped figures share the supplier-note layout. */
 .workspace-content
-  :is(.intro, .crm-heading, .team-heading, .inv-heading, .location-directory-intro)
+  :is(.intro, .crm-heading, .team-heading, .inv-heading)
   h2 {
   margin: 0;
   font-size: var(--page-heading-size);
@@ -1476,6 +1476,17 @@ details[open] > .filter-trigger,
     border-block-start: 0;
     border-inline-start: 1px solid var(--line);
   }
+}
+.page-action-row,
+.note-heading.page-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.page-action-row + :is(.directory-rows, .note-summary) {
+  margin-block-start: var(--section-space);
 }
 .directory-rows {
   list-style: none;

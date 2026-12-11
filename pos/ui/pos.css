@@ -2249,7 +2249,6 @@ tbody tr:hover {
 
 .production-heading, .production-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .production-heading { justify-content: space-between; }
-.production-heading h2 { margin: 0; }
 .production-options { position: relative; }
 .production-options > summary {
   display: grid; place-items: center; width: var(--control-height); height: var(--control-height);
