@@ -183,7 +183,16 @@ export function bindNoteSummary(ctx) {
   form.querySelector("[data-note-reset]").onclick = () =>
     redraw(defaultFilters, ".note-filter summary");
   const panel = form.closest(".note-filter");
+  const summaryToggle = panel.parentElement.querySelector("[data-note-summary-toggle]");
+  if (summaryToggle) {
+    summaryToggle.onclick = () => {
+      panel.open = false;
+      const expanded = summaryToggle.getAttribute("aria-expanded") === "true";
+      summaryToggle.setAttribute("aria-expanded", String(!expanded));
+    };
+  }
   panel.ontoggle = () => {
+    if (panel.open) summaryToggle?.setAttribute("aria-expanded", "false");
     if (!panel.open)
       for (const k of Object.keys(defaultFilters))
         form.elements[k].value = noteFilters[k];
@@ -200,7 +209,7 @@ function supplierNoteSummaryPanel(plans, selectedBalance = "all") {
   const amount = (metric) =>
     metric.amount == null ? "Nilai belum tersedia" : money(metric.amount);
   const count = (metric) => `${num(metric.count)} nota`;
-  return `<section class="note-summary" aria-label="Ringkasan nota">
+  return `<section class="note-summary" id="supplier-note-summary" aria-label="Ringkasan nota">
     ${noteSegments(
       "note-summary-balance",
       "Pilih nominal pembayaran barang",
@@ -249,15 +258,14 @@ export function officeNoteOverview(s, source, store, space, extraAction) {
     filters.payment === "all"
       ? plans
       : plans.filter((p) => invoiceGroup(p) === filters.payment);
-  return (
-    noteFilterPanel(s, filters) +
-    supplierNoteSummaryPanel(plans, filters.payment) +
-    officeNoteList(s, visible, extraAction)
-  );
+  const summary = supplierNoteSummaryPanel(plans, filters.payment);
+  return `<div class="supplier-note-controls page-filter">${noteFilterPanel(s, filters)}
+    <button type="button" data-note-summary-toggle aria-expanded="false" aria-controls="supplier-note-summary">Ringkasan nota</button>
+    ${summary}</div>${officeNoteList(s, visible, extraAction)}`;
 }
 export function receivingPage(s, store, space) {
   if (backOffice(s, space)) {
-    return `<section class="supply-workspace note-office">
+    return `<section class="supply-workspace note-office supplier-note-office">
       <header class="note-heading"><h2>${s.branchStockVersion >= 132 ? "Nota supplier" : "Nota barang masuk gudang"}</h2>
         ${pageActions('<button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button>', '<button type="button" data-supply-refresh>Perbarui</button><button type="button" data-legacy-labels>Registrasi barcode stok lama</button>', "Tindakan nota lainnya")}</header>
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}<div data-note-cancelled>${cancelledNotes(s)}</div>
@@ -339,7 +347,13 @@ export function bindReceivingLive(s, store, space, onRows) {
           ? plans
           : plans.filter((p) => invoiceGroup(p) === filters.payment);
       const list = root.querySelector(".note-list-panel");
-      if (list) list.innerHTML = `<h3>Daftar nota</h3>${officeNoteRows(fresh, visible)}`;
+      if (list) {
+        const rows = list.querySelector(".table-wrap");
+        const top = rows?.scrollTop || 0;
+        list.innerHTML = `<h3>Daftar nota</h3>${officeNoteRows(fresh, visible)}`;
+        const next = list.querySelector(".table-wrap");
+        if (next) next.scrollTop = top;
+      }
       const summary = supplierNoteSummary(plans);
       const amount = (value) =>
         value.amount == null ? "Nilai belum tersedia" : money(value.amount);
