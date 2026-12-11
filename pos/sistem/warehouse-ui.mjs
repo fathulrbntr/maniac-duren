@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { hasWarehouseDocuments } from "./workspaces.mjs";
 import { recordFacts } from "../ui/workflow-ui.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
@@ -599,7 +600,7 @@ export function openDispatch(s, store, ctx) {
     units = [];
   const d = ctx.modal(
     "Buat pengiriman toko",
-    `<div class="supply-step"><b>1</b><span>Pilih tujuan dan pengantar</span></div><div class="form-grid">${field("Toko tujuan", `<select name="toStoreId" required><option value="">Pilih toko</option>${opts(targets)}</select>`)}${field("Pengantar / kendaraan", '<input name="carrier" maxlength="150" required placeholder="Nama pengantar, plat kendaraan">')}</div><div class="supply-step"><b>2</b><span>Scan barang yang dikirim</span></div><div class="supply-scan"><input data-dispatch-scan autocomplete="off" spellcheck="false" maxlength="26" placeholder="Scan barcode buah" aria-label="Scan barcode kirim"><button type="button" data-dispatch-add>Tambah barcode</button></div><p data-scan-message role="status"></p><div data-dispatch-codes></div><details><summary>Tambahkan bahan / produk satuan</summary><div class="form-grid">${field(
+    `<div class="supply-step"><b>1</b><span>Pilih tujuan dan pengantar</span></div><div class="form-grid">${field("Toko tujuan", `<select name="toStoreId" required><option value="">Pilih toko</option>${opts(targets)}</select>`)}${field("Pengantar / kendaraan", '<input name="carrier" maxlength="150" required placeholder="Nama pengantar, plat kendaraan">')}</div><div class="supply-step"><b>2</b><span>Scan barang yang dikirim</span></div><div class="supply-scan">${barcodeField('<input data-dispatch-scan autocomplete="off" spellcheck="false" maxlength="26" placeholder="Scan barcode buah" aria-label="Scan barcode kirim">')}<button type="button" data-dispatch-add>Tambah barcode</button></div><p data-scan-message role="status"></p><div data-dispatch-codes></div><details><summary>Tambahkan bahan / produk satuan</summary><div class="form-grid">${field(
       "Lot barang",
       `<select data-unit-lot><option value="">Pilih lot</option>${(s.unitLots || [])
         .filter((l) => l.storeId === store && l.qty > 0)
@@ -825,7 +826,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
       ? `<section class="record-section incoming-inspection" data-receive-inspection>
       <div class="record-section-title"><h3>Pemeriksaan barcode</h3><strong data-receive-progress>${progress()}</strong></div>
       <progress data-receive-meter aria-label="Barcode cocok" max="${expectedPieces}" value="${matched()}"></progress>
-      ${scanField ? '<div class="supply-scan" data-receive-entry><input data-receive-code data-scan-queue-input autocomplete="off" spellcheck="false" placeholder="Scan barcode buah" aria-label="Scan barcode penerimaan"><button type="button" data-receive-add data-scan-queue-add>Scan</button></div><p data-receive-message role="status"></p>' : ""}
+      ${scanField ? `<div class="supply-scan" data-receive-entry>${barcodeField('<input data-receive-code data-scan-queue-input autocomplete="off" spellcheck="false" placeholder="Scan barcode buah" aria-label="Scan barcode penerimaan">')}<button type="button" data-receive-add data-scan-queue-add>Scan</button></div><p data-receive-message role="status"></p>` : ""}
     </section>`
       : "";
   const d = ctx.modal(
@@ -1270,7 +1271,7 @@ export function servicePage(s, store) {
 }
 export function cuttingPage(s, store) {
   const checks = (s.cutChecks || []).filter((c) => c.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / TUKANG POTONG</span><h2>Pemeriksaan buah</h2><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", '<input name="barcode" maxlength="26" autocomplete="off" required>')}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></section><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
+  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">TOKO / TUKANG POTONG</span><h2>Pemeriksaan buah</h2><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel"><form data-cut-form data-page-editor="Periksa buah"><div class="form-grid">${field("Barcode buah", barcodeField('<input name="barcode" placeholder="Scan barcode buah" maxlength="26" autocomplete="off" required>'))}${field("Nomor meja / pesanan", '<input name="tableNo" maxlength="30" required>')}${field("Catatan", '<input name="note" maxlength="300">')}</div><p class="muted">Pencatatan pemeriksaan tidak mengurangi stok. Kasir memindai barcode saat pembayaran.</p><p data-cut-error class="error"></p><button type="submit" class="primary">Simpan</button></form></section><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
     ["Barcode", "Meja", "Catatan", "Petugas"],
     checks.map(
       (c) =>
@@ -1493,7 +1494,9 @@ export function bindSupply(s, store, view, ctx) {
       ) +
         field(
           "Scan seluruh label, satu barcode per baris",
-          '<textarea name="codes" rows="8" required placeholder="Scan lalu Enter"></textarea>',
+          barcodeField(
+            '<textarea name="codes" rows="1" required placeholder="Scan lalu Enter"></textarea>',
+          ),
         ) +
         field(
           "Alasan / hasil pemeriksaan fisik",

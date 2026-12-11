@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { bindProductFilter, productLabel } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
@@ -123,7 +124,7 @@ export function openBranchDispatch(s, ctx) {
     </div>
     <small data-stock></small>
     <div data-fruit hidden>
-      <div class="supply-scan">${field("Scan barcode buah", '<input data-scan autocomplete="off" spellcheck="false" placeholder="Scan satu per satu">')}<button type="button" data-add-code>Tambah barcode</button></div>
+      <div class="supply-scan">${field("Scan barcode buah", barcodeField('<input data-scan autocomplete="off" spellcheck="false" placeholder="Scan barcode buah">'))}<button type="button" data-add-code>Tambah barcode</button></div>
       <p data-scan-result role="status"></p>
       <details hidden><summary>Daftar barcode</summary><div class="supply-scan-list" data-codes></div></details>
     </div>

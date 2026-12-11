@@ -704,6 +704,53 @@ input[type="radio"] {
   min-width: 0;
   padding: 10px 12px;
 }
+.barcode-field {
+  position: relative;
+  display: block;
+  flex: 1 1 0%;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+}
+.barcode-field > .ui-icon {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 15px;
+  inset-block-start: calc((var(--control-height) - 18px) / 2);
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.barcode-field > :is(input, textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  margin: 0;
+  padding: 0 14px;
+  padding-inline-start: 42px;
+  color: var(--ink);
+  background: var(--glass-control);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font: var(--weight-normal) var(--text-control) / 20px var(--font-ui);
+}
+.barcode-field > :is(input, textarea):focus {
+  border-color: var(--field-focus);
+  outline: var(--field-focus-width) solid var(--field-focus);
+  outline-offset: calc(-1 * var(--field-focus-width));
+}
+.barcode-field > textarea {
+  padding-block: calc((var(--control-height) - 22px) / 2);
+  resize: vertical;
+}
+.barcode-field > textarea[name="codes"]:is(:focus, :not(:placeholder-shown)) {
+  height: 8em;
+  border-radius: calc(var(--control-height) / 2);
+}
 .form-grid {
   gap: 16px;
 }
@@ -740,7 +787,8 @@ input[type="radio"] {
       [type="radio"],
       [type="range"],
       [type="file"],
-      [type="hidden"]
+      [type="hidden"],
+      :where(.barcode-field > input)
     ),
     select
   ) {

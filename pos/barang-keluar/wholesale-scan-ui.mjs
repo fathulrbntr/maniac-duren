@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { bindBarcodeCamera } from "../perangkat/barcode-camera.mjs";
 import { bindBarcodeInput, normalizeBarcode } from "../perangkat/barcode-scanner.mjs";
 import { num } from "../sistem/core.mjs";
@@ -9,7 +10,7 @@ export function wholesaleScanner() {
     <div class="toolbar"><label for="wholesale-barcode"><b>Scan barang</b></label><button type="button" data-wholesale-camera>Aktifkan kamera</button></div>
     <div class="lookup-preview" hidden><video muted playsinline></video><span aria-hidden="true"></span></div>
     <p class="lookup-status" role="status"></p>
-    <div class="lookup-input"><input id="wholesale-barcode" data-wholesale-scan autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode"><button type="button" data-wholesale-add>Tambah</button></div>
+    <div class="lookup-input">${barcodeField('<input id="wholesale-barcode" data-wholesale-scan autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode">')}<button type="button" data-wholesale-add>Tambah</button></div>
     <p data-scan-result role="status"></p>
     <small>Scan buah per butir. Barcode buah tersimpan otomatis. Untuk barang satuan, periksa jumlah fisik sebelum mengirim ke admin.</small>
   </section>`;

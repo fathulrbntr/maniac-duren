@@ -1,3 +1,4 @@
+import { barcodeField } from "../ui/barcode-field.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, num } from "../sistem/core.mjs";
@@ -215,7 +216,7 @@ export function officeInventoryPage(s, workspace) {
         <button type="button" data-inv-refresh>${icon("reset")}Perbarui stok</button>
         <button type="submit" class="primary">Terapkan</button></div>
       </form>
-      <form id="office-inventory-barcode" class="filter-fields inv-barcode-filter" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", '<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>')}<button type="submit">Telusuri barcode</button></form>
+      <form id="office-inventory-barcode" class="filter-fields inv-barcode-filter" data-inv-barcode-form role="search" aria-label="Jejak per buah">${field("Jejak per buah", barcodeField('<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>'))}<button type="submit">Telusuri barcode</button></form>
       <details class="inv-office-overview"><summary>Ringkasan stok</summary><p class="muted">Kiriman dalam perjalanan dikelompokkan menurut lokasi tujuan sampai penerimaan dikonfirmasi.</p><div data-inv-totals></div></details>
       <p class="inv-footnote">Tersedia menampilkan stok fisik di lokasi, termasuk barang yang belum siap dipakai. Ringkasan mengikuti lokasi yang dipilih dan tetap menampilkan semua satuan meskipun daftar difilter.</p>
     </div><div class="inv-content">
