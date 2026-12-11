@@ -25,7 +25,7 @@ export function storeExpensesPage(s, store) {
   const rows = (s.myStoreExpenses || []).filter((x) => x.store_id === store);
   const petty = s.pettyCashVersion >= 130;
   const balance = s.pettyBalances?.[store] || 0;
-  return `${petty ? pettyPanel(s, store) : ""}<section class="panel"><h2>Catat pengeluaran</h2><p class="muted">${e(branch.name)} · ${e(s.me?.name)} · ${e(today())} WIB</p>
+  return `${petty ? pettyPanel(s, store) : ""}<section class="panel" data-list-options="Catat pengeluaran"><h2>Catat pengeluaran</h2><p class="muted">${e(branch.name)} · ${e(s.me?.name)} · ${e(today())} WIB</p>
     <form id="store-expense-form" data-page-editor="Catat pengeluaran">${expenseFields("", true, petty)}
       <p class="muted" data-expense-source></p>
       <p class="error" role="alert" data-expense-error></p>

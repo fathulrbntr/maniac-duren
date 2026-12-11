@@ -223,3 +223,69 @@ dialog.modal[data-editor-layout]
   display: grid;
   gap: 12px;
 }
+
+@media screen {
+  .workspace-content [data-scroll-list] {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    max-height: var(--record-list-height, 55dvh);
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    align-content: start;
+  }
+  .workspace-content [data-scroll-list] > table > thead:not(.sr-only) > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--surface);
+  }
+}
+
+@media screen {
+  .workspace-content .list-options-button {
+    justify-self: start;
+    align-self: start;
+    min-height: var(--control-height);
+    margin: 0;
+  }
+  .workspace-content [data-list-popover]:not(:popover-open) {
+    display: none;
+  }
+  .workspace-content [data-list-popover]:popover-open {
+    position: fixed;
+    inset: var(--options-top) auto auto var(--options-left);
+    box-sizing: border-box;
+    width: var(--options-width);
+    max-height: var(--options-height);
+    margin: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--panel-inset);
+    border: 1px solid var(--glass-rim);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+  }
+}
+
+@media screen {
+  .kitchen-board:has([data-scroll-list]) .kitchen-lane:not(:has(.kitchen-ticket)) {
+    min-height: 0;
+    padding-block: 8px;
+  }
+  .kitchen-lane [data-list-rows] > .empty {
+    min-height: 0;
+    margin: 0;
+    padding: 4px;
+  }
+}
+@media print {
+  .workspace-content .list-options-button {
+    display: none;
+  }
+  .workspace-content [data-list-popover] {
+    display: block;
+    position: static;
+  }
+}

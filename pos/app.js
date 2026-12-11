@@ -3,6 +3,7 @@ import {
   closeWorkspaceEditor,
   showWorkspaceEditor,
 } from "./ui/workspace-editor.mjs";
+import { bindListScroll } from "./ui/list-scroll.mjs";
 import { bindRecordPreviews } from "./ui/record-preview.mjs";
 import { matchesSearchWords } from "./produk/product-search.mjs";
 import { historyPage, bindHistory } from "./transaksi/history-ui.mjs";
@@ -1677,7 +1678,7 @@ function cashier() {
         return `<button class="product" data-product="${e(p.id)}" ${kg <= 0 || pieces <= 0 ? "disabled" : ""}><div class="product-mark">${e(p.name.slice(0, 2).toUpperCase())}</div><h3>${e(p.name)}</h3><div class="muted">${e(p.sku)} · ${num(kg)} kg / ${pieces} butir</div><div class="price">${money(p.priceKg)} <span class="muted">/ kg</span></div><div class="muted">${money(p.pricePiece)} / butir</div></button>`;
       })
       .join("") || '<div class="empty">Tambah produk dan barang masuk dahulu.</div>'
-  }</div></section><aside class="panel receipt"><div class="header-row"><h3>Pesanan</h3><span class="tag">${cart.length} item</span></div>${cart.map((l, i) => `<div class="cart-item"><div class="cart-line"><b>${e(name("products", l.productId))}</b><button data-remove="${i}" aria-label="Hapus ${e(name("products", l.productId))}">${uiIcon("close")}</button></div><div class="muted">${num(l.kg)} kg · ${l.pieces} butir · per ${l.unit === "KG" ? "kg" : "butir"}</div><div class="muted">${e(name("suppliers", l.supplierId))} · ${short(l.lotId)}</div><div style="text-align:right;margin-top:9px"><b>${money(l.total)}</b></div></div>`).join("") || '<div class="empty">Pilih produk untuk mulai.</div>'}<div class="total"><span>Total</span><span>${money(total)}</span></div><form id="checkout">${memberFields(state)}${field("Tanggal penjualan", `<input type="date" name="date" value="${today()}" required>`)}${field("Metode pembayaran", `<select name="payment" required>${paymentOptions(state, store)}</select>`)}${field("Nominal diterima (Rp)", `<input name="paid" type="number" min="${total}" step="any" value="${total || ""}" required>`)}<p class="muted" id="change">Kembalian ${money(0)}</p><button type="submit" class="primary full" ${cart.length ? "" : "disabled"}>Simpan</button></form></aside></div>`;
+  }</div></section><aside class="panel receipt"><div class="header-row"><h3>Pesanan</h3><span class="tag">${cart.length} item</span></div><div data-list-rows="cart">${cart.map((l, i) => `<div class="cart-item"><div class="cart-line"><b>${e(name("products", l.productId))}</b><button data-remove="${i}" aria-label="Hapus ${e(name("products", l.productId))}">${uiIcon("close")}</button></div><div class="muted">${num(l.kg)} kg · ${l.pieces} butir · per ${l.unit === "KG" ? "kg" : "butir"}</div><div class="muted">${e(name("suppliers", l.supplierId))} · ${short(l.lotId)}</div><div style="text-align:right;margin-top:9px"><b>${money(l.total)}</b></div></div>`).join("") || '<div class="empty">Pilih produk untuk mulai.</div>'}</div><div class="total"><span>Total</span><span>${money(total)}</span></div><form id="checkout">${memberFields(state)}${field("Tanggal penjualan", `<input type="date" name="date" value="${today()}" required>`)}${field("Metode pembayaran", `<select name="payment" required>${paymentOptions(state, store)}</select>`)}${field("Nominal diterima (Rp)", `<input name="paid" type="number" min="${total}" step="any" value="${total || ""}" required>`)}<p class="muted" id="change">Kembalian ${money(0)}</p><button type="submit" class="primary full" ${cart.length ? "" : "disabled"}>Simpan</button></form></aside></div>`;
 }
 function stockPage() {
   return (
@@ -2355,10 +2356,19 @@ function render() {
       .forEach((b) => (b.onclick = () => addMaster(b.dataset.master)));
   }
   const content = document.querySelector(".workspace-content");
+  const listScope = [
+    activeSessionId,
+    state.me?.id,
+    state.dataEpoch,
+    mode,
+    workspace,
+    pageStore,
+  ];
   bindPageEditors(content, modal, render);
+  bindListScroll(content, JSON.stringify([view, ...listScope]));
   bindRecordPreviews(content, {
     view,
-    scope: [activeSessionId, state.me?.id, state.dataEpoch, mode, workspace, pageStore],
+    scope: listScope,
     modal,
   });
   updateConnectionBanner();

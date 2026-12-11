@@ -137,7 +137,7 @@ export function branchNotesWorkspace(s, store, space, canSend = false, shipments
         <div class="outgoing-notes" data-branch-summary>${overview.summary}</div>
       </section>
       <div class="outgoing-notes" data-branch-list>${overview.list}</div>
-      ${shipments ? `<h3>Surat jalan terkirim</h3>${shipments}` : ""}
+      ${shipments ? `<div class="outgoing-notes" data-list-options="Surat jalan terkirim"><h3>Surat jalan terkirim</h3>${shipments}</div>` : ""}
     </div>
     <div id="wholesale-notes" data-note-pane="wholesale" ${wholesale ? "" : "hidden"}>${outboundPage(s, store, space, "wholesale", false)}</div>
   </section>`;

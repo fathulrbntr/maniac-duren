@@ -88,9 +88,10 @@ export function bindLiveData(root, initialState, update) {
       return;
     const x = globalThis.window?.scrollX,
       y = globalThis.window?.scrollY;
-    const scrollers = [root, ...root.querySelectorAll(".inv-content,.table-wrap")].map(
-      (node) => ({ node, top: node.scrollTop, left: node.scrollLeft }),
-    );
+    const scrollers = [
+      root,
+      ...root.querySelectorAll(".inv-content,.table-wrap,[data-scroll-list]"),
+    ].map((node) => ({ node, top: node.scrollTop, left: node.scrollLeft }));
     update(next);
     for (const { node, top, left } of scrollers) {
       node.scrollTop = top;
