@@ -108,7 +108,6 @@ try {
   });
   const product = await page.evaluate(() => f.water.id);
   await page.locator(`[data-menu-key="product:${product}"]`).click();
-  await page.locator("dialog.pos-sale-product-modal[open] [type=submit]").click();
   assert.equal(await page.locator("#save-order").isDisabled(), false);
   await page.locator("#save-order").click();
   await page.locator("[name=paid]").fill("200000");
@@ -203,7 +202,6 @@ try {
   });
   await selectOrderTab(page, "cashier");
   await page.locator(`[data-menu-key="product:${product}"]`).click();
-  await page.locator("dialog.pos-sale-product-modal[open] [type=submit]").click();
   assert.equal(
     await page.locator("#save-order").isDisabled(),
     true,

@@ -205,67 +205,6 @@ const choiceSnapshot = (p) =>
     p.variant,
     p.variantOptions,
   ]);
-export function posSingleProductDialog({
-  key,
-  category = "all",
-  getState,
-  getDraft,
-  store,
-  modal,
-  onConfirm,
-}) {
-  const current = () => {
-    const state = getState();
-    const entry = posMenuEntries(state, category).find((item) => item.key === key);
-    const product = entry && !entry.hasVariants ? entry.products[0] : null;
-    const status = product
-      ? posProductStatus(state, store, product, getDraft(), today())
-      : { ok: false, reason: "Produk sudah tidak tersedia dalam kategori ini." };
-    return { product, status };
-  };
-  const initial = current();
-  if (!initial.status.ok) return null;
-  const d = modal(
-    "Tambah produk",
-    `<div class="pos-sale-product"><img alt="" data-product-photo hidden><div><h3 data-product-name></h3><strong data-product-price></strong><p data-product-status role="status"></p></div></div>`,
-    "Tambah 1 ke pesanan",
-    { centered: true },
-  );
-  d.classList.add("pos-sale-product-modal");
-  const submit = d.querySelector('[type="submit"]');
-  let shown = "";
-  function refresh(latest) {
-    if (!d.hasAttribute("open")) return;
-    const { product, status } = latest || current();
-    if (product) {
-      const img = d.querySelector("[data-product-photo]");
-      const photo = productPhoto(product);
-      if (photo && img.getAttribute("src") !== photo) img.setAttribute("src", photo);
-      img.hidden = !photo;
-      d.querySelector("[data-product-name]").textContent = product.name;
-      d.querySelector("[data-product-price]").textContent = posPriceLabel(product);
-      shown = choiceSnapshot(product);
-    }
-    d.querySelector("[data-product-status]").textContent = status.reason;
-    submit.disabled = !status.ok;
-  }
-  d.querySelector("form").onsubmit = (event) => {
-    event.preventDefault();
-    if (!d.hasAttribute("open")) return;
-    const latest = current();
-    const previous = shown;
-    refresh(latest);
-    if (!latest.status.ok) return;
-    if (previous !== shown) {
-      d.querySelector("#form-error").textContent =
-        "Data produk berubah. Periksa kembali sebelum menambahkannya.";
-      return;
-    }
-    if (onConfirm(latest.product)) d.close();
-  };
-  refresh(initial);
-  return { dialog: d, refresh };
-}
 export function posVariantDialog({
   key,
   category = "all",

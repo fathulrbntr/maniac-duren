@@ -101,12 +101,10 @@ function render() {
 }
 const submit = (d) => d.querySelector("form").fire("submit"),
   field = (d, name) => d.querySelector(`[name="${name}"]`);
-const pick = async (p) => {
-  await root.querySelector("#order-products").listeners.click[0]({
+const pick = async (p) =>
+  root.querySelector("#order-products").listeners.click[0]({
     target: root.querySelector(`[data-menu-key="product:${p.id}"]`),
   });
-  await submit(m.latest);
-};
 const refreshCheckout = () => root.querySelector("#order-discount").fire("change");
 try {
   assert(
