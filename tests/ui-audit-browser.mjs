@@ -1001,10 +1001,37 @@ try {
           assert.equal(await page.locator(".home-page .dash-chart").count(), 0);
           assert(await page.locator("[data-home-sales]").isVisible());
         }
-        if (view === "orders" || view === "shifts")
+        if (view === "shifts")
           await assertAlignedActions(page.locator(".shift-banner-actions"), {
             shift: true,
           });
+        if (view === "orders") {
+          const actions = page.locator(".shift-banner-actions");
+          const options = actions.locator(".shift-more summary");
+          assert(await options.isVisible());
+          assert(
+            await actions.locator("[data-shift-open], [data-shift-close]").isVisible(),
+          );
+          await options.click();
+          for (const selector of [
+            "[data-settlement-store]",
+            "[data-cash-deposit]",
+            "[data-deposit-history]",
+          ])
+            assert(await actions.locator(selector).isVisible());
+          await options.click();
+          const grid = page.locator("#order-products");
+          const area = await grid.boundingBox();
+          const card = await grid.locator(".order-product:visible").first().boundingBox();
+          assert(area.height >= card.height - 1, "Catalogue clipped the first product");
+          if (width >= 761) {
+            const cart = await page.locator(".order-summary").boundingBox();
+            assert(
+              Math.abs(area.y + area.height - cart.y - cart.height) < 2,
+              "Unused space below catalogue",
+            );
+          }
+        }
         if (view === "reports") await assertReportChart(page, `${theme} ${width}px`);
         if (width <= 390) {
           if (view === "reports")
