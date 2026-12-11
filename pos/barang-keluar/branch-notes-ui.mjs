@@ -136,9 +136,8 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
   const overview = transferOverview(s, office ? null : store, "", "all");
   const create = (type, attr) =>
     `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
-  const filter = `<details class="page-filter note-filter" name="branch-options" data-document-for="notes"><summary class="filter-trigger">${filterControlContent()}</summary>
+  const filter = `<div class="list-filter-bar" data-document-for="notes">${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
         <form class="panel filter-fields" role="search" aria-label="Cari nota transfer" data-branch-filter>
-          ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
           <div class="field"><span>Status transfer</span>${noteSegments(
             "branch-stage",
             "Status transfer",
@@ -151,7 +150,7 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
           )}</div>
           <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
         </form>
-      </details>`;
+      </details></div>`;
   const primary = office && canSend
     ? create("transfer", "data-transfer-new") +
       create("wholesale", 'data-outbound-new="wholesale"')
@@ -228,7 +227,7 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
     };
   const form = root.querySelector("[data-branch-filter]");
   const trigger = form.closest("details").querySelector("summary");
-  const search = form.querySelector("[data-branch-search]");
+  const search = root.querySelector("[data-branch-search]");
   const list = root.querySelector("[data-branch-list]");
   let selected = "all",
     query = "";
@@ -261,6 +260,7 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
   };
   form.querySelector("[data-branch-reset]").onclick = () => {
     form.reset();
+    search.value = "";
     apply();
   };
   for (const input of form.elements["branch-stage"]) input.onchange = apply;

@@ -308,17 +308,17 @@ async function assertInventoryFilterLayout(workspace, width) {
       panel = box(".inv-filters");
     return {
       statusesBeforeSearch: !statuses || statuses.bottom <= row.top + 1,
-      searchAndFilterAligned: statuses ? button.bottom <= row.top + 1 :
+      searchAndFilterAligned:
         Math.abs(search.top - button.top) < 1 &&
         Math.abs(search.height - button.height) < 1 &&
         search.right <= button.left - 3 &&
-        button.right <= row.right + 1,
+        Math.abs(button.right - row.right) <= 1,
       collapsedPanelHeight: panel.height,
       rowFits: row.width <= root.clientWidth + 1,
     };
   });
   assert(layout.statusesBeforeSearch, "Status pills must appear before the search row");
-  assert(layout.searchAndFilterAligned, "Filter must align with the list views, or with search on single-list pages");
+  assert(layout.searchAndFilterAligned, "Filter must sit immediately to the right of search at the edge of its row");
   assert(
     layout.rowFits && layout.collapsedPanelHeight <= 1,
     "Collapsed filters must not reserve a sidebar or an empty panel",
@@ -1669,11 +1669,11 @@ try {
   const recordList = page.locator('dialog[open] .record-list-picker');
   if (await recordList.isVisible()) await recordList.click();
   assert(!(await page.locator("#report-controls").isVisible()));
+  await page.locator("#report-delivery-query").fill("000005");
   await page.locator("#report-filter-toggle").click();
   await page.locator("#report-period").selectOption("custom");
   await page.locator("#report-from").fill("2026-11-28");
   await page.locator("#report-to").fill("2026-11-28");
-  await page.locator("#report-delivery-query").fill("000005");
   await page.locator("#report-delivery-status").selectOption("received");
   await page.locator("#report-filter-apply").click();
   assert.match(
@@ -1697,9 +1697,7 @@ try {
       .readFileSync(await (await reportDownload).path())
       .includes(Buffer.from("SJ-CBG-202611-000005")),
   );
-  await page.locator("#report-filter-toggle").click();
   await page.locator("#report-delivery-query").fill("SJ tidak ada");
-  await page.locator("#report-filter-apply").click();
   const emptyDeliveries = page.locator('#report-result .flat-empty[role="status"]');
   await emptyDeliveries.waitFor({ state: "visible" });
   assert.match(await emptyDeliveries.innerText(), /Belum ada data/);
@@ -2363,14 +2361,14 @@ try {
         await showList();
         const branchFilter = page.locator("[data-branch-filter]");
         const chooseStatus = async (status) => {
-          await page.locator('.transfer-summary [data-document-for="notes"] > .filter-trigger').click();
+          await page.locator('.transfer-summary [data-document-for="notes"] .filter-trigger').click();
           await branchFilter.locator('[name="branch-stage"][value="' + status + '"] + span').click();
           await branchFilter.getByRole("button", { name: "Terapkan" }).click();
           assert(await branchFilter.isHidden());
         };
         assert(await branchFilter.isHidden());
         const toolbar = page.locator(".transfer-summary .document-toolbar");
-        assert(await toolbar.locator('.note-filter[data-document-for="notes"]').isVisible());
+        assert(await toolbar.locator('[data-document-for="notes"] .note-filter').isVisible());
         assert.deepEqual(await toolbar.locator("[data-note-section-tab]").allTextContents(), [
           "Daftar nota", "Surat jalan", "Dibatalkan",
         ]);
@@ -2410,9 +2408,10 @@ try {
         await page.locator('[data-note-section-tab="delivery"]').click();
         await showList();
         const transferFilter = page.locator('summary[aria-label="Filter kiriman"]');
-        assert.equal(await page.locator("[data-transfer-search]").isVisible(), false);
+        assert.equal(await page.locator("[data-transfer-search]").isVisible(), true);
         await transferFilter.focus();
         await transferFilter.press("Enter");
+        await page.keyboard.press("Escape");
         await page.locator("[data-transfer-search]").fill("tidak cocok");
         assert.equal(await page.locator("[data-transfer]").count(), 0);
         await page.locator("[data-transfer-search]").fill("SJ-CBG");

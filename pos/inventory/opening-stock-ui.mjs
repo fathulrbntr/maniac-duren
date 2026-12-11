@@ -1,3 +1,4 @@
+import { listFilter } from "../ui/workflow-ui.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
@@ -53,7 +54,7 @@ export function openOpeningStocks(s, storeId, ctx) {
     ctx,
     "Stok awal",
     `<div class="opening-stock-heading"><p class="muted">Catat barang yang sudah ada beserta modalnya. Setiap baris produk menjadi satu batch.</p><button type="button" class="primary" data-opening-new>${uiIcon("add")}Input stok awal</button></div>
-    <div class="filter-fields opening-stock-filters">${field("Lokasi", `<select data-opening-store><option value="">Semua lokasi</option>${options(s.stores || [], storeId)}</select>`)}${field("Cari stok awal", '<input type="search" data-opening-search placeholder="Nama barang, SKU, nomor, atau catatan">')}${field("Status", '<select data-opening-status><option value="">Semua status</option><option value="posted">Tercatat</option><option value="voided">Dibatalkan</option></select>')}</div>
+    ${listFilter(field("Cari stok awal", '<input type="search" data-opening-search placeholder="Nama barang, SKU, nomor, atau catatan">'), field("Lokasi", `<select data-opening-store><option value="">Semua lokasi</option>${options(s.stores || [], storeId)}</select>`) + field("Status", '<select data-opening-status><option value="">Semua status</option><option value="posted">Tercatat</option><option value="voided">Dibatalkan</option></select>'))}
     <div data-opening-history></div>`,
   );
   dialog.classList.add("opening-stock-dialog");

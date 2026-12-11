@@ -1,4 +1,4 @@
-import { uploadField } from "../ui/workflow-ui.mjs";
+import { listFilter, uploadField } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
@@ -64,7 +64,7 @@ export function wastePage(s, store) {
       })
       .join("") ||
     '<tr><td colspan="4" class="empty">Tidak ada reject yang menunggu diolah.</td></tr>'
-  }</tbody></table></div></section><section class="panel"><h3>Riwayat outlet</h3><div class="reject-history-filters filter-fields filter-row"><label class="filter-field filter-field-wide">Cari riwayat reject<input id="reject-history-search" type="search" placeholder="Cari produk, supplier, alasan…" aria-label="Cari riwayat reject"></label><label class="filter-field">Jenis pencatatan<select id="reject-history-kind" aria-label="Jenis pencatatan"><option value="">Semua proses</option>${options(Object.entries({ ...rejectKinds, legacy: "Olahan lama" }))}</select></label><label class="filter-field">Status pencatatan<select id="reject-history-state" aria-label="Status pencatatan"><option value="">Semua status</option><option value="active">Aktif</option><option value="void">Dibatalkan</option></select></label></div><div id="reject-history"></div><div class="reject-pagination"><button id="reject-history-prev" type="button">Sebelumnya</button><span id="reject-history-count"></span><button id="reject-history-next" type="button">Berikutnya</button></div></section></section>`;
+  }</tbody></table></div></section><section class="panel"><h3>Riwayat outlet</h3>${listFilter('<label class="filter-field">Cari riwayat reject<input id="reject-history-search" type="search" placeholder="Cari produk, supplier, alasan…" aria-label="Cari riwayat reject"></label>', `<label class="filter-field">Jenis pencatatan<select id="reject-history-kind" aria-label="Jenis pencatatan"><option value="">Semua proses</option>${options(Object.entries({ ...rejectKinds, legacy: "Olahan lama" }))}</select></label><label class="filter-field">Status pencatatan<select id="reject-history-state" aria-label="Status pencatatan"><option value="">Semua status</option><option value="active">Aktif</option><option value="void">Dibatalkan</option></select></label>`)}<div id="reject-history"></div><div class="reject-pagination"><button id="reject-history-prev" type="button">Sebelumnya</button><span id="reject-history-count"></span><button id="reject-history-next" type="button">Berikutnya</button></div></section></section>`;
 }
 function openProcessingDialog(kind, s, store, ctx, available, selected) {
   const continuation = kind === "process",

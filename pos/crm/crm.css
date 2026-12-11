@@ -195,3 +195,32 @@
     padding: 8px;
   }
 }
+
+.crm-query-row {
+  position: relative;
+}
+.crm-query-row label {
+  display: grid;
+  margin: 0;
+}
+.crm-query-row #crm-query {
+  margin: 0;
+  padding-inline-start: var(--control-height);
+}
+.crm-query-row #crm-search {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.crm-query-row #crm-search svg {
+  width: 18px;
+  height: 18px;
+}

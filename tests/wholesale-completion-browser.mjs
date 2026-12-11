@@ -201,7 +201,7 @@ try {
   });
   await login("worker");
   await nav("transferPrep");
-  await page.locator('.transfer-summary [data-document-for="notes"] > .filter-trigger').click();
+  await page.locator('.transfer-summary [data-document-for="notes"] .filter-trigger').click();
   const branchFilter = page.locator("[data-branch-filter]");
   await branchFilter.locator('[name="branch-stage"][value="active"] + span').click();
   await branchFilter.getByRole("button", { name: "Terapkan" }).click();

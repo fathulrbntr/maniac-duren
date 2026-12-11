@@ -28,10 +28,6 @@
   flex: 1 1 20rem;
   margin: 0;
 }
-.opening-stock-filters {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-block: 1rem;
-}
 .opening-stock-number {
   display: grid;
   gap: 0.2rem;
@@ -115,9 +111,6 @@
 @media (max-width: 600px) {
   .opening-stock-dialog {
     width: calc(100vw - 1rem);
-  }
-  .opening-stock-filters {
-    grid-template-columns: 1fr;
   }
   .opening-stock-actions > button {
     flex: 1 1 auto;

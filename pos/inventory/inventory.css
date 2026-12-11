@@ -113,23 +113,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
-  gap: 12px;
+  gap: 8px;
   margin-bottom: 16px;
-}
-[data-inventory-mode="stock"] .inv-search-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-[data-inventory-mode="stock"] .inv-search {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-.inv-search-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-inline-start: auto;
 }
 .inv-search {
   display: flex;
@@ -189,9 +174,6 @@
   display: grid;
   flex: 1 1 15rem;
   margin: 0;
-}
-.inventory-workspace .inv-query-only {
-  grid-template-columns: minmax(0, 1fr);
 }
 .inventory-workspace .inv-status-filters button {
   position: relative;

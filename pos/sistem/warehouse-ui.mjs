@@ -436,7 +436,7 @@ function transferTable(rows, finance = true, showOrigin = false, incoming = fals
   );
 }
 function shipmentFilter(branch, incoming, notes) {
-  return `<details class="page-filter${notes ? " note-filter" : ""}"${notes ? ' data-document-for="delivery" hidden' : ""}><summary class="filter-trigger" aria-label="Filter kiriman">${filterControlContent()}</summary><form class="supply-filters panel filter-fields" role="search" aria-label="Filter kiriman" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  return `<div class="list-filter-bar"${notes ? ' data-document-for="delivery" hidden' : ""}><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><details class="page-filter${notes ? " note-filter" : ""}"><summary class="filter-trigger" aria-label="Filter kiriman">${filterControlContent()}</summary><form class="supply-filters panel filter-fields" role="search" aria-label="Filter kiriman" data-transfer-controls><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     notes
       ? {
           approved: "Siap dikirim",
@@ -451,7 +451,7 @@ function shipmentFilter(branch, incoming, notes) {
     )
     .join(
       "",
-    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button></div></form></details>`;
+    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button></div></form></details></div>`;
 }
 function shipmentList(branch, incoming) {
   const filter = shipmentFilter(branch, incoming, false);
@@ -1292,13 +1292,11 @@ export function bindSupply(s, store, view, ctx) {
   if (list) {
     const controls = document.querySelector("[data-transfer-controls]");
     const noteWorkspace = list.closest("[data-branch-workspace]");
+    const search = controls.closest(".list-filter-bar").querySelector("[data-transfer-search]");
     const statusInput = controls.querySelector("[data-transfer-filter]");
     const draw = () => {
       const status = statusInput.value;
-      const q = document
-        .querySelector("[data-transfer-search]")
-        .value.trim()
-        .toLowerCase();
+      const q = search.value.trim().toLowerCase();
       let documents = rows();
       if (noteWorkspace) {
         const wholesaleIds = new Set(
@@ -1345,11 +1343,11 @@ export function bindSupply(s, store, view, ctx) {
               incoming,
             );
     };
-    document.querySelector("[data-transfer-search]").oninput = draw;
+    search.oninput = draw;
     statusInput.onchange = draw;
     controls.onsubmit = (event) => event.preventDefault();
     controls.querySelector("[data-transfer-reset]").onclick = () => {
-      controls.querySelector("[data-transfer-search]").value = "";
+      search.value = "";
       statusInput.value = "";
       statusInput.dispatchEvent(new Event("select-sync"));
       draw();
