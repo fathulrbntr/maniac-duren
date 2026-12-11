@@ -1,6 +1,6 @@
 import { netSubtotal, lineNet } from "../cashier/line-discounts.mjs";
 // Pure report calculations; immutable transaction costs stay authoritative.
-export function sources(state, lotId, qty, seen = new Set()) {
+export function sources(state, lotId, qty, seen = new Set(), traceLot = false) {
   if (seen.has(lotId)) return [{ supplierId: null, cost: null, recovered: false }];
   const next = new Set(seen).add(lotId),
     lot = [...(state.lots || []), ...(state.unitLots || [])].find((x) => x.id === lotId);
@@ -9,13 +9,14 @@ export function sources(state, lotId, qty, seen = new Set()) {
   if (origin) {
     const denominator = lot.receivedQty ?? lot.receivedKg;
     return origin.inputs
-      .flatMap((x) => sources(state, x.lotId, (qty * x.qty) / denominator, next))
+      .flatMap((x) => sources(state, x.lotId, (qty * x.qty) / denominator, next, traceLot))
       .map((x) => ({ ...x, recovered: x.recovered || lot.kind === "waste" }));
   }
-  if (lot.sourceLotId) return sources(state, lot.sourceLotId, qty, next);
+  if (lot.sourceLotId) return sources(state, lot.sourceLotId, qty, next, traceLot);
   return [
     {
       supplierId: lot.supplierId || null,
+      ...(traceLot ? { rootLotId: lot.id } : {}),
       cost: lot.unitCost == null ? null : qty * lot.unitCost,
       recovered: lot.kind === "waste",
       ...(lot.kind === "opening" ? { openingStockId: lot.openingStockId || lot.id } : {}),

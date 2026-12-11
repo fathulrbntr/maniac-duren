@@ -136,3 +136,11 @@ tanpa mengurangi stok buah asal untuk kedua kalinya.
 - Koreksi produksi/reject hanya boleh dilakukan sesuai saldo yang masih tersedia. Penyesuaian fisik bukan pengganti pembatalan transaksi asal.
 - Saat koneksi terputus, gunakan proses coba lagi dengan payload yang sama. Jika tab tertutup, periksa riwayat sebelum membuat transaksi pengganti.
 - `/menu/kelola.html` menyimpan draft menu lokal dan mengekspor JSON. Perubahan menu pelanggan belum otomatis mengikuti master POS.
+
+### Menelusuri laporan
+
+Pilih jenis laporan di kiri. Gunakan Filter untuk menentukan cabang dan periode, atau pilih Sejak awal untuk seluruh tanggal yang tersedia. Pada Batch supplier, periode mengikuti tanggal masuk batch dan jejaknya mencakup umur batch.
+
+Klik tanggal atau kelompok untuk melihat dokumen yang membentuk angka tersebut. Pada daftar dokumen penjualan, klik nomor untuk membaca struk atau invoice. Di Arus kas, Jurnal arus kas mengikuti tanggal uang bergerak. Invoice dengan piutang menampilkan sisa tagihan pada akhir periode.
+
+Excel dan Cetak / PDF mengambil seluruh halaman laporan terpilih beserta data sumber pada filter yang diterapkan. Pencarian di dalam rincian membantu menemukan baris di lembar tersebut. Excel menyimpan angka sebagai angka dan barcode sebagai teks.

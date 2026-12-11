@@ -245,3 +245,26 @@ export function cashFlowSheets(report, outlet, from, to) {
   }
   return result;
 }
+
+const movementNames = {
+  sale: "Penjualan kasir", refund: "Pengembalian dana", deposit: "Setoran cabang",
+  petty_disbursement: "Pengisian petty cash", petty_expense: "Pengeluaran petty cash",
+  store_expense: "Pengeluaran toko", retail_expense: "Pengeluaran retail",
+  distribution_expense: "Pengeluaran distribusi", unassigned_expense: "Sumber dana belum dipilih",
+  branch_wholesale_collection: "Pembayaran wholesale cabang", branch_wholesale_invoice: "Invoice wholesale cabang",
+  wholesale_invoice: "Invoice wholesale", wholesale_collection: "Pembayaran wholesale",
+  transfer_invoice: "Nota transfer", transfer_collection: "Pembayaran nota transfer",
+  supplier_invoice: "Pembayaran nota supplier", supplier_shipping: "Pembayaran ongkir supplier",
+  retail_supplier_invoice: "Pembayaran nota supplier cabang", retail_supplier_shipping: "Pembayaran ongkir cabang",
+};
+export function cashSourceSheets(report, stores) {
+  if (!Array.isArray(report.sources)) return [];
+  const names = new Map(stores.map((store) => [store.id, store.name]));
+  return [
+    { name: "Jurnal arus kas", headers: ["Tanggal", "Kegiatan", "Toko", "Dokumen", "ID sumber", "Rincian", "Nominal"],
+      rows: report.sources.map((r) => [r.day, movementNames[r.kind] || r.kind, names.get(r.store_id) || "",
+        r.document || "", r.source_id, r.detail || "", r.amount]) },
+    { name: "Invoice dengan piutang", headers: ["Terbit", "Toko", "Invoice", "ID dokumen", "Nilai invoice", "Jumlah dibayar", "Piutang"],
+      rows: (report.balances || []).map((r) => [r.day, names.get(r.store_id) || "", r.document || "", r.id, r.total, r.paid, r.balance]) },
+  ];
+}

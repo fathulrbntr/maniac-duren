@@ -387,3 +387,32 @@ test("margin and exported stock opname preserve signed adjustments, scope and in
   assert.equal(values()["Stock opname (+kurang / −lebih)"], "Belum lengkap");
   assert.equal(values()["Hasil setelah biaya"], "Belum lengkap");
 });
+
+test("report evidence reconciles POS, wholesale, cancellations and receipts without item detail", () => {
+  const state = structuredClone(basic);
+  const paid = {
+    id: "ticket-1", status: "paid", payment_status: "paid", store_id: "a", paid_date: f.from,
+    subtotal: 100000, total: 85000, discount: { amount: 15000 }, payment: "Tunai", cashierName: "Kasir A",
+    lines: [{ productId: "p", lotId: "lot", itemType: "fruit", unit: "KG", kg: 1, pieces: 1, qty: 1, price: 100000, barcode: "000123" }],
+  };
+  state.orders = [paid, { ...paid, id: "void", status: "cancelled", payment_status: "refunded", void_meta: { date: f.to } }];
+  state.sales = [
+    { id: "void", storeId: "a", date: f.from, total: 85000, lines: [] },
+    { id: "invoice", invoiceNo: "WS-01", sourceType: "wholesale", total: 24000, storeId: "a", date: f.from, lines: [] },
+    { id: "elsewhere", total: 40, storeId: "b", date: f.from, lines: [] },
+  ];
+  const scoped = { ...f, store: "a" };
+  const sheets = reportSheets(state, scoped, "summary");
+  const sheet = (name) => sheets.find((row) => row.name === name);
+  assert.equal(sheet("Pengeluaran"), undefined);
+  const components = Object.fromEntries(sheet("Perhitungan penjualan").rows);
+  assert.equal(components["Penjualan bersih"], 109000);
+  assert.equal(components["Penjualan tanpa rincian bruto"], 24000);
+  assert.equal(components["Diskon tercatat"], -15000);
+  assert.equal(sheet("Pembatalan penjualan").rows.length, 1);
+  assert.equal(sheet("Dokumen penjualan").rows.find((r) => r[1] === "invoice")[3], "Wholesale");
+  assert.equal(sheet("Item penjualan").rows.find((r) => r[1] === "ticket-1")[10], "000123");
+  const sales = salesReport(state, scoped, { traceSuppliers: true });
+  assert.equal(sales.allocations.reduce((sum, r) => sum + r.amount, 0), sales.total);
+  assert.equal(sales.products.reduce((sum, r) => sum + r.revenue, 0), sales.total);
+});

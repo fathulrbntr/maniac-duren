@@ -133,17 +133,17 @@ try {
   const salesDay = page.locator("[data-sales-day]").first();
   const date = await salesDay.getAttribute("data-sales-day");
   const expected = await page.evaluate(
-    async (day) =>
-      (await import("/pos/reports.mjs"))
-        .transactions(s)
-        .filter((t) => t.date === day)
-        .map((t) => t.invoiceNo || t.id),
+    async (day) => (await import("/pos/reports.mjs")).transactions(s).filter((t) => t.date === day).map((t) => t.invoiceNo || "#" + t.id.slice(0, 8)),
     date,
   );
   await salesDay.click();
-  for (const reference of expected)
-    assert((await page.locator("dialog[open] tbody").innerText()).includes(reference));
-  await page.locator("dialog[open] [type=submit]").click();
+  const list = page.locator("dialog[open]").last();
+  for (const reference of expected) assert((await list.innerText()).includes(reference));
+  await list.locator("[data-line]").first().click();
+  assert.equal(await page.locator("dialog[open]").count(), 2);
+  await page.locator("dialog[open]").last().locator(".modal-head .close").click();
+  assert((await list.innerText()).includes(expected[0]));
+  await list.locator(".modal-head .close").click();
   await page.locator('[data-report-tab="stock"]').click();
   await page.screenshot({ path: output + "/reports-desktop.png", fullPage: true });
   const [dl] = await Promise.all([

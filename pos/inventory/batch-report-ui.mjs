@@ -1,6 +1,5 @@
 import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
 import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
-import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { openFruitHistory } from "../perangkat/fruit-history-ui.mjs";
 import { batchLocationRows } from "../sistem/warehouse-flow.mjs";
@@ -8,7 +7,7 @@ import { fruitStatus } from "../perangkat/scale-label.mjs";
 import { batchProfit, batchProfitTotals, profitState } from "./batch-profit.mjs";
 import { batchMetrics, batchStockCosts, formatPercent } from "./batch-metrics.mjs";
 import { escape as e, num, money } from "../sistem/core.mjs";
-import { batchReports } from "./batch-report.mjs";
+import { batchReports, filteredBatches } from "./batch-report.mjs";
 import { rejectKinds } from "../reject/reject-flow.mjs";
 const name = (s, k, id) => s[k]?.find((x) => x.id === id)?.name || "—";
 const cost = (n) => (n == null ? "Belum diketahui" : money(n));
@@ -98,9 +97,9 @@ export function batchReportPage(s, store = "", fixedLocation = false) {
     .map(([k, v]) => `<option value="${k}">${v}</option>`)
     .join(
       "",
-    )}</select></label>${periodField("all", { all: { value: "all", label: "Semua tanggal" } })}<label class="filter-field"><span>Dari</span><input id="batch-from" type="date"></label><label class="filter-field"><span>Sampai</span><input id="batch-to" type="date"></label></div></details></div><p id="batch-range-error" role="alert" class="error"></p><p class="batch-sync muted" data-batch-sync role="status"></p><div id="batch-profit-summary"></div><div id="batch-results"></div><div class="reject-pagination"><button type="button" id="batch-prev">Sebelumnya</button><span id="batch-count"></span><button type="button" id="batch-next">Berikutnya</button></div></section>`;
+    )}</select></label>${periodField("all", { calendar: true, all: { value: "all", label: "Semua tanggal" } })}<label class="filter-field"><span>Dari</span><input id="batch-from" type="date"></label><label class="filter-field"><span>Sampai</span><input id="batch-to" type="date"></label></div></details></div><p id="batch-range-error" role="alert" class="error"></p><p class="batch-sync muted" data-batch-sync role="status"></p><div id="batch-profit-summary"></div><div id="batch-results"></div><div class="reject-pagination"><button type="button" id="batch-prev">Sebelumnya</button><span id="batch-count"></span><button type="button" id="batch-next">Berikutnya</button></div></section>`;
 }
-export function bindBatchReport(s, store, ctx) {
+export function bindBatchReport(s, store, ctx, onFilters) {
   let reports = batchReports(s),
     finance = !s.access || s.access.finance,
     page = 0,
@@ -108,6 +107,7 @@ export function bindBatchReport(s, store, ctx) {
     openId = "",
     detailMarkup = "";
   const host = document.querySelector("#batch-results");
+  const periodControl = host.closest(".flat-batch").querySelector("[data-range-preset]");
   bindProductFilter(document.querySelector("#batch-search"), () => {
     const ids = new Set(reports.map((r) => r.root.productId));
     return s.products.filter((p) => ids.has(p.id));
@@ -126,24 +126,9 @@ export function bindBatchReport(s, store, ctx) {
       from = document.querySelector("#batch-from").value,
       to = document.querySelector("#batch-to").value,
       q = document.querySelector("#batch-search").value.trim().toLowerCase();
-    const rows = reports.filter(
-      (r) =>
-        (!outlet || r.relatedStores.has(outlet)) &&
-        (!supplier || r.root.supplierId === supplier) &&
-        (!status || r.status === status) &&
-        (!from || r.root.date >= from) &&
-        (!to || r.root.date <= to) &&
-        (!q ||
-          matchesSearchWords(
-            [
-              name(s, "products", r.root.productId),
-              s.products.find((p) => p.id === r.root.productId)?.sku,
-              r.root.note,
-              r.root.id,
-            ],
-            q,
-          )),
-    );
+    const selected = { store: outlet, supplier, status, from, to, query: q };
+    const rows = filteredBatches(reports, s, selected);
+    onFilters?.({ ...selected, period: periodControl.value });
     page = Math.min(page, Math.max(0, Math.ceil(rows.length / 25) - 1));
     document.querySelector("#batch-results").innerHTML = table(
       [
