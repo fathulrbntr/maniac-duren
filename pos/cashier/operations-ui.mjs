@@ -45,12 +45,10 @@ import { checkOrder, needsKitchen } from "./order-stock.mjs";
 import { fruitSaleLine } from "../inventory/fruit-stock.mjs";
 import { fruitSaleDialog } from "./fruit-sale-dialog.mjs";
 import { orderMargins } from "../transaksi/finance.mjs";
-import { cashierTransactions } from "../laporan/reports.mjs";
 import { escape as e, id, today, num, money, receiptCode } from "../sistem/core.mjs";
 export const opsPages = [
   "devices",
   "discounts",
-  "salesreport",
   "orders",
   "kitchen",
   "trace",
@@ -149,6 +147,10 @@ function currentOrderTab(s, store) {
   }
   if (orderTab === "cashier" && !allowed(s, "sell")) orderTab = "transactions";
   return orderTab;
+}
+export function openOrderTransactions(s, store) {
+  currentOrderTab(s, store);
+  orderTab = "transactions";
 }
 function transactionOrders(s, store) {
   const priority = { ready: 0, preparing: 1, queued: 2, paid: 3, cancelled: 4 };
@@ -294,7 +296,7 @@ function cartLines(s) {
       .join("") || emptyCart
   );
 }
-export function opsPage(view, s, store, salesFrom) {
+export function opsPage(view, s, store) {
   if (view === "orders") s = pricesForBranch(s, store);
   if (view === "devices") return devicesPage(s);
   if (["employees", "attendance"].includes(view)) return employeesPage(view, s, store);
@@ -317,15 +319,6 @@ export function opsPage(view, s, store, salesFrom) {
       : "";
     html = orderWorkspace(s, store, cashier);
   }
-  if (view === "salesreport")
-    html =
-      header(
-        "Penjualan",
-        allowed(s, "reports")
-          ? "Riwayat transaksi lunas di cabang aktif."
-          : "Riwayat transaksi lunas yang Anda layani di cabang aktif.",
-      ) +
-      `<section class="panel">${filterDisclosure(`<div class="filter-fields filter-row">${periodField(salesFrom ? "today" : "monthToDate", { monthToDate: true })}${field("Dari", input("reportFrom", "date", `id="sales-from" value="${salesFrom || today().slice(0, 8) + "01"}"`))}${field("Sampai", input("reportTo", "date", `id="sales-to" value="${today()}"`))}</div>`)}<div id="sales-result" data-preview-table="Detail penjualan"></div></section>`;
   if (view === "trace")
     html =
       header(
@@ -753,28 +746,6 @@ export function bindOps(view, s, store, ctx) {
     };
     document.querySelector("#trace-lot").onchange = renderTrace;
     renderTrace();
-  }
-  if (view === "salesreport") {
-    const sales = cashierTransactions(s, store).sort((a, b) =>
-      b.date.localeCompare(a.date),
-    );
-    const draw = () => {
-      const from = document.querySelector("#sales-from").value,
-        to = document.querySelector("#sales-to").value;
-      const rows = sales.filter((o) => o.date >= from && o.date <= to);
-      document.querySelector("#sales-result").innerHTML =
-        `<div class="stats"><div class="stat"><small>Omzet</small><strong>${money(rows.reduce((a, x) => a + x.total, 0))}</strong></div><div class="stat"><small>Transaksi lunas</small><strong>${rows.length}</strong></div></div>${table(
-          ["Tanggal / struk", "Item", "Pembayaran", "Total"],
-          rows.map(
-            (o) =>
-              `<tr data-record-id="${e(o.id)}"><td><b>#${e(receiptCode(o.id))}</b><small>${e(o.date)}</small></td><td>${o.lines.map((l) => `${e(l.name)} × ${num(l.qty)} ${e(l.unit)}`).join("<br>")}</td><td>${e(o.payment)}</td><td>${money(o.total)}</td></tr>`,
-          ),
-        )}`;
-    };
-    bindDateRange(document.querySelector("#sales-from").closest(".filter-fields").querySelector("[data-range-preset]"), document.querySelector("#sales-from"), document.querySelector("#sales-to"), draw);
-    document.querySelector("#sales-from").onchange = draw;
-    document.querySelector("#sales-to").onchange = draw;
-    draw();
   }
   if (view === "finance") {
     const renderFinance = () => {

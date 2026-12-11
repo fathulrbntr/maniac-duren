@@ -37,7 +37,6 @@ const preferred = {
     "stock",
     "waste",
     "kitchen",
-    "salesreport",
     "attendance",
   ],
 };
@@ -50,7 +49,6 @@ const shortLabels = {
   employees: "Karyawan",
   pricing: "Harga jual",
   retailFunds: "Keuangan PT",
-  salesreport: "Penjualan",
   stock: "Stok",
   receiving: "Terima kiriman",
   waste: "Reject",
@@ -109,8 +107,8 @@ export function homePage(s, store, access, titles, locations, hidden) {
       ? ""
       : has("reports") && access.reports
         ? "reports"
-        : has("salesreport") && space === "store"
-          ? "salesreport"
+        : has("orders") && space === "store"
+          ? "orders"
           : "";
   const actions = (central ? [] : ["orders", "stock", "attendance"])
     .filter(has)
@@ -198,7 +196,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
     .filter(([, , count]) => count > 0)
     .map(taskCard)
     .join("");
-  const ownSales = salesView === "salesreport";
+  const ownSales = salesView === "orders";
   const visibleLocations = new Set(scopedLocations.map((st) => st.id));
   const revenue = salesView
     ? (ownSales ? cashierTransactions(s, store) : transactions(s))
@@ -237,7 +235,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
               .join("")}</div>`
           : ""
       }</div>
-      ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan hari ini">${figures.map(([label, amount, target]) => `<div data-home-figure="${e(label)}"><dt>${target ? `<span class="home-figure-label" id="home-sales-label">${e(label)}${arrow}</span><button type="button" class="home-figure-link" data-home-sales data-view="${target}" data-open-report="summary" aria-labelledby="home-sales-label"></button>` : e(label)}</dt><dd>${maskedAmount(amount, hidden && showCash)}</dd></div>`).join("")}</dl>` : ""}
+      ${figures.length ? `<dl class="home-financials" aria-label="Ringkasan hari ini">${figures.map(([label, amount, target]) => `<div data-home-figure="${e(label)}"><dt>${target ? `<span class="home-figure-label" id="home-sales-label">${e(label)}${arrow}</span><button type="button" class="home-figure-link" data-home-sales data-view="${target}" ${target === "orders" ? "data-open-transactions" : 'data-open-report="summary"'} aria-labelledby="home-sales-label"></button>` : e(label)}</dt><dd>${maskedAmount(amount, hidden && showCash)}</dd></div>`).join("")}</dl>` : ""}
 
     </section>
     <div class="home-body"><section class="home-panel home-shortcuts" aria-labelledby="home-shortcuts"><div class="home-shortcuts-head"><h2 id="home-shortcuts">Akses cepat</h2>${toggle}</div><div class="home-grid">${visible.map((id) => tile(id, label(id))).join("")}</div>${
