@@ -1,3 +1,5 @@
+import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
+import { quickPeriods, filterDateRange } from "../sistem/filter-dates.mjs";
 import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { escape as e, money, num, today, receiptCode } from "../sistem/core.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
@@ -222,13 +224,13 @@ export function historyRows(s, store, workspace) {
       b.date.localeCompare(a.date) || String(b.time).localeCompare(String(a.time)),
   );
 }
-let filters = { type: "Semua", from: "", to: "", store: "", query: "" };
+let filters = { type: "Semua", period: "all", from: "", to: "", store: "", query: "" };
 let scopeKey = "";
 export function historyPage(s, store, workspace) {
   const key = [s.me?.id, workspace, store].join(":");
   if (key !== scopeKey) {
     scopeKey = key;
-    filters = { type: "Semua", from: "", to: "", store: "", query: "" };
+    filters = { type: "Semua", period: "all", from: "", to: "", store: "", query: "" };
   }
   const locations = (s.stores || []).filter(
     (x) => (workspace === "backoffice" && s.access?.backoffice) || x.id === store,
@@ -246,7 +248,7 @@ export function historyPage(s, store, workspace) {
 .activity-history .history-copy small{display:block;overflow-wrap:anywhere}
 .activity-history .history-row strong{flex-shrink:0;font-size:13px}
 .activity-history #history-more[hidden]{display:none}
-</style><section class="activity-history panel"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export" aria-label="Unduh laporan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Unduh</span></button></header><div class="history-tabs segmented-control" role="group" aria-label="Jenis riwayat">${["Semua", "Transaksi", ...(s.access?.finance || s.access?.sell ? ["Keuangan"] : []), "Stok", "Kasir", "Karyawan"].map((t) => `<button type="button" data-history-type="${t}" aria-pressed="${filters.type === t}">${t}</button>`).join("")}</div><div class="history-tools"><input id="history-query" type="search" aria-label="Cari riwayat" placeholder="Cari riwayat…" value="${e(filters.query)}"><details class="history-filter"><summary class="filter-trigger">${filterControlContent()}</summary><div class="history-fields filter-fields"><label class="filter-field"><span>Dari</span><input id="history-from" type="date" value="${e(filters.from)}"></label><label class="filter-field"><span>Sampai</span><input id="history-to" type="date" value="${e(filters.to)}"></label><label class="filter-field" ${locations.length < 2 ? "hidden" : ""}><span>Cabang</span><select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map((x) => `<option value="${e(x.id)}" ${filters.store === x.id ? "selected" : ""}>${e(x.name)}</option>`).join("")}</select></label></div></details></div><div id="history-list"></div><button type="button" id="history-more">Lainnya</button></section>`;
+</style><section class="activity-history panel"><header><h2>Riwayat aktivitas</h2><button type="button" id="history-export" aria-label="Unduh laporan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Unduh</span></button></header><div class="history-tabs segmented-control" role="group" aria-label="Jenis riwayat">${["Semua", "Transaksi", ...(s.access?.finance || s.access?.sell ? ["Keuangan"] : []), "Stok", "Kasir", "Karyawan"].map((t) => `<button type="button" data-history-type="${t}" aria-pressed="${filters.type === t}">${t}</button>`).join("")}</div><div class="history-tools"><input id="history-query" type="search" aria-label="Cari riwayat" placeholder="Cari riwayat…" value="${e(filters.query)}"><details class="history-filter"><summary class="filter-trigger">${filterControlContent()}</summary><div class="history-fields filter-fields">${periodField(filters.period, { all: { value: "all", label: "Semua tanggal" } })}<label class="filter-field"><span>Dari</span><input id="history-from" type="date" value="${e(filters.from)}"></label><label class="filter-field"><span>Sampai</span><input id="history-to" type="date" value="${e(filters.to)}"></label><label class="filter-field" ${locations.length < 2 ? "hidden" : ""}><span>Cabang</span><select id="history-store"><option value="">Semua cabang yang dapat diakses</option>${locations.map((x) => `<option value="${e(x.id)}" ${filters.store === x.id ? "selected" : ""}>${e(x.name)}</option>`).join("")}</select></label></div></details></div><div id="history-list"></div><button type="button" id="history-more">Lainnya</button></section>`;
 }
 export function bindHistory(s, store, workspace, ctx) {
   const root = document.querySelector(".activity-history");
@@ -307,6 +309,14 @@ export function bindHistory(s, store, workspace, ctx) {
         draw();
       }),
   );
+  const preset = root.querySelector("[data-range-preset]");
+  bindDateRange(preset, get("from"), get("to"), () => {
+    filters.period = preset.value;
+    filters.from = get("from").value;
+    filters.to = get("to").value;
+    limit = 50;
+    draw();
+  });
   for (const k of ["from", "to", "store", "query"])
     get(k).addEventListener(k === "query" ? "input" : "change", () => {
       filters[k] = get(k).value;
@@ -352,7 +362,7 @@ export function bindHistory(s, store, workspace, ctx) {
     });
     const d = ctx.modal(
       "Unduh laporan",
-      `<style>.statement-fields{display:flex!important;flex-direction:column;gap:16px;min-width:0}.statement-fields label{min-width:0}.statement-fields select,.statement-fields input[type=date]{width:100%;min-width:0}.statement-period{border:0;margin:0;padding:0;min-width:0}.statement-period legend{margin-bottom:8px}.statement-period label{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid #8882;min-height:48px;overflow-wrap:normal;word-break:normal}.statement-period label span{flex:1;min-width:0}.statement-period input[type=radio]{appearance:auto!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;flex:0 0 20px!important;margin:0!important;padding:0!important;accent-color:#79c8ae}.statement-period label:last-child{border-bottom:0}.statement-period-list{border-radius:16px;background:color-mix(in srgb,currentColor 5%,transparent)}#statement-custom:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#statement-custom[hidden],#statement-error:empty{display:none!important}.statement-fields .muted{font-size:12px;margin:0}</style><div class="statement-fields"><label>Jenis laporan<select id="statement-type">${["Semua", "Transaksi", ...(s.access?.finance || s.access?.sell ? ["Keuangan"] : []), "Stok", "Kasir", "Karyawan"].map((t) => `<option ${t === filters.type ? "selected" : ""}>${t}</option>`).join("")}</select></label><label>Cabang<select id="statement-store">${get("store").innerHTML}</select></label><fieldset class="statement-period"><legend>Pilih periode</legend><div class="statement-period-list">${[...months, ["custom", "Periode lainnya"]].map(([v, l], i) => `<label><span>${e(l)}</span><input type="radio" name="statement-month" value="${v}" ${i === 0 ? "checked" : ""}></label>`).join("")}</div></fieldset><div id="statement-custom" hidden><label>Dari<input type="date" id="statement-from"></label><label>Sampai<input type="date" id="statement-to"></label></div><p class="muted">Maks. 3 tahun · Simpan PDF melalui dialog cetak.</p><p id="statement-error" role="alert"></p></div>`,
+      `<style>.statement-fields{display:flex!important;flex-direction:column;gap:16px;min-width:0}.statement-fields label{min-width:0}.statement-fields select,.statement-fields input[type=date]{width:100%;min-width:0}.statement-period{border:0;margin:0;padding:0;min-width:0}.statement-period legend{margin-bottom:8px}.statement-period label{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid #8882;min-height:48px;overflow-wrap:normal;word-break:normal}.statement-period label span{flex:1;min-width:0}.statement-period input[type=radio]{appearance:auto!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;flex:0 0 20px!important;margin:0!important;padding:0!important;accent-color:#79c8ae}.statement-period label:last-child{border-bottom:0}.statement-period-list{border-radius:16px;background:color-mix(in srgb,currentColor 5%,transparent)}#statement-custom:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#statement-custom[hidden],#statement-error:empty{display:none!important}.statement-fields .muted{font-size:12px;margin:0}</style><div class="statement-fields"><label>Jenis laporan<select id="statement-type">${["Semua", "Transaksi", ...(s.access?.finance || s.access?.sell ? ["Keuangan"] : []), "Stok", "Kasir", "Karyawan"].map((t) => `<option ${t === filters.type ? "selected" : ""}>${t}</option>`).join("")}</select></label><label>Cabang<select id="statement-store">${get("store").innerHTML}</select></label><fieldset class="statement-period"><legend>Pilih periode</legend><div class="statement-period-list">${[...months, ...Object.entries(quickPeriods), ["custom", "Pilih tanggal"]].map(([v, l], i) => `<label><span>${e(l)}</span><input type="radio" name="statement-month" value="${v}" ${i === 0 ? "checked" : ""}></label>`).join("")}</div></fieldset><div id="statement-custom" hidden><label>Dari<input type="date" id="statement-from"></label><label>Sampai<input type="date" id="statement-to"></label></div><p class="muted">Maks. 3 tahun · Simpan PDF melalui dialog cetak.</p><p id="statement-error" role="alert"></p></div>`,
       "Unduh",
     );
     const el = (id) => d.querySelector("#statement-" + id);
@@ -371,7 +381,9 @@ export function bindHistory(s, store, workspace, ctx) {
       const month = d.querySelector('[name="statement-month"]:checked').value;
       let from = el("from").value,
         to = el("to").value;
-      if (month !== "custom") {
+      if (Object.hasOwn(quickPeriods, month)) {
+        ({ from, to } = filterDateRange(month, today()));
+      } else if (month !== "custom") {
         const [y, m] = month.split("-").map(Number);
         from = month + "-01";
         to = month + "-" + new Date(y, m, 0).getDate();

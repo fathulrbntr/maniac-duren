@@ -80,7 +80,8 @@ const { chromium } = require("playwright");
         .innerText()
         .then((t) => t.includes("Tanggal lahir")),
     );
-    await page.locator("dialog [data-period]").selectOption("week");
+    await page.locator("dialog .filter-trigger").click();
+    await page.locator("dialog [data-range-preset]").selectOption("week");
     await page.evaluate(() => document.querySelector("dialog").remove());
     await page.locator("[data-employee-new]").click();
     assert.equal(await page.locator("[name=role]").inputValue(), "staff");

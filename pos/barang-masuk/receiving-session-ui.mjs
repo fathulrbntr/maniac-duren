@@ -1,3 +1,5 @@
+import { periodOptions, bindDateRange } from "../ui/date-filter-ui.mjs";
+import { filterDateRange } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
@@ -130,7 +132,7 @@ function cancelledNotes(s) {
     ),
   );
 }
-const defaultFilters = { payment: "all", period: "", branch: "" };
+const defaultFilters = { payment: "all", period: "", from: "", to: "", branch: "" };
 let filterScope, noteFilters;
 function filtersFor(s, store, space) {
   const scope = JSON.stringify([s.me?.userId || s.me?.id, space, store]);
@@ -144,29 +146,21 @@ function noteFilterPanel(s, filters) {
   const count = ["period", "branch"].filter(
     (k) => filters[k] !== defaultFilters[k],
   ).length;
-  const periods = [
-    { id: "", name: "Semua tanggal" },
-    { id: "today", name: "Hari ini" },
-    { id: "yesterday", name: "Kemarin" },
-  ];
   const locations = s.locations || s.stores || [];
   return `<details class="page-filter note-filter" name="supplier-options"><summary class="filter-trigger">${filterControlContent(count)}</summary><form class="panel filter-fields" role="search" aria-label="Filter nota supplier" data-note-filter>
-    ${field("Periode", `<select name="period">${options(periods, filters.period)}</select>`)}
+    ${field("Periode", `<select name="period">${periodOptions(filters.period, { all: { value: "", label: "Semua tanggal" } })}</select>`)}
+    ${field("Dari tanggal", `<input type="date" name="from" value="${e(filters.from)}">`)}
+    ${field("Sampai tanggal", `<input type="date" name="to" value="${e(filters.to)}">`)}
     ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}
     <div class="filter-actions"><button type="button" data-note-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
 }
 function scopedNotes(plans, filters) {
-  let date = "";
-  if (filters.period) {
-    const day = new Date(today() + "T00:00:00Z");
-    if (filters.period === "yesterday") day.setUTCDate(day.getUTCDate() - 1);
-    date = day.toISOString().slice(0, 10);
-  }
+  const { from, to } = filters.period === "custom" ? filters : filterDateRange(filters.period, today());
   return plans.filter(
     (p) =>
       !p.cancelled &&
       (!filters.branch || p.storeId === filters.branch) &&
-      (!date || p.date === date),
+      (!from || p.date >= from) && (!to || p.date <= to),
   );
 }
 export function bindNoteSummary(ctx) {
@@ -177,17 +171,29 @@ export function bindNoteSummary(ctx) {
     ctx.render();
     document.querySelector(focus)?.focus({ preventScroll: true });
   };
+  const { period, from, to } = form.elements;
+  const setRequired = () => { from.required = to.required = period.value === "custom"; };
+  const syncDates = bindDateRange(period, from, to, setRequired);
+  setRequired();
   form.onsubmit = (ev) => {
     ev.preventDefault();
+    if (period.value === "custom") {
+      from.required = to.required = true;
+      if (!form.reportValidity()) return;
+    }
     redraw(Object.fromEntries(new FormData(form)), ".note-filter summary");
   };
   form.querySelector("[data-note-reset]").onclick = () =>
-    redraw({ period: "", branch: "" }, ".note-filter summary");
+    redraw({ period: "", from: "", to: "", branch: "" }, ".note-filter summary");
   const panel = form.closest(".note-filter");
   panel.ontoggle = () => {
-    if (!panel.open)
-      for (const k of ["period", "branch"])
-        form.elements[k].value = noteFilters[k];
+    if (panel.open) return;
+    for (const k of ["period", "branch", "from", "to"]) {
+      form.elements[k].value = noteFilters[k];
+      if (form.elements[k].matches("select")) form.elements[k].dispatchEvent(new Event("select-sync"));
+    }
+    setRequired();
+    syncDates();
   };
   document.querySelectorAll('input[name="note-summary-balance"]').forEach((input) => {
     input.onchange = () => {

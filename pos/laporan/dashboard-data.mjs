@@ -16,7 +16,7 @@ export function validDashboardDates(from, to) {
 export function dashboardRange(period, custom = {}, day = today()) {
   if (period === "custom" && validDashboardDates(custom.from, custom.to))
     return { from: custom.from, to: custom.to };
-  if (period === "yesterday") return { from: shift(day, -1), to: shift(day, -1) };
+  if (["yesterday", "last7", "last30"].includes(period)) return periodRange(period, day);
   if (["week", "month"].includes(period)) return { ...periodRange(period, day), to: day };
   return { from: day, to: day };
 }

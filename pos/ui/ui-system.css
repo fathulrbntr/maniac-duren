@@ -1503,3 +1503,29 @@ details[open] > .filter-trigger,
     flex: none;
   }
 }
+
+/* One anchored surface for filter disclosures across record and catalog pages. */
+body [data-filter-popup][data-filter-popup] {
+  position: fixed !important;
+  inset: var(--filter-top) auto auto var(--filter-left) !important;
+  box-sizing: border-box;
+  width: var(--filter-width) !important;
+  max-width: none;
+  max-height: var(--filter-height) !important;
+  margin: 0 !important;
+  padding: 18px !important;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  z-index: 110;
+  color: var(--ink);
+  background: var(--surface) !important;
+  border: 1px solid var(--glass-rim) !important;
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-shadow);
+}
+[data-filter-popup]::-webkit-scrollbar { display: none; }
+[data-filter-popup] :is(.filter-fields, .form-grid),
+[data-filter-popup].filter-fields {
+  grid-template-columns: minmax(0, 1fr);
+}

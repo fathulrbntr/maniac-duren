@@ -324,17 +324,6 @@
   line-height: 20px;
   white-space: nowrap;
 }
-.inv-advanced {
-  grid-column: 1/-1;
-  min-width: 0;
-  margin-top: 0;
-}
-.inv-advanced-fields {
-  display: grid;
-  align-items: end;
-  gap: 12px;
-  padding-top: 16px;
-}
 .inv-check {
   display: flex;
   align-items: center;
@@ -843,9 +832,6 @@
 @media (min-width: 1100px) {
   .inventory-workspace {
     max-width: none;
-  }
-  .inv-advanced-fields {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
   }
 }
 @media (max-width: 700px) {

@@ -1,3 +1,4 @@
+import { filterDateRange, quickPeriods } from "./filter-dates.mjs";
 export const workflowActions = [
   "receipt_expected_edit",
   "receipt_reopen",
@@ -324,10 +325,10 @@ export async function saveWorkflow(
 // Invoice reporting uses the issue date in Jakarta, never creation/shipping/payment dates.
 export const invoicePeriods = {
   all: "Semua periode",
-  today: "Hari ini",
+  ...quickPeriods,
   week: "Minggu ini",
   month: "Bulan ini",
-  custom: "Rentang tanggal",
+  custom: "Pilih tanggal",
 };
 const dateOnly = (value) => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
@@ -364,22 +365,7 @@ export function invoicePeriod(filters, day) {
   }
   if (!dateOnly(day))
     return { from: "", to: "", error: "Tanggal hari ini tidak tersedia." };
-  const date = new Date(day + "T00:00:00Z");
-  if (filters.period === "week") {
-    date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-    const from = date.toISOString().slice(0, 10);
-    date.setUTCDate(date.getUTCDate() + 6);
-    return { from, to: date.toISOString().slice(0, 10), error: "" };
-  }
-  if (filters.period === "month") {
-    date.setUTCMonth(date.getUTCMonth() + 1, 0);
-    return {
-      from: day.slice(0, 8) + "01",
-      to: date.toISOString().slice(0, 10),
-      error: "",
-    };
-  }
-  return { from: day, to: day, error: "" };
+  return { ...filterDateRange(filters.period, day), error: "" };
 }
 export function invoicePaymentStatus(o) {
   if (

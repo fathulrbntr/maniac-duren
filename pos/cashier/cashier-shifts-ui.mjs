@@ -1,3 +1,5 @@
+import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
+import { filterDateRange } from "../sistem/filter-dates.mjs";
 import { recordReadGuard } from "../ui/record-preview.mjs";
 import { progressBadge } from "../ui/progress-ui.mjs";
 import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
@@ -287,7 +289,7 @@ export function shiftsPage(s, store) {
   return `<section class="shifts-page supply-workspace">
     <div class="note-type-tabs" role="tablist" aria-label="Shift kasir">${shiftTabs.map(([key, label]) => `<button type="button" role="tab" id="shift-tab-${key}" data-shift-tab="${key}" aria-controls="shift-panel-${key}" aria-selected="${key === selected}" tabindex="${key === selected ? 0 : -1}">${label}</button>`).join("")}</div>
     <div data-shift-banner ${selected !== "active" ? "hidden" : ""}>${pageBanner(s, store)}</div>
-    <div class="shift-tools"><details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${field("Dari tanggal", `<input name="from" type="date" required>`)}${field("Sampai tanggal", `<input name="to" type="date" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details><button type="button" data-shifts-refresh>Perbarui</button></div>
+    <div class="shift-tools"><details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${periodField("monthToDate", { monthToDate: true })}${field("Dari tanggal", `<input name="from" type="date" required>`)}${field("Sampai tanggal", `<input name="to" type="date" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details><button type="button" data-shifts-refresh>Perbarui</button></div>
     <div data-shifts-data aria-busy="true">${shiftTabs.map(([key, , heading]) => `<section class="panel" role="tabpanel" id="shift-panel-${key}" aria-labelledby="shift-tab-${key}" ${selected !== key ? "hidden" : ""}><h3>${heading}</h3><div data-shift-list="${key}"></div></section>`).join("")}</div>
     <small class="muted" data-shifts-status role="status">Memuat data shift…</small></section>`;
 }
@@ -305,17 +307,20 @@ export function bindShiftsPage(ctx, store) {
     readVersion = 0,
     period,
     filters = { storeId: "", cashierId: "" };
-  let customPeriod;
-  const defaultPeriod = () => {
-    const to = today();
-    return { from: to.slice(0, 8) + "01", to };
-  };
+  const preset = form.querySelector("[data-range-preset]");
+  const syncDates = bindDateRange(preset, form.elements.from, form.elements.to);
+  let selectedPeriod = "monthToDate", customPeriod;
   const syncPeriod = (restoreInputs = false) => {
-    const next = customPeriod || defaultPeriod();
+    const next = selectedPeriod === "custom" ? customPeriod : filterDateRange(selectedPeriod, today());
     const changed = next.from !== period?.from || next.to !== period?.to;
+    if (restoreInputs) {
+      preset.value = selectedPeriod;
+      preset.dispatchEvent(new Event("select-sync"));
+    }
     if (changed || restoreInputs) {
       form.elements.from.value = next.from;
       form.elements.to.value = next.to;
+      syncDates();
     }
     if (changed) {
       period = next;
@@ -333,9 +338,10 @@ export function bindShiftsPage(ctx, store) {
       root.querySelector("#" + b.getAttribute("aria-controls")).hidden = !active;
     }
     banner.hidden = key !== "active";
+    preset.disabled = key === "active";
+    preset.closest("label").hidden = preset.disabled;
     for (const date of [form.elements.from, form.elements.to]) {
       date.disabled = key === "active";
-      date.closest("label").hidden = date.disabled;
     }
     if (syncPeriod(true)) refresh();
   };
@@ -416,9 +422,8 @@ export function bindShiftsPage(ctx, store) {
     }
     form.closest("details").open = false;
     if (from && to) {
-      const defaults = defaultPeriod();
-      customPeriod =
-        from === defaults.from && to === defaults.to ? undefined : { from, to };
+      selectedPeriod = preset.value;
+      customPeriod = selectedPeriod === "custom" ? { from, to } : undefined;
     }
     filters = { storeId, cashierId };
     historyOffset = 0;

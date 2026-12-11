@@ -380,7 +380,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
     : "";
   const more = (canManage ? '<button type="button" data-inventory-category-manage>Kelola kategori</button>' : "")
     + (mode === "stock" ? stockActions : "");
-  return `<section class="inventory-workspace sku-workspace" data-inventory-mode="${mode}" data-filters-open="${Boolean(filter.filtersOpen)}">
+  return `<section class="inventory-workspace sku-workspace" data-inventory-mode="${mode}" data-filters-open="false">
   <h2 class="sr-only">${mode === "stock" ? "Inventory" : "Master Barang"}</h2>
   ${inventoryStatusFilters(
     [
@@ -391,7 +391,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
     filter.status || "",
     "Posisi stok",
   )}
-  <div class="inv-search-row"><label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label><div class="inv-search-actions"><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="catalog-filter-options" aria-expanded="${Boolean(filter.filtersOpen)}">${filterControlContent()}</button>${mode === "stock" ? '<button type="button" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian</button>' : ""}</div></div>
+  <div class="inv-search-row"><label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label><div class="inv-search-actions"><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="catalog-filter-options" aria-expanded="false">${filterControlContent()}</button>${mode === "stock" ? '<button type="button" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian</button>' : ""}</div></div>
   <div class="inv-layout"><div class="inv-filters" id="catalog-filter-options"><form id="catalog-filter" class="filter-fields">
    <label class="inv-filter-section filter-field"><span class="inv-label">Jenis item</span><select name="itemType"><option value="">Semua jenis item</option>${options(
      Object.entries(itemTypes).filter(([k]) => mode !== "stock" || k !== "recipe"),
@@ -418,7 +418,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
      ],
      filter.availability || "",
    )}</select></label>
-   <details class="inv-advanced" ${filter.expired || filter.minPrice || filter.maxPrice ? "open" : ""}><summary class="filter-trigger" aria-label="Filter lainnya" title="Filter lainnya">${filterControlContent()}</summary><div class="inv-advanced-fields"><label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div></div></details>
+   <label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div>
    <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div></form></div>
   <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${more ? pageActions(create, more, "Tindakan barang") : create}</div><div class="inv-results">${cards(shown, mode, state)}</div></div></div>
  </section>`;
@@ -481,9 +481,9 @@ export function bindInventory(state, store, filter, mode, ctx) {
   });
   const toggle = root.querySelector(".inv-filter-toggle");
   toggle?.addEventListener("click", () => {
-    filter.filtersOpen = !filter.filtersOpen;
-    toggle.setAttribute("aria-expanded", String(filter.filtersOpen));
-    root.setAttribute("data-filters-open", String(filter.filtersOpen));
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(open));
+    root.setAttribute("data-filters-open", String(open));
   });
   form.onchange = update;
   form.onsubmit = (ev) => {
@@ -514,8 +514,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
       draw();
     }
     if (ev.target.closest("[data-inv-reset]")) {
-      for (const k of Object.keys(filter))
-        if (k !== "filtersOpen") delete filter[k];
+      for (const k of Object.keys(filter)) delete filter[k];
       form.reset();
       root.querySelectorAll("input").forEach((i) => {
         if (i.type === "checkbox") i.checked = false;

@@ -1,3 +1,4 @@
+import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
 import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
@@ -97,7 +98,7 @@ export function batchReportPage(s, store = "", fixedLocation = false) {
     .map(([k, v]) => `<option value="${k}">${v}</option>`)
     .join(
       "",
-    )}</select></label><label class="filter-field"><span>Cari batch</span><input id="batch-search" type="search" placeholder="Cari buah atau catatan nota…" aria-label="Cari batch"></label><label class="filter-field"><span>Dari</span><input id="batch-from" type="date"></label><label class="filter-field"><span>Sampai</span><input id="batch-to" type="date"></label></div></details><p id="batch-range-error" role="alert" class="error"></p><p class="batch-sync muted" data-batch-sync role="status"></p><div id="batch-profit-summary"></div><div id="batch-results"></div><div class="reject-pagination"><button type="button" id="batch-prev">Sebelumnya</button><span id="batch-count"></span><button type="button" id="batch-next">Berikutnya</button></div></section>`;
+    )}</select></label><label class="filter-field"><span>Cari batch</span><input id="batch-search" type="search" placeholder="Cari buah atau catatan nota…" aria-label="Cari batch"></label>${periodField("all", { all: { value: "all", label: "Semua tanggal" } })}<label class="filter-field"><span>Dari</span><input id="batch-from" type="date"></label><label class="filter-field"><span>Sampai</span><input id="batch-to" type="date"></label></div></details><p id="batch-range-error" role="alert" class="error"></p><p class="batch-sync muted" data-batch-sync role="status"></p><div id="batch-profit-summary"></div><div id="batch-results"></div><div class="reject-pagination"><button type="button" id="batch-prev">Sebelumnya</button><span id="batch-count"></span><button type="button" id="batch-next">Berikutnya</button></div></section>`;
 }
 export function bindBatchReport(s, store, ctx) {
   let reports = batchReports(s),
@@ -332,6 +333,9 @@ export function bindBatchReport(s, store, ctx) {
       syncLabels();
     }
   });
+  const dates = host.closest(".flat-batch");
+  bindDateRange(dates.querySelector("[data-range-preset]"), dates.querySelector("#batch-from"), dates.querySelector("#batch-to"),
+    () => dates.querySelector("#batch-to").dispatchEvent(new Event("change", { bubbles: true })));
   for (const k of ["outlet", "supplier", "status", "from", "to", "search"])
     document
       .querySelector("#batch-" + k)
