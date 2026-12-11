@@ -26,10 +26,11 @@
   background: var(--glass-panel);
 }
 .progress-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
+  display: inline-block;
+  inline-size: fit-content;
   max-width: 100%;
+  overflow-wrap: normal;
+  word-break: normal;
   padding: 0;
   color: var(--progress-ink);
   background: transparent;
@@ -40,8 +41,11 @@
 }
 .progress-badge::before {
   content: "";
-  flex: 0 0 0.55em;
+  display: inline-block;
+  width: 0.55em;
   height: 0.55em;
+  margin-inline-end: 0.4em;
+  vertical-align: 0.08em;
   border-radius: 50%;
   background: currentColor;
 }

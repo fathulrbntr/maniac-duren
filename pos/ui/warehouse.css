@@ -473,7 +473,7 @@
 .note-office .note-list-panel .progress-badge {
   max-width: 100%;
   white-space: normal;
-  text-align: center;
+  text-align: end;
 }
 @container supply-workspace (max-width: 370px) {
   .note-office .note-segments > label > span {
@@ -787,7 +787,11 @@
   color: var(--action-bg);
 }
 .note-list-panel tbody tr:has(.note-row-open) {
+  padding-inline: 8px;
   cursor: pointer;
+}
+.note-list-panel tbody tr:has([data-current-record]) {
+  border-radius: var(--radius-control);
 }
 .note-list-panel tr:has(.note-row-open:focus-visible) {
   outline: 2px solid var(--focus);
