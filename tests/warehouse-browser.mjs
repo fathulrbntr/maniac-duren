@@ -255,7 +255,11 @@ try {
   await page.reload();
   await nav("receiving");
   await page.locator("[data-transfer]").click();
-  assert.match(await page.locator("[data-receive-list]").innerText(), /Cocok/);
+  const barcodeList = page.locator("[data-receive-list] details");
+  assert.equal(await barcodeList.getAttribute("open"), null);
+  assert.equal(await page.locator("[data-receive-meter]").getAttribute("value"), "1");
+  await barcodeList.locator("summary").click();
+  assert.match(await barcodeList.innerText(), /Cocok/);
   await page.locator("[data-receive-code]").fill(code(2));
   await page.locator("[data-receive-code]").press("Enter");
   await page.waitForFunction(() =>

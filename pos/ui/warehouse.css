@@ -1116,6 +1116,151 @@
   letter-spacing: -0.02em;
 }
 
+.incoming-list {
+  display: grid;
+  gap: 12px;
+}
+.incoming-list :is(.note-heading, .page-filter),
+.incoming-shortcuts h3 {
+  margin: 0;
+}
+.incoming-shortcuts {
+  display: grid;
+  gap: 8px;
+}
+.incoming-shortcuts h3 {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.incoming-shortcuts .supply-task-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.incoming-shortcuts button {
+  min-height: var(--control-height);
+  margin: 0;
+}
+.incoming-shipment .modal-head h2 {
+  overflow-wrap: anywhere;
+}
+dialog.incoming-shipment[data-editor-layout="panel"][open],
+.incoming-shipment > form {
+  display: flex;
+  flex-direction: column;
+}
+.incoming-shipment > form {
+  gap: var(--section-space);
+  min-width: 0;
+  flex: 1 0 auto;
+}
+.incoming-shipment form > :is(.record-section, .supply-check, .toolbar, p) {
+  margin: 0;
+}
+.incoming-shipment .record-facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+.incoming-shipment .incoming-inspection {
+  gap: 10px;
+  padding: var(--panel-inset);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-card);
+  background: var(--glass-panel);
+}
+.incoming-inspection [data-receive-progress] {
+  color: var(--action-bg);
+  font-variant-numeric: tabular-nums;
+}
+.incoming-inspection progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--line);
+}
+.incoming-inspection progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.incoming-inspection progress::-webkit-progress-value {
+  background: var(--action-bg);
+}
+.incoming-inspection progress::-moz-progress-bar {
+  background: var(--action-bg);
+}
+.incoming-inspection .supply-scan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.incoming-inspection .supply-scan :is(input, button) {
+  min-height: var(--control-height);
+  margin: 0;
+}
+.incoming-batches .clean-shipment-item {
+  padding-block: 6px;
+}
+.incoming-batches .clean-shipment-item + .clean-shipment-item {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.incoming-batches .clean-shipment-item small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.incoming-shipment [data-receive-list] summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: var(--control-height);
+  list-style: none;
+  color: var(--action-bg);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.incoming-shipment [data-receive-list] summary::-webkit-details-marker {
+  display: none;
+}
+.incoming-shipment [data-receive-list] summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.incoming-shipment [data-receive-list] details[open] summary::after {
+  transform: rotate(225deg);
+}
+.incoming-shipment [data-receive-rows] .table-wrap {
+  max-height: min(32dvh, 18rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.incoming-shipment .record-table td {
+  overflow-wrap: anywhere;
+}
+.incoming-shipment form > :is(.toolbar, #form-error, [data-receive-list]):empty,
+.incoming-inspection [data-receive-message]:empty,
+.incoming-shipment[data-receive-finished] [data-receive-entry] {
+  display: none;
+}
+dialog.incoming-shipment[data-editor-layout] .modal-actions {
+  margin-top: auto;
+}
+dialog.incoming-shipment[data-editor-layout] .modal-actions > :first-child {
+  margin-inline-end: auto;
+}
+@container record-editor (max-width: 24rem) {
+  dialog.incoming-shipment .modal-actions > button {
+    flex: 1 1 6rem;
+    width: auto;
+    max-width: 100%;
+  }
+}
+
 /* Receiving sessions and per-document outbound prices (114). */
 .receiving-session-dialog .modal-head {
   margin-bottom: 16px;
