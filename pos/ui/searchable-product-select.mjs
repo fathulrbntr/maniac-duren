@@ -266,7 +266,7 @@ function bindSelect(select, getState) {
 export function installSearchableSelects(root, getState) {
   if (!root?.querySelectorAll || typeof MutationObserver !== "function") return;
   const bound = new WeakMap();
-  const selector = "select:not([multiple])";
+  const selector = "select:not([multiple], [data-native-select])";
   const bind = (select) => {
     if (select.size <= 1 && !bound.has(select))
       bound.set(select, bindSelect(select, getState));

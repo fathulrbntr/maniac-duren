@@ -85,7 +85,9 @@ h4 {
   font-weight: var(--weight-semibold);
 }
 .shell .sidebar #active-store {
-  background: var(--glass-control);
+  min-height: var(--control-height);
+  cursor: pointer;
+  background: var(--ui-chevron) right 12px center / 16px 16px no-repeat, var(--glass-control);
 }
 .shell .topbar .theme-toggle,
 .shell .topbar .stock-demo-toggle {

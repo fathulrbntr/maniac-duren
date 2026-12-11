@@ -19,11 +19,6 @@ input[data-select-search] {
   border-radius: var(--radius-pill);
 }
 
-/* Leave room for the outlet icon beside its editable field. */
-.store-select-wrap input[data-select-search] {
-  padding-inline-start: 38px;
-}
-
 .pos-search-results {
   position: fixed;
   inset: auto;
