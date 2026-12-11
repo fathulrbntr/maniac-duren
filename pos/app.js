@@ -1704,7 +1704,7 @@ function directoryPage(kind) {
     (supplier) =>
       `<li><div><strong>${e(supplier.name)}</strong><small>${e([supplier.phone, supplier.address].filter(Boolean).join(" · ") || "Kontak belum diisi")}</small></div><button type="button" class="small" data-edit-kind="suppliers" data-edit-id="${e(supplier.id)}" aria-label="Edit ${e(supplier.name)}">${icon("edit")} Edit</button></li>`,
   );
-  return `<section class="panel" aria-label="Daftar supplier"><div class="page-action-row"><button class="primary" data-master="suppliers">+ Tambah supplier</button></div>${rows.length ? `<ul class="directory-rows">${rows.join("")}</ul>` : '<p class="empty">Belum ada supplier.</p>'}</section>`;
+  return `<section class="panel" aria-label="Daftar supplier">${rows.length ? `<ul class="directory-rows">${rows.join("")}</ul>` : '<p class="empty">Belum ada supplier.</p>'}<footer class="page-action-row"><button class="primary" data-master="suppliers">+ Tambah supplier</button></footer></section>`;
 }
 async function changeStore(next) {
   if (

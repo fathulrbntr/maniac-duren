@@ -161,7 +161,6 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
         <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer stok</button>
         <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
       </div>
-      ${primary ? `<div class="note-actions">${primary}</div>` : ""}
     </header>
     <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
       <section class="note-summary transfer-summary" aria-label="Ringkasan transfer">
@@ -187,6 +186,7 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
       <section class="panel note-list-panel" data-note-section="delivery" hidden><h3>Surat jalan transfer</h3><div data-transfer-list></div></section>
     </div>
     <div id="wholesale-notes" data-note-pane="wholesale" ${wholesale ? "" : "hidden"}>${outboundPage(s, store, space, "wholesale", false)}</div>
+    ${primary ? `<footer class="page-action-row">${primary}</footer>` : ""}
   </section>`;
 }
 

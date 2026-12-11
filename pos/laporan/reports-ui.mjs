@@ -481,7 +481,7 @@ export function bindReports(s, store, ctx) {
             : `${s.cashFlowVersion >= 127 && !s.stockDemo && !r.funding ? `<button type="button" data-expense-funding="${e(r.id)}">Tentukan sumber dana</button>` : ""}<button data-expense-void="${e(r.id)}" class="small danger">Batalkan</button>`
           : "Dari penerimaan",
       ]);
-      intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || `<button id="add-expense" ${s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice" ? "hidden" : ""} class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button>`}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
+      intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || ``}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
     }
     if (a?.rounding)
       intro += `<div class="flat-metrics">${stat("Pembulatan tunai", money(a.rounding))}</div>${reportInfo("Pembulatan tersimpan sudah termasuk dalam penjualan bersih dan alokasi produk. Terpisah dari diskon promosi dan selisih kas.")}`;
@@ -503,7 +503,7 @@ export function bindReports(s, store, ctx) {
               ]),
           )}</details>`
         : ""
-    }`;
+    }${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button></footer>` : ""}`;
     $("#r-prev").onclick = () => {
       page--;
       draw();

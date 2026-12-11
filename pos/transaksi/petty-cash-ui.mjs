@@ -37,11 +37,11 @@ export function pettyPanel(s, store, office = false, pending = null) {
           }),
         )
       : '<p class="empty">Belum ada pengajuan.</p>';
-    return `<section class="panel receipt-list-panel"><header class="header-row"><div><small>Saldo petty cash</small><h2>${money(s.pettyBalances?.[store] || 0)}</h2></div>${hasPending ? '<span class="pill">Menunggu Back Office</span>' : '<button type="button" data-petty-action="petty_request">Ajukan pengisian dana</button>'}</header>
-      <h3>Riwayat pengajuan</h3>${list}</section>`;
+    return `<section class="panel receipt-list-panel"><header class="header-row"><div><small>Saldo petty cash</small><h2>${money(s.pettyBalances?.[store] || 0)}</h2></div>${hasPending ? '<span class="pill">Menunggu Back Office</span>' : ""}</header>
+      <h3>Riwayat pengajuan</h3>${list}${hasPending ? "" : '<footer class="page-action-row"><button type="button" data-petty-action="petty_request">Ajukan pengisian dana</button></footer>'}</section>`;
   }
   const header = `<div class="supply-stats petty-balances"><div class="stat"><small>Saldo ${companyName}</small><strong>${s.retailBalance == null ? "—" : money(s.retailBalance)}</strong></div><div class="stat"><small>Pengajuan menunggu</small><strong>${rows.filter((r) => r.status === "pending").length}</strong></div></div>
-       <section class="panel"><div class="header-row"><h2>Petty cash per toko</h2><button data-pt-expense>Catat biaya operasional</button></div><div class="table-wrap petty-stores"><table><thead><tr><th>Toko</th><th class="numeric">Saldo petty cash</th></tr></thead><tbody>${Object.entries(
+       <section class="panel"><div class="header-row"><h2>Petty cash per toko</h2></div><div class="table-wrap petty-stores"><table><thead><tr><th>Toko</th><th class="numeric">Saldo petty cash</th></tr></thead><tbody>${Object.entries(
          s.pettyBalances || {},
        )
          .map(
@@ -67,7 +67,7 @@ export function pettyPanel(s, store, office = false, pending = null) {
         }),
       )
     : '<p class="empty">Belum ada pengajuan.</p>';
-  return `${header}<section class="panel" data-preview-table="Pengajuan petty cash"><h3>Pengajuan petty cash</h3>${requests}</section>`;
+  return `${header}<section class="panel" data-preview-table="Pengajuan petty cash"><h3>Pengajuan petty cash</h3>${requests}</section><footer class="page-action-row"><button data-pt-expense>Catat biaya operasional</button></footer>`;
 }
 
 export function bindPetty(s, store, ctx) {

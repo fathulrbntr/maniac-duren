@@ -1477,16 +1477,14 @@ details[open] > .filter-trigger,
     border-inline-start: 1px solid var(--line);
   }
 }
-.page-action-row,
-.note-heading.page-action-row {
+.page-action-row {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
-}
-.page-action-row + :is(.directory-rows, .note-summary) {
   margin-block-start: var(--section-space);
+  flex: none;
 }
 .directory-rows {
   list-style: none;

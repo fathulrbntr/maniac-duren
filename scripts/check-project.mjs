@@ -121,6 +121,7 @@ for (const name of published.keys())
     failures.push("Private development/server file in public output: " + name);
 // These copies have existing CLI migration identities; never silently fork their SQL.
 for (const [source, migration] of [
+  ["remove-legacy-label-registration-168.sql", "20261211184515_remove_legacy_label_registration_168.sql"],
   ["read-snapshot-scalar-167.sql", "20261209063036_read_snapshot_scalar_167.sql"],
   ["read-efficiency-166.sql", "20261209062808_read_efficiency_166.sql"],
   ["wholesale-estimates-165.sql", "20261206080053_wholesale_estimates_165.sql"],

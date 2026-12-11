@@ -13,8 +13,8 @@ export function shipmentHeading(title, badge, facts) {
 export function shipmentBarcodes(count, content, open = false) {
   return `<details class="shipment-barcodes"${open ? " open" : ""}><summary><span>Daftar barcode (<span data-barcode-count>${num(count)}</span>)</span></summary><div data-receive-rows>${content}</div></details>`;
 }
-export function pageActions(primary, more, label) {
-  return `<div class="note-actions">${primary}<details class="note-tools"><summary aria-label="${e(label)}">${uiIcon("more")}</summary><div>${more}</div></details></div>`;
+export function pageActions(more, label) {
+  return `<div class="note-actions"><details class="note-tools"><summary aria-label="${e(label)}">${uiIcon("more")}</summary><div>${more}</div></details></div>`;
 }
 export function noteSegments(name, label, choices, selected) {
   return `<div class="note-segments segmented-control" role="radiogroup" aria-label="${e(label)}">${choices
