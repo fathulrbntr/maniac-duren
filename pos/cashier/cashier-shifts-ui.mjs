@@ -39,15 +39,42 @@ const summary = (sh) => {
     ];
   return `<dl class="shift-totals"><dt>Uang awal</dt><dd>${money(sh.openingCash)}</dd><dt>Penjualan (${t.salesCount || 0} transaksi)</dt><dd>${money(t.sales || 0)}</dd><dt>Refund (${t.refundCount || 0} transaksi)</dt><dd>−${money(t.refunds || 0)}</dd>${payments.map((x) => `<dt>${e(x.payment)} bersih</dt><dd>${money((x.sales || 0) - (x.refunds || 0))}</dd>`).join("")}${t.cashExpenses ? `<dt>Pengeluaran tunai shift</dt><dd>−${money(t.cashExpenses)}</dd>` : ""}<dt class="shift-total">Kas yang seharusnya</dt><dd class="shift-total">${money(t.expectedCash || 0)}</dd>${sh.closedAt ? `<dt>Kas aktual</dt><dd>${money(sh.closingCash)}</dd><dt>Selisih</dt><dd class="${t.difference ? "error" : ""}">${money(t.difference || 0)}</dd>` : ""}</dl>`;
 };
-export function shiftBanner(s, store) {
+export function shiftBanner(s, store, { compact = false } = {}) {
   if (s.access && !s.access.sell) return "";
   if (!(s.cashierShiftVersion >= 83))
     return '<aside class="shift-banner"><div><b>Shift kasir belum tersedia</b><p>Pasang database/cashier-shifts-083.sql lalu muat ulang POS.</p></div></aside>';
   const sh = activeShift(s),
     here = sh?.storeId === store;
-  return `<aside class="shift-banner" data-progress="${sh ? "active" : "pending"}"><div><b>${sh ? `<span class="shift-dot"></span> Kasir buka · ${e(sh.cashierName)}` : "Kasir belum dibuka"}</b><p>${sh ? `${e(outlet(s, sh.storeId))} · sejak ${e(time(sh.openedAt))}${here ? "" : " · tutup shift ini sebelum membuka di outlet lain."}` : "Isi uang awal sebelum menerima pembayaran."}</p></div><div class="shift-banner-actions">${settlementButton(s, store)}${depositButtons(s, store)}<button type="button" ${sh ? `data-shift-close="${e(sh.id)}"` : "data-shift-open"} class="${sh ? "" : "primary"}">${sh ? "Tutup kasir" : "Buka kasir"}</button></div></aside>`;
+  const secondary = settlementButton(s, store) + depositButtons(s, store);
+  const shiftAction = `<button type="button" ${sh ? `data-shift-close="${e(sh.id)}"` : "data-shift-open"} class="${sh ? "" : "primary"}">${sh ? "Tutup kasir" : "Buka kasir"}</button>`;
+  const actions =
+    compact && secondary
+      ? shiftAction +
+        `<details class="note-tools shift-more"><summary>Opsi kasir</summary><div>${secondary}</div></details>`
+      : secondary + shiftAction;
+  const description = sh
+    ? `${e(outlet(s, sh.storeId))} · sejak ${e(time(sh.openedAt))}${here ? "" : " · tutup shift ini sebelum membuka di outlet lain."}`
+    : compact
+      ? ""
+      : "Isi uang awal sebelum menerima pembayaran.";
+  return `<aside class="shift-banner" data-progress="${sh ? "active" : "pending"}"><div><b>${sh ? `<span class="shift-dot"></span> Kasir buka · ${e(sh.cashierName)}` : "Kasir belum dibuka"}</b>${description ? `<p>${description}</p>` : ""}</div><div class="shift-banner-actions">${actions}</div></aside>`;
 }
 export function bindShiftBanner(ctx, store, root = document) {
+  const more = root.querySelector(".shift-more");
+  if (more) {
+    more.onclick = (ev) => {
+      if (ev.target.closest("button")) more.open = false;
+    };
+    more.onkeydown = (ev) => {
+      if (ev.key === "Escape" && more.open) {
+        more.open = false;
+        more.querySelector("summary").focus();
+      }
+    };
+    more.onfocusout = (ev) => {
+      if (ev.relatedTarget && !more.contains(ev.relatedTarget)) more.open = false;
+    };
+  }
   bindDeposits(ctx, root);
   root
     .querySelectorAll("[data-settlement-store]")

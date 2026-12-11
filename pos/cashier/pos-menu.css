@@ -2,7 +2,7 @@
 .order-product-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
   padding-top: 0;
   align-items: stretch;
 }
@@ -20,9 +20,9 @@
   display: grid;
   grid-template: "info photo" 1fr "footer footer" auto / minmax(0, 1fr) minmax(64px, 29%);
   align-items: start;
-  gap: 14px 10px;
-  min-height: 172px;
-  padding: 18px;
+  gap: 8px 10px;
+  min-height: 144px;
+  padding: 14px;
   color: var(--ink);
   background: var(--glass-panel);
   text-align: left;
@@ -39,14 +39,14 @@
 }
 .order-product-grid .order-product:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline-offset: -3px;
 }
 .order-product-grid .order-product-photo {
   grid-area: photo;
   display: grid;
   place-items: center;
   width: 100%;
-  max-width: 110px;
+  max-width: 84px;
   height: auto;
   aspect-ratio: 1;
   justify-self: end;

@@ -227,6 +227,7 @@ try {
   assert.equal(saved.shift.summary.expectedCash, 1024321);
   assert.equal(saved.shift.summary.qrisSales, 512321);
   await closeDialogs();
+  await page.locator(".shift-more summary").click();
   await page.locator("[data-settlement-store]").click();
   const recap = page.locator("dialog[open] .receipt-print");
   await recap.waitFor();

@@ -46,7 +46,7 @@ function fitLists(root, lists, compact) {
     const box = checkout.getBoundingClientRect();
     const tail = root.getBoundingClientRect().bottom - box.bottom;
     const room =
-      Math.max(240, Math.floor(viewport - window.scrollY - box.top - tail)) + "px";
+      Math.max(360, Math.floor(viewport - window.scrollY - box.top - tail)) + "px";
     if (checkout.style.getPropertyValue("--checkout-height") !== room)
       checkout.style.setProperty("--checkout-height", room);
   }
@@ -55,6 +55,8 @@ function fitLists(root, lists, compact) {
   for (const node of lists) {
     if (
       node.closest("details:not([open]), [hidden], [popover]") ||
+      // The catalogue uses the checkout column on wide screens and its own limit on phones.
+      (checkout && node.id === "order-products") ||
       (sideBySide && node.id === "order-draft")
     )
       continue;

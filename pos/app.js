@@ -1984,11 +1984,16 @@ function render() {
         picker.dispatchEvent(new Event("select-sync"));
       }
     };
+  let shiftMarkup;
   if (view === "orders" || view === "cashier") {
     const banner = document.createElement("div");
     banner.dataset.shiftBanner = "";
-    banner.innerHTML = shiftBanner(state, store);
-    document.querySelector(".workspace-content").prepend(banner);
+    shiftMarkup = shiftBanner(state, store, { compact: view === "orders" });
+    banner.innerHTML = shiftMarkup;
+    const header =
+      document.querySelector(".order-page-head") ||
+      document.querySelector(".workspace-content");
+    header.prepend(banner);
   }
   const shiftContext = {
     ...storeContext(),
@@ -2048,8 +2053,10 @@ function render() {
   if (view === "storeExpenses") bindStoreExpenses(state, store, shiftContext);
   document.querySelector("#order-products")?.addEventListener("stock-refresh", () => {
     const banner = document.querySelector("[data-shift-banner]");
-    if (banner) {
-      banner.innerHTML = shiftBanner(state, store);
+    const markup = shiftBanner(state, store, { compact: view === "orders" });
+    if (banner && markup !== shiftMarkup) {
+      shiftMarkup = markup;
+      banner.innerHTML = markup;
       bindShiftBanner(shiftContext, store, banner);
     }
   });
