@@ -270,11 +270,6 @@
   }
 }
 
-.report-archive {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-}
 @media (max-width: 760px) {
   #report-result[data-report-kind="deliveries"] .stat {
     padding: 10px;
@@ -337,10 +332,6 @@
   border-color: var(--action-bg);
   color: var(--ink);
   font-weight: var(--weight-semibold);
-}
-.report-menu .report-archive {
-  justify-content: flex-start;
-  margin: 0;
 }
 @media (min-width: 600px) and (min-height: 540px), (min-width: 960px) and (hover: hover) {
   .shell[data-page="reports"] #pos-main .workspace-content {

@@ -117,7 +117,6 @@ tanpa mengurangi stok buah asal untuk kedua kalinya.
 | Produksi               | Resep         | Kebutuhan bahan dan hasil resep                    |
 | Produksi               | Produksi      | Pemakaian bahan dan hasil aktual                   |
 | Laporan & Administrasi | Laporan       | Penjualan, biaya, stok, batch, dan ekspor          |
-| Laporan & Administrasi | Admin Dokumen | PO, pembelian, invoice, surat jalan, kop surat     |
 | Manajemen              | CRM           | Member, persetujuan komunikasi, dan aturan poin    |
 | Manajemen              | Diskon        | Pengaturan diskon dan kontrol persetujuan          |
 | Manajemen              | Karyawan      | Akun, peran, akses toko, serta profil              |

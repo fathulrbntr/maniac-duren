@@ -153,7 +153,7 @@ export function visibleSections(access) {
         losses: access.waste,
         batches: access.trace || access.finance || access.waste,
         reports: access.reports || access.finance || access.trace || access.waste,
-        documents: access.finance || access.stock,
+        documents: !access.pettyCash && (access.finance || access.stock),
         finance: access.finance,
         trace: access.trace,
         employees: access.employees,

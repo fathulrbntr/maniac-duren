@@ -47,16 +47,15 @@ for (const key of ["products", "employees", "crm", "retailFunds"]) {
 }
 assert.ok(!pages("backoffice").includes("documents"));
 html.innerHTML = reportsPage(s, "backoffice");
-assert.ok(html.querySelector('[data-view="documents"]'));
+assert.equal(html.querySelector('[data-view="documents"]'), null);
 assert.ok(html.querySelector('[data-report-tab="cashflow"]'));
 assert.doesNotMatch(
   reportsPage(s, "store"),
   /data-view="documents"|data-report-tab="cashflow"/,
 );
 assert.match(crmPage(s), /crm-new/);
-const archive = documentsPage(s, "a");
-assert.match(archive, /Arsip dokumen/);
-assert.doesNotMatch(archive, /data-new-document|Buat contoh dokumen/);
+assert.equal(documentsPage(s, "a"), "");
+assert.match(documentsPage({ ...s, pettyCashVersion: 0 }, "a"), /data-new-document/);
 html.innerHTML = supplyHome(s, "a", "backoffice");
 assert.match(html.querySelector(".dash-summary-metrics").textContent, /Omzet.*120\.000/);
 assert.doesNotMatch(
@@ -114,5 +113,5 @@ assert.equal(
   650000,
 );
 console.log(
-  "PASS: dashboards, central administration, archive, store expenses and cash flow totals",
+  "PASS: dashboards, central administration, store expenses and cash flow totals",
 );

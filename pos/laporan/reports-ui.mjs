@@ -83,7 +83,6 @@ export function reportsPage(s, workspace) {
     tab = Object.keys(tabs).find((t) => allowed(s, t, workspace)) || "summary";
   const stores =
     tab === "cashflow" ? s.stores.filter((x) => x.locationType === "store") : s.stores;
-  const grouped = s.pettyCashVersion >= 130 && !s.stockDemo;
   const groups = [
     ["Penjualan", ["summary", "payments", "products", "stores", "suppliers"]],
     ["Stok & pengiriman", ["stock", "batches", "deliveries"]],
@@ -113,10 +112,6 @@ export function reportsPage(s, workspace) {
             .join("")}</select>`,
         )}</div>`
       : "";
-  const archive =
-    grouped && workspace === "backoffice" && s.access?.backoffice
-      ? '<button type="button" data-view="documents">Arsip dokumen</button>'
-      : "";
   const filtersPanel = `<header id="report-filters" data-expanded="false">
     <div class="flat-report-heading">
       <h2 id="report-detail-title" tabindex="-1">${tabs[tab]}</h2>
@@ -129,7 +124,7 @@ export function reportsPage(s, workspace) {
     <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
   </header>`;
   return `<div class="flat-report">
-    <nav class="panel report-menu" aria-label="Jenis laporan">${nav}${archive ? `<div class="report-archive">${archive}</div>` : ""}</nav>
+    <nav class="panel report-menu" aria-label="Jenis laporan">${nav}</nav>
     <section class="panel report-detail" id="report-detail" aria-labelledby="report-detail-title">
       ${filtersPanel}
       <div id="report-result" ${["summary", "batches"].includes(tab) ? "" : `data-preview-table="${e(tabs[tab])}"`} data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>

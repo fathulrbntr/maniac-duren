@@ -1615,7 +1615,6 @@ function workspaceTitles(access) {
                     : "Dokumen distribusi lama",
               }
             : {}),
-          documents: "Arsip dokumen",
           backoffice: "Dashboard",
           products: "Master barang",
           employees: "Akun karyawan",
@@ -1830,6 +1829,11 @@ function render() {
     editor.remove();
   }
   view = canonicalPageId(view);
+  if (view === "documents" && workspaceAccess().pettyCash) {
+    view = visibleSections(workspaceAccess()).some((section) => section.pages.includes("reports"))
+      ? "reports"
+      : "home";
+  }
   if (state.warehouseVersion && !state.stockDemo) {
     if (!spacesFor(state).includes(workspace)) {
       workspace = defaultSpace(state);
@@ -1845,13 +1849,6 @@ function render() {
         selectReportTab("summary");
         view = "reports";
       }
-    }
-    if (
-      workspace === "backoffice" &&
-      workspaceAccess().pettyCash &&
-      state.access.backoffice
-    ) {
-      permitted.add("documents");
     }
     if (!permitted.has(view)) view = "home";
   }
