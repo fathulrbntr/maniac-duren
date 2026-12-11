@@ -903,6 +903,36 @@
   margin-block: 4px;
   font-size: 14px;
 }
+@media screen {
+  dialog.cashier-receipt-dialog.detail-dialog[data-editor-layout][open] {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog.cashier-receipt-dialog.detail-dialog[data-editor-layout="center"][open] {
+    height: min(48rem, calc(100dvh - 24px));
+  }
+  .cashier-receipt-dialog.detail-dialog > form {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  dialog.cashier-receipt-dialog.detail-dialog[data-editor-layout] .modal-actions {
+    flex-wrap: nowrap;
+    margin-block-start: auto;
+  }
+  dialog.cashier-receipt-dialog.detail-dialog[data-editor-layout]
+    .modal-actions
+    > button {
+    flex: 0 1 8.5rem;
+    width: 8.5rem;
+    max-width: calc(50% - 4px);
+  }
+  dialog.cashier-receipt-dialog.detail-dialog[data-editor-layout]
+    .modal-actions
+    > [data-receipt-void]:first-child {
+    margin-inline-end: 0;
+  }
+}
 @media (max-width: 600px) {
   .approval-card {
     align-items: flex-start;
