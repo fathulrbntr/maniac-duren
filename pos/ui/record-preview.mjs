@@ -41,6 +41,8 @@ const readers = {
   suppliers: ["edit-kind=suppliers"],
 };
 const tabs = {
+  supplierNotes: ["supplier-tab", "aria-pressed"],
+  legacyTransfers: ["invoice-tab", "aria-pressed"],
   shifts: ["shift-tab", "aria-selected"],
   storeExpenses: ["expense-tab", "aria-selected"],
   reports: ["report-tab", "aria-pressed"],
@@ -202,6 +204,8 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
           .querySelector("[data-" + tab[0] + "][" + tab[1] + '="true"]')
           ?.getAttribute("data-" + tab[0]) || ""
       : "";
+    if (view === "transfers" && !kind)
+      return root.querySelector('[data-invoice-tab][aria-pressed="true"]')?.dataset.invoiceTab || "";
     if (tab?.[0] !== "note-tab") return kind;
     const section = root.querySelector('[data-note-section-tab][aria-pressed="true"]');
     return [kind, section?.dataset.noteSectionTab].join("/");

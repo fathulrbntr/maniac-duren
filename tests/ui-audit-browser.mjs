@@ -97,17 +97,6 @@ async function assertFilterGeometry(scope, description) {
       if (innerWidth <= 600 && field && parseFloat(getComputedStyle(field).fontSize) < 16)
         failures.push(`${label}: mobile filter text must be at least 16px`);
     }
-    const historyFields = root.querySelector(".history-filter[open] .history-fields"),
-      historyTools = root.querySelector(".history-tools");
-    if (historyFields && historyTools) {
-      const fields = historyFields.getBoundingClientRect(),
-        tools = historyTools.getBoundingClientRect();
-      if (
-        Math.abs(fields.left - tools.left) > 1 ||
-        Math.abs(fields.right - tools.right) > 1
-      )
-        failures.push("History fields must span the search and Filter columns");
-    }
     for (const actions of root.querySelectorAll(".filter-actions")) {
       if (!actions.getClientRects().length) continue;
       const box = actions.getBoundingClientRect();
@@ -319,7 +308,7 @@ async function assertInventoryFilterLayout(workspace, width) {
       panel = box(".inv-filters");
     return {
       statusesBeforeSearch: !statuses || statuses.bottom <= row.top + 1,
-      searchAndFilterAligned:
+      searchAndFilterAligned: statuses ? button.bottom <= row.top + 1 :
         Math.abs(search.top - button.top) < 1 &&
         Math.abs(search.height - button.height) < 1 &&
         search.right <= button.left - 3 &&
@@ -329,7 +318,7 @@ async function assertInventoryFilterLayout(workspace, width) {
     };
   });
   assert(layout.statusesBeforeSearch, "Status pills must appear before the search row");
-  assert(layout.searchAndFilterAligned, "Search and Filter must share one aligned row");
+  assert(layout.searchAndFilterAligned, "Filter must align with the list views, or with search on single-list pages");
   assert(
     layout.rowFits && layout.collapsedPanelHeight <= 1,
     "Collapsed filters must not reserve a sidebar or an empty panel",

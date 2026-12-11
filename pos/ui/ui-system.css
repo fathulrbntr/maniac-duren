@@ -1532,6 +1532,31 @@ body [data-filter-popup][data-filter-popup] {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Navigation stays ahead of the list, with its available filters alongside it. */
+.list-view-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  row-gap: 6px;
+  min-width: 0;
+}
+.list-view-toolbar > .segmented-control {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.list-view-toolbar > :last-child:not(.segmented-control) {
+  margin-inline-start: auto;
+}
+.list-view-toolbar details {
+  margin-block: 0;
+}
+.list-view-toolbar [hidden] {
+  display: none;
+}
 .list-filter-bar, .crm-query-row {
   display: flex;
   align-items: end;
