@@ -1,3 +1,4 @@
+import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { salesChart, bindSalesChart } from "./dashboard-ui.mjs";
 import { salesTimeline } from "./dashboard-data.mjs";
 import { recordTable, sessionDialog } from "../sistem/supply-session-ui.mjs";
@@ -123,11 +124,8 @@ export function reportsPage(s, workspace) {
     <div class="flat-report-heading">
       ${field("Jenis laporan", `<select id="report-picker" aria-label="Jenis laporan">${picker}</select>`)}
       <div class="report-filter-selector" ${tab === "batches" ? "hidden" : ""}>
-        <span id="report-filter-label">${tab === "deliveries" ? "Filter pengiriman" : "Periode &amp; toko"}</span>
-        <button type="button" id="report-filter-toggle" aria-labelledby="report-filter-label report-filter-caption" aria-expanded="false" aria-controls="report-controls">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
-          <span id="report-filter-caption"></span>
-        </button>
+        <button type="button" class="filter-trigger" id="report-filter-toggle" aria-describedby="report-filter-caption" aria-expanded="false" aria-controls="report-controls">${filterControlContent()}</button>
+        <span id="report-filter-caption"></span>
       </div>
       <button type="button" id="report-refresh" aria-label="Perbarui laporan" title="Perbarui laporan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
     </div>

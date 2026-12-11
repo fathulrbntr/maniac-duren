@@ -1,6 +1,6 @@
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { hasWarehouseDocuments } from "./workspaces.mjs";
-import { recordFacts } from "../ui/workflow-ui.mjs";
+import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { serviceOrders } from "../cashier/order-stock.mjs";
 import {
@@ -436,7 +436,7 @@ function transferTable(rows, finance = true, showOrigin = false, incoming = fals
   );
 }
 function shipmentList(branch, incoming, notes) {
-  const filter = `<details class="page-filter"><summary>Filter kiriman</summary><form class="supply-filters panel filter-fields" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  const filter = `<details class="page-filter"><summary class="filter-trigger" aria-label="Filter kiriman">${filterControlContent()}</summary><form class="supply-filters panel filter-fields" data-transfer-controls><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     notes
       ? {
           approved: "Siap dikirim",

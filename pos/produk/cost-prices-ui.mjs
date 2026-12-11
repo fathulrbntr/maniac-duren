@@ -1,3 +1,4 @@
+import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "./product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e, money, num } from "../sistem/core.mjs";
@@ -102,7 +103,7 @@ export function costPricesPage(s, activeStore, workspace) {
   if (!shops.length)
     return '<section class="panel"><p>Belum ada lokasi stok.</p></section>';
   const selected = shops.find((l) => l.id === activeStore)?.id || "";
-  return `<section class="supply-workspace" data-cost-prices><header class="note-heading"><h2>Harga modal</h2><button type="button" data-cost-refresh>Perbarui harga</button></header><details class="page-filter"><summary>Filter barang</summary><div class="panel form-grid">
+  return `<section class="supply-workspace" data-cost-prices><header class="note-heading"><h2>Harga modal</h2><button type="button" data-cost-refresh>Perbarui harga</button></header><details class="page-filter"><summary class="filter-trigger" aria-label="Filter barang">${filterControlContent()}</summary><div class="panel form-grid">
     ${field("Cabang toko", `<select data-cost-store><option value="">Semua cabang</option>${options(shops, selected)}</select>`)}
     ${field("Cari produk", '<input type="search" data-cost-search placeholder="Nama produk atau SKU">')}</div></details><section class="panel price-list"><h3>Daftar harga</h3><div data-cost-rows>${rows(costCatalog(s, selected))}</div></section></section>`;
 }

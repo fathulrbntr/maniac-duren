@@ -1,6 +1,6 @@
 import { recordReadGuard } from "../ui/record-preview.mjs";
 import { progressBadge } from "../ui/progress-ui.mjs";
-import { recordFacts } from "../ui/workflow-ui.mjs";
+import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { depositButtons, bindDeposits } from "../transaksi/cash-deposits-ui.mjs";
 import { id, today, money, escape as e, receiptCode } from "../sistem/core.mjs";
 import { activeShift } from "./cashier-shifts.mjs";
@@ -287,7 +287,7 @@ export function shiftsPage(s, store) {
   return `<section class="shifts-page supply-workspace">
     <div class="note-type-tabs" role="tablist" aria-label="Shift kasir">${shiftTabs.map(([key, label]) => `<button type="button" role="tab" id="shift-tab-${key}" data-shift-tab="${key}" aria-controls="shift-panel-${key}" aria-selected="${key === selected}" tabindex="${key === selected ? 0 : -1}">${label}</button>`).join("")}</div>
     <div data-shift-banner ${selected !== "active" ? "hidden" : ""}>${pageBanner(s, store)}</div>
-    <div class="shift-tools"><details class="page-filter"><summary>Filter</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${field("Dari tanggal", `<input name="from" type="date" required>`)}${field("Sampai tanggal", `<input name="to" type="date" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details><button type="button" data-shifts-refresh>Perbarui</button></div>
+    <div class="shift-tools"><details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary><form data-shift-filters class="panel filter-fields">${field("Outlet", `<select name="storeId"><option value="">Semua outlet</option>${options(s.stores, "")}</select>`)}${field("Kasir", '<select name="cashierId"><option value="">Semua kasir</option></select>')}${field("Dari tanggal", `<input name="from" type="date" required>`)}${field("Sampai tanggal", `<input name="to" type="date" required>`)}<div class="filter-actions"><button type="submit">Tampilkan</button></div></form></details><button type="button" data-shifts-refresh>Perbarui</button></div>
     <div data-shifts-data aria-busy="true">${shiftTabs.map(([key, , heading]) => `<section class="panel" role="tabpanel" id="shift-panel-${key}" aria-labelledby="shift-tab-${key}" ${selected !== key ? "hidden" : ""}><h3>${heading}</h3><div data-shift-list="${key}"></div></section>`).join("")}</div>
     <small class="muted" data-shifts-status role="status">Memuat data shift…</small></section>`;
 }

@@ -1,5 +1,5 @@
 import { barcodeField } from "../ui/barcode-field.mjs";
-import { recordFacts } from "../ui/workflow-ui.mjs";
+import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
@@ -135,7 +135,7 @@ export function branchNotesWorkspace(s, store, space, canSend, shipments) {
   const overview = transferOverview(s, office ? null : store, "", "all");
   const create = (type, attr) =>
     `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
-  const filter = `<details class="page-filter note-filter" name="branch-options"><summary>Filter</summary>
+  const filter = `<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
         <form class="panel filter-fields" data-branch-filter>
           ${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}
           <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
@@ -236,9 +236,9 @@ function bindNoteWorkspace(root, s, store, ctx, openNote) {
     root.querySelector("[data-branch-summary]").innerHTML = overview.summary;
     list.innerHTML = overview.list;
     root.querySelector("[data-branch-archive]").innerHTML = overview.archive;
-    root.querySelector(".note-filter summary").textContent = query
-      ? "Filter (1)"
-      : "Filter";
+    root.querySelector(".note-filter summary").innerHTML = filterControlContent(
+      query ? 1 : 0,
+    );
   };
   const apply = () => {
     query = search.value.trim().toLowerCase();
