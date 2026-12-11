@@ -1,12 +1,19 @@
-import { escape as e, money, num } from "../sistem/core.mjs";
+import { escape as e, num } from "../sistem/core.mjs";
 import { recordTable } from "../sistem/supply-session-ui.mjs";
 import { itemHeaders, receiptLines, saleFacts, saleReference } from "./reports.mjs";
 import { saleReceiptTable } from "../perangkat/receipt-layout.mjs";
 
+export const reportMoney = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+}).format;
+
 function display(value, title) {
   if (typeof value !== "number") return e(value === "" || value == null ? "—" : value);
   return /harga|penjualan|bruto|diskon|pembulatan|nominal|piutang|biaya|nilai|jumlah dibayar|laba|hpp/i.test(title)
-    ? money(value) : num(value);
+    ? reportMoney(value) : num(value);
 }
 
 export function openReportReceipt(ctx, s, t) {
@@ -14,7 +21,7 @@ export function openReportReceipt(ctx, s, t) {
   const location = s.stores.find((store) => store.id === t.storeId)?.name;
   const body = `<p>${[t.date, facts.time && facts.time + " WIB", location, facts.cashier, t.buyer].filter(Boolean).map(e).join(" · ")}</p>` +
     (t.order ? saleReceiptTable(t.order) : '<div data-invoice-items></div>' +
-      `<p>${e(t.payment || "Pembayaran tidak tercatat")} · <strong>${money(t.total)}</strong></p>`);
+      `<p>${e(t.payment || "Pembayaran tidak tercatat")} · <strong>${reportMoney(t.total)}</strong></p>`);
   const dialog = ctx.modal(e(saleReference(t)), body, "Tutup", { centered: true });
   dialog.classList.add("report-document");
   const host = dialog.querySelector("[data-invoice-items]");

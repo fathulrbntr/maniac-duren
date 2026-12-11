@@ -1,11 +1,12 @@
 import { closeWorkspaceEditor } from "../ui/workspace-editor.mjs";
+import { uiIcon } from "../ui/ui-icons.mjs";
 import { periodOptions } from "../ui/date-filter-ui.mjs";
 import { quickPeriods } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
-import { openReportReceipt, sourceExplorer, attachReportSources } from "./report-sources-ui.mjs";
+import { openReportReceipt, sourceExplorer, attachReportSources, reportMoney as money } from "./report-sources-ui.mjs";
 import { recordTable, sessionDialog } from "../sistem/supply-session-ui.mjs";
 import { expenseFields } from "../transaksi/store-expenses-ui.mjs";
-import { escape as e, today, money, num, id } from "../sistem/core.mjs";
+import { escape as e, today, num, id } from "../sistem/core.mjs";
 import {
   label,
   periodRange,
@@ -49,6 +50,16 @@ const tabs = {
   expenses: "Pengeluaran",
   margin: "HPP & Hasil",
   batches: "Batch supplier",
+};
+const reportIcons = {
+  summary: "report", payments: "card", products: "catalog", stores: "store",
+  suppliers: "members", stock: "box", batches: "stockTrace", deliveries: "truck",
+  cashflow: "wallet", expenses: "receipt", margin: "trend",
+};
+const recordTitles = {
+  summary: "Penjualan per tanggal", payments: "Metode pembayaran", products: "Produk terjual",
+  stores: "Penjualan per toko", suppliers: "Penjualan per supplier", stock: "Saldo dan pergerakan",
+  deliveries: "Daftar kiriman", expenses: "Daftar pengeluaran", margin: "Hasil per transaksi",
 };
 let reportScope = "";
 let requestedScope = null;
@@ -96,7 +107,7 @@ export function reportsPage(s, workspace) {
         `<div class="report-menu-group" role="group" aria-label="${group}"><h2>${group}</h2><div class="report-menu-options">${keys
           .map(
             (k) =>
-              `<button type="button" data-report-tab="${k}" aria-pressed="${k === tab}" aria-controls="report-detail">${tabs[k]}</button>`,
+              `<button type="button" data-report-tab="${k}" aria-pressed="${k === tab}" aria-controls="report-detail">${uiIcon(reportIcons[k])}<span>${tabs[k]}</span></button>`,
           )
           .join("")}</div></div>`,
     )
@@ -122,9 +133,15 @@ export function reportsPage(s, workspace) {
       <span id="report-filter-caption" ${tab === "batches" ? "hidden" : ""}></span>
     </div>
     <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { all: { value: "all", label: "Sejak awal" }, calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
+    <div class="report-panes" aria-label="Tampilan laporan" role="group" hidden>
+      <button type="button" data-report-pane="results" aria-pressed="true" aria-controls="report-result">Hasil laporan</button>
+      <button type="button" data-report-pane="sources" aria-pressed="false" aria-controls="report-result">Dokumen sumber</button>
+    </div>
   </header>`;
   return `<div class="flat-report">
-    <nav class="panel report-menu" aria-label="Jenis laporan">${nav}</nav>
+    <nav class="panel report-menu" aria-label="Jenis laporan">
+      <button type="button" class="report-menu-toggle" aria-expanded="false" aria-controls="report-menu-groups">${uiIcon("list")}Pilih laporan</button>
+      <div id="report-menu-groups">${nav}</div></nav>
     <section class="panel report-detail" id="report-detail" aria-labelledby="report-detail-title">
       ${filtersPanel}
       <div id="report-result" data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>
@@ -134,7 +151,7 @@ export function reportsPage(s, workspace) {
 const table = (headers, rows) =>
   rows.length
     ? recordTable(headers, rows)
-    : '<div class="flat-empty" role="status"><strong>Belum ada data</strong><small>Belum ada data pada periode ini.</small></div>';
+    : '<div class="flat-empty" role="status"><strong>Belum ada data pada periode ini.</strong></div>';
 const stat = (name, value) =>
   `<div class="flat-metric"><small>${e(name)}</small><strong>${value}</strong></div>`;
 const reportInfo = (html) =>
@@ -142,6 +159,27 @@ const reportInfo = (html) =>
 export function bindReports(s, store, ctx) {
   const $ = (q) => document.querySelector(q),
     result = $("#report-result");
+  const menuToggle = $(".report-menu-toggle");
+  menuToggle.onclick = () => {
+    menuToggle.setAttribute("aria-expanded", String(menuToggle.getAttribute("aria-expanded") !== "true"));
+  };
+  const panes = $(".report-panes");
+  const showPane = (name) => {
+    const sources = result.querySelector(".report-source-list");
+    const selected = name === "sources" && sources ? "sources" : "results";
+    result.dataset.pane = selected;
+    panes.hidden = !sources;
+    for (const button of panes.querySelectorAll("[data-report-pane]"))
+      button.setAttribute("aria-pressed", String(button.dataset.reportPane === selected));
+    if (sources && selected === "results")
+      for (const detail of sources.querySelectorAll("details[open]")) detail.open = false;
+  };
+  for (const button of panes.querySelectorAll("[data-report-pane]")) {
+    button.onclick = () => {
+      showPane(button.dataset.reportPane);
+      result.scrollTop = 0;
+    };
+  }
   const scope = (s.me?.id || "") + ":" + (ctx.workspace || "");
   if (scope !== reportScope) {
     filters.store = "";
@@ -329,6 +367,7 @@ export function bindReports(s, store, ctx) {
       if (!Array.isArray(report.sources))
         result.insertAdjacentHTML("beforeend", '<p class="muted">Rincian dokumen arus kas belum tersedia dari server.</p>');
       attachReportSources(result, sourceSheets);
+      showPane(result.dataset.pane);
       ctx.bindNavigation?.(result);
       $("#flow-expense")?.addEventListener("click", () =>
         expenseDialog(s, selected.store || store, ctx),
@@ -338,13 +377,18 @@ export function bindReports(s, store, ctx) {
       if (result.isConnected && ticket === requestNumber && tab === "cashflow") {
         flowSheets = null;
         result.textContent = "Arus kas belum dapat dimuat. " + error.message;
+        showPane("results");
       }
       return false;
     }
   };
   const draw = (background = false) => {
     requestNumber++;
-    if (!background) flowSheets = null;
+    if (!background) {
+      flowSheets = null;
+      showPane("results");
+      panes.hidden = true;
+    }
     activeSheets = null;
     if (!valid()) {
       result.innerHTML = "";
@@ -398,20 +442,23 @@ export function bindReports(s, store, ctx) {
     let drill = null;
     let rows = [],
       headers = [],
-      intro = "";
+      intro = "",
+      calculationNote = "";
     if (tab === "summary") {
       const [cashier, wholesale] = activeSheets.find((sheet) => sheet.name === "Penjualan per kanal").rows;
-      intro = `<div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div>
+      intro = `<section class="report-sales-summary"><div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div>
         <div class="flat-metrics">${stat("Kasir", money(cashier[2]))}${stat("Wholesale terkirim", money(wholesale[2]))}${stat("Transaksi", num(a.tx.length))}</div>
-        ${reportInfo("Penjualan mengikuti tanggal penjualan asal setelah pembatalan. Invoice wholesale masuk saat dikirim. Pembayaran masuk ke Arus kas saat diterima.")}`;
+        </section>`;
       const calculation = activeSheets.find((sheet) => sheet.name === "Perhitungan penjualan");
-      intro += `<details class="flat-report-info"><summary>Bruto, diskon &amp; pembulatan</summary>${table(calculation.headers, calculation.rows.map(([key, value]) => [e(key), money(value)]))}</details>`;
+      calculationNote = `<details class="flat-report-info"><summary>Cara menghitung penjualan bersih</summary>
+        ${table(calculation.headers, calculation.rows.map(([key, value]) => [e(key), money(value)]))}
+        <p>Penjualan mengikuti tanggal transaksi asal setelah pembatalan. Invoice wholesale masuk saat dikirim. Pembayarannya tercatat di Arus kas saat diterima.</p></details>`;
       headers = ["Tanggal", "Transaksi", "Penjualan bersih"];
       rows = a.days
         .slice()
         .reverse()
         .map((r) => [
-          `<button class="report-day" type="button" data-sales-day="${e(r.date)}" aria-label="Lihat transaksi ${e(r.date)}">${e(r.date)}</button>`,
+          `<button class="report-day" type="button" data-sales-day="${e(r.date)}" aria-label="Lihat transaksi ${e(r.date)}">${e(reportDates.format(new Date(r.date)))}</button>`,
           num(r.count),
           money(r.total),
         ]);
@@ -435,7 +482,7 @@ export function bindReports(s, store, ctx) {
     if (tab === "stores") {
       headers = ["Toko", "Transaksi", "Penjualan bersih"];
       rows = a.stores.map((r) => [e(r.name), num(r.count), money(r.total)]);
-      intro = `<div class="flat-metrics">${stat("Total toko terpilih", money(a.total))}</div>`;
+      intro = `<div class="flat-metrics">${stat("Penjualan bersih", money(a.total))}</div>`;
     }
     if (tab === "suppliers") {
       headers = ["Supplier", "Metode", "Penjualan bersih"];
@@ -571,7 +618,9 @@ export function bindReports(s, store, ctx) {
     const max = Math.max(0, Math.ceil(rows.length / 50) - 1);
     page = Math.min(page, max);
     const renderTable = table;
-    result.innerHTML = `${intro}<section class="flat-report-records">${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button></footer>` : ""}`;
+    result.innerHTML = `${intro}<section class="flat-report-records" data-columns="${headers.length}"><h3>${recordTitles[tab]}</h3>${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${calculationNote}${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button></footer>` : ""}`;
+    for (const info of result.querySelectorAll(".flat-report-info"))
+      result.querySelector(".flat-report-records").after(info);
     $("#r-prev").onclick = () => {
       page--;
       draw();
@@ -581,6 +630,7 @@ export function bindReports(s, store, ctx) {
       draw();
     };
     attachReportSources(result, sources, receipts.size ? openReceipt : null);
+    showPane(result.dataset.pane);
     result.querySelectorAll("[data-source-group]").forEach((button) => {
       button.onclick = () => drill(Number(button.dataset.sourceGroup));
     });
@@ -657,6 +707,7 @@ export function bindReports(s, store, ctx) {
     const selection = ++reportSelection;
     if (!allowed(s, target, ctx.workspace) || !(await closeWorkspaceEditor())) return;
     if (!result.isConnected || selection !== reportSelection) return;
+    menuToggle.setAttribute("aria-expanded", "false");
     const menuScroll = document.querySelector(".report-menu").scrollTop;
     if (target !== tab) {
       selectReportTab(target);
@@ -668,7 +719,7 @@ export function bindReports(s, store, ctx) {
     if (menu.getBoundingClientRect().bottom <= detail.getBoundingClientRect().top) {
       const title = detail.querySelector("#report-detail-title");
       title.focus({ preventScroll: true });
-      title.scrollIntoView({ block: "start" });
+      menu.scrollIntoView({ block: "start" });
     } else {
       menu.scrollTop = menuScroll;
       menu.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });

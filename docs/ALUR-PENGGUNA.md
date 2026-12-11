@@ -139,7 +139,7 @@ tanpa mengurangi stok buah asal untuk kedua kalinya.
 
 ### Menelusuri laporan
 
-Pilih jenis laporan di kiri. Gunakan Filter untuk menentukan cabang dan periode, atau pilih Sejak awal untuk seluruh tanggal yang tersedia. Pada Batch supplier, periode mengikuti tanggal masuk batch dan jejaknya mencakup umur batch.
+Di komputer, pilih jenis laporan di kolom kiri. Di ponsel, ketuk **Pilih laporan**. Baca angka dan tabel pada **Hasil laporan**. Untuk menelusuri transaksi atau jurnal pembentuknya, buka **Dokumen sumber** bila tersedia. Gunakan Filter untuk menentukan cabang dan periode, atau pilih Sejak awal untuk seluruh tanggal yang tersedia. Pada Batch supplier, periode mengikuti tanggal masuk batch dan jejaknya mencakup umur batch.
 
 Klik tanggal atau kelompok untuk melihat dokumen yang membentuk angka tersebut. Pada daftar dokumen penjualan, klik nomor untuk membaca struk atau invoice. Di Arus kas, Jurnal arus kas mengikuti tanggal uang bergerak. Invoice dengan piutang menampilkan sisa tagihan pada akhir periode.
 

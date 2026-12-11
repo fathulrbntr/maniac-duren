@@ -9,7 +9,11 @@ export function workspaceEditorMedia() {
 export function measureEditor(header) {
   if (!header) return;
   const box = header.getBoundingClientRect();
-  document.body.style.setProperty("--editor-width", Math.round(box.width * 0.65) + "px");
+  const rail = header.parentElement.querySelector(".flat-report .report-menu");
+  const width = rail && workspaceEditorMedia().matches
+    ? box.right - rail.getBoundingClientRect().right - 22
+    : box.width * 0.65;
+  document.body.style.setProperty("--editor-width", Math.round(width) + "px");
   document.body.style.setProperty("--editor-top", Math.ceil(box.height) + 10 + "px");
 }
 
