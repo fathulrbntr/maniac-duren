@@ -1,5 +1,5 @@
 import { escape as e } from "../sistem/core.mjs";
-import { closeWorkspaceEditor, workspaceEditorMedia } from "./workspace-editor.mjs";
+import { closeWorkspaceEditor } from "./workspace-editor.mjs";
 
 // Only record readers and existing editors belong here. Never use a row's first button.
 const readers = {
@@ -112,7 +112,6 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
   if (!readers[view] && !root.querySelector("[data-summary-open], [data-preview-table]"))
     return;
   const selector = selectors.join(",");
-  const media = workspaceEditorMedia();
   const controller = new AbortController();
   const options = { signal: controller.signal };
   let frame = 0;
@@ -187,7 +186,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     }
     updateSection();
     const dialog = document.querySelector("dialog[open]");
-    if (!dialog && (!media.matches || visit.used)) {
+    if (!dialog && visit.used) {
       setMark(null);
       return;
     }
@@ -307,7 +306,6 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
   );
   root.addEventListener("focusout", schedule, options);
   document.addEventListener("close", schedule, { capture: true, ...options });
-  media.addEventListener("change", schedule, options);
   detach = () => {
     controller.abort();
     observer.disconnect();

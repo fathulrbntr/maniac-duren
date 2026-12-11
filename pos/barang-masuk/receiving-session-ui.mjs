@@ -32,7 +32,6 @@ import {
 } from "../sistem/supply-session-ui.mjs";
 import { paymentStage, progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { bindScanQueue } from "./scan-queue-ui.mjs";
-import { workspaceEditorMedia } from "../ui/workspace-editor.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 
 function receiptBadge(p) {
@@ -274,10 +273,14 @@ export function receivingPage(s, store, space) {
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}<div data-note-cancelled>${cancelledNotes(s)}</div>
     </section>`;
   }
-  return `<section class="supply-workspace"><div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Penerimaan & penimbangan</h2><p>Pilih nota untuk mencatat jumlah barang dan memindai label buah.</p></div><div class="toolbar"><button type="button" data-supply-refresh data-editor-list-refresh>Perbarui</button></div></div><section class="panel" data-supplier-receipts>${receivingRows(s, store)}</section></section>`;
+  return `<section class="supply-workspace"><section class="panel receipt-list-panel">
+    <header class="note-heading"><h2>Daftar nota</h2><button type="button" data-supply-refresh data-editor-list-refresh>Perbarui</button></header>
+    <div data-supplier-receipts>${receivingRows(s, store)}</div></section></section>`;
 }
 function receivingRows(s, store) {
   const plans = (s.receiptPlans || []).filter((p) => p.storeId === store);
+  if (!plans.length)
+    return '<p class="empty">Belum ada nota penerimaan di lokasi ini.</p>';
   return workflowList(
     plans.map((p) => {
       const progress = receiptProgress(p);
@@ -308,33 +311,31 @@ function markReceiptRow(list, planId) {
 // Keep a dismissal for this visit, including live refreshes and page redraws.
 let receiptVisit;
 export function bindReceiptPreview(s, store, view, ctx) {
-  receiptVisit?.detach?.();
   const list =
-    view === "supplierNotes" &&
-    ctx.workspace === "store" &&
-    document.querySelector("[data-supplier-receipts]");
+    view === "supplierNotes" && document.querySelector("[data-supplier-receipts]");
   if (!list) {
     receiptVisit = null;
     return;
   }
-  const scope = JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, store]);
+  const scope = JSON.stringify([
+    s.me?.userId || s.me?.id,
+    s.dataEpoch,
+    ctx.workspace,
+    store,
+  ]);
   if (receiptVisit?.scope !== scope) receiptVisit = { scope, opened: false };
   const visit = receiptVisit;
-  const media = workspaceEditorMedia();
   const sync = () => {
     if (!list.isConnected || receiptVisit !== visit) return;
     const current = document.querySelector("dialog[open][data-receiving-plan]");
     markReceiptRow(list, current?.dataset.receivingPlan);
-    if (visit.opened || !media.matches || document.querySelector("dialog[open]")) return;
+    if (visit.opened || document.querySelector("dialog[open]")) return;
     const first = list.querySelector("[data-session-open]");
     if (!first) return;
-    first.focus({ preventScroll: true });
     openReceivingSession(ctx.getState(), first.dataset.sessionOpen, ctx, false, {
       automatic: true,
     });
   };
-  media.addEventListener("change", sync);
-  visit.detach = () => media.removeEventListener("change", sync);
   queueMicrotask(sync);
   return sync;
 }
@@ -471,13 +472,14 @@ export function openReceivingSession(
   if (!p) return;
   const bo = backOffice(s, ctx.workspace);
   readOnly ||= bo;
+  const list = document.querySelector("[data-supplier-receipts]");
+  const record = list?.querySelector(`[data-session-open="${CSS.escape(pid)}"]`);
+  record?.focus({ preventScroll: true });
   const d = ctx.modal(
     `Penerimaan · ${e(p.invoiceNo)}`,
     "<div data-receiving-session><div data-session-header></div><div data-session-detail></div></div>",
   );
   d.dataset.receivingPlan = pid;
-  const list =
-    ctx.workspace === "store" && document.querySelector("[data-supplier-receipts]");
   if (list && receiptVisit) {
     receiptVisit.opened = true;
     markReceiptRow(list, pid);

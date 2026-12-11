@@ -1806,11 +1806,13 @@ try {
     await nav("supplierNotes");
     const row = page.locator('[data-supplier-receipts] [data-session-open="receipt"]');
     await row.waitFor();
-    if (width === 390) {
-      assert.equal(await receiptPreview.count(), 0);
-      await row.click();
-    }
     await receiptPreview.waitFor();
+    if (width === 390) {
+      await receiptPreview.getByRole("button", { name: "Lihat daftar" }).click();
+      await receiptPreview.waitFor({ state: "detached" });
+      await row.click();
+      await receiptPreview.waitFor();
+    }
     assert.equal(await row.getAttribute("aria-current"), "true");
     assert.equal(
       await receiptPreview.getAttribute("data-editor-layout"),
@@ -1818,7 +1820,7 @@ try {
     );
     await receiptPreview.getByRole("button", { name: "Tutup", exact: true }).click();
     await receiptPreview.waitFor({ state: "detached" });
-    await nav("home");
+    await page.locator('.shell[data-page="home"]').waitFor();
   }
   await nav("cutting");
   await page.locator('[data-open-page-editor="Periksa buah"]').click();

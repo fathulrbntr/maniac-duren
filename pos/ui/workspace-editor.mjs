@@ -15,7 +15,7 @@ export async function closeWorkspaceEditor() {
 }
 
 // Keep the same form and its scan/upload listeners when a device changes orientation.
-export function showWorkspaceEditor(dialog, requestClose) {
+export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
   const shell = document.querySelector("#pos-main");
   if (!shell || document.querySelector("dialog[open]")) {
     dialog.showModal();
@@ -28,6 +28,34 @@ export function showWorkspaceEditor(dialog, requestClose) {
     dialog.dataset.previewRecord = opener.dataset.currentRecord;
   const events = new AbortController();
   const options = { signal: events.signal };
+  const fromRecord = opener?.matches(
+    "[data-current-record], [data-supplier-receipts] [data-session-open]",
+  );
+  if (fromRecord) {
+    const picker = document.createElement("button");
+    picker.type = "button";
+    picker.className = "record-list-picker";
+    picker.textContent = "Daftar";
+    picker.setAttribute("aria-label", "Lihat daftar");
+    picker.onclick = () => requestClose();
+    dialog.querySelector(".modal-head")?.append(picker);
+    // Read-only forms use their own submit handlers to close with the footer button.
+    dialog.addEventListener(
+      "submit",
+      (event) => {
+        if (
+          dialog.classList.contains("detail-dialog") &&
+          event.submitter?.textContent.trim() === "Tutup"
+        ) {
+          dialog.returnValue = "exit-record";
+          queueMicrotask(() => {
+            if (dialog.open) dialog.returnValue = "";
+          });
+        }
+      },
+      { capture: true, ...options },
+    );
+  }
   let presentationCloses = 0;
   let switching = false;
 
@@ -81,6 +109,7 @@ export function showWorkspaceEditor(dialog, requestClose) {
         return;
       }
       if (activeEditor?.dialog === dialog) activeEditor = undefined;
+      if (fromRecord && dialog.returnValue === "exit-record") setTimeout(returnToPage, 0);
       resize.disconnect();
       shellChanges.disconnect();
       events.abort();
@@ -153,7 +182,7 @@ export function showWorkspaceEditor(dialog, requestClose) {
         !event.target.closest('[aria-expanded="true"][role="combobox"]')
       ) {
         event.preventDefault();
-        requestClose();
+        requestClose(true);
       }
     },
     options,

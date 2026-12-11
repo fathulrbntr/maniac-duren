@@ -74,7 +74,7 @@ export function bindScanQueue(
       queue.close();
       dialog.dataset.dirty = "false";
       dialog.dataset.scanQueuePending = "false";
-      dialog.close();
+      dialog.close("exit-record");
     });
     changed?.(status);
   };
