@@ -166,7 +166,7 @@ export function openNewStockOpname(s, storeId, ctx) {
 }
 
 function countRows(s, session) {
-  return `<div class="inventory-workspace opname-lines inv-results is-grid">${session.lines
+  return `<div class="inventory-workspace opname-lines inv-results">${session.lines
     .map((line, index) => {
       const delta = stockOpnameDifference(line);
       const product = {

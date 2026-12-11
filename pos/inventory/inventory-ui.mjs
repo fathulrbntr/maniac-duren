@@ -355,9 +355,6 @@ export function inventoryStatusFilters(
     )
     .join("")}</div>`;
 }
-export function inventoryViewControls(layout = "list") {
-  return `<div class="inv-view segmented-control" role="group" aria-label="Tampilan produk">${["list", "grid"].map((v) => `<button type="button" data-inv-view="${v}" class="${layout === v ? "selected" : ""}" aria-pressed="${layout === v}" aria-label="Tampilan ${v === "list" ? "daftar" : "kisi ringkas"}" title="${v === "list" ? "Tampilan daftar" : "Tampilan kisi ringkas"}">${icon(v)}</button>`).join("")}</div>`;
-}
 export function inventoryPanel(state, store, filter = {}, mode = "products") {
   const rows = entries(state, store, mode),
     shown = filtered(rows, filter, state),
@@ -423,7 +420,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
    )}</select></label>
    <details class="inv-advanced" ${filter.expired || filter.minPrice || filter.maxPrice ? "open" : ""}><summary class="filter-trigger" aria-label="Filter lainnya" title="Filter lainnya">${filterControlContent()}</summary><div class="inv-advanced-fields"><label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div></div></details>
    <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div></form></div>
-  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${inventoryViewControls(filter.layout || "list")}${more ? pageActions(create, more, "Tindakan barang") : create}</div><div class="inv-results ${filter.layout === "grid" ? "is-grid" : ""}">${cards(shown, mode, state)}</div></div></div>
+  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${more ? pageActions(create, more, "Tindakan barang") : create}</div><div class="inv-results">${cards(shown, mode, state)}</div></div></div>
  </section>`;
 }
 export function bindInventory(state, store, filter, mode, ctx) {
@@ -516,23 +513,9 @@ export function bindInventory(state, store, filter, mode, ctx) {
       filter.status = status.dataset.invStatus;
       draw();
     }
-    const layout = ev.target.closest("[data-inv-view]");
-    if (layout) {
-      filter.layout = layout.dataset.invView;
-      root
-        .querySelector(".inv-results")
-        .classList.toggle("is-grid", filter.layout === "grid");
-      const content = root.querySelector(".inv-content");
-      if (content) content.scrollLeft = 0;
-      root.querySelectorAll("[data-inv-view]").forEach((b) => {
-        const active = b === layout;
-        b.classList.toggle("selected", active);
-        b.setAttribute("aria-pressed", String(active));
-      });
-    }
     if (ev.target.closest("[data-inv-reset]")) {
       for (const k of Object.keys(filter))
-        if (k !== "layout" && k !== "filtersOpen") delete filter[k];
+        if (k !== "filtersOpen") delete filter[k];
       form.reset();
       root.querySelectorAll("input").forEach((i) => {
         if (i.type === "checkbox") i.checked = false;

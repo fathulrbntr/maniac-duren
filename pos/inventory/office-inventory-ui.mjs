@@ -30,7 +30,6 @@ import {
 import {
   inventoryStatusFilters,
   inventoryStockSummary,
-  inventoryViewControls,
 } from "./inventory-ui.mjs";
 
 const allowed = (s, workspace) =>
@@ -209,7 +208,7 @@ export function officeInventoryPage(s, workspace) {
         <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div>
       </form>
     </div><div class="inv-content">
-      <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span>${inventoryViewControls()}</div>
+      <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span></div>
       <div class="inv-results" data-inv-rows></div>
     </div></div></section>`;
 }
@@ -321,16 +320,6 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     if (status) {
       statusFilter = status.dataset.invStatus;
       drawList();
-    }
-    const layout = ev.target.closest("[data-inv-view]");
-    if (layout) {
-      list.classList.toggle("is-grid", layout.dataset.invView === "grid");
-      root.querySelector(".inv-content").scrollLeft = 0;
-      root.querySelectorAll("[data-inv-view]").forEach((button) => {
-        const selected = button === layout;
-        button.classList.toggle("selected", selected);
-        button.setAttribute("aria-pressed", String(selected));
-      });
     }
     if (ev.target.closest("[data-inv-reset]")) {
       statusFilter = "";
