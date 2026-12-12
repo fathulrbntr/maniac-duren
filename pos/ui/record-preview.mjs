@@ -10,7 +10,8 @@ import {
 const readers = {
   supplierNotes: ["note-open", "session-open"],
   transfers: ["branch-note", "outbound-open", "transfer"],
-  transferPrep: ["branch-note", "outbound-open", "transfer"],
+  transferPrep: ["branch-note", "transfer"],
+  wholesale: ["outbound-open"],
   receiving: ["transfer", "outbound-open"],
   legacyTransfers: ["outbound-open", "transfer"],
   stock: ["stock-detail", "stock-history"],
@@ -49,8 +50,9 @@ const tabs = {
   orders: ["order-tab", "aria-selected"],
   production: ["production-tab", "aria-selected"],
   crm: ["crm-tab", "aria-pressed"],
-  transfers: ["note-tab", "aria-pressed"],
-  transferPrep: ["note-tab", "aria-pressed"],
+  transfers: ["note-section-tab", "aria-pressed"],
+  wholesale: ["note-section-tab", "aria-pressed"],
+  transferPrep: ["note-section-tab", "aria-pressed"],
   history: ["history-type", "aria-pressed"],
 };
 let visit;
@@ -206,9 +208,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       : "";
     if (view === "transfers" && !kind)
       return root.querySelector('[data-invoice-tab][aria-pressed="true"]')?.dataset.invoiceTab || "";
-    if (tab?.[0] !== "note-tab") return kind;
-    const section = root.querySelector('[data-note-section-tab][aria-pressed="true"]');
-    return [kind, section?.dataset.noteSectionTab].join("/");
+    return kind;
   };
   const updateSection = () => {
     const section = currentSection();

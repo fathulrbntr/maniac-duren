@@ -163,6 +163,8 @@ function supplyTasks(s, space) {
           "Siapkan transfer",
           "Buka nota Back Office, siapkan barang, lalu konfirmasi pengiriman.",
         ),
+      access.stock && s.branchNoteVersion >= 135 &&
+        action("wholesale", "Wholesale", "Siapkan barang untuk nota wholesale cabang."),
       storeStockActions(access),
       access.kitchen && action("kitchen", "Kitchen", "Pesanan yang perlu disiapkan."),
       access.serve && action("service", "Pelayanan meja", "Antar pesanan yang siap."),
@@ -190,6 +192,8 @@ function supplyTasks(s, space) {
             ? "Pilih lokasi asal dan cabang tujuan untuk menerbitkan surat jalan."
             : "Kelola dokumen pengiriman ke toko dan penjualan grosir.",
       ),
+      s.branchNoteVersion >= 135 && s.branchStockVersion >= 132 &&
+        action("wholesale", "Wholesale", "Kelola nota grosir, surat jalan, dan tagihan pembeli."),
       workflowReady(s)
         ? action(
             "pricing",

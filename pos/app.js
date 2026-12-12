@@ -1593,6 +1593,9 @@ function officeBranchPanel(s, page, selected) {
     ${selected ? "" : `<div class="table-wrap"><table><thead><tr><th>Cabang</th><th>${payments ? "Metode pembayaran aktif" : "Jam kerja (WIB)"}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`}</section>`;
 }
 function workspaceTitles(access) {
+  const base = access.workspace === "backoffice" && access.branchStock
+    ? { ...title, transfers: "Transfer stok" }
+    : title;
   return access.workspace === "store"
     ? {
         ...title,
@@ -1606,20 +1609,15 @@ function workspaceTitles(access) {
       }
     : access.pettyCash
       ? {
-          ...title,
-          ...(access.branchStock
-            ? {
-                transfers:
-                  workspace === "backoffice"
-                    ? "Transfer Stok"
-                    : "Dokumen distribusi lama",
-              }
+          ...base,
+          ...(access.workspace === "warehouse" && access.branchStock
+            ? { transfers: "Dokumen distribusi lama" }
             : {}),
           backoffice: "Dashboard",
           products: "Master barang",
           employees: "Akun karyawan",
         }
-      : title;
+      : base;
 }
 
 function shell(body, access, dockOptions) {
@@ -1915,6 +1913,7 @@ function render() {
     shifts: () => shiftsPage(state, pageStore),
     retailFunds: () => pettyPanel(state, pageStore, true, homeTarget),
     storeExpenses: () => storeExpensesPage(state, pageStore),
+    wholesale: () => outboundPage(state, pageStore, workspace, "wholesale"),
     transferPrep: () => branchPreparationPage(state, pageStore),
     transfers: () => transfersPage(state, pageStore, false, workspace),
     receiving: () => transfersPage(state, pageStore, true),
