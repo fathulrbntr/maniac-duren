@@ -3,10 +3,16 @@ const digits = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 2,
 });
 
-export function money(value) {
+export function rupiahNumber(value) {
   if (value == null || String(value).trim() === "") return "—";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "—";
-  const absolute = digits.format(Math.abs(amount)).replace(/,00$/, "");
-  return (amount < 0 && absolute !== "0" ? "-Rp. " : "Rp. ") + absolute;
+  const formatted = digits.format(amount);
+  return formatted === "-0,00" ? "0,00" : formatted;
+}
+
+export function money(value) {
+  const formatted = rupiahNumber(value);
+  if (formatted === "—") return formatted;
+  return formatted.startsWith("-") ? "-Rp. " + formatted.slice(1) : "Rp. " + formatted;
 }

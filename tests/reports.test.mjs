@@ -464,8 +464,8 @@ test("Rupiah display and Excel currency styles preserve counts, weights, percent
   const { money } = await import("../shared/rupiah.mjs");
   const { reportPrint, summaryPrint } = await import("../pos/laporan/report-export.mjs");
   const { reportCurrencyValue } = await import("../pos/laporan/report-values.mjs");
-  for (const [v, display] of [[32075305, "Rp. 32.075.305"], [-24056418.09, "-Rp. 24.056.418,09"],
-    [8018886.91, "Rp. 8.018.886,91"], [0.5, "Rp. 0,50"], [0, "Rp. 0"], [-0, "Rp. 0"], [-0.001, "Rp. 0"], [null, "—"]]) {
+  for (const [v, display] of [[32075305, "Rp. 32.075.305,00"], [-24056418.09, "-Rp. 24.056.418,09"],
+    [8018886.91, "Rp. 8.018.886,91"], [0.5, "Rp. 0,50"], [0, "Rp. 0,00"], [-0, "Rp. 0,00"], [-0.001, "Rp. 0,00"], [null, "—"]]) {
     assert.equal(money(v), display);
   }
   const statement = { name: "Laba rugi", headers: ["Komponen", "Jumlah (Rp.)"],
@@ -479,11 +479,12 @@ test("Rupiah display and Excel currency styles preserve counts, weights, percent
   assert.equal(reportCurrencyValue(review, review.rows[0], 1), 500.50);
   assert.equal(reportCurrencyValue(review, review.rows[1], 1), null);
   for (const html of [reportPrint(docs, {}, ""), summaryPrint(docs, {}, "")]) {
-    assert(html.includes("-Rp. 24.056.418,09") && html.includes("Rp. 0"));
+    assert(html.includes("-Rp. 24.056.418,09") && html.includes("Rp. 0,00"));
   }
   const xlsx = Buffer.from(await workbook(docs).arrayBuffer());
-  assert(xlsx.includes(Buffer.from('<c r="B3" s="3"><v>-24056418.09</v>')));
+  assert(xlsx.includes(Buffer.from('<c r="B3" s="2"><v>-24056418.09</v>')));
   assert(xlsx.includes(Buffer.from('<c r="B2" s="2"><v>32075305</v>')));
+  assert(xlsx.includes(Buffer.from('formatCode="&quot;Rp. &quot;#,##0.00;-&quot;Rp. &quot;#,##0.00;&quot;Rp. &quot;0.00"')));
   assert(xlsx.includes(Buffer.from('<c r="B2"><v>1.234</v>')));
   assert(xlsx.includes(Buffer.from("000001")));
 });

@@ -64,7 +64,7 @@ button {
 
 .section-heading h2 {
   font-family: "Manrope", sans-serif;
-  font-size: clamp(50px, 7vw, 100px);
+  font-size: clamp(26px, 6.5vw, 90px);
   line-height: 0.95;
   letter-spacing: -0.06em;
 }
@@ -324,7 +324,7 @@ button {
 .hero-price strong {
   white-space: nowrap;
   font-family: "Manrope", sans-serif;
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1;
 }
 
@@ -445,7 +445,7 @@ button {
 
 .promo-price strong {
   font-family: "Manrope", sans-serif;
-  font-size: clamp(50px, 7vw, 100px);
+  font-size: clamp(26px, 6.5vw, 90px);
   line-height: 1;
 }
 
@@ -612,7 +612,7 @@ button {
 
 .location-header h2 {
   font-family: "Manrope", sans-serif;
-  font-size: clamp(50px, 7vw, 100px);
+  font-size: clamp(26px, 6.5vw, 90px);
   line-height: 0.95;
   letter-spacing: -0.06em;
 }
@@ -1133,14 +1133,14 @@ footer p {
   .hero-price {
     right: 0;
     bottom: 22px;
-    width: 94px;
-    height: 94px;
+    width: 104px;
+    height: 104px;
   }
   .hero-price span {
     font-size: 9px;
   }
   .hero-price strong {
-    font-size: 16px;
+    font-size: 14px;
   }
   .hero-price small {
     font-size: 10px;

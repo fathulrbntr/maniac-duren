@@ -38,6 +38,7 @@ try {
   // inputValue() reads the native DOM value in Playwright's isolated world.
   // The POS getter lives in the page world and returns the canonical numeric value.
   const rawValue = (locator) => locator.evaluate((el) => el.value);
+  assert.equal(await shown("[name=price]"), "0,00");
   await page.locator("[name=price]").focus();
   await page.keyboard.type("150000");
   assert.equal(await shown("[name=price]"), "150.000");
@@ -56,6 +57,7 @@ try {
   await page.keyboard.press("Backspace");
   assert.equal(await shown("[name=price]"), "12.345.678");
   await page.locator("[name=kg]").fill("1.456.156,565");
+  assert.equal(await shown("[name=price]"), "12.345.678,00");
   assert.equal(await rawValue(page.locator("[name=kg]")), "1456156.565");
   assert.equal(await shown("[name=kg]"), "1.456.156,565");
   await page.locator("[data-note-cost]").fill("000100000000");
