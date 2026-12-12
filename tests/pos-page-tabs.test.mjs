@@ -151,6 +151,8 @@ try {
     cashier = panel("cashier"),
     transactions = panel("transactions"),
     category = root.querySelector(`[data-order-category="${drinks}"]`);
+  assert.equal(cartLine.querySelector("[data-line-discount]"), null);
+  assert.match(cartLine.textContent, /Tanpa promo/);
   search.value = "Air";
   await search.fire("input");
   note.value = "Meja depan, jangan hapus";

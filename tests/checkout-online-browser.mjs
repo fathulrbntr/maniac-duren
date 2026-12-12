@@ -71,6 +71,19 @@ const openPos = async (page) => {
   await button.click();
   await page.locator("#order-scan").waitFor({ state: "visible" });
 };
+const assertCentered = async (dialog) => {
+  const offsets = await dialog.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return [
+      box.x + box.width / 2 - innerWidth / 2,
+      box.y + box.height / 2 - innerHeight / 2,
+    ];
+  });
+  assert(
+    offsets.every((offset) => Math.abs(offset) <= 2),
+    `Dialog pembayaran bergeser ${offsets}`,
+  );
+};
 const prepare = async (page, note) => {
   await closeDialogs(page);
   await page.locator("#order-tab-cashier").click();
@@ -80,12 +93,18 @@ const prepare = async (page, note) => {
   await openCheckoutOptions(page);
   await page.locator("#order-note").fill(note);
   await page.locator("#save-order").click();
+  await assertCentered(
+    page.getByRole("dialog", { name: "Pembayaran pesanan", exact: true }),
+  );
   await page.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
   await page.locator('dialog[open] [name="paid"]').fill("20000");
   await page.getByRole("button", { name: "Lanjut konfirmasi", exact: true }).click();
   await page
     .getByRole("heading", { name: "Konfirmasi pembayaran", exact: true })
     .waitFor();
+  await assertCentered(
+    page.getByRole("dialog", { name: "Konfirmasi pembayaran", exact: true }),
+  );
 };
 const compactCheckout = (page) =>
   page.locator(

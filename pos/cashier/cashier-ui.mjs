@@ -83,11 +83,15 @@ export function cashierFields(s) {
     ${memberFields(s, { compact: true })}
     <div class="order-discount-status"><p id="discount-status" class="muted" role="status"></p><button id="request-discount" type="button" class="small" hidden>${isOwner(s) ? "Setujui diskon untuk pesanan ini" : "Minta persetujuan owner"}</button></div>`;
 }
-export function resultPopup(ctx, { success, title, message, orderId, print = false }) {
+export function resultPopup(
+  ctx,
+  { success, title, message, orderId, print = false, centered = false },
+) {
   const d = ctx.modal(
     title,
     `<div class="checkout-result ${success ? "is-success" : "is-cancel"}"><span aria-hidden="true">${success ? "✓" : "×"}</span><h3>${e(title)}</h3><p>${e(message)}</p></div>${orderId ? '<button type="button" id="result-receipt">Lihat / cetak struk</button>' : ""}`,
     "Selesai",
+    { centered },
   );
   d.querySelector("form").onsubmit = (ev) => {
     ev.preventDefault();
@@ -414,6 +418,7 @@ function paymentDialog(ctx, p, t, onSaved) {
     "Pembayaran pesanan",
     `<h3 data-payment-total>${money(t.total)}</h3><p data-cash-rounding hidden></p><p>${e(tableLabel(p.tableNo))}</p>${p.orderId ? memberFields(s) : `<p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p>`}<label class="field">Metode pembayaran<select name="payment" required>${paymentOptions(s, p.storeId)}</select></label><label class="field">Uang diterima<input type="number" name="paid" min="${t.total}" step="any" value="${t.total}" required></label><p id="payment-change"></p><p class="payment-account-info" data-payment-info></p>${paymentQRFields(!!s.stockDemo)}<label class="payment-receive-confirm" data-receive-label hidden><input type="checkbox" name="paymentConfirmed"><span>Saya sudah memeriksa dan memastikan pembayaran berhasil di aplikasi / mesin EDC.</span></label><p class="muted">${s.stockDemo ? "Simulasi pembayaran demo." : "Pembayaran non-tunai dicatat manual setelah diverifikasi kasir."}</p>`,
     "Lanjut konfirmasi",
+    { centered: true },
   );
   const picker = p.orderId ? bindMemberPicker(ctx, d, () => p.lines) : null;
   const f = d.querySelector("form"),
@@ -497,6 +502,7 @@ function paymentDialog(ctx, p, t, onSaved) {
     if (advanced || cancelled || !isCurrent()) return;
     cancelled = true;
     resultPopup(ctx, {
+      centered: true,
       success: false,
       title: "Pembayaran dibatalkan",
       message: "Pesanan belum disimpan. Keranjang tetap tersedia.",
@@ -542,6 +548,7 @@ function confirmPayment(ctx, p, t, onSaved) {
       "Konfirmasi pembayaran",
       `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)}${l.lineDiscount ? ` · ${e(l.lineDiscount.name)}${l.lineDiscount.kind === "per_kg" ? " · " + discountRateLabel(l.lineDiscount) : ""} (${money(-productDiscountAmount(l))})` : ""} <b>${money(lineNet(l))}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>${money(-t.discountAmount)}</b></p>${t.cashRoundingRule ? `<p>Pembulatan tunai ke bawah (Rp. 500,00) <b>${money(t.cashRounding)}</b></p>` : ""}<p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
       autoPrint ? "Konfirmasi & cetak struk" : "Konfirmasi pembayaran",
+      { centered: true },
     );
   const isCurrent = paymentContext(ctx);
   const display = (phase) => {
@@ -558,6 +565,7 @@ function confirmPayment(ctx, p, t, onSaved) {
     uncertain ||= saving;
     display(uncertain ? "uncertain" : "cart");
     resultPopup(ctx, {
+      centered: true,
       success: false,
       title: uncertain ? "Status pembayaran belum pasti" : "Pembayaran dibatalkan",
       message: uncertain
@@ -581,6 +589,7 @@ function confirmPayment(ctx, p, t, onSaved) {
         (!current?.payment_status && current?.status === "paid"));
     display(paid ? "paid" : "cart");
     resultPopup(ctx, {
+      centered: true,
       success: true,
       title: paid ? "Pesanan berhasil" : "Transaksi sudah terkonfirmasi",
       message: paid
