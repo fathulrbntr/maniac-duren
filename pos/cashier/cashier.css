@@ -492,59 +492,77 @@
   line-height: 1.7;
 }
 .order-options {
+  --order-field-height: 36px;
   flex: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  align-items: start;
-  padding: 10px 0;
+  gap: 6px;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
 }
-.order-options > .field {
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-xs);
-}
-.order-options input,
-.order-options select {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--control-height);
-  font-size: 13px;
-}
-.order-options .checkout-member,
-.order-options .order-note-field,
-.order-discount-status {
-  grid-column: 1 / -1;
-}
-.order-options .checkout-member {
+.order-options-row,
+.order-options .member-compact {
   display: grid;
+  gap: 6px;
+  align-items: start;
+}
+.order-options-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.order-options .member-compact {
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
   padding: 0;
+  margin: 0;
   border: 0;
 }
-.order-options .checkout-member > * {
-  grid-column: 1 / -1;
+.order-options :is(input, select):not(.sku-select-source),
+.member-compact > button,
+.member-compact summary {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--order-field-height);
+  height: var(--order-field-height);
+  margin: 0;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.order-options :is(input, select):not(.sku-select-source) {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.order-options-row :is(input[data-select-search], select:not(.sku-select-source)) {
+  padding-right: 24px;
+  background-size: 13px;
+  background-position: right 7px center;
+}
+.member-compact > [data-member-new] {
+  grid-area: 1 / 2;
+  white-space: nowrap;
+}
+.member-compact > details {
   min-width: 0;
 }
-.order-options .checkout-member .crm-heading {
-  grid-area: 1 / 1;
-  margin: 0;
-  font-size: var(--text-xs);
+.member-compact summary {
+  line-height: calc(var(--order-field-height) - 2px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-control);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
-.order-options .checkout-member .crm-actions {
-  grid-area: 1 / 2;
-  gap: 4px;
+.member-compact .member-results {
+  grid-column: 1 / -1;
   margin: 0;
 }
-.order-options .checkout-member .crm-heading .pill,
-.order-options .checkout-member:has([data-member-selected][hidden]) [data-member-points],
-.order-options .member-results:empty,
+.member-compact .member-results:empty,
 .order-discount-status:has(#discount-status:empty):has(button[hidden]) {
   display: none;
+}
+@media (pointer: coarse) {
+  .order-options {
+    --order-field-height: 44px;
+  }
 }
 .order-discount-status p {
   margin: 0;
@@ -1297,10 +1315,6 @@
   .order-summary-head {
     margin-bottom: 4px;
     padding-bottom: 4px;
-  }
-  .order-options .checkout-member .crm-actions button {
-    min-height: 32px;
-    padding-block: 4px;
   }
 }
 

@@ -69,13 +69,19 @@ function selectedDisposition(form) {
     throw Object.assign(Error("Pilih kondisi barang setelah void"), { definitive: true });
   return value === "true";
 }
-export function cashierFields(s) {
+function totalDiscountOptions(s) {
   const promos = (s.discounts || []).filter((d) => d.active && d.kind !== "per_kg");
-  return `<label class="field">Nomor meja<select id="order-table"><option value="">Tanpa meja</option>${Array.from({ length: 50 }, (_, i) => `<option value="${i + 1}">Meja ${i + 1}</option>`).join("")}</select></label>
-    <label class="field">Diskon total<select id="order-discount"><option value="">Tanpa diskon</option>${promos.map((d) => `<option value="${e(d.id)}">${e(policyLabel(d))}</option>`).join("")}</select></label>
-    <div class="order-discount-status"><p id="discount-status" class="muted" role="status"></p><button id="request-discount" type="button" class="small" hidden>${isOwner(s) ? "Setujui diskon untuk pesanan ini" : "Minta persetujuan owner"}</button></div>
-    ${memberFields(s)}
-    <label class="field order-note-field">Catatan pesanan<input id="order-note" maxlength="300" placeholder="Permintaan khusus / catatan tambahan"></label>`;
+  return (
+    '<option value="">Diskon</option>' +
+    promos.map((d) => `<option value="${e(d.id)}">${e(policyLabel(d))}</option>`).join("")
+  );
+}
+export function cashierFields(s) {
+  return `<div class="order-options-row"><select id="order-table" aria-label="Nomor meja"><option value="">Meja</option>${Array.from({ length: 50 }, (_, i) => `<option value="${i + 1}">Meja ${i + 1}</option>`).join("")}</select>
+    <input id="order-note" aria-label="Catatan pesanan" maxlength="300" placeholder="Catatan">
+    <select id="order-discount" aria-label="Diskon total">${totalDiscountOptions(s)}</select></div>
+    ${memberFields(s, { compact: true })}
+    <div class="order-discount-status"><p id="discount-status" class="muted" role="status"></p><button id="request-discount" type="button" class="small" hidden>${isOwner(s) ? "Setujui diskon untuk pesanan ini" : "Minta persetujuan owner"}</button></div>`;
 }
 export function resultPopup(ctx, { success, title, message, orderId, print = false }) {
   const d = ctx.modal(
@@ -342,12 +348,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
   };
   document.querySelector("#order-products")?.addEventListener("stock-refresh", () => {
     const current = select.value;
-    select.innerHTML =
-      '<option value="">Tanpa diskon</option>' +
-      (ctx.getState().discounts || [])
-        .filter((d) => d.active && d.kind !== "per_kg")
-        .map((d) => `<option value="${e(d.id)}">${e(policyLabel(d))}</option>`)
-        .join("");
+    select.innerHTML = totalDiscountOptions(ctx.getState());
     if (current && ![...select.options].some((o) => o.value === current))
       select.innerHTML += `<option value="${e(current)}">Diskon tidak aktif — pilih ulang</option>`;
     select.value = current;

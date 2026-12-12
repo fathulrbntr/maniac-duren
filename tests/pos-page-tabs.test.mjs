@@ -155,7 +155,7 @@ try {
   await search.fire("input");
   note.value = "Meja depan, jangan hapus";
   table.value = "7";
-  assert.equal(options.querySelector("summary"), null);
+  assert.equal(table.closest("details"), null);
   await root.querySelector(".order-categories").listeners.click[0]({ target: category });
   const total = root.querySelector("#order-total").textContent;
   assert(hasOrderDraft());

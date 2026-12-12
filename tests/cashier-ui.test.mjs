@@ -162,10 +162,7 @@ try {
   clearOrderDraft();
   render();
   assert(root.querySelector("#order-table"));
-  assert.equal(
-    root.querySelector("#order-note").attrs.placeholder,
-    "Permintaan khusus / catatan tambahan",
-  );
+  assert.equal(root.querySelector("#order-note").attrs["aria-label"], "Catatan pesanan");
   await pick(f.water);
   root.querySelector("#order-table").value = "7";
   root.querySelector("#order-note").value = "Tanpa es";
