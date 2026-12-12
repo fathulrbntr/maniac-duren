@@ -1,4 +1,5 @@
 import { barcodeField } from "../ui/barcode-field.mjs";
+import { rejectLots } from "./reject-flow.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { escape as e, num } from "../sistem/core.mjs";
@@ -9,29 +10,35 @@ import {
   checkFruitStockSelection,
 } from "../inventory/fruit-stock.mjs";
 
-export function rejectScanUnit(state, store, code, states) {
+function rejectScanUnit(state, store, code, states) {
   const known = state.fruitUnits?.find((unit) => unit.barcode === code);
   return stockScanCandidate(state, code, store, known?.lotId || "", states);
 }
 
-// Reject processing starts with a label, so the registered fruit chooses its batch.
-// This inline scanner is separate from the batch picker used by other stock forms.
-export function attachRejectFruitScanSelection(
-  dialog,
-  { state, store, lotIds, states = ["available"], sourceLotId = "", firstUnit, onChange },
-) {
-  const box = dialog.querySelector("[data-reject-scan]");
-  box.innerHTML = `<div class="reject-scan-controls">${barcodeField('<input data-fruit-scan aria-label="Barcode buah" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode buah">')}<button type="button" data-fruit-scan-add>Tambah</button></div>
-    <p data-fruit-scan-status role="status">Scan buah satu per satu dari batch yang sama.</p>
+export function rejectScanFields(enabled) {
+  const disabled = enabled ? "" : "disabled";
+  return `<div class="reject-scan-controls">${barcodeField(`<input id="reject-start-scan" data-fruit-scan aria-label="Barcode buah reject" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan barcode" ${disabled}>`)}<button type="button" data-fruit-scan-add ${disabled}>Tambah</button></div>
+    <p data-fruit-scan-status role="status">${enabled ? "Scan buah satu per satu dari batch yang sama." : ""}</p>
     <details class="reject-scan-summary" hidden><summary><strong data-fruit-scan-total></strong><span>Daftar barcode</span></summary><div data-fruit-scan-list class="reject-scan-list"></div></details>
     <p data-fruit-batch-info class="muted"></p>`;
+}
+
+// The first accepted label determines both the batch and whether this is a continuation.
+export function attachRejectFruitScanSelection(box, { getState, store, onChange }) {
   const input = box.querySelector("[data-fruit-scan]"),
     status = box.querySelector("[data-fruit-scan-status]"),
     add = box.querySelector("[data-fruit-scan-add]");
-  let chosen = firstUnit?.lotId || sourceLotId,
-    units = firstUnit ? [{ ...firstUnit, scanNo: 1 }] : [],
-    sequence = units.length,
+  let state = getState(),
+    chosen = "",
+    units = [],
+    sequence = 0,
     locked = false;
+  const allowedStates = () =>
+    !chosen
+      ? ["available", "reject"]
+      : fruitLot(state, chosen)?.quality === "reject"
+        ? ["reject"]
+        : ["available"];
   const label = (key, value) => state[key]?.find((x) => x.id === value)?.name || "—";
   const snapshot = () => ({
     sourceLotId: chosen,
@@ -67,21 +74,28 @@ export function attachRejectFruitScanSelection(
         (button.onclick = () => {
           if (locked) return;
           units = units.filter((unit) => unit.barcode !== button.dataset.removeFruit);
-          if (!units.length) chosen = sourceLotId;
+          if (!units.length) {
+            chosen = "";
+            sequence = 0;
+          }
           draw();
           message("Barcode dihapus. Siap scan berikutnya.");
           input.focus();
         }),
     );
-    onChange?.(current);
+    onChange(current, state);
   }
   const scan = bindBarcodeInput(input, {
     onScan: (raw, settings) => {
       if (locked) return false;
+      if (!units.length) state = getState();
       const code = normalizeBarcode(raw, settings),
-        unit = rejectScanUnit(state, store, code, states);
-      if (!lotIds.includes(unit.lotId))
-        throw Error("Batch buah ini tidak tersedia untuk proses reject di outlet ini.");
+        unit = rejectScanUnit(state, store, code, allowedStates());
+      if (!units.length) {
+        const kind = unit.status === "reject" ? "process" : "mark";
+        if (!rejectLots(state, store, kind).some((lot) => lot.id === unit.lotId))
+          throw Error("Batch ini belum tersedia untuk diolah di cabang ini.");
+      }
       if (chosen && unit.lotId !== chosen)
         throw Error(
           "Buah berasal dari batch berbeda. Selesaikan batch ini dahulu; daftar scan tetap tersimpan.",
@@ -98,10 +112,16 @@ export function attachRejectFruitScanSelection(
   });
   add.onclick = scan;
   draw();
-  if (firstUnit)
-    message("Buah pertama tercatat. Scan buah berikutnya atau isi hasil olahan.");
   return {
     focus: () => input.focus(),
+    selectBatch(lotId) {
+      if (locked || units.length) return;
+      state = getState();
+      chosen = lotId;
+      draw();
+      message("Scan buah dari batch yang dipilih.");
+      input.focus();
+    },
     lock: (value) => {
       locked = value;
       input.disabled = value;
@@ -116,7 +136,7 @@ export function attachRejectFruitScanSelection(
           "Barcode di kolom scan belum ditambahkan. Klik Tambah atau kosongkan kolom terlebih dahulu.",
         );
       units.forEach((unit) =>
-        stockScanCandidate(state, unit.barcode, store, chosen, states),
+        stockScanCandidate(state, unit.barcode, store, chosen, allowedStates()),
       );
       return { ...snapshot(), ...checkFruitStockSelection(state, chosen, units) };
     },

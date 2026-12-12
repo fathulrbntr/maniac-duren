@@ -166,10 +166,41 @@ try {
   if ((await group.count()) && (await group.getAttribute("open")) === null)
     await group.locator("summary").click();
   await button.click();
-  const startScan = page.locator("#reject-start-scan");
-  await startScan.waitFor();
-  for (const width of [390, 1440]) {
+  const desk = page.locator(".reject-desk"),
+    scan = desk.locator("[data-fruit-scan]"),
+    finish = desk.locator('[data-reject-form] [type="submit"]');
+  await scan.waitFor();
+  assert.equal(await scan.count(), 1);
+  assert(await scan.evaluate((input) => input === document.activeElement));
+  assert(await finish.isDisabled());
+  assert(await desk.locator('[name="durpas500_qty"]').isDisabled());
+  assert(await desk.locator('[data-proof-file="reject"]').isDisabled());
+  for (const width of [390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.locator(".shell").evaluate(async (shell) => {
+      await Promise.allSettled(
+        shell
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation instanceof CSSTransition)
+          .map((animation) => animation.finished),
+      );
+    });
+    const scanner = await scan.boundingBox(),
+      panel = await desk.locator(".reject-processing").boundingBox(),
+      history = await desk.locator(".reject-register").boundingBox();
+    assert(scanner && panel && history);
+    if (width >= 900) {
+      assert(scanner.x + scanner.width <= panel.x, "Scanner is left of processing");
+      assert(history.x < panel.x && history.y > scanner.y, "History stays below scan");
+      const save = await finish.boundingBox(),
+        dock = await page.locator(".dock-inner").boundingBox();
+      assert(
+        save.y + save.height <= dock.y || save.x >= dock.x + dock.width,
+        "Save stays clear of the dock",
+      );
+    } else {
+      assert(scanner.y < panel.y && panel.y < history.y, "Scan first on mobile");
+    }
     await page.screenshot({ path: `${screenshots}/entry-${width}.png` });
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
@@ -177,73 +208,73 @@ try {
     );
   }
   assert.equal(await page.locator("#reject-history-search").isVisible(), false);
-  await startScan.fill("123");
-  await startScan.press("Enter");
+  await scan.fill("123");
+  await scan.press("Enter");
   await page
-    .locator("[data-start-error]")
+    .locator("[data-fruit-scan-status]")
     .filter({ hasText: /barcode|label/i })
     .waitFor();
   assert.equal(await page.locator("dialog.reject-modal[open]").count(), 0);
-  await startScan.fill(fixture.barcodes[0]);
-  await startScan.press("Enter");
-  const dialog = page.locator("dialog.reject-modal[open]"),
-    scan = dialog.locator("[data-fruit-scan]"),
-    finish = dialog.locator('.modal-actions [type="submit"]');
-  await scan.waitFor({ state: "visible" });
+  await scan.fill(fixture.barcodes[0]);
+  await scan.press("Enter");
+  await desk.locator("[data-fruit-scan-total]").waitFor();
+  assert.equal(await page.locator("dialog.reject-modal[open]").count(), 0);
+  assert.equal(await scan.count(), 1);
+  assert(await finish.isEnabled());
+  assert(await desk.locator('[name="durpas500_qty"]').isEnabled());
+  assert(await desk.locator('[data-proof-file="reject"]').isEnabled());
+  await page.screenshot({ path: `${screenshots}/first-scan.png` });
   assert.equal(await finish.innerText(), "Simpan hasil");
-  assert.equal(await dialog.locator('select[name="sourceLotId"]').count(), 0);
-  assert.equal(await dialog.locator('input[name="kg"]:visible').count(), 0);
-  assert.equal(await dialog.locator('input[name="pieces"]:visible').count(), 0);
-  assert.equal(await dialog.locator('input[name="processNow"]').count(), 0);
+  assert.equal(await desk.locator('select[name="sourceLotId"]').count(), 0);
+  assert.equal(await desk.locator('input[name="kg"]:visible').count(), 0);
+  assert.equal(await desk.locator('input[name="pieces"]:visible').count(), 0);
+  assert.equal(await desk.locator('input[name="processNow"]').count(), 0);
   const scanBarcode = async (barcode) => {
     await scan.fill(barcode);
     await scan.press("Enter");
   };
 
-  await dialog
+  await desk
     .locator("[data-fruit-scan-total]")
     .filter({ hasText: /1 butir.*2 kg/ })
     .waitFor();
   assert.equal(await scan.isVisible(), true, "scanner remains open after a scan");
   assert.equal(await scan.evaluate((node) => node === document.activeElement), true);
   await scanBarcode(fixture.barcodes[0]);
-  await dialog.locator("[data-fruit-scan-status]").filter({ hasText: /sudah/ }).waitFor();
+  await desk.locator("[data-fruit-scan-status]").filter({ hasText: /sudah/ }).waitFor();
   assert.match(
-    await dialog.locator("[data-fruit-scan-total]").innerText(),
+    await desk.locator("[data-fruit-scan-total]").innerText(),
     /1 butir.*2 kg/,
   );
   await scanBarcode(otherBarcode);
-  await dialog
-    .locator("[data-fruit-scan-status]")
-    .filter({ hasText: /batch/i })
-    .waitFor();
+  await desk.locator("[data-fruit-scan-status]").filter({ hasText: /batch/i }).waitFor();
   assert.match(
-    await dialog.locator("[data-fruit-scan-total]").innerText(),
+    await desk.locator("[data-fruit-scan-total]").innerText(),
     /1 butir.*2 kg/,
   );
   await scanBarcode(fixture.barcodes[1]);
-  await dialog
+  await desk
     .locator("[data-fruit-scan-total]")
     .filter({ hasText: /2 butir.*5 kg/ })
     .waitFor();
-  assert.equal(await dialog.locator("[data-fruit-scan-list]").isVisible(), false);
-  await dialog.locator(".reject-scan-summary > summary").click();
-  const list = await dialog.locator("[data-fruit-scan-list]").innerText();
+  assert.equal(await desk.locator("[data-fruit-scan-list]").isVisible(), false);
+  await desk.locator(".reject-scan-summary > summary").click();
+  const list = await desk.locator("[data-fruit-scan-list]").innerText();
   assert(list.indexOf(fixture.barcodes[1]) < list.indexOf(fixture.barcodes[0]));
   assert.equal(calls.length, 0, "scans only build a draft");
   assert.equal((await ownerRead()).lots.find((row) => row.id === sourceId).kg, 5);
-  await dialog.locator('[name="durpas500_qty"]').fill("2");
-  await dialog.locator('[name="durpas1000_qty"]').fill("1");
-  await dialog.locator('[name="coral_qty"]').fill("12");
+  await desk.locator('[name="durpas500_qty"]').fill("2");
+  await desk.locator('[name="durpas1000_qty"]').fill("1");
+  await desk.locator('[name="coral_qty"]').fill("12");
   assert.match(
-    await dialog.locator("[data-reject-preview]").innerText(),
+    await desk.locator("[data-reject-preview]").innerText(),
     /melebihi berat buah/,
   );
-  await dialog.locator('[name="coral_qty"]').fill("0,5");
-  assert.match(await dialog.locator("[data-reject-preview]").innerText(), /sisa 2,5 kg/);
-  assert.equal(await dialog.locator("[data-reject-cost]").isVisible(), true);
+  await desk.locator('[name="coral_qty"]').fill("0,5");
+  assert.match(await desk.locator("[data-reject-preview]").innerText(), /sisa 2,5 kg/);
+  assert.equal(await desk.locator("[data-reject-cost]").isVisible(), true);
   assert.match(
-    await dialog.locator("[data-reject-cost]").innerText(),
+    await desk.locator("[data-reject-cost]").innerText(),
     /Modal buah Rp\.\s*300\.000(?:,00)?/,
   );
   for (const [key, amount, unit] of [
@@ -251,7 +282,7 @@ try {
     ["durpas1000", "120\\.000", "pcs"],
     ["coral", "120\\.000", "kg"],
   ]) {
-    const preview = dialog.locator(`[data-output-cost="${key}"]`);
+    const preview = desk.locator(`[data-output-cost="${key}"]`);
     assert.equal(await preview.isVisible(), true);
     assert.match(
       await preview.innerText(),
@@ -259,17 +290,17 @@ try {
     );
   }
   await finish.click();
-  await dialog.locator("#form-error").filter({ hasText: /foto/i }).waitFor();
+  await desk.locator("[data-reject-error]").filter({ hasText: /foto/i }).waitFor();
   assert.equal(calls.length, 0, "missing proof cannot create any inventory movement");
   for (const key of ["reject", "durpas500", "durpas1000", "coral"]) {
-    await dialog
+    await desk
       .locator(`[data-proof-file="${key}"]`)
       .setInputFiles("shared/assets/logo.png");
-    await dialog
+    await desk
       .locator(`[data-proof-status="${key}"]`)
       .filter({ hasText: /siap disimpan/ })
       .waitFor();
-    await dialog.locator(`[data-proof-preview="${key}"]`).waitFor({ state: "visible" });
+    await desk.locator(`[data-proof-preview="${key}"]`).waitFor({ state: "visible" });
   }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -279,15 +310,15 @@ try {
         theme,
       );
       assert(
-        await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
-        `reject dialog fits ${width} ${theme}`,
+        await desk.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+        `reject desk fits ${width} ${theme}`,
       );
       await scan.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `${screenshots}/scan-${width}-${theme}.png`,
         fullPage: true,
       });
-      await dialog.locator('[name="coral_qty"]').scrollIntoViewIfNeeded();
+      await desk.locator('[name="coral_qty"]').scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `${screenshots}/results-${width}-${theme}.png`,
         fullPage: true,
@@ -300,11 +331,11 @@ try {
   control.loseReply = true;
   control.failReads = true;
   await finish.click();
-  await dialog
-    .locator("#form-error")
+  await desk
+    .locator("[data-reject-error]")
     .filter({ hasText: /belum terkonfirmasi|belum pasti/ })
     .waitFor();
-  assert.equal(await dialog.isVisible(), true);
+  assert.equal(await desk.isVisible(), true);
   const pending = await page.evaluate(async () =>
     (await import("/pos/retry.mjs")).pendingRetry(),
   );
@@ -349,7 +380,9 @@ try {
   await finish.click();
   await response;
   control.failReads = false;
-  await dialog.waitFor({ state: "hidden" });
+  await desk.locator("[data-fruit-scan-total]").waitFor({ state: "hidden" });
+  assert(await finish.isDisabled());
+  assert(await scan.evaluate((input) => input === document.activeElement));
   assert.equal(calls.length, 2);
   assert.deepEqual(
     calls[0],
@@ -410,7 +443,7 @@ try {
       backendErrors: errors,
       calls: calls.map(({ action, payload }) => ({ action, id: payload.id })),
       form: await page
-        .locator("dialog[open] #form-error")
+        .locator("[data-reject-error]")
         .allTextContents()
         .catch(() => []),
     });

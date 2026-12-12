@@ -138,7 +138,9 @@ const c = (d, name) => d.querySelector(`[name="${name}"]`),
 try {
   ctx.render();
   assert.match(root.textContent, /Scan buah reject/);
-  assert.equal(root.querySelectorAll('[data-reject-op="mark"]').length, 1);
+  assert.equal(root.querySelectorAll("[data-fruit-scan]").length, 1);
+  assert(root.querySelector("[data-reject-form]"));
+  assert(!m.latest);
   const fruitLot = state.lots.find((l) => l.productId === fruit);
   fruitLot.unitCost = 32000;
   // Existing records from the previous two-stage workflow still continue safely.
@@ -172,8 +174,8 @@ try {
   assert.match(root.textContent, /100 kg/);
   const waitingCodes = state.fruitUnits.filter((u) => u.lotId === marked.rejectLotId);
   root.querySelector("#reject-start-scan").value = waitingCodes[0].barcode;
-  await root.querySelector('[data-reject-op="mark"]').fire("click");
-  d = m.latest;
+  await root.querySelector("[data-fruit-scan-add]").fire("click");
+  d = root.querySelector(".reject-desk");
   for (const unit of waitingCodes.slice(1)) {
     d.querySelector("[data-fruit-scan]").value = unit.barcode;
     await d.querySelector("[data-fruit-scan-add]").fire("click");
@@ -186,7 +188,12 @@ try {
   await d.querySelector("form").fire("input");
   assert.match(d.querySelector("[data-reject-preview]").textContent, /60/);
   await submit(d);
-  assert(d.closed, d.querySelector("#form-error")?.textContent);
+  assert.equal(
+    posted.at(-1)?.action,
+    "reject_process",
+    d.querySelector("[data-reject-error]").textContent,
+  );
+  assert(root.querySelector("[data-reject-fields]").disabled);
   const process = state.rejectRecords[0];
   assert.equal(process.lossKg, 60);
   assert.equal(
@@ -275,8 +282,8 @@ try {
     (unit) => unit.productId === nitrogen && unit.status === "available",
   );
   root.querySelector("#reject-start-scan").value = nitrogenUnit.barcode;
-  await root.querySelector('[data-reject-op="mark"]').fire("click");
-  d = m.latest;
+  await root.querySelector("[data-fruit-scan-add]").fire("click");
+  d = root.querySelector(".reject-desk");
   c(d, "durpas500_qty").value = "1";
   await upload(d, "reject");
   assert(!d.querySelector("[data-reject-outputs]").disabled);
