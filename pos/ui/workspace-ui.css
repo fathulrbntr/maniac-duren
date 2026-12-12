@@ -689,15 +689,6 @@ td {
   border-radius: 14px;
   background: var(--surface);
 }
-.inventory-workspace .inv-status-filters .selected {
-  background: var(--surface-raised);
-  color: var(--ink);
-  border-color: var(--line);
-}
-.inv-status-filters .selected b {
-  background: var(--surface);
-  color: var(--ink);
-}
 .employee-card-v22:hover,
 .employee-card-v22:focus-visible {
   transform: none;

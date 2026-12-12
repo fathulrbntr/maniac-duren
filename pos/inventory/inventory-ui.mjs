@@ -1,5 +1,5 @@
 import { pageActions, recordTable } from "../sistem/supply-session-ui.mjs";
-import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
+import { listSearch, filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon as icon } from "../ui/ui-icons.mjs";
@@ -347,10 +347,10 @@ export function inventoryStatusFilters(
   selected = "",
   label = "Ketersediaan barang",
 ) {
-  return `<div class="inv-status-filters segmented-control" role="group" aria-label="${e(label)}">${items
+  return `<div class="inv-status-filters view-tabs segmented-control" role="group" aria-label="${e(label)}">${items
     .map(
       ({ key, label, count }) =>
-        `<button type="button" data-inv-status="${e(key)}" class="${selected === key ? "selected" : ""}" aria-pressed="${selected === key}"><span>${e(label)}</span><b>${e(count)}</b></button>`,
+        `<button type="button" data-inv-status="${e(key)}" class="${selected === key ? "selected" : ""}" aria-pressed="${selected === key}"><span>${e(label)}</span><b class="tab-count">${e(count)}</b></button>`,
     )
     .join("")}</div>`;
 }
@@ -389,8 +389,8 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
     ],
     filter.status || "",
     "Posisi stok",
-  )}${mode === "stock" ? '<button type="button" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian</button>' : ""}</div>
-    <div class="inv-search-row"><label class="inv-search">${icon("search")}<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk"></label><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="catalog-filter-options" aria-expanded="false">${filterControlContent()}</button></div>
+  )}</div>
+    <div class="inv-search-row">${listSearch(`<input form="catalog-filter" name="query" type="search" value="${e(filter.query || "")}" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari produk">`, { className: "inv-search" })}${mode === "stock" ? '<button type="button" data-stock-history data-preview-manual aria-haspopup="dialog">Rincian</button>' : ""}<button type="button" class="inv-filter-toggle filter-trigger" aria-controls="catalog-filter-options" aria-expanded="false">${filterControlContent()}</button></div>
   <div class="inv-layout"><div class="inv-filters" id="catalog-filter-options"><form id="catalog-filter" class="filter-fields">
    <label class="inv-filter-section filter-field"><span class="inv-label">Jenis item</span><select name="itemType"><option value="">Semua jenis item</option>${options(
      Object.entries(itemTypes).filter(([k]) => mode !== "stock" || k !== "recipe"),

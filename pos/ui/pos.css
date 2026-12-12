@@ -2247,6 +2247,8 @@ tbody tr:hover {
   }
 }
 
+.recipe-workspace { display: grid; gap: 12px; min-width: 0; }
+.recipe-workspace > .panel { margin: 0; }
 .production-heading, .production-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .production-heading { justify-content: space-between; }
 .production-options { position: relative; }

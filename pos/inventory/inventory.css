@@ -155,76 +155,11 @@
   color: var(--inv-muted);
   opacity: 1;
 }
-.inventory-workspace .inv-status-filters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 10px 0 18px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  overflow: visible;
+.inventory-workspace .inv-view-toolbar { margin-block: 0 12px; }
+.inv-search-row:has(> [data-preview-manual]) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
-.inventory-workspace .inv-view-toolbar {
-  margin-block: 10px 12px;
-}
-.inventory-workspace .inv-view-toolbar .inv-status-filters {
-  display: grid;
-  flex: 1 1 15rem;
-  margin: 0;
-}
-.inventory-workspace .inv-status-filters button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--inv-line);
-  border-radius: var(--radius-pill);
-  color: var(--muted);
-  background: var(--glass-control);
-  font-size: var(--text-body);
-  font-weight: var(--weight-medium);
-}
-.inv-status-filters button > span {
-  min-width: 0;
-  text-align: center;
-  line-height: 1.3;
-}
-.inventory-workspace .inv-status-filters button.selected {
-  color: var(--action-bg);
-  border-color: var(--action-bg);
-  background: var(--glass-lens);
-  box-shadow: var(--glass-shadow);
-}
-.inventory-workspace .inv-status-filters b {
-  position: absolute;
-  top: -10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  min-width: 22px;
-  min-height: 22px;
-  padding: 1px 6px;
-  border: 1px solid var(--inv-line);
-  border-radius: var(--radius-pill);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  background: var(--surface-raised);
-  color: var(--inv-ink);
-  font-size: 11px;
-  font-weight: var(--weight-semibold);
-  line-height: 1.2;
-}
-.inventory-workspace .inv-status-filters .selected b {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-ink);
-}
+
 .inv-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -839,10 +774,6 @@
   .inventory-workspace .inv-primary-actions button {
     flex: 1;
     min-height: 44px;
-  }
-  .inventory-workspace .inv-status-filters button {
-    padding: 8px 6px;
-    font-size: 12px;
   }
   .inv-filters {
     padding: 14px;

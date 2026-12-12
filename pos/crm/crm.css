@@ -1,4 +1,6 @@
 .crm-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 1160px;
   margin: 0 auto;
 }
@@ -20,13 +22,8 @@
 .crm-heading p {
   margin-bottom: 0;
 }
-.crm-tabs {
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  max-width: 100%;
-  margin: 0 0 16px;
-}
+.crm-page > .view-tabs,
+.crm-page [data-crm-panel="rules"] > .list-search { margin-block-end: 12px; }
 .crm-consent {
   display: flex;
   align-items: flex-start;
@@ -161,13 +158,6 @@
   .crm-heading {
     align-items: flex-start;
   }
-  .crm-tabs {
-    width: 100%;
-  }
-  .crm-tabs button {
-    padding: 9px 10px;
-    font-size: 12px;
-  }
   .crm-pagination {
     justify-content: space-between;
     font-size: 12px;
@@ -187,33 +177,4 @@
     font-size: 12px;
     padding: 8px;
   }
-}
-
-.crm-query-row {
-  position: relative;
-}
-.crm-query-row label {
-  display: grid;
-  margin: 0;
-}
-.crm-query-row #crm-query {
-  margin: 0;
-  padding-inline-start: var(--control-height);
-}
-.crm-query-row #crm-search {
-  position: absolute;
-  inset-inline-start: 0;
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.crm-query-row #crm-search svg {
-  width: 18px;
-  height: 18px;
 }
