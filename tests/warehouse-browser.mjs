@@ -352,7 +352,7 @@ try {
   assert.equal(await page.locator(".note-history-item").count(), 3);
   assert.equal(await page.locator("[data-note-cost-kg]").innerText(), money(45000));
   assert.equal(await page.locator("[data-note-cost-piece]").innerText(), money(90000));
-  await page.locator('dialog[open] [type="submit"]').click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await openSidebar(page);
   await page.locator("[data-workspace=backoffice]").click();
   await page.screenshot({
@@ -375,7 +375,7 @@ try {
   await nav("pricing");
   await page.locator('[data-transfer-price="' + product + '"]').click();
   await page.locator("[name=price]").fill("70000");
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await page.locator("dialog[open]").waitFor({ state: "hidden" });
   await login("waitress");
   await page.locator('.shell[data-page="home"] .home-page').waitFor();
@@ -389,7 +389,7 @@ try {
   );
   assert.equal(await page.locator(".nav-item[data-view=orders]").count(), 0);
   await nav("service");
-  assert.match(await page.locator("main").innerText(), /Pelayanan meja/);
+  assert.match(await page.locator("main").innerText(), /Pelayanan Meja/);
   await login("cutter");
   await nav("cutting");
   await page.locator('[data-open-page-editor="Periksa buah"]').click();

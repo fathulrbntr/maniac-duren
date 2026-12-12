@@ -222,7 +222,9 @@
   background: var(--product-panel);
   font-size: var(--text-control);
   line-height: 1.3;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
   cursor: pointer;
 }
 .product-upload input[type="file"] {
@@ -377,6 +379,12 @@
   .product-entry-modal .product-photo-editor {
     grid-column: 2;
     grid-row: 1 / span 2;
+  }
+}
+@container record-editor (max-width: 30rem) {
+  .product-entry-modal .product-photo-editor {
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
 }
 @media (max-width: 640px) {

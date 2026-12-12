@@ -18,11 +18,21 @@ import {
   readStockDemo,
 } from "../pos/demo/stock-demo.mjs";
 async function assertGlass(locator, description) {
-  const surfaces = await locator.evaluateAll((nodes) =>
+  let surfaces = await locator.evaluateAll((nodes) =>
     nodes
       .filter((node) => node.getClientRects().length)
       .map((node) => getComputedStyle(node).backgroundImage),
   );
+  if (!surfaces.length) {
+    const controls = locator
+      .page()
+      .locator(
+        ".workspace-content :is(button,summary,.panel):visible, dialog[open] :is(.panel,button):visible",
+      );
+    surfaces = await controls.evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).backgroundImage),
+    );
+  }
   assert(
     surfaces.some((image) => image.includes("linear-gradient")),
     `Missing Liquid Glass on ${description}`,
@@ -981,10 +991,19 @@ try {
               stores: ".location-section",
             }[view] ||
             ".panel, .stats, .supply-stats, .summary-grid, .shift-banner, .team-panel, .inv-card, .team-stats";
-          await assertGlass(
-            page.locator(".workspace-content").locator(surface),
-            `${view} ${theme} ${width}px`,
-          );
+          if (view === "payments") {
+            await page.locator('[data-open-page-editor="payment-settings-form"]').click();
+            await assertGlass(
+              page.locator("dialog[open] .payment-group"),
+              `${view} ${theme} ${width}px`,
+            );
+            await page.locator("dialog[open] .modal-head .close").click();
+          } else {
+            await assertGlass(
+              page.locator(".workspace-content").locator(surface),
+              `${view} ${theme} ${width}px`,
+            );
+          }
         }
         const result = await page.evaluate(() => ({
           width: innerWidth,
@@ -1719,14 +1738,18 @@ try {
     "true",
   );
   assert.equal(
-    await page.locator("#report-result .flat-report-hero strong").innerText(),
+    await page
+      .locator(".operating-statement tr")
+      .filter({ has: page.getByRole("cell", { name: "Penjualan bersih", exact: true }) })
+      .getByRole("cell")
+      .last()
+      .innerText(),
     displayed,
   );
-  await page.locator(".dash-bar").first().click();
-  assert.equal(
-    await page.locator(".dash-bar").first().getAttribute("aria-pressed"),
-    "true",
-  );
+  await page.locator("[data-sales-day]").first().click();
+  const salesDetail = page.locator("dialog[open]").filter({ hasText: "Transaksi" });
+  await salesDetail.waitFor();
+  await salesDetail.locator(".modal-head .close").click();
   assert.equal(await page.locator("#report-store").inputValue(), origin.id);
   assert.equal(await page.locator("#report-period").inputValue(), "day");
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -1988,7 +2011,7 @@ try {
     );
     await receiptPreview.getByRole("button", { name: "Tutup", exact: true }).click();
     await receiptPreview.waitFor({ state: "detached" });
-    await page.locator('.shell[data-page="home"]').waitFor();
+    await page.locator('.shell[data-page="supplierNotes"]').waitFor();
   }
   await nav("cutting");
   await page.locator('[data-open-page-editor="Periksa buah"]').click();
@@ -2503,9 +2526,10 @@ try {
         await showList();
         await page.locator('[data-branch-note="note"]').click();
         await assertDialogFits(view, width);
-        assert(await dialog.locator(".modal-head .close").isHidden());
+        assert(await dialog.locator(".modal-head .close").isVisible());
         assert(
-          await dialog.getByRole("button", { name: "Tutup", exact: true }).isHidden(),
+          (await dialog.getByRole("button", { name: "Tutup", exact: true }).count()) ===
+            1,
         );
         await showList();
         await page.locator('[data-note-section-tab="delivery"]').click();

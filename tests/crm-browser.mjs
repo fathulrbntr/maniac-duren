@@ -181,7 +181,7 @@ try {
     await page.locator("[data-member-history]").innerText(),
     /Air mineral: 1 pcs → 5 poin/,
   );
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await page.locator("[data-crm-tab=whatsapp]").click();
   const download = page.waitForEvent("download");
   await page.locator("#crm-export").click();

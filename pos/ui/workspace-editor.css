@@ -33,7 +33,7 @@ body:has(dialog[data-editor-layout="panel"][open]) .shell #pos-main .workspace-c
 }
 @media (min-width: 600px) and (min-height: 540px), (min-width: 960px) and (hover: hover) {
   .shell #pos-main .workspace-content[data-record-workspace] {
-    margin-inline: 0 calc(65% + 12px);
+    margin-inline: 0 calc(var(--editor-width, 65%) + 12px);
     padding: 12px 10px var(--dock-clearance);
     min-width: 0;
     container: record-list / inline-size;

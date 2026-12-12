@@ -434,7 +434,8 @@ try {
     "#" + (await outlet.getAttribute("data-search-input")),
   );
   await branchPicker.fill(branchLabel.trim());
-  await page.getByRole("option", { name: branchLabel.trim(), exact: true }).click();
+  await branchPicker.press("Enter");
+  assert.equal(await outlet.inputValue(), otherStore);
   await priceRow.filter({ hasText: "Master Barang" }).waitFor();
   assert.doesNotMatch(
     await priceRow.locator("[data-price-sale]").innerText(),
@@ -528,12 +529,12 @@ try {
   const noteRow = page.locator(".note-list-panel tbody tr");
   await noteRow.locator(".note-invoice").click();
   await page.locator("dialog[open] [data-receiving-view]").waitFor();
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("[data-note-open]").click();
   assert.match(await page.locator(".receipt-comparison").innerText(), /40%/);
   assert.equal(await page.locator("[data-receipt-reopen]").count(), 1);
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   const secondPlan = {
     ...plan,
     id: id(),
@@ -602,10 +603,11 @@ try {
   await page.locator("[name=paymentMode]").selectOption("pending");
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator("[data-outbound-detail]").waitFor();
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await login("warehouse");
   await nav("transfers");
-  await page.locator("[data-outbound-open]").click();
+  await page.locator('[data-invoice-tab="drafts"]').click();
+  await page.locator("[data-outbound-open]:visible").click();
   const packingText = await page.locator("dialog[open]").innerText();
   assert.match(packingText, /SUP-BROWSER/);
   assert(!/Rp|Harga khusus|Modal/.test(packingText));
@@ -620,12 +622,13 @@ try {
   await page.locator("[data-outbound-ready]").click();
   await decision.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await page.locator("[data-outbound-code]").waitFor({ state: "detached" });
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await login("owner");
   await openSidebar(page);
   await page.locator("[data-workspace=backoffice]").click();
   await nav("transfers");
-  await page.locator("[data-outbound-open]").click();
+  await page.locator('[data-invoice-tab="drafts"]').click();
+  await page.locator("[data-outbound-open]:visible").click();
   await page.locator("[data-outbound-issue]").click();
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator("[data-outbound-pay]").waitFor();
@@ -639,10 +642,11 @@ try {
           .evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
       );
     }
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await login("warehouse");
   await nav("transfers");
-  await page.locator("[data-outbound-open]").click();
+  await page.locator('[data-invoice-tab="issued"]').click();
+  await page.locator("[data-outbound-open]:visible").click();
   await page.locator("[data-outbound-dispatch]").click();
   await decision.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await page.locator("[data-outbound-dispatch]").waitFor({ state: "detached" });

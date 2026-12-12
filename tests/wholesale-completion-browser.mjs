@@ -412,7 +412,7 @@ try {
     await page.locator('#pos-navigation [data-view="legacyTransfers"]').count(),
     0,
   );
-  assert(await page.locator(`[data-outbound-open="${orderId}"]`).isVisible());
+  assert(await page.locator(`[data-outbound-open="${orderId}"]:visible`).isVisible());
   await login("other");
   assert.equal(
     await page
@@ -443,7 +443,7 @@ try {
     0,
   );
   assert.equal(await page.locator("[data-outbound-new]").count(), 0);
-  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  await page.locator(`[data-outbound-open="${orderId}"]:visible`).click();
   assert(!/Rp|Modal|Harga khusus|NaN/.test(await detail.innerText()));
   assert.match(await detail.innerText(), /Estimasi 25,8 kg/);
   assert.match(await detail.innerText(), /Estimasi 20 pcs/);
@@ -463,6 +463,7 @@ try {
   const scanResult = page.locator(".wholesale-scan [data-scan-result]");
   await scanResult.filter({ hasText: "26 digit" }).waitFor({ timeout: 3000 });
   await addCode(f.barcodes[0]);
+  await detail.locator(".shipment-barcodes > summary").click();
   await detail.getByText(f.barcodes[0], { exact: true }).waitFor({ timeout: 5000 });
   assert.equal(completed("outbound_scan").actor, f.worker);
   await addCode(f.barcodes[0]);
@@ -526,7 +527,10 @@ try {
   await nav("home");
   await task.click({ timeout: 4000 });
   await detail.waitFor({ timeout: 4000 });
-  assert.match(await detail.innerText(), /Menunggu persetujuan admin/);
+  assert.match(
+    await page.locator("dialog[open]").innerText(),
+    /Menunggu persetujuan admin/,
+  );
   assert.match(await detail.innerText(), /146\.000/);
   assert.equal(await page.locator("[data-outbound-edit]").count(), 0);
   assert.match(
@@ -552,13 +556,13 @@ try {
   await login("worker");
   await nav("transferPrep");
   await nav("wholesale");
-  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  await page.locator(`[data-outbound-open="${orderId}"]:visible`).click();
   await detail.waitFor();
   assert.equal(
     await page.locator("[data-outbound-dispatch], [data-wholesale-scan]").count(),
     0,
   );
-  assert.match(await detail.innerText(), /Barang keluar/);
+  assert.match(await page.locator("dialog[open]").innerText(), /Barang keluar/);
   assert.equal(completed("outbound_dispatch"), undefined);
   assert.equal(completed("outbound_issue").actor, f.owner);
   assert.equal(completed("outbound_issue").payload.approveDispatch, true);
@@ -574,7 +578,10 @@ try {
     await page.locator("[data-invoice-apply]").click();
   };
   await filterPayment("paid");
-  assert.equal(await page.locator(`[data-outbound-open="${orderId}"]`).count(), 0);
+  assert.equal(
+    await page.locator(`[data-outbound-open="${orderId}"]:visible`).count(),
+    0,
+  );
   await filterPayment("unpaid");
   assert.match(
     await page.locator("[data-invoice-summary] .note-balances").innerText(),
@@ -583,7 +590,7 @@ try {
   await nav("transfers");
   assert(await page.locator("[data-invoice-summary]").isHidden());
   await nav("wholesale");
-  await page.locator(`[data-outbound-open="${orderId}"]`).click();
+  await page.locator(`[data-outbound-open="${orderId}"]:visible`).click();
   await page.locator("[data-outbound-pay]").click();
   assert.match(
     await page.locator("[data-wholesale-recipient]").innerText(),

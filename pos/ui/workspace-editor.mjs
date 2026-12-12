@@ -13,7 +13,7 @@ export function measureEditor(header) {
   const width =
     rail && workspaceEditorMedia().matches
       ? box.right - rail.getBoundingClientRect().right - 22
-      : box.width * 0.65;
+      : Math.min(box.width * 0.65, Math.max(box.width / 2, box.width - 320));
   document.body.style.setProperty("--editor-width", Math.round(width) + "px");
   document.body.style.setProperty("--editor-top", Math.ceil(box.height) + 10 + "px");
 }
@@ -166,6 +166,16 @@ export function showWorkspaceEditor(dialog, requestClose) {
         )
       )
         return;
+      // Clicking the selected row keeps its existing detail and pending form state.
+      if (
+        fromRecord &&
+        target.hasAttribute("data-current-record") &&
+        target.dataset.currentRecord === dialog.dataset.previewRecord
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       const filter = target.closest(
         ".list-filter-bar, .recipe-search, .filter-fields, .page-filter, .note-figures, .inv-search, .filter-trigger, .history-filter, .page-actions > summary",
       );
