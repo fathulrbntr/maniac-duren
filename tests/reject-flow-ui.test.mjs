@@ -204,6 +204,13 @@ try {
   const coral = state.unitLots.find(
     (l) => l.id === process.outputs.find((o) => o.key === "coral").lotId,
   );
+  const durpas = (key) =>
+    state.unitLots.find(
+      (lot) => lot.id === process.outputs.find((o) => o.key === key).lotId,
+    );
+  assert.equal(durpas("durpas500").unitCost, 50000);
+  assert.equal(durpas("durpas1000").unitCost, 100000);
+  assert.equal(coral.unitCost, 20000);
   await root.querySelector('[data-reject-op="coral"]').fire("click");
   d = m.latest;
   c(d, "sourceLotId").value = coral.id;
@@ -217,7 +224,7 @@ try {
   const second = state.rejectRecords[0];
   assert.equal(second.lossKg, 3.5);
   const flesh = state.unitLots.find((l) => l.id === second.outputs[0].lotId);
-  assert(Math.abs(flesh.unitCost * flesh.qty - 800000) < 1e-6);
+  assert(Math.abs(flesh.unitCost * flesh.qty - 200000) < 1e-6);
   const snap = structuredClone(state);
   assert.throws(
     () =>

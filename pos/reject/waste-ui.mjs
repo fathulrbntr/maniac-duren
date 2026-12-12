@@ -21,6 +21,7 @@ import {
   rejectKinds,
   fleshProduct,
   rejectOutputPreview,
+  coralCostRatio,
 } from "./reject-flow.mjs";
 const field = (label, body) => `<label class="field">${label}${body}</label>`;
 const input = (name, extra = "") =>
@@ -192,11 +193,20 @@ function bindProcessing(d, s, store, ctx) {
         : totals.outputKg === 0
           ? "Jika semua hasil 0, seluruh berat buah akan dicatat sebagai waste."
           : `Hasil olahan ${num(totals.outputKg)} kg · kulit dan sisa ${num(totals.lossKg)} kg.`;
+    const mixed =
+      outputs.some((o) => o.key === "coral" && o.qty > 0) &&
+      outputs.some((o) => o.key !== "coral" && o.qty > 0);
+    const allocation =
+      totals.outputKg === 0
+        ? "Isi hasil olahan untuk melihat modal per produk."
+        : mixed
+          ? `Modal Coral per kg = ${coralCostRatio * 100}% dari modal Durpas per kg.`
+          : "Seluruh modal dibagi sesuai berat hasil olahan.";
     d.querySelector("[data-reject-cost]").textContent =
       showCosts && selectedFruit.pieces
         ? totals.inputCost == null
           ? "Modal buah belum tersedia. Modal hasil mengikuti data batch saat disimpan."
-          : `Modal buah ${money(totals.inputCost)}${totals.outputKg > 0 ? " · dibagi menurut berat hasil olahan." : " · isi hasil olahan untuk melihat modal per produk."}`
+          : `Modal buah ${money(totals.inputCost)} · ${allocation}`
         : "";
   }
   const selection = attachRejectFruitScanSelection(

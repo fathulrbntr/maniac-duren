@@ -22,8 +22,11 @@ export function batchReports(s, store = "") {
     for (const o of r.outputs || []) {
       if (origins.has(o.lotId)) continue;
       if (r.kind === "coral") origins.set(o.lotId, [{ lotId: parent, qty: r.kg }]);
-      else if (o.weightKg > 0 && r.outputKg > 0)
-        origins.set(o.lotId, [{ lotId: parent, qty: (r.kg * o.weightKg) / r.outputKg }]);
+      else if (o.weightKg > 0 && r.outputKg > 0) {
+        // Older batches allocated cost by net weight alone.
+        const share = o.costShare ?? o.weightKg / r.outputKg;
+        origins.set(o.lotId, [{ lotId: parent, qty: r.kg * share }]);
+      }
     }
   }
   for (const r of s.productions || [])
