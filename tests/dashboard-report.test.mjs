@@ -14,6 +14,7 @@ import {
   resetDashboard,
 } from "../pos/laporan/dashboard-ui.mjs";
 import { Node } from "./variant-dom.mjs";
+import { inventoryPanel } from "../pos/inventory/inventory-ui.mjs";
 
 const date = today(),
   filter = { from: date, to: date, store: "a" };
@@ -283,6 +284,32 @@ test("assets count every physical lot once, do not double kg and pieces, and val
     unitCost: 999,
   });
   assert.equal(inventoryAssets(s, "").total, 720000);
+});
+test("Inventory shows on-hand assets for the whole branch and individual SKUs with finance access", () => {
+  const s = fixture();
+  const root = new Node("main");
+  const draw = (store, query = "") => {
+    root.innerHTML = inventoryPanel(s, store, { query }, "stock");
+  };
+  const total = () => root.querySelector("[data-inv-asset-summary] strong")?.textContent;
+  const itemValue = (id) => root.querySelector(`[data-stock-detail="${id}"] [data-inv-asset] b`)?.textContent;
+  draw("a", "Monthong");
+  assert.equal(total(), "Rp. 670.000,00");
+  assert.equal(itemValue("fruit"), "Rp. 500.000,00");
+  assert.equal(itemValue("raw"), undefined);
+  s.lots[1].unitCost = null;
+  s.unitLots[0].unitCost = null;
+  draw("a");
+  assert.equal(total(), "Rp. 560.000,00 (sebagian)");
+  assert.equal(itemValue("fruit"), "Rp. 400.000,00 (sebagian)");
+  assert.equal(itemValue("raw"), "Belum tersedia");
+  draw("b");
+  assert.equal(total(), "Rp. 50.000,00");
+  assert.equal(itemValue("raw"), "Rp. 0,00");
+  s.access.finance = false;
+  draw("a");
+  assert.equal(total(), undefined);
+  assert.equal(root.querySelector("[data-inv-asset]"), null);
 });
 test("missing or invalid costs and incompatible units remain unknown, but explicit zero cost is valid", () => {
   for (const bad of [null, undefined, "", NaN, -1]) {

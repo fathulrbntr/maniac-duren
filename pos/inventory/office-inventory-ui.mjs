@@ -28,6 +28,9 @@ import {
   bindSkuCardActivation,
 } from "../produk/sku-card-ui.mjs";
 import {
+  inventoryAssetRow,
+  inventoryAssetSummary,
+  inventoryValuation,
   inventoryStatusFilters,
   inventoryStockSummary,
 } from "./inventory-ui.mjs";
@@ -53,7 +56,7 @@ function statusItems(rows, place = "") {
     },
   ];
 }
-function stockCards(s, rows, place) {
+function stockCards(s, rows, place, assets) {
   return rows
     .map((row) => {
       const p = productDefaults(row.product),
@@ -101,6 +104,7 @@ function stockCards(s, rows, place) {
           value: qty(b.transit, row.unit, b.transitPieces),
           attributes: { "data-inv-transit": "" },
         },
+        ...inventoryAssetRow(assets, p.id, row.unit),
       ])}
     </article></div>`;
     })
@@ -208,7 +212,7 @@ export function officeInventoryPage(s, workspace) {
       </form>
     </div><div class="inv-content">
       <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span></div>
-      <div class="inv-results" data-inv-rows></div>
+      <div data-inv-asset-summary></div><div class="inv-results" data-inv-rows></div>
     </div></div>${canOpeningStock(s, workspace) ? `<footer class="page-action-row opening-stock-entry"><button type="button" data-opening-stocks>${icon("add")}Stok awal</button></footer>` : ""}</section>`;
 }
 
@@ -221,7 +225,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     form = root.querySelector("#office-inventory-filter"),
     category = root.querySelector("[data-inv-category]"),
     toggle = root.querySelector(".inv-filter-toggle");
-  let rows, detail, statusFilter = "";
+  let rows, assets, detail, statusFilter = "";
   bindProductFilter(search, () => (rows || []).map((row) => row.product));
   function drawList() {
     const q = search.value.trim().toLowerCase();
@@ -241,7 +245,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
         return order || a.unit.localeCompare(b.unit);
       });
     list.innerHTML = matches.length
-      ? stockCards(s, matches, place.value)
+      ? stockCards(s, matches, place.value, assets)
       : '<div class="inv-empty"><span>Barang tidak ditemukan.</span><small>Coba kata kunci lain atau reset filter.</small></div>';
     root.querySelector("[data-inv-count]").textContent =
       `${matches.length} dari ${rows.length} item`;
@@ -272,9 +276,10 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
   }
   function draw() {
     drawSummary();
-    root.querySelector("[data-inv-scope]").textContent =
-      (s.locations || s.stores || []).find((location) => location.id === place.value)
-        ?.name || "";
+    const scope = (s.locations || s.stores || []).find((location) => location.id === place.value)?.name;
+    root.querySelector("[data-inv-scope]").textContent = scope || "";
+    assets = inventoryValuation(s, place.value, true);
+    root.querySelector("[data-inv-asset-summary]").innerHTML = inventoryAssetSummary(assets);
     drawList();
   }
   function load(state, selected = place.value) {
@@ -295,7 +300,10 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
   }
   load(s, initialPlace);
   bindLiveData(root, s, (fresh) => {
-    if (!allowed(fresh, ctx.workspace)) return;
+    if (!allowed(fresh, ctx.workspace)) {
+      root.replaceChildren();
+      return;
+    }
     s = fresh;
     rows = inventorySnapshot(s);
     draw();
