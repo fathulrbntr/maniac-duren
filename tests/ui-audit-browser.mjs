@@ -1408,7 +1408,7 @@ try {
       await page.locator("#order-note").inputValue(),
       "Pesanan berikutnya tetap tersimpan",
     );
-    assert.notEqual(await page.locator(".order-options").getAttribute("open"), null);
+    assert(await page.locator(".order-options #order-table").isVisible());
     assert.equal(
       await page
         .locator(`[data-order-category="${drinks.id}"]`)

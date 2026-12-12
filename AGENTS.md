@@ -60,9 +60,8 @@ sesuai kebutuhan. Pertahankan perubahan lokal pengguna yang belum di-commit.
    `nav [data-view=...]` bisa cocok dengan dua tombol. Jangan memakai `.first()`
    untuk menyembunyikan selector ambigu. Buka sidebar melalui helper tes sebelum
    menggunakan pilihan outlet yang tersembunyi saat sidebar ringkas.
-   Buka panel `Meja, member & diskon` melalui `openCheckoutOptions` dari
-   `tests/helpers/browser-checkout.mjs` sebelum mengisi field checkout opsional.
-   Panggil lagi setelah checkout atau navigasi merender ulang halaman.
+   Kolom meja, customer, dan diskon total tampil langsung di panel kasir.
+   Tunggu field siap sebelum mengisinya setelah navigasi atau render ulang.
    Setelah `goto`/`reload`, tunggu form login atau shell aplikasi selesai tampil
    sebelum memeriksa sesi. `count()`/`isVisible()` langsung bukan penanda startup.
 4. Perbarui peta modul/panduan bila kontrak berubah. Ringkas perubahan, hasil tes,
