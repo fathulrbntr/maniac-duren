@@ -166,12 +166,16 @@ try {
   if ((await group.count()) && (await group.getAttribute("open")) === null)
     await group.locator("summary").click();
   await button.click();
+  await page.locator('[data-reject-tab="history"]').click();
+  await page.locator("#reject-history-search").waitFor();
+  await page.locator('[data-reject-tab="waiting"]').click();
+  assert.equal(await page.locator("#reject-history-search").isVisible(), false);
   await page.getByRole("button", { name: "Proses reject", exact: true }).click();
   const dialog = page.locator("dialog.reject-modal[open]"),
     scan = dialog.locator("[data-fruit-scan]"),
     finish = dialog.locator('.modal-actions [type="submit"]');
   await scan.waitFor({ state: "visible" });
-  assert.equal(await finish.innerText(), "Selesai");
+  assert.equal(await finish.innerText(), "Simpan hasil");
   assert.equal(await dialog.locator('select[name="sourceLotId"]').count(), 0);
   assert.equal(await dialog.locator('input[name="kg"]:visible').count(), 0);
   assert.equal(await dialog.locator('input[name="pieces"]:visible').count(), 0);
@@ -207,13 +211,21 @@ try {
     .locator("[data-fruit-scan-total]")
     .filter({ hasText: /2 butir.*5 kg/ })
     .waitFor();
+  assert.equal(await dialog.locator("[data-fruit-scan-list]").isVisible(), false);
+  await dialog.locator(".reject-scan-summary > summary").click();
   const list = await dialog.locator("[data-fruit-scan-list]").innerText();
   assert(list.indexOf(fixture.barcodes[1]) < list.indexOf(fixture.barcodes[0]));
   assert.equal(calls.length, 0, "scans only build a draft");
   assert.equal((await ownerRead()).lots.find((row) => row.id === sourceId).kg, 5);
   await dialog.locator('[name="durpas500_qty"]').fill("2");
   await dialog.locator('[name="durpas1000_qty"]').fill("1");
+  await dialog.locator('[name="coral_qty"]').fill("12");
+  assert.match(
+    await dialog.locator("[data-reject-preview]").innerText(),
+    /melebihi berat buah/,
+  );
   await dialog.locator('[name="coral_qty"]').fill("0,5");
+  assert.match(await dialog.locator("[data-reject-preview]").innerText(), /sisa 2,5 kg/);
   assert.equal(await dialog.locator("[data-reject-cost]").isVisible(), true);
   assert.match(
     await dialog.locator("[data-reject-cost]").innerText(),
@@ -341,7 +353,18 @@ try {
     await page.evaluate(async () => (await import("/pos/retry.mjs")).pendingRetry()),
     null,
   );
-  await page.locator(`[data-reject-detail="${pending.id}"]`).waitFor();
+  const savedRecord = page.locator(`[data-reject-detail="${pending.id}"]`);
+  await savedRecord.waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await savedRecord.click();
+  const recordDetail = page.locator("dialog[open]").filter({ has: page.locator("[data-reject-proof]") });
+  await recordDetail.waitFor();
+  await page.locator('[data-reject-tab="waiting"]').click();
+  await recordDetail.waitFor({ state: "hidden" });
+  await page.locator("#reject-panel-waiting").waitFor();
+  assert.equal(await savedRecord.isVisible(), false);
+  await page.locator('[data-reject-tab="history"]').click();
+  await savedRecord.waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "PASS unified reject browser: current SQL chain, automatic single-batch scans, duplicate/wrong-batch rejection, required photo previews, mobile/desktop themes, inherited inventory cost, lost-reply retry with unchanged ID and exactly-once results.",

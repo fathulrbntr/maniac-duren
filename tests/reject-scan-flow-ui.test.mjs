@@ -119,7 +119,7 @@ try {
       null,
       "No manual source or repeated quantity input",
     );
-  assert.equal(dialog.querySelector('[type="submit"]').textContent, "Selesai");
+  assert.equal(dialog.querySelector('[type="submit"]').textContent, "Simpan hasil");
   assert(dialog.querySelector("[data-reject-outputs]").disabled);
   await submit(dialog);
   assert.match(error(dialog), /Scan minimal/);
@@ -232,7 +232,7 @@ try {
   await submit(dialog);
   assert.equal(dialog.querySelector("[data-reject-fields]").disabled, false);
   assert.equal(dialog.querySelector("[data-fruit-scan]").disabled, false);
-  assert.equal(dialog.querySelector('[type="submit"]').textContent, "Selesai");
+  assert.equal(dialog.querySelector('[type="submit"]').textContent, "Simpan hasil");
   const privateState = structuredClone(state);
   privateState.access.finance = false;
   dialog = open(privateState);

@@ -16,7 +16,10 @@ export function attachRejectFruitScanSelection(
   { state, store, lotIds, states = ["available"], sourceLotId = "", onChange },
 ) {
   const box = dialog.querySelector("[data-reject-scan]");
-  box.innerHTML = `<label class="field">Scan barcode buah<div class="reject-scan-controls">${barcodeField('<input data-fruit-scan type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode buah">')}<button type="button" data-fruit-scan-add>Tambah</button></div></label><p data-fruit-scan-status role="status" aria-live="polite">Scan buah satu per satu. Batch dan berat mengikuti barcode.</p><div class="reject-scan-summary"><strong data-fruit-scan-total aria-live="polite"></strong><p data-fruit-batch-info class="muted"></p></div><div data-fruit-scan-list class="reject-scan-list"></div>`;
+  box.innerHTML = `<div class="reject-scan-controls">${barcodeField('<input data-fruit-scan aria-label="Barcode buah" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode buah">')}<button type="button" data-fruit-scan-add>Tambah</button></div>
+    <p data-fruit-scan-status role="status">Scan buah satu per satu dari batch yang sama.</p>
+    <details class="reject-scan-summary" hidden><summary><strong data-fruit-scan-total></strong><span>Daftar barcode</span></summary><div data-fruit-scan-list class="reject-scan-list"></div></details>
+    <p data-fruit-batch-info class="muted"></p>`;
   const input = box.querySelector("[data-fruit-scan]"),
     status = box.querySelector("[data-fruit-scan-status]"),
     add = box.querySelector("[data-fruit-scan-add]");
@@ -39,11 +42,12 @@ export function attachRejectFruitScanSelection(
   function draw() {
     const current = snapshot(),
       lot = fruitLot(state, chosen);
+    box.querySelector(".reject-scan-summary").hidden = !current.pieces;
     box.querySelector("[data-fruit-scan-total]").textContent =
       `${current.pieces} butir · ${num(current.kg)} kg`;
     box.querySelector("[data-fruit-batch-info]").textContent = lot
       ? `${label("products", lot.productId)} · ${label("suppliers", lot.supplierId)} · ${lot.date} · batch ${lot.id.slice(0, 8)}`
-      : "Buah dan batch terpilih otomatis dari scan pertama.";
+      : "";
     box.querySelector("[data-fruit-scan-list]").innerHTML = units.length
       ? [...units]
           .reverse()

@@ -60,8 +60,77 @@
   width: min(850px, calc(100vw - 24px));
   max-width: 850px;
 }
+.reject-desk {
+  max-width: 54rem;
+  margin-inline: auto;
+}
+.reject-desk .reject-register {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.reject-register [hidden],
+.reject-processing-modal [hidden] {
+  display: none !important;
+}
+.reject-register .list-filter-bar {
+  margin: 0 0 12px;
+}
+.reject-stock-total {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 12px;
+}
+.reject-stock-total small,
+.reject-record-line small,
+.reject-history-row small,
+.reject-history-row .reject-record-line:nth-child(2) {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.reject-record-line {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.reject-record-line > :last-child {
+  flex-shrink: 0;
+}
+.reject-history-row {
+  width: 100%;
+  text-align: start;
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+}
+.reject-history-row,
+.reject-lot {
+  display: grid;
+  gap: 5px;
+  padding: 12px 4px;
+  overflow-wrap: anywhere;
+}
+.reject-history-row + .reject-history-row,
+.reject-lot + .reject-lot {
+  border-top: 1px solid var(--line);
+}
+.reject-history-row:is(:hover, :focus-visible, [aria-current="true"]) {
+  background: var(--surface-soft);
+}
+.reject-lot .reject-row-actions {
+  margin-top: 4px;
+}
+.reject-desk .reject-empty {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
 .reject-secondary-actions {
-  margin: -10px 0 24px;
+  margin: 8px 0;
 }
 .reject-secondary-actions > summary,
 .reject-notes > summary {
@@ -77,7 +146,7 @@
 }
 .reject-processing-modal .reject-context {
   font-size: var(--text-xs);
-  margin-bottom: 24px;
+  margin: 0 0 14px;
 }
 .reject-flow-fields,
 .reject-processing-modal .reject-output-fieldset,
@@ -88,7 +157,7 @@
 }
 .reject-processing-modal .reject-output-fieldset,
 .reject-proof-fieldset {
-  margin: 26px 0;
+  margin: 20px 0;
 }
 .reject-flow-section h3,
 .reject-processing-modal .reject-output-fieldset legend,
@@ -135,22 +204,45 @@
   color: var(--danger);
 }
 .reject-scan-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  border-radius: var(--radius-control);
-  background: var(--glass-control);
-}
-.reject-scan-summary > strong {
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-}
-.reject-scan-summary > p {
   margin: 0;
+}
+.reject-scan-summary summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-height);
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--glass-control);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.reject-scan-summary summary::-webkit-details-marker {
+  display: none;
+}
+.reject-scan-summary summary span {
   font-size: var(--text-xs);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
+  color: var(--action-ink);
+}
+.reject-scan-summary summary span::after {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: var(--ui-chevron) center / contain no-repeat;
+  vertical-align: middle;
+  margin-inline-start: 5px;
+}
+.reject-scan-summary[open] summary span::after {
+  transform: rotate(180deg);
+}
+.reject-processing-modal [data-fruit-batch-info] {
+  margin: 5px 0 0;
+  font-size: var(--text-xs);
+}
+.reject-processing-modal [data-fruit-batch-info]:empty {
+  display: none;
 }
 .reject-scan-list {
   max-height: 240px;
@@ -215,13 +307,18 @@
   margin: 14px 0;
 }
 .reject-completion-summary {
-  margin: 22px 0 4px;
-  line-height: 1.7;
+  margin-top: 10px;
+  line-height: 1.5;
+  font-size: var(--text-sm);
 }
 .reject-completion-summary p {
-  margin: 6px 0;
+  margin: 4px 0;
 }
-.reject-completion-summary small,
+.reject-completion-summary [data-error="true"] {
+  color: var(--danger);
+  font-weight: var(--weight-semibold);
+}
+.reject-processing-modal [data-reject-cost],
 .reject-processing-modal [data-output-cost] {
   color: var(--muted);
   font-size: var(--text-xs);
@@ -229,42 +326,54 @@
 .reject-processing-modal .modal-actions > [type="submit"] {
   flex: 1;
 }
-.reject-output-fieldset {
-  margin: 22px 0;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  min-width: 0;
-}
-.reject-output-fieldset legend {
-  padding: 0 8px;
-  font-weight: var(--weight-semibold);
-}
 .reject-output-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.reject-output-card {
-  padding: 14px;
   background: var(--glass-control);
   border-radius: var(--radius-control);
-  min-width: 0;
+  padding: 0 12px;
 }
-.reject-output-card > p {
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  min-height: 36px;
+.reject-output-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 7rem);
+  align-items: center;
+  gap: 3px 12px;
+  padding: 7px 0;
+}
+.reject-output-card + .reject-output-card {
+  border-top: 1px solid var(--line);
+}
+.reject-output-card > label {
+  margin: 0;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 .reject-output-card small {
+  grid-column: 1 / -1;
   font-size: var(--text-xs);
-  line-height: 1.5;
 }
-.reject-output-card input[type="file"] {
+.reject-output-card small:empty,
+.reject-completion-summary p:empty {
+  display: none;
+}
+.reject-quantity {
+  position: relative;
+}
+.reject-quantity input {
+  width: 100%;
+  text-align: end;
+  padding-inline: 8px 35px;
+  appearance: textfield;
+}
+.reject-quantity input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.reject-quantity span {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
   font-size: var(--text-xs);
-  max-width: 100%;
-  box-sizing: border-box;
+  pointer-events: none;
 }
 .reject-modal .callout {
   margin: 18px 0;
@@ -306,35 +415,6 @@
   white-space: nowrap;
 }
 @media (max-width: 650px) {
-  .reject-output-grid {
-    grid-template-columns: 1fr;
-  }
-  .reject-output-card > p {
-    min-height: 0;
-  }
-  .reject-processing-modal .reject-output-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 106px;
-    align-items: center;
-    column-gap: 14px;
-    row-gap: 8px;
-  }
-  .reject-processing-modal .reject-output-card > b,
-  .reject-processing-modal .reject-output-card > p {
-    grid-column: 1;
-    margin: 0;
-  }
-  .reject-processing-modal .reject-output-card > .field {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    margin: 0;
-  }
-  .reject-processing-modal .reject-output-card > small {
-    grid-column: 1 / -1;
-  }
-  .reject-processing-modal .reject-output-card input {
-    min-width: 0;
-  }
   .reject-proof-grid {
     grid-template-columns: 1fr;
   }
