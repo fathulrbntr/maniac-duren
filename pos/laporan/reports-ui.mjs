@@ -3,10 +3,10 @@ import { uiIcon } from "../ui/ui-icons.mjs";
 import { periodOptions } from "../ui/date-filter-ui.mjs";
 import { quickPeriods } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
-import { openReportReceipt, sourceExplorer, attachReportSources, reportMoney as money } from "./report-sources-ui.mjs";
+import { openReportReceipt, sourceExplorer, attachReportSources } from "./report-sources-ui.mjs";
 import { recordTable, sessionDialog } from "../sistem/supply-session-ui.mjs";
 import { expenseFields } from "../transaksi/store-expenses-ui.mjs";
-import { escape as e, today, num, id } from "../sistem/core.mjs";
+import { escape as e, today, money, num, id } from "../sistem/core.mjs";
 import {
   label,
   periodRange,

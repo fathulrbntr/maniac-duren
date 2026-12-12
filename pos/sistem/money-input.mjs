@@ -1,6 +1,8 @@
+import { money } from "../../shared/rupiah.mjs";
+
 // All numeric POS fields display Indonesian grouping; .value and FormData stay canonical.
 const moneyName =
-  /^(?:price|priceKg|pricePiece|salePrice|buyPrice|buyPricePiece|minPrice|maxPrice|purchaseCost|shippingCost|totalCost|paid|openingCash|closingCash|salary|wage)$/i;
+  /^(?:price|priceKg|pricePiece|salePrice|buyPrice|buyPricePiece|minPrice|maxPrice|purchaseCost|shippingCost|totalCost|unitCost|cost\d+|shipping|amount|paid|openingCash|closingCash|salary|wage)$/i;
 export function normalizeNumericInput(value) {
   let raw = String(value ?? "");
   if (/^-?\d+(?:\.\d+)?e[+-]?\d+$/i.test(raw) && Number.isFinite(Number(raw)))
@@ -38,21 +40,29 @@ export function installMoneyInputs(root = document) {
       !["number", "text"].includes(input.type)
     )
       return;
+    const currencyName = input.name || input.dataset.value || input.dataset.bulk || input.dataset.col || "";
+    const isCurrency = moneyName.test(currencyName) || input.matches("[data-rate-price], [data-note-cost]");
+    const discountKind = input.hasAttribute("data-discount-value") ? input.form?.elements.kind : null;
+    const markCurrency = () => input.toggleAttribute("data-rupiah-field",
+      discountKind ? discountKind.value === "amount" || discountKind.value === "per_kg" : isCurrency);
+    markCurrency();
+    discountKind?.addEventListener("change", markCurrency);
     const initial = native.get.call(input);
     const defaultStep = input.type === "number" ? "1" : "any";
     input.dataset.moneyInput = "true";
     input.type = "text";
     if (!input.inputMode) input.inputMode = "decimal";
     let raw = normalizeNumericInput(initial);
+    const boundText = value => input.hasAttribute("data-rupiah-field") ? money(value) : formatMoneyInput(value);
     const validate = () => {
       const n = Number(raw);
       let error = "";
       if (raw && (!/^-?\d+(?:\.\d*)?$/.test(raw) || !Number.isFinite(n)))
         error = "Isi dengan angka yang valid";
       else if (raw && input.min && n < Number(input.min))
-        error = "Nominal minimal " + formatMoneyInput(input.min);
+        error = "Nominal minimal " + boundText(input.min);
       else if (raw && input.max && n > Number(input.max))
-        error = "Nominal maksimal " + formatMoneyInput(input.max);
+        error = "Nominal maksimal " + boundText(input.max);
       else if (raw && (input.step || defaultStep) !== "any") {
         const step = Number(input.step || defaultStep),
           base = Number(input.min || input.getAttribute("value") || 0);
@@ -60,7 +70,7 @@ export function installMoneyInputs(root = document) {
           step > 0 &&
           Math.abs((n - base) / step - Math.round((n - base) / step)) > 1e-7
         )
-          error = "Nominal tidak sesuai kelipatan " + formatMoneyInput(input.step);
+          error = "Nominal tidak sesuai kelipatan " + boundText(input.step || defaultStep);
       }
       input.setCustomValidity(error);
     };
@@ -98,7 +108,8 @@ export function installMoneyInputs(root = document) {
           displayed.slice(0, caret).replace(/[^\d,]/g, "").length - removedZeroes,
         );
         try {
-          raw = parseMoneyInput(displayed);
+          const numberText = input.hasAttribute("data-rupiah-field") ? displayed.trim().replace(/^(-?)Rp\.?\s*/i, "$1") : displayed;
+          raw = parseMoneyInput(numberText);
         } catch {
           raw = displayed;
           validate();

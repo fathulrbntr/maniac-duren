@@ -25,7 +25,7 @@ const categories = [
 
 // Both entry points use the same expense fields and payment methods.
 export function expenseFields(contextFields = "", cashier = false, petty = false) {
-  return `<div class="form-grid">${contextFields}${field("Kategori", `<select name="category" required>${cashier ? '<option value="">Pilih kategori</option>' : ""}${(petty ? categories.slice(3) : categories).map((x) => `<option>${e(x)}</option>`).join("")}</select>`)}${field("Nominal (Rp)", '<input type="number" name="amount" min="0.01" max="1000000000000000" step="any" inputmode="decimal" required>')}${field("Pembayaran", '<select name="payment" required><option>Tunai</option><option>Transfer</option><option>QRIS</option></select>')}${field("Nomor bukti (opsional)", '<input name="reference" maxlength="100">')}</div>${field("Keterangan", '<textarea name="description" minlength="3" maxlength="500" required></textarea>')}`;
+  return `<div class="form-grid">${contextFields}${field("Kategori", `<select name="category" required>${cashier ? '<option value="">Pilih kategori</option>' : ""}${(petty ? categories.slice(3) : categories).map((x) => `<option>${e(x)}</option>`).join("")}</select>`)}${field("Nominal (Rp.)", '<input type="number" name="amount" min="0.01" max="1000000000000000" step="any" inputmode="decimal" required>')}${field("Pembayaran", '<select name="payment" required><option>Tunai</option><option>Transfer</option><option>QRIS</option></select>')}${field("Nomor bukti (opsional)", '<input name="reference" maxlength="100">')}</div>${field("Keterangan", '<textarea name="description" minlength="3" maxlength="500" required></textarea>')}`;
 }
 
 export function storeExpensesPage(s, store) {

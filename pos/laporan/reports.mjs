@@ -708,13 +708,13 @@ function operatingSheets(s, f, sales) {
   amounts.sort((a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity) || a[0].localeCompare(b[0], "id"));
   const debit = (value) => value == null ? "Belum lengkap" : -value || 0;
   return [
-    { name: "Laba rugi", headers: ["Komponen", "Jumlah (Rp)"], rows: [
+    { name: "Laba rugi", headers: ["Komponen", "Jumlah (Rp.)"], rows: [
       ["Penjualan bersih", sales.total], ["Harga pokok penjualan", debit(totals.cogs)],
       ["Laba kotor", totals.gross ?? "Belum lengkap"], ["Waste", debit(totals.loss)],
       ["Selisih stok opname", debit(totals.adjustment)], ["Pengeluaran operasional", debit(totals.operating)],
       ["Laba / rugi operasional", totals.result ?? "Belum lengkap"],
     ] },
-    { name: "Rincian pengeluaran", headers: ["Kategori", "Porsi (%)", "Jumlah (Rp)"], rows:
+    { name: "Rincian pengeluaran", headers: ["Kategori", "Porsi (%)", "Jumlah (Rp.)"], rows:
       amounts.map(([group, value]) => [group, totals.operating > 0 && value != null ? value / totals.operating * 100 : "", value ?? "Belum lengkap"]) },
     { name: "Bukti pengeluaran", headers: ["Tanggal", "Toko", "Kategori", "Keterangan", "Nominal", "Referensi", "ID sumber"], rows: evidence },
     { name: "Dasar HPP", headers: ["Tanggal", "Struk / invoice", "Produk", "Toko", "HPP", "ID transaksi"], receiptColumn: 5,

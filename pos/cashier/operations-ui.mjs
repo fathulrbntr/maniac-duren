@@ -285,7 +285,7 @@ function cartLines(s) {
         return `<article class="order-cart-line">
           <div class="order-cart-photo">${photo ? `<img src="${e(photo)}" alt="" loading="lazy" decoding="async">` : uiIcon("bag")}</div>
           <div class="order-cart-copy"><strong>${e(name)}</strong><span>${num(x.qty)} ${e(unit)} × ${money(displayedUnitPrice(x))}${x.lineDiscount?.kind === "per_kg" ? "/kg" : ""}</span></div>
-          <div class="order-line-amount"><b>${money(lineNet(x))}</b>${amount ? `<small>−${money(amount)}</small>` : ""}</div>
+          <div class="order-line-amount"><b>${money(lineNet(x))}</b>${amount ? `<small>${money(-amount)}</small>` : ""}</div>
           <div class="order-cart-actions">${cartDiscountPicker(s, x, i, name, p)}
             ${!fruit ? `<div class="order-qty"><button type="button" data-draft-qty="${i}" data-delta="-1" aria-label="Kurangi jumlah ${e(name)}">−</button><span aria-label="Jumlah ${e(name)}">${num(x.qty)}</span><button type="button" data-draft-qty="${i}" data-delta="1" aria-label="Tambah jumlah ${e(name)}">+</button></div>` : ""}
             <button type="button" class="order-remove" data-remove-line="${i}" aria-label="Hapus ${e(name)}" title="Hapus item">${uiIcon("remove")}</button>

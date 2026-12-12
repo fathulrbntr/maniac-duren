@@ -41,7 +41,7 @@ export function paymentsPage(s, store) {
             (m) =>
               `<div class="payment-method" data-method-row="${m.id}"><label class="payment-method-choice"><span class="payment-mark" aria-hidden="true">${e(
                 m.label === "Tunai"
-                  ? "Rp"
+                  ? "Rp."
                   : m.label === "QRIS"
                     ? "QR"
                     : m.label

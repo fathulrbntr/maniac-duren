@@ -1,14 +1,10 @@
-import { escape as e, num } from "../sistem/core.mjs";
+import { escape as e, money, num } from "../sistem/core.mjs";
 import { reportStamp, cashReport } from "./dashboard-report.mjs";
 
 const rupiah = (v) =>
   v === null || v === undefined || !Number.isFinite(Number(v))
     ? "Belum lengkap"
-    : "Rp " +
-      new Intl.NumberFormat("id-ID", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(v);
+    : money(v);
 const units = (row) =>
   [...row.units].map(([u, q]) => num(q) + " " + u).join(" · ") || "—";
 const text = (v) => e(v ?? "—");
@@ -196,7 +192,7 @@ export function dashboardPrintHTML(s, r) {
         )
         .join("");
     const pnl =
-      `<table class="dr-table dr-finance"><thead><tr><th>Uraian</th><th class="dr-number">Nominal (IDR)</th></tr></thead><tbody>` +
+      `<table class="dr-table dr-finance"><thead><tr><th>Uraian</th><th class="dr-number">Nominal (Rp.)</th></tr></thead><tbody>` +
       financialRow("A. Pendapatan bersih setelah diskon", r.total, true) +
       r.channels.map((x) => financialRow("— SALES · " + x.name, x.revenue)).join("") +
       financialRow("B. Harga Pokok Penjualan (HPP)", m.cogs, true) +

@@ -3217,7 +3217,7 @@ try {
       const zeroCost = await pricing
         .locator('[data-price-product="inventory-large-unit"] [data-price-cost]')
         .innerText();
-      assert.match(zeroCost, /Rp\s*0\s*\/ml/);
+      assert.match(zeroCost, /Rp\. 0\s*\/ml/);
       assert.doesNotMatch(
         zeroCost,
         /Belum tersedia/,

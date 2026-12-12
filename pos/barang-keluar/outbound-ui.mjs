@@ -664,7 +664,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
         `<input data-rate-qty data-rate-estimate type="number" min="${step}" step="${step}" placeholder="Opsional" value="${e(r.estimateQty)}">`,
       ) +
       field(
-        `Harga jual per ${r.unit} (Rp)`,
+        `Harga jual per ${r.unit} (Rp.)`,
         `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`,
       )
     );
@@ -673,7 +673,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
     list.innerHTML = rows
       .map(
         (r, i) =>
-          `<div class="form-grid" data-rate-row="${i}">${field("Produk", `<select data-rate-product required>${estimates ? '<option value="">Ketik nama atau SKU</option>' : ""}${options(productsFor(r), r.productId)}</select>`)}${bySku ? "" : field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${estimates ? estimateFields(r) : `${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : bySku ? "" : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp)" : bySku ? "Harga jual per kg (Rp)" : "Harga khusus (Rp)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}`}${rows.length > 1 ? `<button type="button" data-rate-remove="${i}">Hapus</button>` : ""}</div>`,
+          `<div class="form-grid" data-rate-row="${i}">${field("Produk", `<select data-rate-product required>${estimates ? '<option value="">Ketik nama atau SKU</option>' : ""}${options(productsFor(r), r.productId)}</select>`)}${bySku ? "" : field(branchStock ? "Batch asal cabang" : "Batch asal gudang", "<select data-rate-batch required></select>")}<p class="muted" data-batch-cost aria-live="polite"></p>${estimates ? estimateFields(r) : `${r.kind === "unit" ? field("Jumlah kirim (" + r.unit + ")", `<input data-rate-qty type="number" min="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "0.000001"}" value="${e(r.qty)}" required>`) : bySku ? "" : field("Satuan harga", `<select data-rate-unit><option value="kg" ${r.unit === "kg" ? "selected" : ""}>Per kg</option><option value="butir" ${r.unit === "butir" ? "selected" : ""}>Per butir</option></select>`)}${field(r.kind === "unit" ? "Harga per " + r.unit + " (Rp.)" : bySku ? "Harga jual per kg (Rp.)" : "Harga khusus (Rp.)", `<input data-rate-price type="number" min="0.01" step="0.01" value="${e(r.price)}" required>`)}`}${rows.length > 1 ? `<button type="button" data-rate-remove="${i}">Hapus</button>` : ""}</div>`,
       )
       .join("");
     refreshBatches();
@@ -773,7 +773,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
   return d;
 }
 function paymentFields(amount, recipient = "") {
-  return `${recipient}<div class="form-grid">${field("Tanggal pembayaran", `<input name="date" type="date" value="${today()}" max="${today()}" required>`)}${field("Metode", '<select name="method"><option value="transfer">Transfer bank</option><option value="cash">Tunai</option><option value="other">Lainnya</option></select>')}${field("Referensi / penerima", '<input name="reference" minlength="3" maxlength="200" required>')}</div>${amount ? field("Jumlah pembayaran (Rp)", `<input name="amount" type="number" min="0.01" max="${amount}" step="0.01" value="${amount}" required>`) : ""}<label class="supply-check"><input type="checkbox" name="paymentConfirmed" required> Uang benar-benar sudah diterima.</label>`;
+  return `${recipient}<div class="form-grid">${field("Tanggal pembayaran", `<input name="date" type="date" value="${today()}" max="${today()}" required>`)}${field("Metode", '<select name="method"><option value="transfer">Transfer bank</option><option value="cash">Tunai</option><option value="other">Lainnya</option></select>')}${field("Referensi / penerima", '<input name="reference" minlength="3" maxlength="200" required>')}</div>${amount ? field("Jumlah pembayaran (Rp.)", `<input name="amount" type="number" min="0.01" max="${amount}" step="0.01" value="${amount}" required>`) : ""}<label class="supply-check"><input type="checkbox" name="paymentConfirmed" required> Uang benar-benar sudah diterima.</label>`;
 }
 export function openOutbound(s, oid, ctx) {
   let o = s.outboundOrders?.find((x) => x.id === oid);

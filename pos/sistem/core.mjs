@@ -6,12 +6,7 @@ export const today = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 // Display only. Keep the full transaction ID for lookups, payments and voids.
 export const receiptCode = (value) => String(value ?? "").slice(0, 8);
-export const money = (n) =>
-  new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 2,
-  }).format(n);
+export { money } from "../../shared/rupiah.mjs";
 export const num = (n) =>
   new Intl.NumberFormat("id-ID", { maximumFractionDigits: 6 }).format(n);
 export function parseAdditionExpression(value, label, integer = false) {

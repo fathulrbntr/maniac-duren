@@ -19,7 +19,7 @@ export function saleReceiptTable(order) {
       const rate = money(displayedUnitPrice(line));
       const quantity = `${num(line.qty)} ${unit} × ${rate}`;
       const promotion = discount
-        ? `<span class="receipt-item-detail">${e(discount.name)}${discount.kind === "per_kg" ? ` · ${money(discount.value)}/kg` : ""} (−${money(productDiscountAmount(line))})</span>`
+        ? `<span class="receipt-item-detail">${e(discount.name)}${discount.kind === "per_kg" ? ` · ${money(discount.value)}/kg` : ""} (${money(-productDiscountAmount(line))})</span>`
         : "";
       return `<tr><td><strong>${e(line.name)}</strong><span class="receipt-item-detail">${e(quantity)}</span>${line.physical ? `<span class="receipt-item-detail">${e(line.physical)}</span>` : ""}${promotion}</td><td>${money(line.receiptAmount ?? lineNet(line))}</td></tr>`;
     })
@@ -31,8 +31,8 @@ export function saleReceiptTable(order) {
   const rounding = storedCashRounding(order);
   return `<table class="receipt-bill"><thead><tr><th scope="col">Produk</th><th scope="col">Subtotal</th></tr></thead><tbody>${items}</tbody>
   <tbody class="receipt-totals">${pair("Subtotal", money(gross))}
-    ${hasItemDiscount ? pair("Diskon produk", "−" + money(gross - netSubtotal(order.lines))) : ""}
-    ${order.discount ? pair("Diskon " + order.discount.name, "−" + money(order.discount.amount)) : ""}
+    ${hasItemDiscount ? pair("Diskon produk", money(netSubtotal(order.lines) - gross)) : ""}
+    ${order.discount ? pair("Diskon " + order.discount.name, money(-order.discount.amount)) : ""}
     ${order.discount?.approvedName ? `<tr><td colspan="2">Disetujui: ${e(order.discount.approvedName)}</td></tr>` : ""}
     ${rounding ? pair("Pembulatan", money(rounding)) : ""}
     ${pair("Total", money(order.total), true)}
