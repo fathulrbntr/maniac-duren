@@ -21,10 +21,37 @@ export const workflowActions = [
 export const workflowReady = (s) => s.warehouseWorkflowVersion >= 114 && !s.stockDemo;
 export const backOffice = (s, space) =>
   !!s.access?.backoffice && (space === undefined || space === "backoffice");
+// Both the store menu and the dashboard follow the source branch preparing the note.
+function pendingBranchNotes(s, places, central) {
+  const status = central ? "ready" : "packing";
+  const transferPrep = (s.branchNotes || []).filter(
+    (n) =>
+      n.status === status &&
+      (places.has(n.sourceId) || (central && places.has(n.targetId))),
+  );
+  const wholesale = (s.outboundOrders || []).filter(
+    (o) =>
+      o.kind === "wholesale" &&
+      (s.locations || s.stores)?.some(
+        (place) => place.id === o.sourceId && place.locationType === "store",
+      ) &&
+      places.has(o.sourceId) &&
+      o.status === status,
+  );
+  return { transferPrep, wholesale };
+}
+
+export function storePreparationCounts(s, store) {
+  if (!store || !s.access?.stock) return { transferPrep: 0, wholesale: 0 };
+  const notes = pendingBranchNotes(s, new Set([store]), false);
+  return { transferPrep: notes.transferPrep.length, wholesale: notes.wholesale.length };
+}
+
 export function pendingWorkItems(s, store, space) {
   const central = space === "backoffice";
   const places = new Set(store ? [store] : (s.stores || []).map((row) => row.id));
   const tasks = [];
+  const work = pendingBranchNotes(s, places, central);
   if (workflowReady(s) && (central || (s.branchStockVersion >= 132 && s.access?.stock))) {
     const open = (s.receiptPlans || []).filter(
       (p) => places.has(p.storeId) && ["pending", "active"].includes(receiptProgress(p)),
@@ -35,15 +62,7 @@ export function pendingWorkItems(s, store, space) {
     s.wholesaleApprovalVersion >= 164 &&
     (central || (space === "store" && s.access?.stock && !s.access?.backoffice))
   ) {
-    const orders = (s.outboundOrders || []).filter(
-      (o) =>
-        o.kind === "wholesale" &&
-        (s.locations || s.stores)?.some(
-          (place) => place.id === o.sourceId && place.locationType === "store",
-        ) &&
-        places.has(o.sourceId) &&
-        o.status === (central ? "ready" : "packing"),
-    );
+    const orders = work.wholesale;
     tasks.push([
       "wholesale",
       central ? "Wholesale menunggu persetujuan" : "Wholesale perlu disiapkan",
@@ -52,11 +71,7 @@ export function pendingWorkItems(s, store, space) {
     ]);
   }
   if (s.branchNoteVersion >= 135 && (central || s.access?.stock)) {
-    const pending = (s.branchNotes || []).filter(
-      (n) =>
-        n.status === (central ? "ready" : "packing") &&
-        (places.has(n.sourceId) || (central && places.has(n.targetId))),
-    );
+    const pending = work.transferPrep;
     tasks.push([
       central ? "transfers" : "transferPrep",
       central ? "Transfer menunggu persetujuan" : "Transfer perlu disiapkan",

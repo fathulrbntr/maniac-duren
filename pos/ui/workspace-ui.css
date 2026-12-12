@@ -164,6 +164,11 @@ h4 {
     padding: 16px;
     position: relative;
   }
+  .shell[data-sidebar-collapsed="true"] .nav-item > .nav-count {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
   .shell[data-sidebar-collapsed="true"] .sidebar .nav-item.active {
     background: var(--glass-lens);
     color: var(--action-bg);
@@ -363,6 +368,28 @@ h4 {
 .nav .nav-item > span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.nav .nav-count {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 4px;
+  margin-inline-start: auto;
+  border-radius: 999px;
+  background: var(--info);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: normal;
+}
+.nav .nav-count[hidden],
+.nav-section[open] > .nav-heading > .nav-count {
+  display: none;
 }
 .nav .nav-item > .icon {
   display: block;
