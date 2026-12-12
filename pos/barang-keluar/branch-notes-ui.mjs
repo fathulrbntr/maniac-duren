@@ -371,8 +371,11 @@ function noteHeading(n) {
     hasPacking: n.items?.length || n.lines?.length,
   });
   return shipmentHeading("Rute kiriman", progressBadge(stage, statusLabel(n)), [
-    ["Dari", n.origin.name], ["Ke", n.destination.name], ["Pengirim", n.carrier],
-    ["Surat jalan", n.deliveryNo], ["Catatan", n.note],
+    ["Dari", n.origin.name],
+    ["Ke", n.destination.name],
+    ["Pengirim", n.carrier],
+    ["Surat jalan", n.deliveryNo],
+    ["Catatan", n.note],
   ]);
 }
 function openPacking(s, n, ctx) {
@@ -388,7 +391,8 @@ function openPacking(s, n, ctx) {
       (fruitRequested.size
         ? `<section class="record-section incoming-inspection"><div class="record-section-title"><h3>Penyiapan barcode</h3><strong data-packed-count></strong></div><div class="supply-scan">${barcodeField('<input data-scan autocomplete="off" aria-label="Scan barcode buah" placeholder="Scan barcode buah">')}<button type="button" data-add-code>Scan</button></div><p data-scan-result role="status"></p></section>`
         : "") +
-      '<section class="record-section"><h3>Rincian barang</h3>' + recordTable(
+      '<section class="record-section"><h3>Rincian barang</h3>' +
+      recordTable(
         ["Barang", "Permintaan", "Aktual"],
         n.requested.map((r) => [
           e(r.name),
@@ -398,9 +402,11 @@ function openPacking(s, n, ctx) {
             : `<input data-quantity="${e(r.productId)}" type="number" min="0" step="${["pcs", "porsi"].includes(r.unit) ? "1" : "any"}" aria-label="Jumlah aktual ${e(r.name)}" value="${n.lines.filter((l) => l.productId === r.productId).reduce((v, l) => v + l.qty, 0) || ""}">`,
         ]),
       ) +
-      "</section>" + (fruitRequested.size
+      "</section>" +
+      (fruitRequested.size
         ? shipmentBarcodes(codes.size, '<div data-codes class="supply-scan-list"></div>')
-        : "") + '<p role="status" data-pack-status></p>',
+        : "") +
+      '<p role="status" data-pack-status></p>',
     "Ajukan ke Back Office",
   );
   const form = d.querySelector("form"),
@@ -469,13 +475,14 @@ function openPacking(s, n, ctx) {
     if (list) {
       form.querySelector("[data-barcode-count]").textContent = num(codes.size);
       form.querySelector("[data-packed-count]").textContent = num(codes.size) + " butir";
-      list.innerHTML = [...codes.values()]
-        .reverse()
-        .map(
-          (i) =>
-            `<div><code>${e(i.barcode)}</code><span>${num(i.grams / 1000)} kg</span><button type="button" data-remove-code="${e(i.barcode)}">Hapus</button></div>`,
-        )
-        .join("") || '<p class="empty">Belum ada barcode.</p>';
+      list.innerHTML =
+        [...codes.values()]
+          .reverse()
+          .map(
+            (i) =>
+              `<div><code>${e(i.barcode)}</code><span>${num(i.grams / 1000)} kg</span><button type="button" data-remove-code="${e(i.barcode)}">Hapus</button></div>`,
+          )
+          .join("") || '<p class="empty">Belum ada barcode.</p>';
     }
   }
   if (scan) {
@@ -564,7 +571,9 @@ function openPacking(s, n, ctx) {
     syncRevision();
     if (ctx.retryStatus().pending) {
       refresh?.focus({ preventScroll: true });
-      throw Error("Tekan Perbarui untuk memeriksa pengiriman sebelumnya. Hasil scan tetap di sini.");
+      throw Error(
+        "Tekan Perbarui untuk memeriksa pengiriman sebelumnya. Hasil scan tetap di sini.",
+      );
     }
     if (scan?.value.trim())
       throw Error("Tambahkan atau kosongkan barcode yang masih ada di kolom scan.");
@@ -629,9 +638,20 @@ function openReview(n, ctx, office) {
           : `<b class="${/^0(?:[,.]0+)?\s/.test(delta) ? "clean-match" : "clean-difference"}">${delta}</b>`,
       ]),
     )}</section>
-    ${n.items?.length ? shipmentBarcodes(n.items.length, recordTable(["Barcode", "Berat"], n.items.map((i) => [
-      `<code>${e(i.barcode)}</code>`, `${num(i.grams / 1000)} kg`,
-    ]))) : ""}`,
+    ${
+      n.items?.length
+        ? shipmentBarcodes(
+            n.items.length,
+            recordTable(
+              ["Barcode", "Berat"],
+              n.items.map((i) => [
+                `<code>${e(i.barcode)}</code>`,
+                `${num(i.grams / 1000)} kg`,
+              ]),
+            ),
+          )
+        : ""
+    }`,
     "Tutup",
   );
   const form = d.querySelector("form");

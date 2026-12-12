@@ -110,7 +110,7 @@ try {
   assert.match(page, /Proses reject/);
   const pageRoot = new Node();
   pageRoot.innerHTML = page;
-  assert.equal(pageRoot.querySelectorAll(".reject-actions [data-reject-op]").length, 1);
+  assert.equal(pageRoot.querySelectorAll("footer [data-reject-op]").length, 1);
   assert.equal(pageRoot.querySelector('[data-reject-op="process"]'), null);
   let dialog = open();
   for (const name of ["sourceLotId", "kg", "pieces", "processNow"])

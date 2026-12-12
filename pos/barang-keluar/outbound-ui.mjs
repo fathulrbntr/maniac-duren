@@ -253,7 +253,9 @@ function wholesaleDeliveries(orders, cancelled) {
 }
 
 function invoiceFilterControl(filters) {
-  return filterControlContent(Number(filters.period !== "all") + Number(filters.payment !== "all"));
+  return filterControlContent(
+    Number(filters.period !== "all") + Number(filters.payment !== "all"),
+  );
 }
 const invoiceSections = new Map();
 export function outboundPage(s, store, space, kind = null, showCreate = true) {
@@ -271,7 +273,7 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
           `<option value="${k}" ${filters.period === k ? "selected" : ""}>${v}</option>`,
       )
       .join("")}</select>`,
-  )}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<div class="filter-fields filter-field-wide" data-invoice-dates ${filters.period !== "custom" ? "hidden" : ""}>${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}</div><div class="filter-actions"><button type="button" data-invoice-reset>Reset filter</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode hanya menyaring invoice yang sudah terbit (WIB).${bo ? " Total pembayaran dan sisa tagihan mencakup semua invoice dalam periode ini." : ""}</p><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>`;
+  )}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<div class="filter-fields filter-field-wide" data-invoice-dates ${filters.period !== "custom" ? "hidden" : ""}>${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}</div><div class="filter-actions"><button type="button" data-invoice-reset>Reset filter</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode hanya menyaring invoice yang sudah terbit (WIB).${bo ? " Total pembayaran dan sisa tagihan mencakup semua invoice dalam periode ini." : ""}</p></div><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>`;
   const filter = `<details class="page-filter note-filter" name="wholesale-options" data-document-for="notes" data-invoice-filters><summary class="filter-trigger">${invoiceFilterControl(filters)}</summary>${filterPanel}</details>`;
   if (kind === "wholesale") {
     view.delivery = wholesaleDeliveries(orders, view.cancelled);
@@ -289,8 +291,16 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
   return `<section class="supply-workspace" data-outbound-page data-outbound-kind="${legacy ? "legacy" : "all"}">
     ${legacy ? "" : `<div class="supply-hero"><h2>Transfer toko & invoice wholesale</h2></div>`}<section class="note-summary"><div class="note-toolbar document-toolbar">
       <div class="view-tabs segmented-control note-document-tabs" role="group" aria-label="Daftar invoice">
-        ${[["issued", "Daftar invoice"], ["drafts", "Dalam proses"], ["cancelled", "Dibatalkan"]].map(([key, label]) =>
-          `<button type="button" data-invoice-tab="${key}" aria-pressed="${key === "issued"}">${label}</button>`).join("")}
+        ${[
+          ["issued", "Daftar invoice"],
+          ["drafts", "Dalam proses"],
+          ["cancelled", "Dibatalkan"],
+        ]
+          .map(
+            ([key, label]) =>
+              `<button type="button" data-invoice-tab="${key}" aria-pressed="${key === "issued"}">${label}</button>`,
+          )
+          .join("")}
       </div>${filter}
     </div>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}</section>${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" ${group === "issued" ? "" : "hidden"} aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}${!legacy && bo && showCreate ? '<footer class="page-action-row"><button type="button" class="primary" data-outbound-new="">+ Transaksi baru</button></footer>' : ""}</section>`;
 }
@@ -323,7 +333,13 @@ export function bindOutboundPage(s, store, ctx) {
   if (compact) {
     bindDocumentSections(root, s, store, ctx.workspace);
   } else {
-    const scope = JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, store, ctx.workspace, kind]);
+    const scope = JSON.stringify([
+      s.me?.userId || s.me?.id,
+      s.dataEpoch,
+      store,
+      ctx.workspace,
+      kind,
+    ]);
     const tabs = root.querySelectorAll("[data-invoice-tab]");
     const selectSection = (section) => {
       invoiceSections.set(scope, section);
@@ -888,12 +904,20 @@ export function openOutbound(s, oid, ctx) {
     const displayRows = reviewed ? o.lines : o.rates;
     d.querySelector("[data-shipment-heading]").innerHTML = shipmentHeading(
       o.kind === "transfer" ? "Rute kiriman" : "Pengiriman wholesale",
-      progressBadge(stage, transfer?.status === "received" ? "Diterima toko" : statusLabel(s, o)),
+      progressBadge(
+        stage,
+        transfer?.status === "received" ? "Diterima toko" : statusLabel(s, o),
+      ),
       [
         ["Dari", name(s, "locations", o.sourceId)],
-        [o.kind === "transfer" ? "Ke" : "Pembeli", o.kind === "transfer" ? name(s, "locations", o.targetId) : o.buyer?.name],
-        ["Pengirim", o.carrier], ["Tanggal", invoiceDate(o.issuedAt || o.createdAt)],
-        ["Surat jalan", o.deliveryNo], ["Alasan pembatalan", o.cancelReason || transfer?.cancelReason],
+        [
+          o.kind === "transfer" ? "Ke" : "Pembeli",
+          o.kind === "transfer" ? name(s, "locations", o.targetId) : o.buyer?.name,
+        ],
+        ["Pengirim", o.carrier],
+        ["Tanggal", invoiceDate(o.issuedAt || o.createdAt)],
+        ["Surat jalan", o.deliveryNo],
+        ["Alasan pembatalan", o.cancelReason || transfer?.cancelReason],
       ],
     );
     const barcodesOpen = body.querySelector(".shipment-barcodes")?.open;
@@ -958,19 +982,23 @@ export function openOutbound(s, oid, ctx) {
         }),
       )}<p><b>${outboundContents(o)}</b></p></section>${
         hasFruit
-          ? shipmentBarcodes(o.items.length, recordTable(
-              ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
-              o.items.map((i) => [
-                `<code>${e(i.barcode)}</code>`,
-                e(name(ctx.getState(), "products", i.productId)),
-                `${num(i.grams / 1000)} kg`,
-                ...(packing
-                  ? [
-                      `<button type="button" aria-label="Hapus barcode ${e(i.barcode)}" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
-                    ]
-                  : []),
-              ]),
-            ), barcodesOpen)
+          ? shipmentBarcodes(
+              o.items.length,
+              recordTable(
+                ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
+                o.items.map((i) => [
+                  `<code>${e(i.barcode)}</code>`,
+                  e(name(ctx.getState(), "products", i.productId)),
+                  `${num(i.grams / 1000)} kg`,
+                  ...(packing
+                    ? [
+                        `<button type="button" aria-label="Hapus barcode ${e(i.barcode)}" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
+                      ]
+                    : []),
+                ]),
+              ),
+              barcodesOpen,
+            )
           : ""
       }${
         bo && o.payments?.length
@@ -987,22 +1015,36 @@ export function openOutbound(s, oid, ctx) {
       }${o.note ? `<p>${e(o.note)}</p>` : ""}`;
     const actions = [];
     if (bo && (o.status === "packing" || (!modern && o.status === "ready")))
-      actions.push('<button type="button" data-outbound-edit>Edit dokumen & harga</button>');
+      actions.push(
+        '<button type="button" data-outbound-edit>Edit dokumen & harga</button>',
+      );
     if (bo && ["packing", "ready", "approved"].includes(o.status) && !o.paid)
-      actions.push('<button type="button" class="danger" data-outbound-cancel>Batalkan dokumen</button>');
+      actions.push(
+        '<button type="button" class="danger" data-outbound-cancel>Batalkan dokumen</button>',
+      );
     if (bo && o.invoiceNo)
-      actions.push('<button type="button" data-outbound-print="invoice">Cetak invoice</button>');
+      actions.push(
+        '<button type="button" data-outbound-print="invoice">Cetak invoice</button>',
+      );
     if (o.deliveryNo || o.invoiceNo)
-      actions.push('<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>');
+      actions.push(
+        '<button type="button" data-outbound-print="delivery">Cetak surat jalan</button>',
+      );
     if (bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled")
       actions.push('<button type="button" data-outbound-pay>Catat pembayaran</button>');
     if (bo && o.status === "ready")
-      actions.push('<button type="button" data-outbound-repack>Buka ulang penyiapan</button>',
-        `<button type="button" class="primary" data-outbound-issue>${modern ? "Setujui & keluarkan barang" : "Terbitkan invoice & surat jalan"}</button>`);
+      actions.push(
+        '<button type="button" data-outbound-repack>Buka ulang penyiapan</button>',
+        `<button type="button" class="primary" data-outbound-issue>${modern ? "Setujui & keluarkan barang" : "Terbitkan invoice & surat jalan"}</button>`,
+      );
     if (packing)
-      actions.push(`<button type="button" class="primary" data-outbound-ready>${modern ? "Ajukan ke admin" : "Selesaikan penyiapan"}</button>`);
+      actions.push(
+        `<button type="button" class="primary" data-outbound-ready>${modern ? "Ajukan ke admin" : "Selesaikan penyiapan"}</button>`,
+      );
     if (canDispatch && o.status === "approved")
-      actions.push('<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>');
+      actions.push(
+        '<button type="button" class="primary" data-outbound-dispatch>Konfirmasi barang dikirim</button>',
+      );
     footer.innerHTML = actions.join("");
     footer.hidden = !actions.length;
     const input = body.querySelector("[data-outbound-code]");

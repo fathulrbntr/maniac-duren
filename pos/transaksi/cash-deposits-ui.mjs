@@ -242,7 +242,11 @@ export async function showDepositHistory(ctx, store = "") {
       loading = false;
     }
   };
-  bindDateRange(d.querySelector("[data-range-preset]"), d.querySelector("[data-deposit-from]"), d.querySelector("[data-deposit-to]"));
+  bindDateRange(
+    d.querySelector("[data-range-preset]"),
+    d.querySelector("[data-deposit-from]"),
+    d.querySelector("[data-deposit-to]"),
+  );
   d.querySelector("[data-deposits-filter]").onclick = () => {
     if (loading) return;
     const from = d.querySelector("[data-deposit-from]").value,

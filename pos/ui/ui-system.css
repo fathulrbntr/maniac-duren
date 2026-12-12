@@ -87,7 +87,9 @@ h4 {
 .shell .sidebar #active-store {
   min-height: var(--control-height);
   cursor: pointer;
-  background: var(--ui-chevron) right 12px center / 16px 16px no-repeat, var(--glass-control);
+  background:
+    var(--ui-chevron) right 12px center / 16px 16px no-repeat,
+    var(--glass-control);
 }
 .shell .topbar :is(.theme-toggle, .workspace-refresh),
 .shell .topbar .stock-demo-toggle {
@@ -631,7 +633,9 @@ input[type="radio"] {
   }
 }
 @keyframes workspace-refresh-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 .shell .workspace-tools {
   gap: 10px;
@@ -1357,9 +1361,7 @@ input[data-product][data-product-suggestions],
   background-position: right 12px center;
 }
 /* Page headings, disclosures and grouped figures share the supplier-note layout. */
-.workspace-content
-  :is(.intro, .crm-heading, .team-heading, .inv-heading)
-  h2 {
+.workspace-content :is(.intro, .crm-heading, .team-heading, .inv-heading) h2 {
   margin: 0;
   font-size: var(--page-heading-size);
   line-height: 1.1;
@@ -1548,7 +1550,9 @@ body [data-filter-popup][data-filter-popup] {
   border-radius: var(--radius-card);
   box-shadow: var(--glass-shadow);
 }
-[data-filter-popup]::-webkit-scrollbar { display: none; }
+[data-filter-popup]::-webkit-scrollbar {
+  display: none;
+}
 [data-filter-popup] :is(.filter-fields, .form-grid),
 [data-filter-popup].filter-fields {
   grid-template-columns: minmax(0, 1fr);
@@ -1571,12 +1575,36 @@ body [data-filter-popup][data-filter-popup] {
   gap: 5px;
   overflow-wrap: normal;
 }
+.view-tabs:has(.tab-count) {
+  margin-block-start: 8px;
+  overflow: visible;
+}
+.view-tabs > button:has(.tab-count) {
+  position: relative;
+  padding-inline: 14px;
+}
 .view-tabs .tab-count {
+  position: absolute;
+  inset-block-start: -7px;
+  inset-inline-end: 2px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  box-sizing: border-box;
   padding-inline: 4px;
+  border-radius: 99px;
+  color: var(--text);
+  background: var(--hover);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
+}
+.view-tabs [aria-pressed="true"] .tab-count,
+.view-tabs [aria-selected="true"] .tab-count {
+  background: var(--action-bg);
+  color: var(--action-ink);
 }
 .list-search {
   display: flex;
@@ -1593,7 +1621,11 @@ body [data-filter-popup][data-filter-popup] {
   color: var(--muted);
   box-sizing: border-box;
 }
-.list-search > svg { flex: none; width: 18px; height: 18px; }
+.list-search > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
 .list-search > input[type="search"] {
   flex: 1;
   min-width: 0;
@@ -1614,7 +1646,10 @@ body [data-filter-popup][data-filter-popup] {
   outline: var(--field-focus-width) solid var(--field-focus);
   outline-offset: calc(-1 * var(--field-focus-width));
 }
-.list-search:has(> button) { padding-inline-start: 0; gap: 0; }
+.list-search:has(> button) {
+  padding-inline-start: 0;
+  gap: 0;
+}
 .list-search > button {
   display: grid;
   place-items: center;
@@ -1627,7 +1662,10 @@ body [data-filter-popup][data-filter-popup] {
   background: transparent;
   box-shadow: none;
 }
-.list-search > button svg { width: 18px; height: 18px; }
+.list-search > button svg {
+  width: 18px;
+  height: 18px;
+}
 
 /* Navigation stays ahead of the list, with its available filters alongside it. */
 .list-view-toolbar {
@@ -1695,8 +1733,13 @@ details.page-filter {
   color: var(--ink);
   font-weight: var(--weight-semibold);
 }
-.upload-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.upload-field:has(:disabled) { opacity: .55; }
+.upload-field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.upload-field:has(:disabled) {
+  opacity: 0.55;
+}
 .upload-field > input[type="file"] {
   position: absolute;
   inset: 0;

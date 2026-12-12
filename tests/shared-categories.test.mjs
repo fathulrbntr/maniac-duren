@@ -243,7 +243,8 @@ try {
   checkAllViews(cat("Dessert"), [b.id, menu.id]);
   // Create/rename/delete from Master Barang propagates to all three views.
   view("products");
-  await click("[data-inventory-category-add]");
+  await click("[data-inventory-category-manage]");
+  await modal.latest.querySelector("[data-create-pos-category]").fire("click");
   d = modal.latest;
   d.querySelector("[data-category-name]").value = "Paket Hemat";
   await d.querySelector("[data-category-next]").fire("click");

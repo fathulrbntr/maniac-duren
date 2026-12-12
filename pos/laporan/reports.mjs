@@ -1,4 +1,8 @@
-import { grossSubtotal, lineNet, productDiscountAmount } from "../cashier/line-discounts.mjs";
+import {
+  grossSubtotal,
+  lineNet,
+  productDiscountAmount,
+} from "../cashier/line-discounts.mjs";
 import { storedCashRounding } from "../cashier/cash-rounding.mjs";
 import { sumProducts } from "../sistem/decimal-totals.mjs";
 import { invoiceDate } from "../sistem/warehouse-workflow.mjs";
@@ -80,15 +84,27 @@ export function cashierTransactions(s, store) {
 }
 export function salesReport(s, f, { traceSuppliers = false } = {}) {
   const locations = new Set((s.stores || []).map((store) => store.id));
-  const tx = transactions(s).filter((t) => locations.has(t.storeId) && scope(t.storeId, f) && within(t.date, f)),
+  const tx = transactions(s).filter(
+      (t) => locations.has(t.storeId) && scope(t.storeId, f) && within(t.date, f),
+    ),
     products = new Map(),
     stores = new Map(),
     days = new Map(),
     suppliers = new Map(),
     payments = new Map();
-  const lots = new Map([...(s.lots || []), ...(s.unitLots || [])].map((lot) => [lot.id, lot]));
+  const lots = new Map(
+    [...(s.lots || []), ...(s.unitLots || [])].map((lot) => [lot.id, lot]),
+  );
   const allocations = [];
-  const supplier = (transaction, line, key, amount, method, openingStockId, origins = []) => {
+  const supplier = (
+    transaction,
+    line,
+    key,
+    amount,
+    method,
+    openingStockId,
+    origins = [],
+  ) => {
     const openingStock = !key && !!openingStockId;
     const origin = key ? "supplier:" + key : openingStock ? "opening" : "unknown";
     const k = origin + "|" + method;
@@ -105,7 +121,16 @@ export function salesReport(s, f, { traceSuppliers = false } = {}) {
     };
     r.revenue += amount;
     suppliers.set(k, r);
-    if (traceSuppliers) allocations.push({ transaction, line, supplier: r.name, supplierId: r.supplierId || "", method, amount, roots: [...new Set(origins.map((x) => x.rootLotId).filter(Boolean))].join(", ") });
+    if (traceSuppliers)
+      allocations.push({
+        transaction,
+        line,
+        supplier: r.name,
+        supplierId: r.supplierId || "",
+        method,
+        amount,
+        roots: [...new Set(origins.map((x) => x.rootLotId).filter(Boolean))].join(", "),
+      });
   };
   for (const t of tx) {
     const key = t.payment || "Tidak tercatat",
@@ -126,9 +151,15 @@ export function salesReport(s, f, { traceSuppliers = false } = {}) {
     day.total += t.total;
     day.count++;
     days.set(t.date, day);
-    const items = t.lines.length ? t.lines : [{
-      name: "Transaksi tanpa rincian produk", unit: "—", revenue: t.total,
-    }];
+    const items = t.lines.length
+      ? t.lines
+      : [
+          {
+            name: "Transaksi tanpa rincian produk",
+            unit: "—",
+            revenue: t.total,
+          },
+        ];
     for (const l of items) {
       const unit = l.unit === "KG" ? "kg" : l.unit === "BUTIR" ? "butir" : l.unit;
       const key = l.productId + "|" + unit,
@@ -150,10 +181,13 @@ export function salesReport(s, f, { traceSuppliers = false } = {}) {
       if ((t.kind === "sale" && l.kind !== "unit") || l.itemType === "fruit") {
         const ancestry = sources(s, l.lotId, n(l.kg), undefined, traceSuppliers);
         supplier(
-          t, l, l.supplierId || lot?.supplierId,
+          t,
+          l,
+          l.supplierId || lot?.supplierId,
           l.revenue,
           "Langsung",
-          ancestry.every((x) => x.openingStockId) ? ancestry[0]?.openingStockId : null, ancestry,
+          ancestry.every((x) => x.openingStockId) ? ancestry[0]?.openingStockId : null,
+          ancestry,
         );
         continue;
       }
@@ -161,7 +195,9 @@ export function salesReport(s, f, { traceSuppliers = false } = {}) {
         t.kind === "sale" && l.kind === "unit"
           ? [{ lotId: l.lotId, qty: n(l.qty) }]
           : (t.order?.consumption || []).filter((c) => c.lineId === l.lineId);
-      const origins = consumption.flatMap((c) => sources(s, c.lotId, n(c.qty), undefined, traceSuppliers));
+      const origins = consumption.flatMap((c) =>
+        sources(s, c.lotId, n(c.qty), undefined, traceSuppliers),
+      );
       if (!consumption.length || !origins.length) {
         supplier(t, l, null, l.revenue, "Belum terpetakan");
         continue;
@@ -174,7 +210,15 @@ export function salesReport(s, f, { traceSuppliers = false } = {}) {
         ids.size === 1 &&
         (origins[0].supplierId || origins[0].openingStockId)
       ) {
-        supplier(t, l, origins[0].supplierId, l.revenue, "Langsung", origins[0].openingStockId, origins);
+        supplier(
+          t,
+          l,
+          origins[0].supplierId,
+          l.revenue,
+          "Langsung",
+          origins[0].openingStockId,
+          origins,
+        );
         continue;
       }
       const base = origins.reduce((a, x) => a + n(x.cost), 0);
@@ -228,7 +272,11 @@ export function deliveryReport(s, f) {
       id: transfer.id,
       sent,
       received: invoiceDate(transfer.receivedAt),
-      note: notes.get(transfer.id) || noteIds.get(transfer.branchNoteId) || transfer.noteNumber || "",
+      note:
+        notes.get(transfer.id) ||
+        noteIds.get(transfer.branchNoteId) ||
+        transfer.noteNumber ||
+        "",
       document: transfer.deliveryNo,
       origin: transfer.origin?.name || label(s, "stores", transfer.sourceId),
       destination: transfer.destination?.name || label(s, "stores", transfer.targetId),
@@ -271,17 +319,55 @@ export function deliveryReport(s, f) {
     ]),
   };
   const byId = new Map((s.transfers || []).map((t) => [t.id, t]));
-  const goods = { name: "Barang dikirim", headers: ["Surat jalan", "Produk", "Batch asal", "Jumlah", "Satuan", "Kg aktual", "Butir"], rows: [] };
-  const scans = { name: "Barcode kiriman", headers: ["Surat jalan", "Barcode", "Produk", "Batch asal", "Batch tujuan", "Kg aktual", "Pemeriksaan"], rows: [] };
+  const goods = {
+    name: "Barang dikirim",
+    headers: [
+      "Surat jalan",
+      "Produk",
+      "Batch asal",
+      "Jumlah",
+      "Satuan",
+      "Kg aktual",
+      "Butir",
+    ],
+    rows: [],
+  };
+  const scans = {
+    name: "Barcode kiriman",
+    headers: [
+      "Surat jalan",
+      "Barcode",
+      "Produk",
+      "Batch asal",
+      "Batch tujuan",
+      "Kg aktual",
+      "Pemeriksaan",
+    ],
+    rows: [],
+  };
   for (const row of rows) {
-    const t = byId.get(row.id), ref = row.document || row.id;
+    const t = byId.get(row.id),
+      ref = row.document || row.id;
     for (const l of t.lines || [])
-      goods.rows.push([ref, l.productName || label(s, "products", l.productId), l.sourceLotId || "",
-        l.qty ?? "", l.unit || "", l.kg ?? "", l.pieces ?? ""]);
+      goods.rows.push([
+        ref,
+        l.productName || label(s, "products", l.productId),
+        l.sourceLotId || "",
+        l.qty ?? "",
+        l.unit || "",
+        l.kg ?? "",
+        l.pieces ?? "",
+      ]);
     for (const i of t.items || [])
-      scans.rows.push([ref, i.barcode, label(s, "products", i.productId), i.sourceLotId || "",
-        i.targetLotId || "", i.grams == null ? "" : i.grams / 1000,
-        i.scannedAt ? "Sudah dipindai" : "Belum ada scan penerimaan"]);
+      scans.rows.push([
+        ref,
+        i.barcode,
+        label(s, "products", i.productId),
+        i.sourceLotId || "",
+        i.targetLotId || "",
+        i.grams == null ? "" : i.grams / 1000,
+        i.scannedAt ? "Sudah dipindai" : "Belum ada scan penerimaan",
+      ]);
   }
   return { sheet, counts, sources: [goods, scans] };
 }
@@ -575,15 +661,39 @@ export function marginReport(s, f) {
       : [];
     if (used.length) {
       for (const c of used)
-        usage.push([t.date, t.id, line.name, c.lotId, c.qty, c.unitCost ?? "", c.unitCost == null || c.qty == null ? "" : Number(c.qty) * Number(c.unitCost)]);
+        usage.push([
+          t.date,
+          t.id,
+          line.name,
+          c.lotId,
+          c.qty,
+          c.unitCost ?? "",
+          c.unitCost == null || c.qty == null ? "" : Number(c.qty) * Number(c.unitCost),
+        ]);
     } else {
-      const quantity = t.kind === "sale" ? line?.kind === "unit" ? line.qty : line?.kg : null;
-      const rate = t.kind === "sale" ? line?.kind === "unit" ? line.unitCost : lots.get(line?.lotId)?.unitCost : null;
-      usage.push([t.date, t.id, line?.name || "Transaksi tanpa rincian produk", line?.lotId || "", quantity ?? "", rate ?? "", cost ?? ""]);
+      const quantity =
+        t.kind === "sale" ? (line?.kind === "unit" ? line.qty : line?.kg) : null;
+      const rate =
+        t.kind === "sale"
+          ? line?.kind === "unit"
+            ? line.unitCost
+            : lots.get(line?.lotId)?.unitCost
+          : null;
+      usage.push([
+        t.date,
+        t.id,
+        line?.name || "Transaksi tanpa rincian produk",
+        line?.lotId || "",
+        quantity ?? "",
+        rate ?? "",
+        cost ?? "",
+      ]);
     }
     return {
       transactionId: t.id,
-      lotIds: [...new Set([line?.lotId, ...used.map((c) => c.lotId)].filter(Boolean))].join(", "),
+      lotIds: [
+        ...new Set([line?.lotId, ...used.map((c) => c.lotId)].filter(Boolean)),
+      ].join(", "),
       date: t.date,
       storeId: t.storeId,
       name: line?.name || "Transaksi tanpa rincian produk",
@@ -612,16 +722,29 @@ export function marginReport(s, f) {
     costs: [
       ...[...totals.losses, ...totals.adjustments].map((r) => [
         dates.get(r.event_id),
-        label(s, "stores", r.store_id), r.category === "loss" ? "Waste" : "Stock opname", r.event_id, r.cost ?? "Belum diketahui",
+        label(s, "stores", r.store_id),
+        r.category === "loss" ? "Waste" : "Stock opname",
+        r.event_id,
+        r.cost ?? "Belum diketahui",
       ]),
-      ...totals.expenses.map((r) => [r.date, label(s, "stores", r.store_id), r.category, r.id, r.amount ?? "Belum diketahui"]),
+      ...totals.expenses.map((r) => [
+        r.date,
+        label(s, "stores", r.store_id),
+        r.category,
+        r.id,
+        r.amount ?? "Belum diketahui",
+      ]),
     ],
     operating: totals.operating,
     result: totals.result,
   };
 }
 
-const wibTime = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+const wibTime = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 export function saleReference(t) {
   return t.invoiceNo || "#" + String(t.id).slice(0, 8);
@@ -631,14 +754,23 @@ export function saleFacts(t) {
   const o = t.order;
   const time = o?.paid_at || t.createdAt;
   const lines = t.lines;
-  const gross = o?.subtotal ?? (lines.length && lines.every((l) => l.price != null && l.qty != null)
-    ? grossSubtotal(lines) : null);
-  const discount = o ? sumProducts([[o.discount?.amount || 0], ...lines.map((l) => [productDiscountAmount(l)])]) : null;
+  const gross =
+    o?.subtotal ??
+    (lines.length && lines.every((l) => l.price != null && l.qty != null)
+      ? grossSubtotal(lines)
+      : null);
+  const discount = o
+    ? sumProducts([
+        [o.discount?.amount || 0],
+        ...lines.map((l) => [productDiscountAmount(l)]),
+      ])
+    : null;
   return {
     channel: t.sourceType === "wholesale" ? "Wholesale" : "Kasir",
     cashier: o?.cashierName || t.cashierName || "",
     time: time && Number.isFinite(Date.parse(time)) ? wibTime.format(new Date(time)) : "",
-    gross, discount,
+    gross,
+    discount,
   };
 }
 
@@ -648,27 +780,83 @@ export function receiptLines(s, t) {
 }
 
 function transactionItems(t, products) {
-  if (!t.lines.length) return [["Transaksi tanpa rincian produk", "", "", "", "", "", "", "", "", t.total]];
+  if (!t.lines.length)
+    return [["Transaksi tanpa rincian produk", "", "", "", "", "", "", "", "", t.total]];
   return t.lines.map((l) => {
     const p = products.get(l.productId);
-    const lots = new Set([l.lotId, ...(t.order?.consumption || [])
-      .filter((c) => c.lineId && c.lineId === l.lineId).map((c) => c.lotId)].filter(Boolean));
-    return [l.name, l.sku || p?.sku || "", l.qty ?? "", l.unit || "", l.kg ?? "",
-      l.pieces ?? "", l.price ?? "", [...lots].join(", "), l.barcode || "", l.revenue];
+    const lots = new Set(
+      [
+        l.lotId,
+        ...(t.order?.consumption || [])
+          .filter((c) => c.lineId && c.lineId === l.lineId)
+          .map((c) => c.lotId),
+      ].filter(Boolean),
+    );
+    return [
+      l.name,
+      l.sku || p?.sku || "",
+      l.qty ?? "",
+      l.unit || "",
+      l.kg ?? "",
+      l.pieces ?? "",
+      l.price ?? "",
+      [...lots].join(", "),
+      l.barcode || "",
+      l.revenue,
+    ];
   });
 }
 
-export const itemHeaders = ["Produk", "SKU", "Jumlah", "Satuan", "Kg aktual", "Butir", "Harga satuan", "Batch", "Barcode", "Penjualan bersih"];
+export const itemHeaders = [
+  "Produk",
+  "SKU",
+  "Jumlah",
+  "Satuan",
+  "Kg aktual",
+  "Butir",
+  "Harga satuan",
+  "Batch",
+  "Barcode",
+  "Penjualan bersih",
+];
 
 function salesDocuments(s, a) {
   return {
-    name: "Dokumen penjualan", receiptColumn: 1,
-    headers: ["Tanggal", "ID transaksi", "Struk / invoice", "Kanal", "Toko", "Jam WIB", "Kasir", "Pembayaran", "Bruto tercatat", "Diskon tercatat", "Pembulatan", "Penjualan bersih"],
-    rows: a.tx.map((t) => {
-      const v = saleFacts(t);
-      return [t.date, t.id, saleReference(t), v.channel, label(s, "stores", t.storeId), v.time, v.cashier,
-        t.payment || "Tidak tercatat", v.gross ?? "", v.discount ?? "", t.rounding, t.total];
-    }).sort((x,y) => y[0].localeCompare(x[0]) || y[5].localeCompare(x[5])),
+    name: "Dokumen penjualan",
+    receiptColumn: 1,
+    headers: [
+      "Tanggal",
+      "ID transaksi",
+      "Struk / invoice",
+      "Kanal",
+      "Toko",
+      "Jam WIB",
+      "Kasir",
+      "Pembayaran",
+      "Bruto tercatat",
+      "Diskon tercatat",
+      "Pembulatan",
+      "Penjualan bersih",
+    ],
+    rows: a.tx
+      .map((t) => {
+        const v = saleFacts(t);
+        return [
+          t.date,
+          t.id,
+          saleReference(t),
+          v.channel,
+          label(s, "stores", t.storeId),
+          v.time,
+          v.cashier,
+          t.payment || "Tidak tercatat",
+          v.gross ?? "",
+          v.discount ?? "",
+          t.rounding,
+          t.total,
+        ];
+      })
+      .sort((x, y) => y[0].localeCompare(x[0]) || y[5].localeCompare(x[5])),
   };
 }
 
@@ -678,17 +866,42 @@ function voidedSales(s, f) {
   const rows = [];
   const add = (date, store, id, amount, refundDate, reason) => {
     if (stores.has(store) && scope(store, f) && within(date, f))
-      rows.push([date, id, label(s, "stores", store), amount, refundDate || "", reason || ""]);
+      rows.push([
+        date,
+        id,
+        label(s, "stores", store),
+        amount,
+        refundDate || "",
+        reason || "",
+      ]);
   };
   for (const o of s.orders || []) {
     if (o.payment_status === "refunded")
-      add(o.paid_date || o.business_date, o.store_id, o.id, o.total, o.void_meta?.date, o.void_meta?.reason);
+      add(
+        o.paid_date || o.business_date,
+        o.store_id,
+        o.id,
+        o.total,
+        o.void_meta?.date,
+        o.void_meta?.reason,
+      );
   }
   for (const t of s.sales || []) {
     if (t.voided && !orderIds.has(t.id))
       add(t.date, t.storeId, t.id, t.total, invoiceDate(t.voidedAt), t.voidReason);
   }
-  return { name: "Pembatalan penjualan", headers: ["Tanggal penjualan", "ID transaksi", "Toko", "Nilai dibatalkan", "Tanggal void", "Alasan"], rows };
+  return {
+    name: "Pembatalan penjualan",
+    headers: [
+      "Tanggal penjualan",
+      "ID transaksi",
+      "Toko",
+      "Nilai dibatalkan",
+      "Tanggal void",
+      "Alasan",
+    ],
+    rows,
+  };
 }
 
 // The statement, expense documents and exports use the same scoped ledger as HPP & Hasil.
@@ -701,28 +914,80 @@ function operatingSheets(s, f, sales) {
     if (!groups.has(group)) groups.set(group, []);
     const value = cost(row.amount);
     groups.get(group).push(value);
-    return [row.date, label(s, "stores", row.store_id), group, row.description || "", value ?? "Belum lengkap",
-      row.reference || "", row.id];
+    return [
+      row.date,
+      label(s, "stores", row.store_id),
+      group,
+      row.description || "",
+      value ?? "Belum lengkap",
+      row.reference || "",
+      row.id,
+    ];
   });
   const amounts = [...groups].map(([name, values]) => [name, complete(values)]);
-  amounts.sort((a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity) || a[0].localeCompare(b[0], "id"));
-  const debit = (value) => value == null ? "Belum lengkap" : -value || 0;
+  amounts.sort(
+    (a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity) || a[0].localeCompare(b[0], "id"),
+  );
+  const debit = (value) => (value == null ? "Belum lengkap" : -value || 0);
   return [
-    { name: "Laba rugi", headers: ["Komponen", "Jumlah (Rp.)"], rows: [
-      ["Penjualan bersih", sales.total], ["Harga pokok penjualan", debit(totals.cogs)],
-      ["Laba kotor", totals.gross ?? "Belum lengkap"], ["Waste", debit(totals.loss)],
-      ["Selisih stok opname", debit(totals.adjustment)], ["Pengeluaran operasional", debit(totals.operating)],
-      ["Laba / rugi operasional", totals.result ?? "Belum lengkap"],
-    ] },
-    { name: "Rincian pengeluaran", headers: ["Kategori", "Porsi (%)", "Jumlah (Rp.)"], rows:
-      amounts.map(([group, value]) => [group, totals.operating > 0 && value != null ? value / totals.operating * 100 : "", value ?? "Belum lengkap"]) },
-    { name: "Bukti pengeluaran", headers: ["Tanggal", "Toko", "Kategori", "Keterangan", "Nominal", "Referensi", "ID sumber"], rows: evidence },
-    { name: "Dasar HPP", headers: ["Tanggal", "Struk / invoice", "Produk", "Toko", "HPP", "ID transaksi"], receiptColumn: 5,
-      rows: lines.map(({transaction: t, line, cost: value}) => [t.date, saleReference(t), line?.name || "Transaksi tanpa rincian produk",
-        label(s, "stores", t.storeId), value ?? "Belum lengkap", t.id]) },
-    { name: "Dasar koreksi stok", headers: ["Dokumen", "Jenis", "Toko", "Nilai biaya"], rows:
-      [...totals.losses, ...totals.adjustments].map((row) => [row.event_id, row.category === "loss" ? "Waste" : "Stok opname",
-        label(s, "stores", row.store_id), row.cost ?? "Belum lengkap"]) },
+    {
+      name: "Laba rugi",
+      headers: ["Komponen", "Jumlah (Rp.)"],
+      rows: [
+        ["Penjualan bersih", sales.total],
+        ["Harga pokok penjualan", debit(totals.cogs)],
+        ["Laba kotor", totals.gross ?? "Belum lengkap"],
+        ["Waste", debit(totals.loss)],
+        ["Selisih stok opname", debit(totals.adjustment)],
+        ["Pengeluaran operasional", debit(totals.operating)],
+        ["Laba / rugi operasional", totals.result ?? "Belum lengkap"],
+      ],
+    },
+    {
+      name: "Rincian pengeluaran",
+      headers: ["Kategori", "Porsi (%)", "Jumlah (Rp.)"],
+      rows: amounts.map(([group, value]) => [
+        group,
+        totals.operating > 0 && value != null ? (value / totals.operating) * 100 : "",
+        value ?? "Belum lengkap",
+      ]),
+    },
+    {
+      name: "Bukti pengeluaran",
+      headers: [
+        "Tanggal",
+        "Toko",
+        "Kategori",
+        "Keterangan",
+        "Nominal",
+        "Referensi",
+        "ID sumber",
+      ],
+      rows: evidence,
+    },
+    {
+      name: "Dasar HPP",
+      headers: ["Tanggal", "Struk / invoice", "Produk", "Toko", "HPP", "ID transaksi"],
+      receiptColumn: 5,
+      rows: lines.map(({ transaction: t, line, cost: value }) => [
+        t.date,
+        saleReference(t),
+        line?.name || "Transaksi tanpa rincian produk",
+        label(s, "stores", t.storeId),
+        value ?? "Belum lengkap",
+        t.id,
+      ]),
+    },
+    {
+      name: "Dasar koreksi stok",
+      headers: ["Dokumen", "Jenis", "Toko", "Nilai biaya"],
+      rows: [...totals.losses, ...totals.adjustments].map((row) => [
+        row.event_id,
+        row.category === "loss" ? "Waste" : "Stok opname",
+        label(s, "stores", row.store_id),
+        row.cost ?? "Belum lengkap",
+      ]),
+    },
   ];
 }
 
@@ -735,7 +1000,9 @@ export function reportSheets(s, f, selected = "all", model = {}) {
     (!s.access || s.access.reports) &&
     (all || ["summary", "products", "stores", "suppliers", "payments"].includes(selected))
   ) {
-    const a = model.sales || salesReport(s, f, { traceSuppliers: all || selected === "suppliers" });
+    const a =
+      model.sales ||
+      salesReport(s, f, { traceSuppliers: all || selected === "suppliers" });
     if (selected === "summary" && (!s.access || s.access.finance))
       sheets.push(...operatingSheets(s, f, a));
     if (all || selected === "summary")
@@ -782,18 +1049,26 @@ export function reportSheets(s, f, selected = "all", model = {}) {
         entry[3] += row.revenue;
         categories.set(key, entry);
       }
-      add("Penjualan per kategori", ["Kategori produk", "Jumlah terjual", "Satuan", "Penjualan bersih"],
-        [...categories.values()].sort((a, b) => b[3] - a[3]));
+      add(
+        "Penjualan per kategori",
+        ["Kategori produk", "Jumlah terjual", "Satuan", "Penjualan bersih"],
+        [...categories.values()].sort((a, b) => b[3] - a[3]),
+      );
       const discounts = new Map();
       for (const row of documents.rows) {
-        const channel = row[3], value = row[9];
+        const channel = row[3],
+          value = row[9];
         if (!(value > 0)) continue;
         const entry = discounts.get(channel) || [channel, 0, 0];
         entry[1]++;
         entry[2] += value;
         discounts.set(channel, entry);
       }
-      add("Diskon penjualan", ["Kanal", "Transaksi diskon", "Diskon tercatat"], [...discounts.values()]);
+      add(
+        "Diskon penjualan",
+        ["Kanal", "Transaksi diskon", "Diskon tercatat"],
+        [...discounts.values()],
+      );
     }
     if (all || selected === "summary") {
       const channels = new Map();
@@ -803,9 +1078,16 @@ export function reportSheets(s, f, selected = "all", model = {}) {
         current[2] += row[11];
         channels.set(row[3], current);
       }
-      add("Penjualan per kanal", ["Kanal", "Transaksi", "Penjualan bersih"],
-        ["Kasir", "Wholesale"].map((name) => channels.get(name) || [name, 0, 0]));
-      const gross = [], discounts = [], rounding = [], unitemized = [], differences = [];
+      add(
+        "Penjualan per kanal",
+        ["Kanal", "Transaksi", "Penjualan bersih"],
+        ["Kasir", "Wholesale"].map((name) => channels.get(name) || [name, 0, 0]),
+      );
+      const gross = [],
+        discounts = [],
+        rounding = [],
+        unitemized = [],
+        differences = [];
       for (const row of documents.rows) {
         const [g, d, r, net] = row.slice(8);
         rounding.push([r]);
@@ -818,10 +1100,12 @@ export function reportSheets(s, f, selected = "all", model = {}) {
         }
       }
       const bridge = [
-        ["Bruto tercatat", sumProducts(gross)], ["Diskon tercatat", -sumProducts(discounts)],
+        ["Bruto tercatat", sumProducts(gross)],
+        ["Diskon tercatat", -sumProducts(discounts)],
         ["Pembulatan tunai", sumProducts(rounding)],
       ];
-      if (unitemized.length) bridge.push(["Penjualan tanpa rincian bruto", sumProducts(unitemized)]);
+      if (unitemized.length)
+        bridge.push(["Penjualan tanpa rincian bruto", sumProducts(unitemized)]);
       const delta = sumProducts(differences);
       if (delta) bridge.push(["Selisih harga terhadap dokumen", delta]);
       bridge.push(["Penjualan bersih", a.total]);
@@ -830,17 +1114,47 @@ export function reportSheets(s, f, selected = "all", model = {}) {
     if (all || selected === "summary" || selected === "products") {
       const catalog = new Map((s.products || []).map((p) => [p.id, p]));
       sheets.push({
-        name: "Item penjualan", receiptColumn: 1,
+        name: "Item penjualan",
+        receiptColumn: 1,
         headers: ["Tanggal", "ID transaksi", ...itemHeaders, "ID produk"],
-        rows: a.tx.flatMap((t) => transactionItems(t, catalog).map((row, index) => [t.date, t.id, ...row, t.lines[index]?.productId || ""])),
+        rows: a.tx.flatMap((t) =>
+          transactionItems(t, catalog).map((row, index) => [
+            t.date,
+            t.id,
+            ...row,
+            t.lines[index]?.productId || "",
+          ]),
+        ),
       });
     }
     if (all || selected === "suppliers")
       sheets.push({
-        name: "Asal penjualan supplier", receiptColumn: 1,
-        headers: ["Tanggal", "ID transaksi", "Produk", "Supplier", "Metode", "Batch terjual", "Alokasi penjualan", "ID supplier", "Batch asal"],
-        rows: a.allocations.map(({ transaction, line, supplier, supplierId, method, amount, roots }) =>
-          [transaction.date, transaction.id, line.name, supplier, method, line.lotId || "", amount, supplierId, roots]),
+        name: "Asal penjualan supplier",
+        receiptColumn: 1,
+        headers: [
+          "Tanggal",
+          "ID transaksi",
+          "Produk",
+          "Supplier",
+          "Metode",
+          "Batch terjual",
+          "Alokasi penjualan",
+          "ID supplier",
+          "Batch asal",
+        ],
+        rows: a.allocations.map(
+          ({ transaction, line, supplier, supplierId, method, amount, roots }) => [
+            transaction.date,
+            transaction.id,
+            line.name,
+            supplier,
+            method,
+            line.lotId || "",
+            amount,
+            supplierId,
+            roots,
+          ],
+        ),
       });
     if (all || selected === "summary") sheets.push(voidedSales(s, f));
     if (a.rounding)
@@ -938,7 +1252,9 @@ export function reportSheets(s, f, selected = "all", model = {}) {
         n(r.qty),
         n(r.pieces),
         r.unit,
-        r.event_id || r.openingStockId || r.lot_id, r.product_id, r.store_id,
+        r.event_id || r.openingStockId || r.lot_id,
+        r.product_id,
+        r.store_id,
       ]),
     );
   }
@@ -992,13 +1308,38 @@ export function reportSheets(s, f, selected = "all", model = {}) {
         r.lotIds,
       ]),
     );
-    add("Pemakaian pembentuk HPP", ["Tanggal", "ID transaksi", "Produk", "Batch", "Jumlah dipakai", "Biaya satuan", "HPP"], m.usage);
-    add("Biaya pembentuk hasil", ["Tanggal", "Toko", "Jenis biaya", "ID sumber", "Nilai biaya"], m.costs);
+    add(
+      "Pemakaian pembentuk HPP",
+      [
+        "Tanggal",
+        "ID transaksi",
+        "Produk",
+        "Batch",
+        "Jumlah dipakai",
+        "Biaya satuan",
+        "HPP",
+      ],
+      m.usage,
+    );
+    add(
+      "Biaya pembentuk hasil",
+      ["Tanggal", "Toko", "Jenis biaya", "ID sumber", "Nilai biaya"],
+      m.costs,
+    );
   }
   if ((!s.access || s.access.finance) && (all || selected === "expenses"))
     add(
       "Pengeluaran",
-      ["Tanggal", "Toko", "Kategori", "Keterangan", "Supplier", "Nominal", "Referensi", "ID sumber"],
+      [
+        "Tanggal",
+        "Toko",
+        "Kategori",
+        "Keterangan",
+        "Supplier",
+        "Nominal",
+        "Referensi",
+        "ID sumber",
+      ],
       (model.expenses || expenseReport(s, f)).rows.map((r) => [
         r.date,
         label(s, "stores", r.storeId),
@@ -1011,21 +1352,55 @@ export function reportSheets(s, f, selected = "all", model = {}) {
       ]),
     );
   const notes = [
-    ["Periode", f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " s.d. " + f.to],
+    [
+      "Periode",
+      f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " s.d. " + f.to,
+    ],
     ["Toko", f.store ? label(s, "stores", f.store) : "Semua toko yang dapat diakses"],
   ];
-  if (all || ["summary", "products", "payments", "stores", "suppliers"].includes(selected))
-    notes.push(["Penjualan", "Kasir dan invoice wholesale terkirim mengikuti tanggal penjualan. Refund dikeluarkan dari periode penjualan asal. Nilai kosong pada rincian berarti sumber tidak mencatatnya."]);
+  if (
+    all ||
+    ["summary", "products", "payments", "stores", "suppliers"].includes(selected)
+  )
+    notes.push([
+      "Penjualan",
+      "Kasir dan invoice wholesale terkirim mengikuti tanggal penjualan. Refund dikeluarkan dari periode penjualan asal. Nilai kosong pada rincian berarti sumber tidak mencatatnya.",
+    ]);
   if (all || selected === "suppliers")
-    notes.push(["Supplier", "Penjualan produk campuran dialokasikan menurut modal bahan. Asal yang belum diketahui ditampilkan terpisah."]);
+    notes.push([
+      "Supplier",
+      "Penjualan produk campuran dialokasikan menurut modal bahan. Asal yang belum diketahui ditampilkan terpisah.",
+    ]);
   if (all || selected === "stock")
-    notes.push(["Stok", "Saldo awal dan akhir dihitung dari stok sekarang dan jurnal. Pemotongan stok dan pembayaran dapat berbeda tanggal."],
-      ["Kelengkapan jurnal", st?.incomplete || st?.rejectUnclassified ? "Ada riwayat yang perlu direkonsiliasi." : "Tidak ada ketidaksesuaian jurnal yang terdeteksi."]);
+    notes.push(
+      [
+        "Stok",
+        "Saldo awal dan akhir dihitung dari stok sekarang dan jurnal. Pemotongan stok dan pembayaran dapat berbeda tanggal.",
+      ],
+      [
+        "Kelengkapan jurnal",
+        st?.incomplete || st?.rejectUnclassified
+          ? "Ada riwayat yang perlu direkonsiliasi."
+          : "Tidak ada ketidaksesuaian jurnal yang terdeteksi.",
+      ],
+    );
   if (all || selected === "expenses")
-    notes.push(["Pengeluaran", "Pembelian dan ongkir mengikuti penerimaan. Biaya operasional mengikuti tanggal pencatatan."]);
+    notes.push([
+      "Pengeluaran",
+      "Pembelian dan ongkir mengikuti penerimaan. Biaya operasional mengikuti tanggal pencatatan.",
+    ]);
   add("Keterangan", ["Keterangan", "Nilai"], notes);
   if (selected === "summary") {
-    const order = ["Ringkasan", "Penjualan per kanal", "Perhitungan penjualan", "Dokumen penjualan", "Item penjualan", "Pembatalan penjualan", "Pembulatan tunai", "Keterangan"];
+    const order = [
+      "Ringkasan",
+      "Penjualan per kanal",
+      "Perhitungan penjualan",
+      "Dokumen penjualan",
+      "Item penjualan",
+      "Pembatalan penjualan",
+      "Pembulatan tunai",
+      "Keterangan",
+    ];
     sheets.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   }
   return sheets;

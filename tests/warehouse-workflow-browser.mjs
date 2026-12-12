@@ -227,7 +227,10 @@ try {
   const inspection = page.locator("[data-session-header]");
   const quantities = page.getByRole("region", { name: "Jumlah barang", exact: true });
   assert((await inspection.boundingBox()).y < (await quantities.boundingBox()).y);
-  assert.equal(await page.locator("[data-receiving-barcodes] details").getAttribute("open"), null);
+  assert.equal(
+    await page.locator("[data-receiving-barcodes] details").getAttribute("open"),
+    null,
+  );
   await scanner.fill("8991102026352");
   await scanner.press("Enter");
   await feedback.filter({ hasText: "Gunakan barcode tracking 26 digit" }).waitFor();
@@ -272,9 +275,9 @@ try {
     await feedback.filter({ hasText: `Barcode ${code(n)} sudah tersimpan.` }).waitFor();
     newestFirst.unshift(code(n));
     assert(
-      (
-        await page.locator("[data-session-count]").innerText()
-      ).includes(`${newestFirst.length} butir`),
+      (await page.locator("[data-session-count]").innerText()).includes(
+        `${newestFirst.length} butir`,
+      ),
     );
     assert.deepEqual(await savedCodes.allTextContents(), newestFirst);
     assert.equal(await scanner.evaluate((el) => document.activeElement === el), true);
@@ -326,14 +329,16 @@ try {
   assert.equal(await openReceipt.innerText(), "Diproses");
   assert.equal(await receiptCard.getAttribute("data-progress"), "active");
   await openReceipt.click();
-  await page.locator("[data-receiving-barcodes] summary").click();
+  await page.locator("dialog[open] [data-receiving-barcodes] summary").click();
   await page
     .locator("[data-receiving-barcodes] code")
     .filter({ hasText: code(3) })
     .waitFor({ state: "visible" });
   assert.deepEqual(await savedCodes.allTextContents(), newestFirst);
   await receiptActions.getByRole("button", { name: "Lanjutkan", exact: true }).click();
-  await receiptActions.getByRole("button", { name: "Selesaikan penerimaan", exact: true }).click();
+  await receiptActions
+    .getByRole("button", { name: "Selesaikan penerimaan", exact: true })
+    .click();
   const decision = page.getByRole("alertdialog", { name: "Konfirmasi tindakan" });
   const logo = decision.getByRole("img", { name: "Maniac Duren" });
   await logo.waitFor();
@@ -350,18 +355,22 @@ try {
   assert(Math.abs(bounds.y + bounds.height / 2 - screen.height / 2) < 2);
   await page.keyboard.press("Escape");
   await decision.waitFor({ state: "detached" });
-  await receiptActions.getByRole("button", { name: "Selesaikan penerimaan", exact: true }).click();
+  await receiptActions
+    .getByRole("button", { name: "Selesaikan penerimaan", exact: true })
+    .click();
   await decision.getByRole("button", { name: "Batal" }).click();
-  await receiptActions.getByRole("button", { name: "Selesaikan penerimaan", exact: true }).click();
+  await receiptActions
+    .getByRole("button", { name: "Selesaikan penerimaan", exact: true })
+    .click();
   await decision.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await receiptActions.waitFor({ state: "detached" });
-  await receiptDialog.getByRole("button", { name: "Tutup", exact: true }).click();
+  await receiptDialog.locator(".modal-head .close").click();
   await receiptCard.locator(".progress-badge").filter({ hasText: "Selesai" }).waitFor();
   assert.equal(await openReceipt.innerText(), "Selesai");
   assert.equal(await receiptCard.getAttribute("data-progress"), "done");
   await openReceipt.click();
   assert.equal(await receiptDialog.locator("[data-session-code]").count(), 0);
-  await receiptDialog.getByRole("button", { name: "Tutup", exact: true }).click();
+  await receiptDialog.locator(".modal-head .close").click();
   await login("owner");
   await openSidebar(page);
   await page.locator("[data-workspace=backoffice]").click();
@@ -419,7 +428,10 @@ try {
   await editor.getByRole("button", { name: "Simpan", exact: true }).click();
   await priceRow.filter({ hasText: "Khusus cabang" }).waitFor();
   assert.match(await priceRow.locator("[data-price-sale]").innerText(), /107\.000/);
-  await outlet.selectOption(otherStore);
+  const branchLabel = await outlet.locator(`option[value="${otherStore}"]`).textContent();
+  const branchPicker = outlet.locator("..").getByRole("combobox");
+  await branchPicker.fill(branchLabel.trim());
+  await page.getByRole("option", { name: branchLabel.trim(), exact: true }).click();
   await priceRow.filter({ hasText: "Master Barang" }).waitFor();
   assert.doesNotMatch(
     await priceRow.locator("[data-price-sale]").innerText(),
@@ -455,19 +467,36 @@ try {
   assert.match(await debt.innerText(), /200\.000/);
   assert.equal(await settled.isVisible(), false);
   const archiveTab = summary.getByRole("button", { name: "Dibatalkan" });
-  for (const control of [archiveTab, page.locator("[data-note-new]"), page.locator(".dock-lens")])
-    assert.equal(await control.evaluate((el) => getComputedStyle(el).webkitTapHighlightColor), "rgba(0, 0, 0, 0)");
+  for (const control of [
+    archiveTab,
+    page.locator("[data-note-new]"),
+    page.locator(".dock-lens"),
+  ])
+    assert.equal(
+      await control.evaluate((el) => getComputedStyle(el).webkitTapHighlightColor),
+      "rgba(0, 0, 0, 0)",
+    );
   await archiveTab.tap();
   assert(await page.locator("[data-note-cancelled]").isVisible());
   assert(await filterButton.isHidden());
   await summary.getByRole("button", { name: "Daftar nota" }).click();
   await selectPayment("settled");
   assert.match(await settled.innerText(), /Nilai lunas · 0 nota/);
-  assert.equal(await page.locator('.note-list-panel[data-supplier-section="notes"] [data-note-open]').count(), 0);
+  assert.equal(
+    await page
+      .locator('.note-list-panel[data-supplier-section="notes"] [data-note-open]')
+      .count(),
+    0,
+  );
   await selectPayment("payable");
   await filterButton.click();
   await filter.locator("[name=branch]").selectOption(otherStore);
-  assert.equal(await page.locator('.note-list-panel[data-supplier-section="notes"] [data-note-open]').count(), 1);
+  assert.equal(
+    await page
+      .locator('.note-list-panel[data-supplier-section="notes"] [data-note-open]')
+      .count(),
+    1,
+  );
   await filter.getByRole("button", { name: "Terapkan" }).click();
   await summary.locator(".note-figures > summary").click();
   assert.match(await summary.locator(".note-totals > div").first().innerText(), /0 nota/);
@@ -662,7 +691,11 @@ try {
     assert((await enter.boundingBox()).height >= 44);
     assert(await receiptDialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
   }
-  assert(await receiptDialog.getByRole("button", { name: "Selesaikan penerimaan" }).isDisabled());
+  assert(
+    await receiptDialog
+      .getByRole("button", { name: "Selesaikan penerimaan" })
+      .isDisabled(),
+  );
   await enter.click();
   const qty = page.getByLabel("Jumlah diterima (pcs)", { exact: true });
   assert(
@@ -676,7 +709,11 @@ try {
   const editQty = unitRow.getByRole("button", { name: `Ubah jumlah untuk ${item.name}` });
   await editQty.waitFor();
   assert.match(await unitRow.innerText(), /120 pcs/);
-  assert(await receiptDialog.getByRole("button", { name: "Selesaikan penerimaan" }).isEnabled());
+  assert(
+    await receiptDialog
+      .getByRole("button", { name: "Selesaikan penerimaan" })
+      .isEnabled(),
+  );
   await editQty.click();
   assert.equal(await qty.inputValue(), "120");
   assert.deepEqual(errors, []);

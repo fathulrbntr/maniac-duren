@@ -436,12 +436,12 @@ assert.deepEqual(
   [],
 );
 const received = { ...storeState, transfers: [{ status: "received", targetId: store }] };
-assert.deepEqual(taskViews(transfersPage(received, store, true)), ["orders", "waste"]);
+assert.deepEqual(taskViews(transfersPage(received, store, true)), []);
 assert.deepEqual(
   taskViews(
     transfersPage({ ...received, access: { receive: true, sell: true } }, store, true),
   ),
-  ["orders"],
+  [],
 );
 assert.deepEqual(
   taskViews(transfersPage({ ...received, access: { receive: true } }, store, true)),

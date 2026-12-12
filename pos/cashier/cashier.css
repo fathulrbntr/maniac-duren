@@ -1126,6 +1126,7 @@
 @media screen and (max-width: 760px) {
   .order-catalog #order-products {
     max-height: 52dvh;
+    overflow-y: auto;
     overscroll-behavior-y: auto;
   }
   .workspace-content .order-summary #order-draft[data-scroll-list] {

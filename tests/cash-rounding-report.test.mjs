@@ -112,8 +112,8 @@ test("promotional discounts, rounding, net product allocation and export reconci
   const state = stateFor(promotedOrder()),
     before = structuredClone(state);
   const receipt = receiptRows(saleReceiptTable(state.orders[0]));
-  assert.equal(receipt.get("Diskon produk"), "−" + money(10321));
-  assert.equal(receipt.get("Diskon Promo kasir"), "−" + money(10000));
+  assert.equal(receipt.get("Diskon produk"), money(-10321));
+  assert.equal(receipt.get("Diskon Promo kasir"), money(-10000));
   assert.equal(receipt.get("Pembulatan"), money(-321));
   const recap = dailySettlement(state, "branch", { date: day, refreshed: true });
   assert.equal(recap.gross, 532642);
@@ -123,7 +123,7 @@ test("promotional discounts, rounding, net product allocation and export reconci
   assert.equal(sumProducts(recap.products.map((p) => [p.revenue])), recap.total);
   assert.equal(sumProducts(recap.payments.map((p) => [p.total])), recap.total);
   const printed = receiptRows(settlementReceiptHTML(recap));
-  assert.equal(printed.get("Diskon"), "−" + money(20321));
+  assert.equal(printed.get("Diskon"), money(-20321));
   assert.equal(printed.get("Pembulatan"), money(-321));
   const sales = salesReport(state, range);
   assert.equal(sales.rounding, -321);
@@ -233,8 +233,8 @@ test("invoice snapshots retain rounding and distinguish gross versus item-net li
   assert.equal(invoice.total, 512000);
   assert.equal(invoice.body.cash_rounding, -321);
   assert.equal(invoice.body.cash_rounding_rule, "down500");
-  assert.match(documentPrint(invoice), /Pembulatan: -Rp\s*321/);
-  assert.match(documentPrint(invoice), /Diskon: Rp\s*10\.000/);
+  assert.match(documentPrint(invoice), /Pembulatan: -Rp\.\s*321/);
+  assert.match(documentPrint(invoice), /Diskon: Rp\.\s*10\.000/);
   const grossLines = {
     ...invoice,
     body: {
@@ -245,7 +245,7 @@ test("invoice snapshots retain rounding and distinguish gross versus item-net li
       })),
     },
   };
-  assert.match(documentPrint(grossLines), /Diskon: Rp\s*20\.321/);
+  assert.match(documentPrint(grossLines), /Diskon: Rp\.\s*20\.321/);
   state.orders = [];
   assert.equal(
     readDemoDocument(state, "pos_document_get", { document_id: "invoice" }).body

@@ -225,7 +225,10 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     form = root.querySelector("#office-inventory-filter"),
     category = root.querySelector("[data-inv-category]"),
     toggle = root.querySelector(".inv-filter-toggle");
-  let rows, assets, detail, statusFilter = "";
+  let rows,
+    assets,
+    detail,
+    statusFilter = "";
   bindProductFilter(search, () => (rows || []).map((row) => row.product));
   function drawList() {
     const q = search.value.trim().toLowerCase();
@@ -236,8 +239,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
         return (
           (!q || matchesSearchWords([p.name, p.sku, p.variant, p.barcode], q)) &&
           (!category.value || inPosCategory(s, p, category.value)) &&
-          (!statusFilter ||
-            (statusFilter === "onhand" ? atLocation(b) : inTransit(b)))
+          (!statusFilter || (statusFilter === "onhand" ? atLocation(b) : inTransit(b)))
         );
       })
       .sort((a, b) => {
@@ -276,10 +278,13 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
   }
   function draw() {
     drawSummary();
-    const scope = (s.locations || s.stores || []).find((location) => location.id === place.value)?.name;
+    const scope = (s.locations || s.stores || []).find(
+      (location) => location.id === place.value,
+    )?.name;
     root.querySelector("[data-inv-scope]").textContent = scope || "";
     assets = inventoryValuation(s, place.value, true);
-    root.querySelector("[data-inv-asset-summary]").innerHTML = inventoryAssetSummary(assets);
+    root.querySelector("[data-inv-asset-summary]").innerHTML =
+      inventoryAssetSummary(assets);
     drawList();
   }
   function load(state, selected = place.value) {
@@ -331,7 +336,8 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     if (ev.target.closest("[data-inv-reset]")) {
       statusFilter = "";
       place.value = search.value = category.value = "";
-      for (const select of [place, category]) select.dispatchEvent(new Event("select-sync"));
+      for (const select of [place, category])
+        select.dispatchEvent(new Event("select-sync"));
       draw();
     }
   });

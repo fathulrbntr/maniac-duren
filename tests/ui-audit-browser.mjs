@@ -175,7 +175,13 @@ async function inspectPageFilters(page, description, screenshotPath) {
     await page.screenshot({ path: screenshotPath, fullPage: true });
   }
   for (const toggle of opened.reverse()) {
-    if (await toggle.evaluate((el) => el.matches("summary") ? el.parentElement.open : el.getAttribute("aria-expanded") === "true"))
+    if (
+      await toggle.evaluate((el) =>
+        el.matches("summary")
+          ? el.parentElement.open
+          : el.getAttribute("aria-expanded") === "true",
+      )
+    )
       await toggle.click();
   }
   await page.evaluate((position) => window.scrollTo(position.x, position.y), scroll);
@@ -278,7 +284,8 @@ async function inventoryAppearance(workspace) {
 }
 async function setInventoryFilter(workspace, open) {
   const trigger = workspace.locator(".inv-filter-toggle");
-  if ((await trigger.getAttribute("aria-expanded")) !== String(open)) await trigger.click();
+  if ((await trigger.getAttribute("aria-expanded")) !== String(open))
+    await trigger.click();
 }
 async function assertInventoryFilterLayout(workspace, width) {
   const filters = workspace.locator(".inv-filters"),
@@ -318,7 +325,10 @@ async function assertInventoryFilterLayout(workspace, width) {
     };
   });
   assert(layout.statusesBeforeSearch, "Status pills must appear before the search row");
-  assert(layout.searchAndFilterAligned, "Filter must sit immediately to the right of search at the edge of its row");
+  assert(
+    layout.searchAndFilterAligned,
+    "Filter must sit immediately to the right of search at the edge of its row",
+  );
   assert(
     layout.rowFits && layout.collapsedPanelHeight <= 1,
     "Collapsed filters must not reserve a sidebar or an empty panel",
@@ -336,9 +346,17 @@ async function assertInventoryFilterLayout(workspace, width) {
     if (!panel || panel.querySelector(".filter-trigger")) return false;
     const box = panel.getBoundingClientRect();
     const anchor = root.querySelector(".inv-filter-toggle").getBoundingClientRect();
-    const gap = Math.min(Math.abs(anchor.bottom - box.top), Math.abs(anchor.top - box.bottom));
-    return getComputedStyle(panel).position === "fixed" && gap <= 8 &&
-      box.width <= 449 && box.left >= 0 && box.right <= innerWidth;
+    const gap = Math.min(
+      Math.abs(anchor.bottom - box.top),
+      Math.abs(anchor.top - box.bottom),
+    );
+    return (
+      getComputedStyle(panel).position === "fixed" &&
+      gap <= 8 &&
+      box.width <= 449 &&
+      box.left >= 0 &&
+      box.right <= innerWidth
+    );
   });
   assert(panelAnchored, "Filter opens in one compact panel anchored to its button");
   await assertFilterGeometry(workspace, `Inventory filter ${width}px`);
@@ -895,23 +913,39 @@ try {
           assert.equal(await page.locator("[data-legacy-labels]").count(), 0);
           const create = page.locator("[data-note-new]");
           if (await create.count()) {
-            assert(await create.evaluate((button) => {
-              const footer = button.closest("footer.page-action-row");
-              const list = footer?.parentElement.querySelector(".note-list-panel");
-              return !!list && list.getBoundingClientRect().bottom <= button.getBoundingClientRect().top + 1;
-            }), "Buat nota belongs below the supplier note list");
+            assert(
+              await create.evaluate((button) => {
+                const footer = button.closest("footer.page-action-row");
+                const list = footer?.parentElement.querySelector(".note-list-panel");
+                return (
+                  !!list &&
+                  list.getBoundingClientRect().bottom <=
+                    button.getBoundingClientRect().top + 1
+                );
+              }),
+              "Buat nota belongs below the supplier note list",
+            );
           }
         }
         const duplicateHeading = await page.locator("#pos-main").evaluate((main) => {
-          const normalize = (value) => value.trim().toLowerCase().replace(/^master\s+/, "");
+          const normalize = (value) =>
+            value
+              .trim()
+              .toLowerCase()
+              .replace(/^master\s+/, "");
           const title = normalize(main.querySelector(".topbar h1").textContent);
-          return [...main.querySelectorAll(".workspace-content h2")].find((heading) =>
-            !heading.closest("dialog, .sr-only, [hidden]") &&
-            heading.getBoundingClientRect().width > 1 &&
-            normalize(heading.textContent) === title
+          return [...main.querySelectorAll(".workspace-content h2")].find(
+            (heading) =>
+              !heading.closest("dialog, .sr-only, [hidden]") &&
+              heading.getBoundingClientRect().width > 1 &&
+              normalize(heading.textContent) === title,
           )?.textContent;
         });
-        assert.equal(duplicateHeading, undefined, `Repeated page heading in ${view}: ${duplicateHeading}`);
+        assert.equal(
+          duplicateHeading,
+          undefined,
+          `Repeated page heading in ${view}: ${duplicateHeading}`,
+        );
         await inspectPageFilters(
           page,
           `${view} ${theme} ${width}px`,
@@ -940,7 +974,7 @@ try {
               orders: ".order-product",
               products: ".inv-catalog-card > .inv-variant-group",
               stock: ".inv-card",
-              reports: "#report-filters",
+              reports: ".report-menu, .report-detail",
               kitchen: ".kitchen-lane",
               payments: ".payment-group",
               devices: ".device-card",
@@ -1038,10 +1072,12 @@ try {
           assert.equal(await page.locator(".home-page .dash-chart").count(), 0);
           assert(await page.locator("[data-home-sales]").isVisible());
         }
-        if (view === "shifts")
-          await assertAlignedActions(page.locator(".shift-banner-actions"), {
-            shift: true,
-          });
+        if (view === "shifts") {
+          assert(
+            await page.getByRole("tab", { name: "Riwayat", exact: true }).isVisible(),
+          );
+          assert(await page.getByRole("tab", { name: "Aktif", exact: true }).isVisible());
+        }
         if (view === "orders") {
           const actions = page.locator(".shift-banner-actions");
           const options = actions.locator(".shift-more summary");
@@ -1193,7 +1229,9 @@ try {
       await productDialog.waitFor({ state: "hidden" });
       await nav("stock");
       step.phase = "receipt dialog";
-      await page.locator('.inventory-workspace summary[aria-label="Tindakan barang"]').click();
+      await page
+        .locator('.inventory-workspace summary[aria-label="Tindakan barang"]')
+        .click();
       await page.locator("#add-receipt").click();
       await page.locator("dialog[open] #receive-durian").click();
       // close() clears [open] before the queued close event removes the chooser.
@@ -1666,7 +1704,10 @@ try {
     amountBox.x + amountBox.width / 2,
     amountBox.y + amountBox.height / 2,
   );
-  assert.equal(await page.locator('[data-report-tab="summary"]').getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await page.locator('[data-report-tab="summary"]').getAttribute("aria-pressed"),
+    "true",
+  );
   assert.equal(
     await page.locator("#report-result .flat-report-hero strong").innerText(),
     displayed,
@@ -1679,19 +1720,25 @@ try {
   assert.equal(await page.locator("#report-store").inputValue(), origin.id);
   assert.equal(await page.locator("#report-period").inputValue(), "day");
   await page.setViewportSize({ width: 1280, height: 860 });
-  for (const [kind, title] of [["payments", "Pembayaran"], ["stores", "Per toko"]]) {
+  for (const [kind, title] of [
+    ["payments", "Pembayaran"],
+    ["stores", "Per toko"],
+  ]) {
     await page.locator(`[data-report-tab="${kind}"]`).click();
     await page.locator(`#report-result[data-report-kind="${kind}"]`).waitFor();
     const detail = page.locator("#report-detail");
     await detail.getByRole("heading", { name: title, exact: true }).waitFor();
     const menuBox = await page.locator(".report-menu").boundingBox();
     const detailBox = await detail.boundingBox();
-    assert(menuBox && detailBox && menuBox.x + menuBox.width <= detailBox.x, "Report list and detail must be side by side");
+    assert(
+      menuBox && detailBox && menuBox.x + menuBox.width <= detailBox.x,
+      "Report list and detail must be side by side",
+    );
     assert.equal(await page.locator("dialog[open]").count(), 0);
   }
   await page.locator('[data-report-tab="deliveries"]').click();
   await page.setViewportSize({ width: 360, height: 800 });
-  const recordList = page.locator('dialog[open] .record-list-picker');
+  const recordList = page.locator("dialog[open] .record-list-picker");
   if (await recordList.isVisible()) await recordList.click();
   assert(!(await page.locator("#report-controls").isVisible()));
   await page.locator("#report-delivery-query").fill("000005");
@@ -1732,7 +1779,10 @@ try {
   await nav("reports");
   await page.getByRole("button", { name: "Pilih laporan" }).click();
   await page.locator('[data-report-tab="batches"]').click();
-  assert.equal(await page.locator('[data-report-tab="batches"]').getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await page.locator('[data-report-tab="batches"]').getAttribute("aria-pressed"),
+    "true",
+  );
   await page.locator(".flat-batch-filter > summary").click();
   await assertFilterGeometry(page.locator(".flat-batch"), "Batch report filters");
   await page.locator(".flat-batch-filter [data-range-preset]").selectOption("custom");
@@ -2113,7 +2163,8 @@ try {
       if (view === "officeInventory") {
         const inventory = page.locator("[data-office-inventory]");
         const overview = page.locator("dialog.office-stock-details[open]");
-        const openOverview = () => inventory.locator("[data-office-stock-details]").click();
+        const openOverview = () =>
+          inventory.locator("[data-office-stock-details]").click();
         const closeOverview = () => overview.locator(".modal-head .close").click();
         assert.equal(await overview.count(), 0);
         assert.equal(await inventory.locator(":scope > .panel").count(), 0);
@@ -2214,13 +2265,19 @@ try {
           );
           await overview.locator("[data-inv-barcode]").fill(fruitLabel);
           await overview.locator("[data-inv-trace-submit]").click();
-          const fruitDialog = page.getByRole("dialog", { name: "Jejak buah", exact: true });
+          const fruitDialog = page.getByRole("dialog", {
+            name: "Jejak buah",
+            exact: true,
+          });
           assert.equal(await fruitDialog.locator("code").innerText(), fruitLabel);
           await fruitDialog.locator(".modal-head .close").click();
           assert(await overview.isVisible());
           await closeOverview();
         }
-        assert.equal(await inventory.getByRole("group", { name: "Tampilan produk" }).count(), 0);
+        assert.equal(
+          await inventory.getByRole("group", { name: "Tampilan produk" }).count(),
+          0,
+        );
         assert(
           await inventory
             .locator(".inv-results")
@@ -2341,7 +2398,10 @@ try {
         await showList();
         await page.locator('[data-note-section-tab="cancelled"]').click();
         if (width < 600) {
-          await page.getByText("Belum ada nota wholesale yang dibatalkan.", { exact: true }).filter({ visible: true }).waitFor();
+          await page
+            .getByText("Belum ada nota wholesale yang dibatalkan.", { exact: true })
+            .filter({ visible: true })
+            .waitFor();
           assert.equal(await page.locator("dialog[open]").count(), 0);
         } else {
           const placeholder = page.locator(".record-placeholder");
@@ -2358,7 +2418,10 @@ try {
               button.click();
             });
           assert(await placeholder.isVisible());
-          assert.equal(await page.locator(".shell").getAttribute("data-page"), "wholesale");
+          assert.equal(
+            await page.locator(".shell").getAttribute("data-page"),
+            "wholesale",
+          );
         }
         await page.locator('[data-note-section-tab="notes"]').click();
         await showList();
@@ -2382,17 +2445,26 @@ try {
         assert.equal(await page.locator("[data-outbound-page]").count(), 0);
         const branchFilter = page.locator("[data-branch-filter]");
         const chooseStatus = async (status) => {
-          await page.locator('[data-branch-workspace] [data-document-for="notes"] .filter-trigger').click();
-          await branchFilter.locator('[name="branch-stage"][value="' + status + '"] + span').click();
+          await page
+            .locator(
+              '[data-branch-workspace] [data-document-for="notes"] .filter-trigger',
+            )
+            .click();
+          await branchFilter
+            .locator('[name="branch-stage"][value="' + status + '"] + span')
+            .click();
           await branchFilter.getByRole("button", { name: "Terapkan" }).click();
           assert(await branchFilter.isHidden());
         };
         assert(await branchFilter.isHidden());
         const toolbar = page.locator("[data-branch-workspace] .document-toolbar");
-        assert(await toolbar.locator('[data-document-for="notes"] .note-filter').isVisible());
-        assert.deepEqual(await toolbar.locator("[data-note-section-tab]").allTextContents(), [
-          "Daftar nota", "Surat jalan", "Dibatalkan",
-        ]);
+        assert(
+          await toolbar.locator('[data-document-for="notes"] .note-filter').isVisible(),
+        );
+        assert.deepEqual(
+          await toolbar.locator("[data-note-section-tab]").allTextContents(),
+          ["Daftar nota", "Surat jalan", "Dibatalkan"],
+        );
         await chooseStatus("done");
         assert.equal(await page.locator('[data-branch-note="note"]').count(), 0);
         await showList();
@@ -2706,12 +2778,19 @@ try {
           await assertDialogFits("Master Barang add", width);
           await add.locator(".modal-head .close").click();
         }
-        assert.equal(await catalog.getByRole("group", { name: "Tampilan produk" }).count(), 0);
+        assert.equal(
+          await catalog.getByRole("group", { name: "Tampilan produk" }).count(),
+          0,
+        );
         assert(
           await catalog.locator(".inv-results").evaluate((list) => {
             const cards = [...list.children];
-            return cards.length > 1 && cards.every((card) =>
-              Math.abs(card.getBoundingClientRect().width - list.clientWidth) < 2
+            return (
+              cards.length > 1 &&
+              cards.every(
+                (card) =>
+                  Math.abs(card.getBoundingClientRect().width - list.clientWidth) < 2,
+              )
             );
           }),
           `Product rows must fill the list at ${width}px`,
@@ -3010,10 +3089,7 @@ try {
       "0",
       "0",
     ]);
-    assert.equal(
-      await page.locator("dialog.office-stock-details[open]").count(),
-      0,
-    );
+    assert.equal(await page.locator("dialog.office-stock-details[open]").count(), 0);
     assert(
       (await inventory.locator(".inv-stock-quantity strong").allTextContents()).every(
         (value) => value === "0",
@@ -3139,10 +3215,10 @@ try {
             ? `[data-catalog-product="${longFruit.id}"] > details > summary`
             : `[data-inv-id="${longFruit.id}"]`,
         );
-        assert.deepEqual(
-          await product.locator(".inv-stock-quantity").allTextContents(),
-          ["12.345,678 kg", "9.876 butir"],
-        );
+        assert.deepEqual(await product.locator(".inv-stock-quantity").allTextContents(), [
+          "12.345,678 kg",
+          "9.876 butir",
+        ]);
         const largeUnit = inventory.locator(
           view === "products"
             ? '[data-catalog-product="inventory-large-unit"] > details > summary'
@@ -3180,10 +3256,7 @@ try {
           if (await toggle.isVisible()) await toggle.click();
           await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
           await page.screenshot({
-            path: path.join(
-              output,
-              `${view}-stock-right-list-${theme}-${width}.png`,
-            ),
+            path: path.join(output, `${view}-stock-right-list-${theme}-${width}.png`),
             fullPage: true,
           });
           if (await toggle.isVisible()) await toggle.click();

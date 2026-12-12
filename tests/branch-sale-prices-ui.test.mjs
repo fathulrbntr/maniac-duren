@@ -97,7 +97,9 @@ globalThis.document = { querySelector: (q) => root.querySelector(q) };
 root.innerHTML = branchPricingPage(state, a);
 let refreshPage;
 const ctx = {
-  onPageRefresh(update) { refreshPage = update; },
+  onPageRefresh(update) {
+    refreshPage = update;
+  },
   workspace: "backoffice",
   getState: () => state,
   modal: modal.modal,
@@ -126,7 +128,7 @@ assert.match(
   list.querySelector('[data-price-product="raw"]').textContent,
   /Bahan internal/,
 );
-assert.match(list.querySelector('[data-price-product="raw"]').textContent, /Rp\s*0/);
+assert.match(list.querySelector('[data-price-product="raw"]').textContent, /Rp\. 0,00/);
 assert.match(
   list.querySelector('[data-price-product="menu"]').textContent,
   /Belum tersedia/,

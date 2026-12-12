@@ -367,7 +367,9 @@ export function bindHistory(s, store, workspace, ctx) {
     const el = (id) => d.querySelector("#statement-" + id);
     const singleLocation = get("store").options.length <= 2;
     el("store").closest("label").hidden = singleLocation;
-    el("store").value = singleLocation ? get("store").options[1]?.value || "" : filters.store;
+    el("store").value = singleLocation
+      ? get("store").options[1]?.value || ""
+      : filters.store;
     el("store").options[0].textContent = "Semua cabang";
     d.querySelectorAll('[name="statement-month"]').forEach(
       (x) =>

@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { parse } from "espree";
 import { Node } from "./variant-dom.mjs";
-import { navigation, sections, updatePreparationBadges } from "../pos/sistem/navigation.mjs";
+import {
+  navigation,
+  sections,
+  updatePreparationBadges,
+} from "../pos/sistem/navigation.mjs";
 import { systemDock } from "../pos/ui/system-dock.mjs";
 
 function shell() {
@@ -41,13 +45,21 @@ test("sidebar and fixed dock share destinations but each scoped target is unique
 });
 
 test("store menu counts pending preparation by source branch and clears completed work", () => {
-  const access = { workspace: "store", stock: true, branchStock: true, branchNotes: true };
+  const access = {
+    workspace: "store",
+    stock: true,
+    branchStock: true,
+    branchNotes: true,
+  };
   const titles = { transferPrep: "Transfer stok", wholesale: "Wholesale" };
   const nav = new Node("nav", { "data-workspace-nav": "store" });
   nav.innerHTML = navigation(titles, "home", () => "", access);
   const state = {
     access,
-    stores: [{ id: "a", locationType: "store" }, { id: "b", locationType: "store" }],
+    stores: [
+      { id: "a", locationType: "store" },
+      { id: "b", locationType: "store" },
+    ],
     branchNotes: [
       { sourceId: "a", status: "packing" },
       { sourceId: "b", targetId: "a", status: "packing" },
@@ -65,7 +77,10 @@ test("store menu counts pending preparation by source branch and clears complete
   assert.equal(badge("transferPrep").textContent, "1");
   assert.equal(badge("wholesale").textContent, "2");
   assert.equal(badge("total").textContent, "3");
-  assert.match(badge("wholesale").parentNode.getAttribute("aria-label"), /2 nota perlu disiapkan/);
+  assert.match(
+    badge("wholesale").parentNode.getAttribute("aria-label"),
+    /2 nota perlu disiapkan/,
+  );
   updatePreparationBadges(nav, state, "b");
   assert.equal(badge("wholesale").hidden, true);
   assert.equal(badge("total").textContent, "1");
@@ -73,9 +88,18 @@ test("store menu counts pending preparation by source branch and clears complete
   updatePreparationBadges(nav, state, "b");
   assert.equal(badge("total").hidden, true);
   assert.equal(badge("transferPrep").hidden, true);
-  assert.equal(badge("transferPrep").parentNode.getAttribute("aria-label"), "Transfer stok");
-  for (const other of [{ ...access, stock: false }, { ...access, backoffice: true, workspace: "backoffice" }])
-    assert.doesNotMatch(navigation(titles, "home", () => "", other), /data-preparation-count/);
+  assert.equal(
+    badge("transferPrep").parentNode.getAttribute("aria-label"),
+    "Transfer stok",
+  );
+  for (const other of [
+    { ...access, stock: false },
+    { ...access, backoffice: true, workspace: "backoffice" },
+  ])
+    assert.doesNotMatch(
+      navigation(titles, "home", () => "", other),
+      /data-preparation-count/,
+    );
 });
 
 test("fixed dock preserves order and role access despite legacy account preferences", (t) => {

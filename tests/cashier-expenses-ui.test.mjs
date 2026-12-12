@@ -22,7 +22,6 @@ import {
 const a = { workspace: "store", sell: true, cashierExpenses: true };
 assert.deepEqual(visibleSections(a).find((g) => g.id === "cashier").pages, [
   "orders",
-  "salesreport",
   "storeExpenses",
   "shifts",
 ]);

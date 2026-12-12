@@ -2247,18 +2247,49 @@ tbody tr:hover {
   }
 }
 
-.recipe-workspace { display: grid; gap: 12px; min-width: 0; }
-.recipe-workspace > .panel { margin: 0; }
-.production-heading, .production-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.production-heading { justify-content: space-between; }
-.production-options { position: relative; }
-.production-options > summary {
-  display: grid; place-items: center; width: var(--control-height); height: var(--control-height);
-  border: 1px solid var(--line); border-radius: var(--radius-pill); cursor: pointer; list-style: none;
+.recipe-workspace {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
 }
-.production-options > summary::-webkit-details-marker { display: none; }
+.recipe-workspace > .panel {
+  margin: 0;
+}
+.production-heading,
+.production-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.production-heading {
+  justify-content: space-between;
+}
+.production-options {
+  position: relative;
+}
+.production-options > summary {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  list-style: none;
+}
+.production-options > summary::-webkit-details-marker {
+  display: none;
+}
 .production-options > div {
-  position: absolute; z-index: 5; inset: calc(100% + 4px) 0 auto auto;
-  display: grid; gap: 8px; width: min(15rem, 85vw); padding: 12px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card);
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 4px) 0 auto auto;
+  display: grid;
+  gap: 8px;
+  width: min(15rem, 85vw);
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
 }

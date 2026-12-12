@@ -217,7 +217,7 @@ try {
   assert.equal(await dialog.locator("[data-reject-cost]").isVisible(), true);
   assert.match(
     await dialog.locator("[data-reject-cost]").innerText(),
-    /Modal buah Rp\s*300\.000(?:,00)?/,
+    /Modal buah Rp\.\s*300\.000(?:,00)?/,
   );
   for (const [key, amount, unit] of [
     ["durpas500", "60\\.000", "pcs"],
@@ -228,7 +228,7 @@ try {
     assert.equal(await preview.isVisible(), true);
     assert.match(
       await preview.innerText(),
-      new RegExp(`Modal Rp\\s*${amount}(?:,00)? / ${unit}`),
+      new RegExp(`Modal Rp\\.\\s*${amount}(?:,00)? / ${unit}`),
     );
   }
   await finish.click();

@@ -87,21 +87,23 @@ bindInventory(state, "A", {}, "products", {
   addVariant: (key) => (clicked = key),
 });
 let prevented = false;
-await root.listeners.click[0]({
-  target: root.querySelector("[data-add-product-variant]"),
-  preventDefault() {
-    prevented = true;
-  },
-});
+for (const listener of root.listeners.click)
+  await listener({
+    target: root.querySelector("[data-add-product-variant]"),
+    preventDefault() {
+      prevented = true;
+    },
+  });
 assert.equal(clicked, source.id);
 assert(prevented);
 prevented = false;
-await root.listeners.click[0]({
-  target: root.querySelector("[data-add-variant]"),
-  preventDefault() {
-    prevented = true;
-  },
-});
+for (const listener of root.listeners.click)
+  await listener({
+    target: root.querySelector("[data-add-variant]"),
+    preventDefault() {
+      prevented = true;
+    },
+  });
 assert.equal(clicked, groupId);
 assert(prevented, "Adding a variant uses the explicit action without toggling details");
 globalThis.document = previousDocument;

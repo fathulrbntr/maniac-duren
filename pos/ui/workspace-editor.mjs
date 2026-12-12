@@ -10,9 +10,10 @@ export function measureEditor(header) {
   if (!header) return;
   const box = header.getBoundingClientRect();
   const rail = header.parentElement.querySelector(".flat-report .report-menu");
-  const width = rail && workspaceEditorMedia().matches
-    ? box.right - rail.getBoundingClientRect().right - 22
-    : box.width * 0.65;
+  const width =
+    rail && workspaceEditorMedia().matches
+      ? box.right - rail.getBoundingClientRect().right - 22
+      : box.width * 0.65;
   document.body.style.setProperty("--editor-width", Math.round(width) + "px");
   document.body.style.setProperty("--editor-top", Math.ceil(box.height) + 10 + "px");
 }
@@ -47,7 +48,7 @@ export function bindDialogRefresh(dialog) {
 }
 
 // Keep the same form and its scan/upload listeners when a device changes orientation.
-export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
+export function showWorkspaceEditor(dialog, requestClose) {
   const shell = document.querySelector("#pos-main");
   if (!shell || document.querySelector("dialog[open]")) {
     dialog.showModal();
@@ -57,7 +58,8 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
   const app = document.getElementById("app");
   const opener = document.activeElement;
   // A report row drills into the active report. Closing it restores that report.
-  const fromRecord = opener?.hasAttribute("data-current-record") && !opener.closest(".report-detail");
+  const fromRecord =
+    opener?.hasAttribute("data-current-record") && !opener.closest(".report-detail");
   if (fromRecord) dialog.dataset.previewRecord = opener.dataset.currentRecord;
   const events = new AbortController();
   const options = { signal: events.signal };
@@ -119,7 +121,6 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
         return;
       }
       if (activeEditor?.dialog === dialog) activeEditor = undefined;
-      if (fromRecord && media.matches && dialog.returnValue === "exit-record") setTimeout(returnToPage, 0);
       resize.disconnect();
       shellChanges.disconnect();
       events.abort();
@@ -151,7 +152,9 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
       );
       if (
         !target ||
-        target.closest("[data-sidebar-toggle], #active-store, #office-branch, #pos-refresh")
+        target.closest(
+          "[data-sidebar-toggle], #active-store, #office-branch, #pos-refresh",
+        )
       )
         return;
       // The active navigation item and tab already point to this detail.

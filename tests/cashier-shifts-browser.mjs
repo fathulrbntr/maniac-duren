@@ -136,7 +136,10 @@ try {
   assert.match(printedText[1], /ARSIP KASIR/);
   await receipt.locator(".modal-head .close").click();
   await selectOrderTab(page, "transactions");
-  assert.match(await page.locator(".order-queue").innerText(), /Kasir: Siti <Kasir>/);
+  assert.match(
+    await page.locator("#order-panel-transactions .order-queue").innerText(),
+    /Kasir: Siti <Kasir>/,
+  );
   await page.evaluate(() => {
     view = "shifts";
     render();
@@ -190,7 +193,7 @@ try {
   await page.locator("[data-recount]").click();
   assert.equal(
     await page.locator("[name=closingCash]").inputValue(),
-    "249.000",
+    "249.000,00",
     "recount keeps entered cash",
   );
   await page.locator("[name=closingCash]").fill("400000");

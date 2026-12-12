@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Node } from "./variant-dom.mjs";
 import { navigation, visibleSections } from "../pos/sistem/navigation.mjs";
 import { storePageTitles } from "../pos/sistem/workspaces.mjs";
-import { opsPage, bindOps } from "../pos/cashier/operations-ui.mjs";
+import { cashierTransactions } from "../pos/laporan/reports.mjs";
 
 const access = {
   workspace: "store",
@@ -24,7 +24,7 @@ assert.deepEqual(
   [
     ["Toko", ["home"]],
     ["Stok & Penerimaan", ["receiving", "stock", "waste"]],
-    ["Kasir", ["orders", "salesreport", "storeExpenses", "shifts"]],
+    ["Kasir", ["orders", "storeExpenses", "shifts"]],
     ["Kitchen", ["kitchen", "production"]],
     ["Waiters", ["service"]],
     ["Tukang Potong", ["cutting"]],
@@ -38,13 +38,13 @@ assert.equal(all.length, new Set(all).size);
 for (const [flags, expected] of [
   [
     { sell: true, cashierExpenses: true },
-    ["orders", "salesreport", "storeExpenses", "shifts", "devices", "guide"],
+    ["orders", "storeExpenses", "shifts", "devices", "guide"],
   ],
   [{ kitchen: true, produce: true }, ["stock", "kitchen", "production", "guide"]],
   [{ cut: true, waste: true }, ["waste", "cutting", "guide"]],
   [{ serve: true }, ["service", "guide"]],
   [{ receive: true }, ["receiving", "stock", "guide"]],
-  [{ reports: true }, ["salesreport", "reports", "guide"]],
+  [{ reports: true }, ["reports", "guide"]],
 ])
   assert.deepEqual(
     visibleSections({ workspace: "store", ...flags }).flatMap((g) => g.pages),
@@ -58,7 +58,7 @@ for (const workspace of ["backoffice", "warehouse"])
   );
 const titles = { ...Object.fromEntries(all.map((v) => [v, v])), ...storePageTitles };
 const root = new Node("main");
-root.innerHTML = navigation(titles, "salesreport", () => "", access, {
+root.innerHTML = navigation(titles, "orders", () => "", access, {
   cashier: true,
   store_stock: true,
 });
@@ -67,8 +67,9 @@ assert.equal(button("storehome"), null);
 assert(!button("home").closest("details"));
 assert.equal(button("stock").attrs["aria-label"], "Inventory");
 assert.equal(button("orders").attrs["aria-label"], "POS");
-assert.equal(button("salesreport").attrs["aria-current"], "page");
-assert(button("salesreport").closest("details").hasAttribute("open"));
+assert.equal(button("salesreport"), null);
+assert.equal(button("orders").attrs["aria-current"], "page");
+assert(button("orders").closest("details").hasAttribute("open"));
 assert(!button("receiving").closest("details").hasAttribute("open"));
 
 const order = (id, store_id, cashierId, payment_status = "paid") => ({
@@ -108,27 +109,16 @@ const state = {
     sale("historic", "A", null),
   ],
 };
-function draw(state) {
-  globalThis.document = root;
-  root.innerHTML = opsPage("salesreport", state, "A");
-  root.querySelector("#sales-from").value = "2026-11-01";
-  root.querySelector("#sales-to").value = "2026-11-30";
-  bindOps("salesreport", state, "A", {});
-  return root.querySelector("#sales-result");
-}
-let rows = draw(state);
-assert.equal(rows.querySelectorAll("tbody tr").length, 2);
-assert.match(rows.textContent, /Durian Bawor/);
-assert(!rows.textContent.includes("colleague"));
-rows = draw({ ...state, access: { reports: true } });
-assert.equal(rows.querySelectorAll("tbody tr").length, 4);
-assert.match(rows.textContent, /colleague/);
-assert(
-  !rows.textContent.includes("other-branch") && !rows.textContent.includes("refunded"),
-);
-root.querySelector("#sales-from").value = "2026-11-27";
-await root.querySelector("#sales-from").fire("change");
-assert.match(rows.textContent, /Belum ada data/);
+const cashierRows = cashierTransactions(state, "A");
+assert.deepEqual(cashierRows.map((row) => row.id).sort(), ["own-order", "own-sale"]);
+assert(cashierRows.some((row) => row.lines.some((line) => line.name === "Durian Bawor")));
+const supervisorRows = cashierTransactions({ ...state, access: { reports: true } }, "A");
+assert.deepEqual(supervisorRows.map((row) => row.id).sort(), [
+  "colleague",
+  "historic",
+  "own-order",
+  "own-sale",
+]);
 console.log(
-  "PASS store sidebar division order, role visibility, active menu and branch sales history.",
+  "PASS store sidebar, role visibility and branch-scoped cashier transactions.",
 );

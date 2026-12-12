@@ -219,7 +219,7 @@ try {
 
   const create = async (username) => {
     await page.locator("[data-employee-new]").click();
-    const dialog = page.locator("dialog[open]");
+    const dialog = page.locator("dialog[open]:has([name=username])");
     await dialog.locator("[name=username]").fill(username);
     await dialog.locator("[name=name]").fill("Karyawan " + username);
     await dialog.locator("[name=email]").fill(username + "@employee.fixture");

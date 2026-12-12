@@ -3,7 +3,11 @@ import { uiIcon } from "../ui/ui-icons.mjs";
 import { periodOptions } from "../ui/date-filter-ui.mjs";
 import { quickPeriods } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
-import { openReportReceipt, sourceExplorer, attachReportSources } from "./report-sources-ui.mjs";
+import {
+  openReportReceipt,
+  sourceExplorer,
+  attachReportSources,
+} from "./report-sources-ui.mjs";
 import { recordTable, sessionDialog } from "../sistem/supply-session-ui.mjs";
 import { expenseFields } from "../transaksi/store-expenses-ui.mjs";
 import { escape as e, today, money, num, id } from "../sistem/core.mjs";
@@ -26,7 +30,14 @@ import {
   fundingNames,
   fundingOptions,
 } from "../transaksi/cash-flow.mjs";
-import { downloadWorkbook, printWindow, reportPrint, summaryPrint, summarySales, summaryStatement } from "./report-export.mjs";
+import {
+  downloadWorkbook,
+  printWindow,
+  reportPrint,
+  summaryPrint,
+  summarySales,
+  summaryStatement,
+} from "./report-export.mjs";
 import { batchReportPage, bindBatchReport } from "../inventory/batch-report-ui.mjs";
 const options = (s) =>
   `<option value="">Semua toko</option>${s.stores.map((t) => `<option value="${e(t.id)}">${e(t.name)}</option>`).join("")}`;
@@ -52,14 +63,28 @@ const tabs = {
   batches: "Batch supplier",
 };
 const reportIcons = {
-  summary: "report", payments: "card", products: "catalog", stores: "store",
-  suppliers: "members", stock: "box", batches: "stockTrace", deliveries: "truck",
-  cashflow: "wallet", expenses: "receipt", margin: "trend",
+  summary: "report",
+  payments: "card",
+  products: "catalog",
+  stores: "store",
+  suppliers: "members",
+  stock: "box",
+  batches: "stockTrace",
+  deliveries: "truck",
+  cashflow: "wallet",
+  expenses: "receipt",
+  margin: "trend",
 };
 const recordTitles = {
-  summary: "Penjualan per tanggal", payments: "Metode pembayaran", products: "Produk terjual",
-  stores: "Penjualan per toko", suppliers: "Penjualan per supplier", stock: "Saldo dan pergerakan",
-  deliveries: "Daftar kiriman", expenses: "Daftar pengeluaran", margin: "Hasil per transaksi",
+  summary: "Penjualan per tanggal",
+  payments: "Metode pembayaran",
+  products: "Produk terjual",
+  stores: "Penjualan per toko",
+  suppliers: "Penjualan per supplier",
+  stock: "Saldo dan pergerakan",
+  deliveries: "Daftar kiriman",
+  expenses: "Daftar pengeluaran",
+  margin: "Hasil per transaksi",
 };
 let reportScope = "";
 let requestedScope = null;
@@ -161,7 +186,10 @@ export function bindReports(s, store, ctx) {
     result = $("#report-result");
   const menuToggle = $(".report-menu-toggle");
   menuToggle.onclick = () => {
-    menuToggle.setAttribute("aria-expanded", String(menuToggle.getAttribute("aria-expanded") !== "true"));
+    menuToggle.setAttribute(
+      "aria-expanded",
+      String(menuToggle.getAttribute("aria-expanded") !== "true"),
+    );
   };
   const panes = $(".report-panes");
   const showPane = (name) => {
@@ -194,7 +222,9 @@ export function bindReports(s, store, ctx) {
       Object.assign(filters, {
         from,
         to,
-        period: ["day", "month", "week", ...Object.keys(quickPeriods)].includes(period) ? period : "custom",
+        period: ["day", "month", "week", ...Object.keys(quickPeriods)].includes(period)
+          ? period
+          : "custom",
       });
     requestedScope = null;
   }
@@ -207,7 +237,8 @@ export function bindReports(s, store, ctx) {
     filters.store = "";
   const showCustomDates = () => {
     const custom = $("#report-period").value === "custom";
-    for (const id of ["#report-from", "#report-to"]) $(id).closest("label").hidden = !custom;
+    for (const id of ["#report-from", "#report-to"])
+      $(id).closest("label").hidden = !custom;
   };
   $("#report-period").value = filters.period;
   showCustomDates();
@@ -251,7 +282,13 @@ export function bindReports(s, store, ctx) {
           $("#batch-from").value <= $("#batch-to").value
         : f.from && f.to && f.from <= f.to;
     const dateLabel =
-      { ...quickPeriods, all: "Sejak awal", day: "Hari ini", week: "Minggu ini", month: "Bulan ini" }[f.period] ||
+      {
+        ...quickPeriods,
+        all: "Sejak awal",
+        day: "Hari ini",
+        week: "Minggu ini",
+        month: "Bulan ini",
+      }[f.period] ||
       (ok && f.from && f.to
         ? reportDates.formatRange(new Date(f.from), new Date(f.to))
         : "Rentang tanggal");
@@ -284,10 +321,19 @@ export function bindReports(s, store, ctx) {
     );
   };
   let pendingState = null;
-  let requestNumber = 0, activeSheets = null, flowSheets = null;
+  let requestNumber = 0,
+    activeSheets = null,
+    flowSheets = null;
   const flushSync = () => {
-    if (!pendingState || !result.isConnected || document.querySelector("dialog[open]") ||
-      (result.contains(document.activeElement) && document.activeElement.matches("input,select,textarea")) || result.querySelector("details[open]")) return;
+    if (
+      !pendingState ||
+      !result.isConnected ||
+      document.querySelector("dialog[open]") ||
+      (result.contains(document.activeElement) &&
+        document.activeElement.matches("input,select,textarea")) ||
+      result.querySelector("details[open]")
+    )
+      return;
     s = pendingState;
     pendingState = null;
     draw(true);
@@ -296,7 +342,9 @@ export function bindReports(s, store, ctx) {
   result.addEventListener("toggle", flushSync, true);
   result.addEventListener("report-sync", (event) => {
     if (event.detail.state && !allowed(event.detail.state, tab, ctx.workspace)) {
-      document.querySelectorAll("dialog.report-document[open], dialog.reject-modal[open]").forEach((d) => d.close());
+      document
+        .querySelectorAll("dialog.report-document[open], dialog.reject-modal[open]")
+        .forEach((d) => d.close());
       ctx.render();
       return;
     }
@@ -314,22 +362,36 @@ export function bindReports(s, store, ctx) {
       ? `<button type="button" data-view="retailFunds">Buka Keuangan ${companyName}</button>`
       : "";
   const drawFlow = async (selected, ticket, background) => {
-    if (!background || !flowSheets) $("#report-excel").disabled = $("#report-pdf").disabled = true;
+    if (!background || !flowSheets)
+      $("#report-excel").disabled = $("#report-pdf").disabled = true;
     if (!(s.cashFlowVersion >= 127)) {
       result.textContent = "Pasang SQL arus kas 127 lalu muat ulang POS.";
       return;
     }
     if (!background || !flowSheets) result.textContent = "Memuat arus kas…";
     try {
-      const report = await ctx.rpc("pos_cash_flow_read", { filters: { ...selected, sources: true } });
+      const report = await ctx.rpc("pos_cash_flow_read", {
+        filters: { ...selected, sources: true },
+      });
       if (!result.isConnected || ticket !== requestNumber || tab !== "cashflow") return;
-      if (background && (result.querySelector("details[open]") || document.querySelector("dialog[open]"))) {
+      if (
+        background &&
+        (result.querySelector("details[open]") || document.querySelector("dialog[open]"))
+      ) {
         pendingState = s;
         return;
       }
       const sourceSheets = cashSourceSheets(report, s.stores);
-      const nextSheets = [...cashFlowSheets(report, selected.store, selected.from, selected.to), ...sourceSheets];
-      if (background && flowSheets && JSON.stringify(flowSheets) === JSON.stringify(nextSheets)) return;
+      const nextSheets = [
+        ...cashFlowSheets(report, selected.store, selected.from, selected.to),
+        ...sourceSheets,
+      ];
+      if (
+        background &&
+        flowSheets &&
+        JSON.stringify(flowSheets) === JSON.stringify(nextSheets)
+      )
+        return;
       flowSheets = nextSheets;
       const [shop, retail] = flowSheets;
       const wholesale = flowSheets.find((x) => x.name === "Wholesale cabang");
@@ -365,7 +427,10 @@ export function bindReports(s, store, ctx) {
           : "") +
         (retailLink || '<button type="button" id="flow-expense">+ Pengeluaran</button>');
       if (!Array.isArray(report.sources))
-        result.insertAdjacentHTML("beforeend", '<p class="muted">Rincian dokumen arus kas belum tersedia dari server.</p>');
+        result.insertAdjacentHTML(
+          "beforeend",
+          '<p class="muted">Rincian dokumen arus kas belum tersedia dari server.</p>',
+        );
       attachReportSources(result, sourceSheets);
       showPane(result.dataset.pane);
       ctx.bindNavigation?.(result);
@@ -415,44 +480,75 @@ export function bindReports(s, store, ctx) {
       bindBatchReport(s, store, ctx, (selected) => {
         const period = selected.period === "today" ? "day" : selected.period;
         // An unfinished custom range in the batch filter is local to that report.
-        if (period === "custom" && (!selected.from || !selected.to || selected.from > selected.to)) return;
-        filters = { ...filters, store: selected.store, period, from: selected.from || "0001-01-01", to: selected.to || today() };
+        if (
+          period === "custom" &&
+          (!selected.from || !selected.to || selected.from > selected.to)
+        )
+          return;
+        filters = {
+          ...filters,
+          store: selected.store,
+          period,
+          from: selected.from || "0001-01-01",
+          to: selected.to || today(),
+        };
       });
       return;
     }
     const a = ["summary", "payments", "products", "stores", "suppliers"].includes(tab)
       ? salesReport(s, filters, { traceSuppliers: tab === "suppliers" })
       : null;
-    const x =
-      tab === "expenses"
-        ? expenseReport(s, filters)
-        : null;
+    const x = tab === "expenses" ? expenseReport(s, filters) : null;
     const st = tab === "stock" ? stockReport(s, filters) : null;
     const margin = tab === "margin" ? marginReport(s, filters) : null;
     const shipment = tab === "deliveries" ? deliveryReport(s, filters) : null;
-    activeSheets = shipment ? [shipment.sheet, ...shipment.sources] :
-      reportSheets(s, filters, tab, { sales: a, stock: st, expenses: x, margin });
+    activeSheets = shipment
+      ? [shipment.sheet, ...shipment.sources]
+      : reportSheets(s, filters, tab, { sales: a, stock: st, expenses: x, margin });
     const receipts = new Map((a?.tx || []).map((t) => [t.id, t]));
     const openReceipt = (id) => {
       const t = receipts.get(id);
       if (t) openReportReceipt(ctx, s, t);
     };
     const sources = activeSheets.filter((sheet) =>
-      ["Dokumen penjualan", "Item penjualan", "Asal penjualan supplier", "Pembatalan penjualan", "Jejak stok", "Barang dikirim", "Barcode kiriman", "Biaya pembentuk hasil", "Pemakaian pembentuk HPP", "Bukti pengeluaran", "Dasar HPP", "Dasar koreksi stok"].includes(sheet.name));
+      [
+        "Dokumen penjualan",
+        "Item penjualan",
+        "Asal penjualan supplier",
+        "Pembatalan penjualan",
+        "Jejak stok",
+        "Barang dikirim",
+        "Barcode kiriman",
+        "Biaya pembentuk hasil",
+        "Pemakaian pembentuk HPP",
+        "Bukti pengeluaran",
+        "Dasar HPP",
+        "Dasar koreksi stok",
+      ].includes(sheet.name),
+    );
     let drill = null;
     let rows = [],
       headers = [],
       intro = "",
       calculationNote = "";
     if (tab === "summary") {
-      const [cashier, wholesale] = activeSheets.find((sheet) => sheet.name === "Penjualan per kanal").rows;
-      intro = summaryStatement(activeSheets, true) || `<section class="report-sales-summary"><div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div>
+      const [cashier, wholesale] = activeSheets.find(
+        (sheet) => sheet.name === "Penjualan per kanal",
+      ).rows;
+      intro =
+        summaryStatement(activeSheets, true) ||
+        `<section class="report-sales-summary"><div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div>
         <div class="flat-metrics">${stat("Kasir", money(cashier[2]))}${stat("Wholesale terkirim", money(wholesale[2]))}${stat("Transaksi", num(a.tx.length))}</div>
         </section>`;
       intro += `<details class="report-summary-sales"><summary>Rincian penjualan</summary>${summarySales(activeSheets)}</details>`;
-      const calculation = activeSheets.find((sheet) => sheet.name === "Perhitungan penjualan");
+      const calculation = activeSheets.find(
+        (sheet) => sheet.name === "Perhitungan penjualan",
+      );
       calculationNote = `<details class="flat-report-info"><summary>Cara menghitung penjualan bersih</summary>
-        ${table(calculation.headers, calculation.rows.map(([key, value]) => [e(key), money(value)]))}
+        ${table(
+          calculation.headers,
+          calculation.rows.map(([key, value]) => [e(key), money(value)]),
+        )}
         <p>Penjualan mengikuti tanggal transaksi asal setelah pembatalan. Invoice wholesale masuk saat dikirim. Pembayarannya tercatat di Arus kas saat diterima.</p></details>`;
       headers = ["Tanggal", "Transaksi", "Penjualan bersih"];
       rows = a.days
@@ -548,7 +644,8 @@ export function bindReports(s, store, ctx) {
         money(r.revenue),
         r.cost == null ? "Belum diketahui" : money(r.cost),
         r.cost == null ? "Belum diketahui" : money(r.revenue - r.cost),
-        e("#" + String(r.transactionId).slice(0, 8)) + (r.lotIds ? `<small>${e(r.lotIds)}</small>` : ""),
+        e("#" + String(r.transactionId).slice(0, 8)) +
+          (r.lotIds ? `<small>${e(r.lotIds)}</small>` : ""),
       ]);
       intro = `<div class="flat-metrics">${stat("Hasil setelah biaya", m.unknown ? "Belum lengkap" : money(m.result))}${stat("HPP tercatat", money(m.cogs))}${stat("Waste tercatat", money(m.loss))}${stat("Stock opname", m.adjustment == null ? "Belum lengkap" : money(m.adjustment))}${stat("Operasional", m.operating == null ? "Belum lengkap" : money(m.operating))}</div>${reportInfo("Penjualan − HPP − waste − stock opname − operasional. Stock opname positif mengurangi hasil karena stok kurang; nilai negatif menambah hasil karena stok ditemukan kembali. Pembelian tidak dikurangkan lagi karena modal dicatat sebagai HPP ketika terjual. Hanya biaya yang tercatat; belum merupakan laba bersih akuntansi.")}${m.unknown ? '<p class="notice">Periksa rincian HPP, biaya operasional, stock opname dan tanggal pencatatan waste. Pesanan yang masih di dapur bisa menunggu pencatatan pemakaian bahan.</p>' : ""}`;
     }
@@ -593,28 +690,56 @@ export function bindReports(s, store, ctx) {
       margin: ["Margin produk", "ID transaksi", margin?.rows],
     };
     if (groupSources[tab]) {
-      const [name, column, groups] = groupSources[tab], sheet = sheetNamed(name);
+      const [name, column, groups] = groupSources[tab],
+        sheet = sheetNamed(name);
       drill = (index) => {
         const group = groups[index];
-        const key = tab === "deliveries" ? group[1] : tab === "expenses" ? group.id :
-          tab === "margin" ? group.transactionId : group.name;
-        const matches = sheet.rows.filter((row) => row[sheet.headers.indexOf(column)] === key &&
-          (tab !== "products" || row[sheet.headers.indexOf("ID produk")] === (group.id || "")) &&
-          (tab !== "stores" || receipts.get(row[1])?.storeId === group.id) &&
-          (tab !== "suppliers" || row[sheet.headers.indexOf("ID supplier")] === (group.supplierId || "")) &&
-          (tab !== "products" || String(row[sheet.headers.indexOf("Satuan")]).toLowerCase() === String(group.unit).toLowerCase()) &&
-          (tab !== "stock" || (row[sheet.headers.indexOf("ID toko")] === group.storeId && row[sheet.headers.indexOf("ID produk")] === group.productId && row[sheet.headers.indexOf("Satuan")] === group.unit)) &&
-          (tab !== "suppliers" || row[sheet.headers.indexOf("Metode")] === group.method));
+        const key =
+          tab === "deliveries"
+            ? group[1]
+            : tab === "expenses"
+              ? group.id
+              : tab === "margin"
+                ? group.transactionId
+                : group.name;
+        const matches = sheet.rows.filter(
+          (row) =>
+            row[sheet.headers.indexOf(column)] === key &&
+            (tab !== "products" ||
+              row[sheet.headers.indexOf("ID produk")] === (group.id || "")) &&
+            (tab !== "stores" || receipts.get(row[1])?.storeId === group.id) &&
+            (tab !== "suppliers" ||
+              row[sheet.headers.indexOf("ID supplier")] === (group.supplierId || "")) &&
+            (tab !== "products" ||
+              String(row[sheet.headers.indexOf("Satuan")]).toLowerCase() ===
+                String(group.unit).toLowerCase()) &&
+            (tab !== "stock" ||
+              (row[sheet.headers.indexOf("ID toko")] === group.storeId &&
+                row[sheet.headers.indexOf("ID produk")] === group.productId &&
+                row[sheet.headers.indexOf("Satuan")] === group.unit)) &&
+            (tab !== "suppliers" ||
+              row[sheet.headers.indexOf("Metode")] === group.method),
+        );
         openSources(String(key || name), { ...sheet, rows: matches });
       };
-      rows.forEach((row,i) => { row[0] = `<button type="button" class="report-ref" data-source-group="${i}">${row[0]}</button>`; });
+      rows.forEach((row, i) => {
+        row[0] = `<button type="button" class="report-ref" data-source-group="${i}">${row[0]}</button>`;
+      });
     }
     const openSources = (name, sheet) => {
-      const d = sessionDialog(ctx, name, '<div class="report-source-body" data-drill></div>');
+      const d = sessionDialog(
+        ctx,
+        name,
+        '<div class="report-source-body" data-drill></div>',
+      );
       d.classList.add("report-document");
       d.querySelector(".modal-actions")?.remove();
       d.addEventListener("close", () => setTimeout(flushSync, 0), { once: true });
-      sourceExplorer(d.querySelector("[data-drill]"), sheet, receipts.size ? openReceipt : null);
+      sourceExplorer(
+        d.querySelector("[data-drill]"),
+        sheet,
+        receipts.size ? openReceipt : null,
+      );
     };
     const max = Math.max(0, Math.ceil(rows.length / 50) - 1);
     page = Math.min(page, max);
@@ -624,7 +749,10 @@ export function bindReports(s, store, ctx) {
       button.onclick = () => {
         const sheet = sheetNamed("Bukti pengeluaran");
         const group = button.dataset.expenseGroup;
-        openSources(group, { ...sheet, rows: sheet.rows.filter((row) => row[2] === group) });
+        openSources(group, {
+          ...sheet,
+          rows: sheet.rows.filter((row) => row[2] === group),
+        });
       };
     }
     for (const info of result.querySelectorAll(".flat-report-info"))
@@ -646,7 +774,10 @@ export function bindReports(s, store, ctx) {
       button.onclick = () => {
         const day = button.dataset.salesDay;
         const sheet = sheetNamed("Dokumen penjualan");
-        openSources("Transaksi " + day, { ...sheet, rows: sheet.rows.filter((r) => r[0] === day) });
+        openSources("Transaksi " + day, {
+          ...sheet,
+          rows: sheet.rows.filter((r) => r[0] === day),
+        });
       };
     });
     if (retailLink && tab === "expenses") ctx.bindNavigation?.(result);
@@ -739,7 +870,10 @@ export function bindReports(s, store, ctx) {
   $("#report-period").onchange = () => {
     showCustomDates();
     if ($("#report-period").value !== "custom") {
-      const f = $("#report-period").value === "all" ? { from: "0001-01-01", to: today() } : periodRange($("#report-period").value, today());
+      const f =
+        $("#report-period").value === "all"
+          ? { from: "0001-01-01", to: today() }
+          : periodRange($("#report-period").value, today());
       $("#report-from").value = f.from;
       $("#report-to").value = f.to;
     }
@@ -805,11 +939,21 @@ export function bindReports(s, store, ctx) {
         }
       : filters;
   const exportSheets = (f) => {
-    if (tab === "cashflow") return [...flowSheets, {
-      name: "Keterangan", headers: ["Filter", "Pilihan"],
-      rows: [["Periode", f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to],
-        ["Toko", f.store ? label(s, "stores", f.store) : "Semua toko"]],
-    }];
+    if (tab === "cashflow")
+      return [
+        ...flowSheets,
+        {
+          name: "Keterangan",
+          headers: ["Filter", "Pilihan"],
+          rows: [
+            [
+              "Periode",
+              f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to,
+            ],
+            ["Toko", f.store ? label(s, "stores", f.store) : "Semua toko"],
+          ],
+        },
+      ];
     if (tab === "batches") return batchReportSheets(s, f);
     if (tab === "deliveries")
       return [
@@ -818,7 +962,10 @@ export function bindReports(s, store, ctx) {
           name: "Filter pengiriman",
           headers: ["Filter", "Pilihan"],
           rows: [
-            ["Tanggal kirim (WIB)", f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to],
+            [
+              "Tanggal kirim (WIB)",
+              f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to,
+            ],
             [
               "Lokasi asal atau tujuan",
               f.store ? label(s, "stores", f.store) : "Semua lokasi",
@@ -835,7 +982,15 @@ export function bindReports(s, store, ctx) {
       const f = exportFilters();
       downloadWorkbook(
         exportSheets(f),
-        ["Laporan", tabs[tab], f.store ? label(s, "stores", f.store) : "Semua-toko", f.period === "all" ? "Sejak-awal" : f.from, f.to].filter(Boolean).join("-"),
+        [
+          "Laporan",
+          tabs[tab],
+          f.store ? label(s, "stores", f.store) : "Semua-toko",
+          f.period === "all" ? "Sejak-awal" : f.from,
+          f.to,
+        ]
+          .filter(Boolean)
+          .join("-"),
       );
     }
   };
@@ -855,8 +1010,11 @@ export function bindReports(s, store, ctx) {
             h,
             tab === "batches"
               ? `Jejak sepanjang umur batch · penerimaan ${f.from || "sejak awal"} hingga ${f.to || "sekarang"}`
-              : tabs[tab] + " · " + (f.period === "all" ? "Sejak awal sampai " + reportDates.format(new Date(f.to)) :
-                reportDates.formatRange(new Date(f.from), new Date(f.to))),
+              : tabs[tab] +
+                  " · " +
+                  (f.period === "all"
+                    ? "Sejak awal sampai " + reportDates.format(new Date(f.to))
+                    : reportDates.formatRange(new Date(f.from), new Date(f.to))),
           ),
           tab !== "summary",
         );

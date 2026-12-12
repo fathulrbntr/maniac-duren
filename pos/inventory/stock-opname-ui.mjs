@@ -92,7 +92,10 @@ export function stockOpnamePage(s, storeId, workspace) {
     <div class="supply-hero"><div><h2>Hitung stok fisik</h2><p>Simpan hitungan per batch, periksa selisih, lalu ajukan ke Back Office.</p></div></div>
     <section class="panel opname-panel">
       <form role="search" aria-label="Cari dan filter opname">${listFilter(
-        field("Cari opname", '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">'),
+        field(
+          "Cari opname",
+          '<input type="search" data-opname-search placeholder="Nomor, cabang, atau catatan">',
+        ),
         `${workspace !== "backoffice" && stores.length <= 1 ? `<input type="hidden" data-opname-store value="${e(stores[0]?.id || "")}">` : field("Cabang", `<select data-opname-store>${workspace === "backoffice" ? '<option value="">Semua cabang</option>' : ""}${options(stores)}</select>`)}
         ${field(
           "Status",
@@ -445,7 +448,9 @@ export function bindStockOpname(s, storeId, ctx) {
     stockOpnameStores(s, storeId, ctx.workspace).map((entry) => entry.id),
   );
   const opening = root.querySelector("[data-opening-create]");
-  if (opening) opening.onclick = () => openNewOpeningStock(ctx.getState(), store.value || storeId, ctx);
+  if (opening)
+    opening.onclick = () =>
+      openNewOpeningStock(ctx.getState(), store.value || storeId, ctx);
   function draw() {
     const current = ctx.getState(),
       query = search.value.trim().toLowerCase(),

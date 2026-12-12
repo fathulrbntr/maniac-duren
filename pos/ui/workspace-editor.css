@@ -61,9 +61,6 @@ body:has(dialog[data-editor-layout="panel"][open]) .shell #pos-main .workspace-c
   }
 }
 dialog.modal[data-editor-layout][data-record-detail]
-  .modal-head
-  > :is(.close, #close-receipt),
-dialog.modal[data-editor-layout][data-record-detail]
   .modal-actions
   > [data-record-dismiss],
 dialog.modal[data-editor-layout][data-record-detail]

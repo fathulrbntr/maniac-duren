@@ -311,9 +311,13 @@ export function bindShiftsPage(ctx, store) {
     filters = { storeId: "", cashierId: "" };
   const preset = form.querySelector("[data-range-preset]");
   const syncDates = bindDateRange(preset, form.elements.from, form.elements.to);
-  let selectedPeriod = "monthToDate", customPeriod;
+  let selectedPeriod = "monthToDate",
+    customPeriod;
   const syncPeriod = (restoreInputs = false) => {
-    const next = selectedPeriod === "custom" ? customPeriod : filterDateRange(selectedPeriod, today());
+    const next =
+      selectedPeriod === "custom"
+        ? customPeriod
+        : filterDateRange(selectedPeriod, today());
     const changed = next.from !== period?.from || next.to !== period?.to;
     if (restoreInputs) {
       preset.value = selectedPeriod;

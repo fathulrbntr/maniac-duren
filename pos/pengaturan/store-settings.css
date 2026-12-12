@@ -283,29 +283,77 @@
   }
 }
 
-.location-section-head { flex-wrap: wrap; }
+.location-section-head {
+  flex-wrap: wrap;
+}
 .location-section-head > button {
   flex: none;
   align-self: center;
   height: var(--control-height);
   white-space: nowrap;
 }
-.location-section-title { flex: 1 1 11rem; }
+.location-section-title {
+  flex: 1 1 11rem;
+}
 @container record-list (max-width: 24rem) {
-  .location-section-head { align-items: flex-start; }
-  .location-section-title { flex-basis: auto; }
-  .location-section-head > button { align-self: flex-start; }
+  .location-section-head {
+    align-items: flex-start;
+  }
+  .location-section-title {
+    flex-basis: auto;
+  }
+  .location-section-head > button {
+    align-self: flex-start;
+  }
 }
 
-.location-directory { container: locations / inline-size; }
+.location-directory {
+  container: locations / inline-size;
+}
 @container locations (max-width: 45rem) {
-  .location-section .location-table { display: block; min-width: 0; width: 100%; }
-  .location-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .location-table tbody { display: block; }
-  .location-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .location-table tr td { display: block; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
-  .location-table td:nth-child(2) { grid-column: 1; color: var(--muted); }
-  .location-table td:nth-child(3), .location-table td:nth-child(4), .location-table td .location-type { display: none; }
-  .location-table td:nth-child(5) { grid-area: 1 / 2 / 3; }
-  .location-table td[colspan] { grid-column: 1 / -1; }
+  .location-section .location-table {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .location-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .location-table tbody {
+    display: block;
+  }
+  .location-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 8px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+  .location-table tr td {
+    display: block;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .location-table td:nth-child(2) {
+    grid-column: 1;
+    color: var(--muted);
+  }
+  .location-table td:nth-child(3),
+  .location-table td:nth-child(4),
+  .location-table td .location-type {
+    display: none;
+  }
+  .location-table td:nth-child(5) {
+    grid-area: 1 / 2 / 3;
+  }
+  .location-table td[colspan] {
+    grid-column: 1 / -1;
+  }
 }

@@ -9,7 +9,9 @@ export function sources(state, lotId, qty, seen = new Set(), traceLot = false) {
   if (origin) {
     const denominator = lot.receivedQty ?? lot.receivedKg;
     return origin.inputs
-      .flatMap((x) => sources(state, x.lotId, (qty * x.qty) / denominator, next, traceLot))
+      .flatMap((x) =>
+        sources(state, x.lotId, (qty * x.qty) / denominator, next, traceLot),
+      )
       .map((x) => ({ ...x, recovered: x.recovered || lot.kind === "waste" }));
   }
   if (lot.sourceLotId) return sources(state, lot.sourceLotId, qty, next, traceLot);

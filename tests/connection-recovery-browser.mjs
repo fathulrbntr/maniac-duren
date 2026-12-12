@@ -289,7 +289,7 @@ try {
   await assertBalances(2);
   const picker = page.locator('[data-line-discount="0"]');
   assert.equal(await picker.locator("option").count(), 2);
-  await picker.selectOption({ label: "Promo kasir · Rp 2.500" });
+  await picker.selectOption({ label: "Promo kasir · Rp. 2.500,00" });
   assert.match(await page.locator("#order-total").innerText(), /7\.500/);
   assert.equal(
     await page.locator("#order-draft").evaluate((n) => getComputedStyle(n).overflowY),
@@ -316,10 +316,10 @@ try {
   await closeDialogs();
   await page.locator("#order-scan").fill(fixture.weightBarcode);
   await page.locator("#order-scan").press("Enter");
-  await picker.selectOption({ label: "Wrap timbang · Rp 10.000/kg" });
+  await picker.selectOption({ label: "Wrap timbang · Rp. 10.000,00/kg" });
   await page
     .locator(".order-cart-copy")
-    .filter({ hasText: /3,412 kg × Rp\s*125\.000\/kg/ })
+    .filter({ hasText: /3,412 kg × Rp\.\s*125\.000,00\/kg/ })
     .waitFor();
   assert.match(await page.locator("#order-total").innerText(), /426\.500/);
   assert.match(await page.locator("#order-discount-amount").innerText(), /34\.120/);

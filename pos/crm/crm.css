@@ -23,7 +23,9 @@
   margin-bottom: 0;
 }
 .crm-page > .view-tabs,
-.crm-page [data-crm-panel="rules"] > .list-search { margin-block-end: 12px; }
+.crm-page [data-crm-panel="rules"] > .list-search {
+  margin-block-end: 12px;
+}
 .crm-consent {
   display: flex;
   align-items: flex-start;

@@ -559,6 +559,11 @@ tidak dijalankan otomatis. Data sebelum reset tidak dapat dikirim ulang ke
 generasi baru. Jurnal perangkat tetap tersedia untuk pemeriksaan Back Office.
 Lihat [alur, pemasangan dan pengujian](../docs/ALUR-PENGGUNA.md).
 
+Reset juga mengosongkan pendaftaran perangkat, sesi terminal, kejadian terminal,
+operasi dan penolakan checkout. Jika tabel checkout terpasang, skrip memeriksa
+pengaman generasi pada kedua RPC checkout sebelum menyentuh data. Perangkat
+mendaftar kembali saat POS memakai generasi data baru.
+
 ### Transfer tunggal dan pilihan bank debit (143)
 
 Pasang `payment-transfer-debit-143.sql` setelah 142. Kategori Transfer Bank hanya

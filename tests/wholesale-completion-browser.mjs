@@ -201,7 +201,9 @@ try {
   });
   await login("worker");
   await nav("transferPrep");
-  await page.locator('.transfer-summary [data-document-for="notes"] .filter-trigger').click();
+  await page
+    .locator('.document-toolbar [data-document-for="notes"] .filter-trigger')
+    .click();
   const branchFilter = page.locator("[data-branch-filter]");
   await branchFilter.locator('[name="branch-stage"][value="active"] + span').click();
   await branchFilter.getByRole("button", { name: "Terapkan" }).click();
@@ -215,7 +217,9 @@ try {
   await page.locator("#pos-refresh:not([disabled])").waitFor();
   const openTransfer = async () => {
     await page.locator(`[data-branch-note="${noteId}"]`).click();
-    await page.locator("dialog[open] [data-pack-status]").waitFor({ state: "visible", timeout: 5000 });
+    await page
+      .locator("dialog[open] [data-pack-status]")
+      .waitFor({ state: "attached", timeout: 5000 });
   };
   const label = async (code) => {
     const input = page.locator("dialog[open] [data-scan]");
@@ -309,22 +313,20 @@ try {
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();
   await nav("transfers");
-  const wholesaleTab = page.locator('[data-note-tab="wholesale"]');
-  const transferTab = page.locator('[data-note-tab="transfer"]');
   const pageTitle = page.locator("#pos-main .workspace-title h1");
-  assert.equal(await pageTitle.innerText(), "Nota transfer");
+  assert.equal(await pageTitle.innerText(), "Transfer stok");
   assert.equal(
-    await page.getByRole("heading", { name: "Nota transfer", exact: true }).count(),
+    await page.getByRole("heading", { name: "Transfer stok", exact: true }).count(),
     1,
   );
   assert(await page.locator("[data-transfer-new]").isVisible());
   assert(await page.locator("[data-invoice-summary]").isHidden());
-  await wholesaleTab.click();
+  await nav("wholesale");
   assert(await page.locator("[data-transfer-new]").isHidden());
   assert(await page.locator("[data-invoice-summary]").isVisible());
-  assert.equal(await pageTitle.innerText(), "Nota wholesale");
+  assert.equal(await pageTitle.innerText(), "Wholesale");
   assert.equal(
-    await page.getByRole("heading", { name: "Nota wholesale", exact: true }).count(),
+    await page.getByRole("heading", { name: "Wholesale", exact: true }).count(),
     1,
   );
   const create = page.locator('[data-outbound-new="wholesale"]');
@@ -435,7 +437,7 @@ try {
   await page.locator("[data-wholesale-scan]").waitFor({ timeout: 4000 });
   await submit();
   await nav("transferPrep");
-  await wholesaleTab.click();
+  await nav("wholesale");
   assert.equal(
     await page.locator("[data-invoice-summary],[data-invoice-payment]").count(),
     0,
@@ -549,7 +551,7 @@ try {
 
   await login("worker");
   await nav("transferPrep");
-  await wholesaleTab.click();
+  await nav("wholesale");
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
   await detail.waitFor();
   assert.equal(
@@ -565,7 +567,7 @@ try {
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();
   await nav("transfers");
-  await wholesaleTab.click();
+  await nav("wholesale");
   const filterPayment = async (value) => {
     await page.locator("[data-invoice-filters] summary").click();
     await page.locator("[data-invoice-payment]").selectOption(value);
@@ -578,9 +580,9 @@ try {
     await page.locator("[data-invoice-summary] .note-balances").innerText(),
     /146\.000/,
   );
-  await transferTab.click();
+  await nav("transfers");
   assert(await page.locator("[data-invoice-summary]").isHidden());
-  await wholesaleTab.click();
+  await nav("wholesale");
   await page.locator(`[data-outbound-open="${orderId}"]`).click();
   await page.locator("[data-outbound-pay]").click();
   assert.match(

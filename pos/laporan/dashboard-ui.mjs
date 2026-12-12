@@ -265,7 +265,8 @@ function rejectPanel(s, f, workspace) {
 }
 function customerPanel(s, a) {
   const data = dashboardCustomers(s, a.tx);
-  const documentsLink = s.pettyCashVersion >= 130 && !s.stockDemo ? "" : link("Admin Dokumen", "documents");
+  const documentsLink =
+    s.pettyCashVersion >= 130 && !s.stockDemo ? "" : link("Admin Dokumen", "documents");
   return `<div class="dash-metrics">${metric("Nama pada invoice", num(data.rows.length), [], data.matched + " transaksi memiliki invoice bernama")}${metric("Belum bernama", num(data.anonymous), [], "Transaksi POS tanpa invoice bernama")}</div><section class="dash-panel">${heading("Customer", "Dikelompokkan berdasarkan nama penerima pada invoice", documentsLink)}${
     data.rows.length
       ? `<ul class="dash-records">${data.rows

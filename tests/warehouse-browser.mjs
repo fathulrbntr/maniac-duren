@@ -176,7 +176,7 @@ try {
   await page.locator("[data-note-open]").click();
   assert.equal(await page.locator("[data-note-correct]").count(), 0);
   assert.equal(await page.locator("[data-note-pay]").count(), 0);
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await page.locator("[data-note-receive]").click();
   assert.equal(await page.locator("[data-purchase]").getAttribute("readonly"), "");
   assert.equal(await page.locator("[name=invoiceNo]").inputValue(), "SUP-BROWSER");
@@ -189,7 +189,7 @@ try {
   assert.match(await page.locator("[data-total]").innerText(), /6 kg/);
   await page.locator(".weighing-dialog [data-close]").last().click();
   await page.locator(".receipt-shipment-dialog [type=submit]").click();
-  await page.locator("dialog[open]").waitFor({ state: "hidden" });
+  await page.locator("dialog.receipt-shipment-dialog[open]").waitFor({ state: "hidden" });
   await nav("transfers");
   await page.locator("[data-transfer-new]").click();
   await page.locator("[name=toStoreId]").selectOption(store);

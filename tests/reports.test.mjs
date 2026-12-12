@@ -176,10 +176,19 @@ test("stock period reconstructs closing, rejects stay in physical stock, transfe
 test("quick date filters include today and cross month and year boundaries", () => {
   const day = "2027-01-01";
   assert.deepEqual(periodRange("today", day), { from: day, to: day });
-  assert.deepEqual(periodRange("yesterday", day), { from: "2026-12-31", to: "2026-12-31" });
+  assert.deepEqual(periodRange("yesterday", day), {
+    from: "2026-12-31",
+    to: "2026-12-31",
+  });
   assert.deepEqual(periodRange("last7", day), { from: "2026-12-26", to: day });
-  assert.deepEqual(periodRange("last30", "2024-03-01"), { from: "2024-02-01", to: "2024-03-01" });
-  assert.deepEqual(periodRange("monthToDate", "2026-12-11"), { from: "2026-12-01", to: "2026-12-11" });
+  assert.deepEqual(periodRange("last30", "2024-03-01"), {
+    from: "2024-02-01",
+    to: "2024-03-01",
+  });
+  assert.deepEqual(periodRange("monthToDate", "2026-12-11"), {
+    from: "2026-12-01",
+    to: "2026-12-11",
+  });
 });
 
 test("period boundaries use Monday and handle new year / leap month", () => {
@@ -391,14 +400,51 @@ test("margin and exported stock opname preserve signed adjustments, scope and in
 test("report evidence reconciles POS, wholesale, cancellations and receipts without item detail", () => {
   const state = structuredClone(basic);
   const paid = {
-    id: "ticket-1", status: "paid", payment_status: "paid", store_id: "a", paid_date: f.from,
-    subtotal: 100000, total: 85000, discount: { amount: 15000 }, payment: "Tunai", cashierName: "Kasir A",
-    lines: [{ productId: "p", lotId: "lot", itemType: "fruit", unit: "KG", kg: 1, pieces: 1, qty: 1, price: 100000, barcode: "000123" }],
+    id: "ticket-1",
+    status: "paid",
+    payment_status: "paid",
+    store_id: "a",
+    paid_date: f.from,
+    subtotal: 100000,
+    total: 85000,
+    discount: { amount: 15000 },
+    payment: "Tunai",
+    cashierName: "Kasir A",
+    lines: [
+      {
+        productId: "p",
+        lotId: "lot",
+        itemType: "fruit",
+        unit: "KG",
+        kg: 1,
+        pieces: 1,
+        qty: 1,
+        price: 100000,
+        barcode: "000123",
+      },
+    ],
   };
-  state.orders = [paid, { ...paid, id: "void", status: "cancelled", payment_status: "refunded", void_meta: { date: f.to } }];
+  state.orders = [
+    paid,
+    {
+      ...paid,
+      id: "void",
+      status: "cancelled",
+      payment_status: "refunded",
+      void_meta: { date: f.to },
+    },
+  ];
   state.sales = [
     { id: "void", storeId: "a", date: f.from, total: 85000, lines: [] },
-    { id: "invoice", invoiceNo: "WS-01", sourceType: "wholesale", total: 24000, storeId: "a", date: f.from, lines: [] },
+    {
+      id: "invoice",
+      invoiceNo: "WS-01",
+      sourceType: "wholesale",
+      total: 24000,
+      storeId: "a",
+      date: f.from,
+      lines: [],
+    },
     { id: "elsewhere", total: 40, storeId: "b", date: f.from, lines: [] },
   ];
   const scoped = { ...f, store: "a" };
@@ -410,52 +456,109 @@ test("report evidence reconciles POS, wholesale, cancellations and receipts with
   assert.equal(components["Penjualan tanpa rincian bruto"], 24000);
   assert.equal(components["Diskon tercatat"], -15000);
   assert.equal(sheet("Pembatalan penjualan").rows.length, 1);
-  assert.equal(sheet("Dokumen penjualan").rows.find((r) => r[1] === "invoice")[3], "Wholesale");
-  assert.equal(sheet("Item penjualan").rows.find((r) => r[1] === "ticket-1")[10], "000123");
+  assert.equal(
+    sheet("Dokumen penjualan").rows.find((r) => r[1] === "invoice")[3],
+    "Wholesale",
+  );
+  assert.equal(
+    sheet("Item penjualan").rows.find((r) => r[1] === "ticket-1")[10],
+    "000123",
+  );
   const sales = salesReport(state, scoped, { traceSuppliers: true });
-  assert.equal(sales.allocations.reduce((sum, r) => sum + r.amount, 0), sales.total);
-  assert.equal(sales.products.reduce((sum, r) => sum + r.revenue, 0), sales.total);
+  assert.equal(
+    sales.allocations.reduce((sum, r) => sum + r.amount, 0),
+    sales.total,
+  );
+  assert.equal(
+    sales.products.reduce((sum, r) => sum + r.revenue, 0),
+    sales.total,
+  );
 });
 
 test("summary statement reconciles expenses, HPP, losses and scope across screen, print and Excel", async () => {
-  const { summaryPrint, summaryStatement } = await import("../pos/laporan/report-export.mjs");
+  const { summaryPrint, summaryStatement } =
+    await import("../pos/laporan/report-export.mjs");
   const state = structuredClone(basic);
   const filter = { ...f, store: "a" };
   state.products[0].category = "Buah";
-  state.sales = [{ id: "one", storeId: "a", date: f.from, total: 100,
-    payment: "Tunai", lines: [{ lotId: "lot", productId: "p", unit: "KG", kg: 2, total: 100 }] }];
-  const expense = { id: "one-cost", store_id: "a", date: f.from, category: "Listrik", amount: 60 };
-  state.expenses = [expense, { ...expense, id: "other", amount: 30, category: "Gaji" },
-    { ...expense, id: "outside", store_id: "b" }, { ...expense, id: "void", voided: true },
-    { ...expense, id: "late", date: "2027-01-01" }];
+  state.sales = [
+    {
+      id: "one",
+      storeId: "a",
+      date: f.from,
+      total: 100,
+      payment: "Tunai",
+      lines: [{ lotId: "lot", productId: "p", unit: "KG", kg: 2, total: 100 }],
+    },
+  ];
+  const expense = {
+    id: "one-cost",
+    store_id: "a",
+    date: f.from,
+    category: "Listrik",
+    amount: 60,
+  };
+  state.expenses = [
+    expense,
+    { ...expense, id: "other", amount: 30, category: "Gaji" },
+    { ...expense, id: "outside", store_id: "b" },
+    { ...expense, id: "void", voided: true },
+    { ...expense, id: "late", date: "2027-01-01" },
+  ];
   state.events = [{ id: "stock", business_date: f.from }];
   state.money = [{ store_id: "a", event_id: "stock", category: "adjustment", cost: -5 }];
   const get = () => reportSheets(state, filter, "summary");
-  const data = get(), statement = Object.fromEntries(data[0].rows);
+  const data = get(),
+    statement = Object.fromEntries(data[0].rows);
   assert.equal(data[0].name, "Laba rugi");
   assert.equal(statement["Laba kotor"], 80);
   assert.equal(statement["Selisih stok opname"], 5);
   assert.equal(statement["Laba / rugi operasional"], -5);
   assert.equal(statement["Laba / rugi operasional"], marginReport(state, filter).result);
   const categories = data.find((sheet) => sheet.name === "Rincian pengeluaran").rows;
-  assert.deepEqual(categories.map(([name,, value]) => [name, value]), [["Listrik", 60], ["Gaji", 30]]);
-  assert(Math.abs(categories[0][1] - 100 * 2 / 3) < 1e-8);
+  assert.deepEqual(
+    categories.map(([name, , value]) => [name, value]),
+    [
+      ["Listrik", 60],
+      ["Gaji", 30],
+    ],
+  );
+  assert(Math.abs(categories[0][1] - (100 * 2) / 3) < 1e-8);
   assert.equal(data.find((sheet) => sheet.name === "Bukti pengeluaran").rows.length, 2);
-  assert.deepEqual(data.find((sheet) => sheet.name === "Penjualan per kategori").rows, [["Buah", 2, "kg", 100]]);
+  assert.deepEqual(data.find((sheet) => sheet.name === "Penjualan per kategori").rows, [
+    ["Buah", 2, "kg", 100],
+  ]);
   assert.match(summaryStatement(data, true), /data-expense-group="Listrik"/);
   const print = summaryPrint(data, { name: "Depok" }, "Oktober");
   assert(print.indexOf("Rugi operasional") < print.indexOf("Rincian pengeluaran"));
   assert(print.indexOf("Rincian pengeluaran") < print.indexOf("Rincian penjualan"));
   assert(!print.includes("data-expense-group") && !print.includes("one-cost"));
-  assert(Buffer.from(await workbook(data).arrayBuffer()).includes(Buffer.from("Bukti pengeluaran")));
+  assert(
+    Buffer.from(await workbook(data).arrayBuffer()).includes(
+      Buffer.from("Bukti pengeluaran"),
+    ),
+  );
   state.expenses[0].amount = null;
   const partial = get();
-  assert.equal(Object.fromEntries(partial[0].rows)["Laba / rugi operasional"], "Belum lengkap");
-  assert(partial.find((sheet) => sheet.name === "Rincian pengeluaran").rows.every((row) => row[1] === ""));
+  assert.equal(
+    Object.fromEntries(partial[0].rows)["Laba / rugi operasional"],
+    "Belum lengkap",
+  );
+  assert(
+    partial
+      .find((sheet) => sheet.name === "Rincian pengeluaran")
+      .rows.every((row) => row[1] === ""),
+  );
   assert.match(summaryPrint(partial, {}, ""), /Belum lengkap/);
   state.access = { reports: true, finance: false };
   const restricted = get();
-  assert(!restricted.some((sheet) => ["Laba rugi", "Rincian pengeluaran", "Dasar HPP", "Bukti pengeluaran"].includes(sheet.name)));
+  assert(
+    !restricted.some((sheet) =>
+      ["Laba rugi", "Rincian pengeluaran", "Dasar HPP", "Bukti pengeluaran"].includes(
+        sheet.name,
+      ),
+    ),
+  );
   assert.equal(summaryStatement(restricted), "");
   assert(!summaryPrint(restricted, {}, "").includes("Listrik"));
 });
@@ -464,19 +567,49 @@ test("Rupiah display and Excel currency styles preserve counts, weights, percent
   const { money } = await import("../shared/rupiah.mjs");
   const { reportPrint, summaryPrint } = await import("../pos/laporan/report-export.mjs");
   const { reportCurrencyValue } = await import("../pos/laporan/report-values.mjs");
-  for (const [v, display] of [[32075305, "Rp. 32.075.305,00"], [-24056418.09, "-Rp. 24.056.418,09"],
-    [8018886.91, "Rp. 8.018.886,91"], [0.5, "Rp. 0,50"], [0, "Rp. 0,00"], [-0, "Rp. 0,00"], [-0.001, "Rp. 0,00"], [null, "—"]]) {
+  for (const [v, display] of [
+    [32075305, "Rp. 32.075.305,00"],
+    [-24056418.09, "-Rp. 24.056.418,09"],
+    [8018886.91, "Rp. 8.018.886,91"],
+    [0.5, "Rp. 0,50"],
+    [0, "Rp. 0,00"],
+    [-0, "Rp. 0,00"],
+    [-0.001, "Rp. 0,00"],
+    [null, "—"],
+  ]) {
     assert.equal(money(v), display);
   }
-  const statement = { name: "Laba rugi", headers: ["Komponen", "Jumlah (Rp.)"],
-    rows: [["Penjualan bersih", 32075305], ["Harga pokok penjualan", -24056418.09], ["Laba kotor", 8018886.91],
-      ["Pengeluaran operasional", 0], ["Laba / rugi operasional", 8018886.91]] };
-  const stock = { name: "Barang dikirim", headers: ["Barcode", "Kg aktual", "Butir"], rows: [["000001", 1.234, 2]] };
-  const review = { name: "Perlu diperiksa", headers: ["Komponen", "Nilai"],
-    rows: [["Pengeluaran tanpa sumber dana dalam periode (Rp.)", "500.50"], ["Refund tanpa tanggal · jumlah transaksi", 3]] };
-  const expenses = { name: "Rincian pengeluaran", headers: ["Kategori", "Porsi (%)", "Jumlah (Rp.)"], rows: [] };
+  const statement = {
+    name: "Laba rugi",
+    headers: ["Komponen", "Jumlah (Rp.)"],
+    rows: [
+      ["Penjualan bersih", 32075305],
+      ["Harga pokok penjualan", -24056418.09],
+      ["Laba kotor", 8018886.91],
+      ["Pengeluaran operasional", 0],
+      ["Laba / rugi operasional", 8018886.91],
+    ],
+  };
+  const stock = {
+    name: "Barang dikirim",
+    headers: ["Barcode", "Kg aktual", "Butir"],
+    rows: [["000001", 1.234, 2]],
+  };
+  const review = {
+    name: "Perlu diperiksa",
+    headers: ["Komponen", "Nilai"],
+    rows: [
+      ["Pengeluaran tanpa sumber dana dalam periode (Rp.)", "500.50"],
+      ["Refund tanpa tanggal · jumlah transaksi", 3],
+    ],
+  };
+  const expenses = {
+    name: "Rincian pengeluaran",
+    headers: ["Kategori", "Porsi (%)", "Jumlah (Rp.)"],
+    rows: [],
+  };
   const docs = [statement, expenses, stock, review];
-  assert.equal(reportCurrencyValue(review, review.rows[0], 1), 500.50);
+  assert.equal(reportCurrencyValue(review, review.rows[0], 1), 500.5);
   assert.equal(reportCurrencyValue(review, review.rows[1], 1), null);
   for (const html of [reportPrint(docs, {}, ""), summaryPrint(docs, {}, "")]) {
     assert(html.includes("-Rp. 24.056.418,09") && html.includes("Rp. 0,00"));
@@ -484,7 +617,13 @@ test("Rupiah display and Excel currency styles preserve counts, weights, percent
   const xlsx = Buffer.from(await workbook(docs).arrayBuffer());
   assert(xlsx.includes(Buffer.from('<c r="B3" s="2"><v>-24056418.09</v>')));
   assert(xlsx.includes(Buffer.from('<c r="B2" s="2"><v>32075305</v>')));
-  assert(xlsx.includes(Buffer.from('formatCode="&quot;Rp. &quot;#,##0.00;-&quot;Rp. &quot;#,##0.00;&quot;Rp. &quot;0.00"')));
+  assert(
+    xlsx.includes(
+      Buffer.from(
+        'formatCode="&quot;Rp. &quot;#,##0.00;-&quot;Rp. &quot;#,##0.00;&quot;Rp. &quot;0.00"',
+      ),
+    ),
+  );
   assert(xlsx.includes(Buffer.from('<c r="B2"><v>1.234</v>')));
   assert(xlsx.includes(Buffer.from("000001")));
 });

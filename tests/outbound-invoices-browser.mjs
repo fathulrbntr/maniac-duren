@@ -98,7 +98,7 @@ try {
   );
   await page.locator('[data-outbound-open="partial"]').click();
   await page.locator("[data-outbound-detail]").waitFor();
-  await page.locator('dialog[open] [type="submit"]').click();
+  await page.locator("dialog[open] .modal-head .close").click();
   assert.equal(await page.locator("[data-invoice-payment]").inputValue(), "unpaid");
   await page.reload();
   await page.locator("#pos-main").waitFor();
@@ -144,7 +144,12 @@ try {
         assert(
           await page
             .locator(control)
-            .evaluate((el) => (document.getElementById(el.dataset.searchInput) || el).getBoundingClientRect().width > 100),
+            .evaluate(
+              (el) =>
+                (
+                  document.getElementById(el.dataset.searchInput) || el
+                ).getBoundingClientRect().width > 100,
+            ),
         );
     }
   await openSidebar(page);

@@ -1,3 +1,4 @@
+import { Node } from "./variant-dom.mjs";
 // Runs real application startup with a minimal login DOM, without a database/browser.
 import assert from "node:assert/strict";
 const listeners = {},
@@ -8,8 +9,15 @@ const form = { querySelector: () => button, setAttribute() {}, removeAttribute()
 const label = { textContent: "" };
 const themeButton = { setAttribute() {}, querySelector: () => label };
 const app = { innerHTML: "" };
-const nav = ["stores", "suppliers", "devices"].map((view) => ({ dataset: { view } }));
-const elements = { "#active-store": { value: "A" }, "#logout": {} };
+const nav = ["stores", "suppliers", "devices"].map(
+  (view) => new Node("button", { "data-view": view }),
+);
+const elements = {
+  ".workspace-content": new Node("main"),
+  "#pos-refresh": {},
+  "#active-store": { value: "A" },
+  "#logout": {},
+};
 const original = {
   document: globalThis.document,
   window: globalThis.window,
@@ -34,6 +42,7 @@ globalThis.MutationObserver = class {
   observe() {}
 };
 globalThis.document = {
+  createElement: (tag) => new Node(tag),
   documentElement: { dataset: { theme: "light" } },
   addEventListener: (type, cb) => {
     (listeners[type] ??= []).push(cb);
@@ -141,12 +150,12 @@ try {
   assert.match(app.innerHTML, /sidebar-header/);
   assert.match(app.innerHTML, /sidebar-account/);
   assert.equal(reads, 1);
-  nav[0].onclick();
+  await nav[0].onclick();
   assert.match(app.innerHTML, /data-location-section="branch"/);
-  nav[1].onclick();
-  assert.match(app.innerHTML, /Master Supplier/);
-  nav[2].onclick();
-  assert.match(app.innerHTML, /Pengaturan perangkat/);
+  await nav[1].onclick();
+  assert.match(app.innerHTML, /data-page="suppliers"/);
+  await nav[2].onclick();
+  assert.match(app.innerHTML, /data-page="devices"/);
   assert.match(app.innerHTML, /device-scan-input/);
   assert.equal(
     reads,
@@ -154,9 +163,9 @@ try {
     "menu navigation reuses loaded data without waiting for another request",
   );
   assert(!app.innerHTML.includes("Membuka menu"));
-  elements["#active-store"].onchange({ target: { value: "B" } });
+  await elements["#active-store"].onchange({ target: { value: "B" } });
   assert.equal(reads, 1, "switching outlet reuses the loaded state");
-  elements["#logout"].onclick();
+  await elements["#logout"].onclick();
   assert.match(app.innerHTML, /login-form/);
   console.log(
     "PASS patch 027 real startup, failed/successful login, theme, navigation without another read, outlet switch and logout",
