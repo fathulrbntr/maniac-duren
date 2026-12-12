@@ -2278,7 +2278,7 @@ function render() {
   if (view === "reports") bindReports(state, pageStore, adminContext);
   if (view === "history") bindHistory(state, pageStore, workspace, adminContext);
   if (view === "documents") bindDocuments(state, pageStore, adminContext);
-  bindWaste(view, state, store, {
+  bindWaste(view, state, pageStore, {
     getState: () => state,
     loadRejectEvidence: async (recordId) =>
       mode === "stock-demo"

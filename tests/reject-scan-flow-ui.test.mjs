@@ -107,10 +107,10 @@ async function prepare(dialog) {
 }
 try {
   const page = wastePage(state, "store");
-  assert.match(page, /Proses reject/);
+  assert.match(page, /Scan buah reject/);
   const pageRoot = new Node();
   pageRoot.innerHTML = page;
-  assert.equal(pageRoot.querySelectorAll("footer [data-reject-op]").length, 1);
+  assert.equal(pageRoot.querySelectorAll("#reject-start-scan").length, 1);
   assert.equal(pageRoot.querySelector('[data-reject-op="process"]'), null);
   let dialog = open();
   for (const name of ["sourceLotId", "kg", "pieces", "processNow"])
@@ -186,7 +186,8 @@ try {
   assert.equal(posts[0].payload.sourceLotId, "first");
   assert.equal(posts[0].payload.kg, 2);
   assert.equal(posts[0].payload.pieces, 1);
-  assert.equal(posts[0].payload.reason, "Reject saat datang");
+  assert.equal(posts[0].payload.cause, "other");
+  assert.equal(posts[0].payload.reason, "Pengolahan buah reject");
   assert.deepEqual(posts[0].payload.barcodes, [state.fruitUnits[0].barcode]);
   assert.equal(posts[0].options.throwOnError, true);
   assert(dialog.closed);

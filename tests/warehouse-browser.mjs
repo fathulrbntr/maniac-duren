@@ -403,10 +403,9 @@ try {
   );
   await nav("home");
   await page.locator('.home-shortcuts [data-view="waste"]').click();
+  await page.locator("#reject-start-scan").fill(code(2));
   await page.locator('[data-reject-op="mark"]').click();
   const reject = page.locator("dialog.reject-modal[open]");
-  await reject.locator("[data-fruit-scan]").fill(code(2));
-  await reject.locator("[data-fruit-scan]").press("Enter");
   await reject.locator(".reject-scan-summary > summary").click();
   await reject
     .locator("[data-fruit-scan-list]")

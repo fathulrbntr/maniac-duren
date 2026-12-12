@@ -61,13 +61,50 @@
   max-width: 850px;
 }
 .reject-desk {
-  max-width: 54rem;
+  width: min(100%, 48rem);
   margin-inline: auto;
-}
-.reject-desk .reject-register {
   display: grid;
   gap: 14px;
+}
+.reject-desk > .panel {
   margin: 0;
+}
+.reject-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reject-heading h2 {
+  font-size: var(--text-lg);
+  margin: 0;
+}
+.reject-heading .note-actions {
+  margin: 0;
+}
+.reject-intake > p {
+  font-size: var(--text-sm);
+  margin: 6px 0 14px;
+}
+.reject-intake [data-start-error]:empty {
+  display: none;
+}
+.reject-intake [data-start-error] {
+  margin: 8px 0 0;
+}
+.reject-heading + div,
+.reject-heading + .reject-empty {
+  margin-top: 10px;
+}
+.reject-waiting summary {
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+}
+.reject-waiting[open] > summary {
+  margin-bottom: 12px;
+}
+body:has(dialog.reject-processing-modal[open]) .reject-intake {
+  display: none;
 }
 .reject-register [hidden],
 .reject-processing-modal [hidden] {
@@ -129,20 +166,10 @@
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.reject-secondary-actions {
-  margin: 8px 0;
-}
-.reject-secondary-actions > summary,
 .reject-notes > summary {
   color: var(--muted);
   cursor: pointer;
   padding: 10px 0;
-}
-.reject-secondary-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 10px;
 }
 .reject-processing-modal .reject-context {
   font-size: var(--text-xs);

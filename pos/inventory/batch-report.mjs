@@ -1,3 +1,4 @@
+import { num } from "../sistem/core.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { netSubtotal, lineNet } from "../cashier/line-discounts.mjs";
 import { inTransitLots } from "../sistem/warehouse-flow.mjs";
@@ -8,19 +9,25 @@ export function batchReports(s, store = "") {
       [...s.lots, ...s.unitLots, ...inTransitLots(s)].map((l) => [l.id, l]),
     ),
     origins = new Map((s.origins || []).map((o) => [o.lot_id, o.inputs]));
-  for (const r of s.wasteRuns || [])
-    if (!r.voided && r.outputKg > 0)
-      for (const o of r.outputs || [])
-        if (!origins.has(o.lotId))
-          origins.set(o.lotId, [
-            { lotId: r.sourceLotId, qty: (r.kg * o.weightKg) / r.outputKg },
-          ]);
+  const seen = new Set((s.rejectRecords || []).map((r) => r.id));
+  const records = [
+    ...(s.rejectRecords || []),
+    ...(s.wasteRuns || [])
+      .filter((w) => !seen.has(w.id))
+      .map((w) => ({ ...w, kind: "legacy", stage: 1 })),
+  ];
+  for (const r of [...(s.wasteRuns || []), ...(s.rejectRecords || [])]) {
+    if (r.voided) continue;
+    const parent = r.kind === "direct" ? r.rejectLotId || r.sourceLotId : r.sourceLotId;
+    for (const o of r.outputs || []) {
+      if (origins.has(o.lotId)) continue;
+      if (r.kind === "coral") origins.set(o.lotId, [{ lotId: parent, qty: r.kg }]);
+      else if (o.weightKg > 0 && r.outputKg > 0)
+        origins.set(o.lotId, [{ lotId: parent, qty: (r.kg * o.weightKg) / r.outputKg }]);
+    }
+  }
   for (const r of s.productions || [])
     if (!r.voided && !origins.has(r.id) && r.used) origins.set(r.id, r.used);
-  for (const r of s.rejectRecords || [])
-    if (!r.voided && r.kind === "coral")
-      for (const o of r.outputs)
-        origins.set(o.lotId, [{ lotId: r.sourceLotId, qty: r.kg }]);
   const cache = new Map();
   function ancestry(key, path = new Set()) {
     if (cache.has(key)) return cache.get(key);
@@ -135,13 +142,6 @@ export function batchReports(s, store = "") {
       }
     });
   }
-  const seen = new Set((s.rejectRecords || []).map((r) => r.id));
-  const records = [
-    ...(s.rejectRecords || []),
-    ...(s.wasteRuns || [])
-      .filter((w) => !seen.has(w.id))
-      .map((w) => ({ ...w, kind: "legacy", stage: 1 })),
-  ];
   for (const record of records) {
     const shares = ancestry(record.sourceLotId),
       denom = [...shares.values()].reduce((a, b) => a + b, 0);
@@ -326,4 +326,11 @@ export function filteredBatches(rows, s, f) {
       (!f.query || matchesSearchWords([p?.name, p?.sku, r.root.note, r.root.id], f.query))
     );
   });
+}
+
+export function batchOutputSummary(record) {
+  return (record.outputs || [])
+    .filter((output) => output.qty > 0)
+    .map((output) => `${output.name || output.label} · ${num(output.qty)} ${output.unit}`)
+    .join(", ");
 }
