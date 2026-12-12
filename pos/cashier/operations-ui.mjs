@@ -264,10 +264,11 @@ function cartDiscountPicker(s, line, index, name, product) {
     (d) => d.active && (d.kind !== "per_kg" || soldByKg(product, line)),
   );
   const chosen = line.lineDiscount;
+  if (!chosen && !promos.length) return "";
   const stale =
     chosen && !promos.some((d) => d.id === chosen.id && d.version === chosen.version);
-  return `<select class="order-line-promo" data-line-discount="${index}" aria-label="Diskon untuk ${e(name)}, baris ${index + 1}" ${!promos.length && !chosen ? "disabled" : ""}>
-    <option value="">${chosen ? "Tanpa diskon" : promos.length ? "Pilih diskon" : "Belum ada diskon aktif"}</option>
+  return `<select class="order-line-promo" data-line-discount="${index}" aria-label="Diskon untuk ${e(name)}, baris ${index + 1}">
+    <option value="">${chosen ? "Tanpa diskon" : "Pilih diskon"}</option>
     ${stale ? '<option value="stale" selected disabled>Pilih ulang diskon</option>' : ""}
     ${promos.map((d) => `<option value="${e(d.id)}" ${!stale && chosen?.id === d.id ? "selected" : ""}>${e(d.name)} · ${discountRateLabel(d)}</option>`).join("")}
   </select>`;
@@ -293,8 +294,26 @@ function cartLines(s) {
           ${fruit ? `<details class="order-item-trace"><summary>Detail label buah</summary><small>${num(x.kg)} kg · ${x.pieces} butir · ${e(fruitSupplier(s, x.supplierId))} · ${e((x.lotId || "").slice(0, 8))}${x.barcode ? `<br>${e(x.barcode)}` : ""}</small></details>` : ""}
         </article>`;
       })
+      .reverse()
       .join("") || emptyCart
   );
+}
+function orderSummary(s, itemCount, draftTotal) {
+  return `<aside class="panel order-summary" aria-labelledby="order-summary-title">
+    <div class="order-summary-head"><div><h3 id="order-summary-title" tabindex="-1">Pesanan saat ini</h3>
+      <span class="order-count" id="order-item-count">${num(itemCount)} item</span></div>
+      <button id="customer-display-open" type="button" class="order-display-button" title="Layar pelanggan wireless" aria-label="Buka layar pelanggan wireless">${uiIcon("display")}</button></div>
+    <div class="order-summary-scroll">
+      <div id="order-draft" class="order-cart-items">${cartLines(s)}</div>
+      <details class="order-options"><summary>Meja, member & diskon ${uiIcon("settings")}</summary><div>${cashierFields(s)}</div></details>
+      <div class="order-bill" id="order-breakdown" hidden><div><span>Subtotal</span><b id="order-subtotal">${money(draftTotal)}</b></div>
+        <div><span>Diskon</span><b id="order-discount-amount">${money(0)}</b></div></div>
+    </div>
+    <div class="order-checkout-footer">
+      <div class="order-total-row"><span>Total pembayaran</span><button type="button" class="order-cart-jump" aria-label="Lihat pesanan" aria-controls="order-draft"><span data-cart-preview>Lihat pesanan</span> ${uiIcon("next")}</button><strong id="order-total">${money(draftTotal)}</strong></div>
+      <button class="primary full order-save" id="save-order" ${draft.length ? "" : "disabled"}>${s.stockDemo ? "Uji pembayaran" : "Bayar sekarang"}</button>
+      <p id="order-stock-message" class="order-payment-hint" aria-live="polite"></p><p id="checkout-block-reason" class="order-payment-hint" role="status" hidden></p>
+    </div></aside>`;
 }
 export function opsPage(view, s, store) {
   if (view === "orders") s = pricesForBranch(s, store);
@@ -315,7 +334,7 @@ export function opsPage(view, s, store) {
     const itemCount = countCartItems(s);
     const scannerEnabled = readDeviceSettings().scanner.enabled;
     const cashier = allowed(s, "sell")
-      ? `<div class="order-screen"><section class="panel order-catalog" aria-label="Katalog produk"><div class="order-catalog-tools"><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari produk atau SKU</span><input id="order-search" type="search" placeholder="Cari produk atau SKU" autocomplete="off"></label><div class="order-barcode-entry">${barcodeField(`<input aria-label="Scan barcode produk" id="order-scan" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan barcode produk" ${scannerEnabled ? "" : "disabled"}>`)}<button type="button" id="order-scan-add" ${scannerEnabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${scannerEnabled ? "" : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category">Tambah kategori</button><button type="button" id="manage-pos-categories">Kelola kategori & produk</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid" role="region" aria-label="Daftar produk" tabindex="0">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section><aside class="panel order-summary"><div class="order-summary-head"><div><h3>Pesanan saat ini</h3><span class="order-count" id="order-item-count">${num(itemCount)} item</span></div><button id="customer-display-open" type="button" class="order-display-button" title="Layar pelanggan wireless" aria-label="Buka layar pelanggan wireless">${uiIcon("display")}</button></div><div class="order-summary-scroll"><div id="order-draft" class="order-cart-items">${cartLines(s)}</div><details class="order-options"><summary>Meja, member & diskon ${uiIcon("settings")}</summary><div>${cashierFields(s)}</div></details></div><div class="order-checkout-footer"><div class="order-bill"><div><span>Subtotal</span><b id="order-subtotal">${money(draftTotal)}</b></div><div><span>Diskon</span><b id="order-discount-amount">${money(0)}</b></div><div class="order-total-row"><span>Total pembayaran</span><strong id="order-total">${money(draftTotal)}</strong></div></div><button class="primary full order-save" id="save-order" ${draft.length ? "" : "disabled"}>${s.stockDemo ? "Uji pembayaran" : "Bayar sekarang"} · ${money(draftTotal)}</button><p id="order-stock-message" class="order-payment-hint" aria-live="polite"></p><p id="checkout-block-reason" class="order-payment-hint" role="status" hidden></p></div></aside></div>`
+      ? `<div class="order-screen"><section class="panel order-catalog" aria-label="Katalog produk"><div class="order-catalog-tools"><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari produk atau SKU</span><input id="order-search" type="search" placeholder="Cari produk atau SKU" autocomplete="off"></label><div class="order-barcode-entry">${barcodeField(`<input aria-label="Scan barcode produk" id="order-scan" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan barcode produk" ${scannerEnabled ? "" : "disabled"}>`)}<button type="button" id="order-scan-add" ${scannerEnabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${scannerEnabled ? "" : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category">Tambah kategori</button><button type="button" id="manage-pos-categories">Kelola kategori & produk</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid" role="region" aria-label="Daftar produk" tabindex="0">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section>${orderSummary(s, itemCount, draftTotal)}</div>`
       : "";
     html = orderWorkspace(s, store, cashier);
   }
@@ -419,6 +438,11 @@ export function bindOps(view, s, store, ctx) {
     const totalNode = document.querySelector("#order-total");
     const countNode = document.querySelector("#order-item-count");
     const saveButton = document.querySelector("#save-order");
+    document.querySelector(".order-cart-jump")?.addEventListener("click", () => {
+      const title = document.querySelector("#order-summary-title");
+      title.focus({ preventScroll: true });
+      title.closest(".order-summary").scrollIntoView({ block: "start" });
+    });
     let activeCategory = "all",
       variantDialog = null,
       fruitDialog = null,
@@ -436,6 +460,8 @@ export function bindOps(view, s, store, ctx) {
       document.querySelector("#order-no-results").hidden =
         visible > 0 || !!productGrid.querySelector(".empty");
     };
+    const preview = document.querySelector("[data-cart-preview]");
+    let recentLine = draft.at(-1);
     let previousCart;
     const showDraft = () => {
       const total = netSubtotal(draft),
@@ -445,6 +471,11 @@ export function bindOps(view, s, store, ctx) {
         container.innerHTML = html;
         previousCart = html;
       }
+      if (!draft.includes(recentLine)) recentLine = draft.at(-1);
+      if (preview)
+        preview.textContent = recentLine
+          ? nm(s, "products", recentLine.productId)
+          : "Lihat pesanan";
       totalNode.textContent = money(total);
       countNode.textContent = `${num(count)} item`;
       const stock = checkOrder(s, store, draft, today());
@@ -453,13 +484,13 @@ export function bindOps(view, s, store, ctx) {
         ? ""
         : stock.reason;
       updateCards();
-      saveButton.textContent = `${s.stockDemo ? "Uji pembayaran" : "Bayar sekarang"} · ${money(total)}`;
       updateCheckout();
     };
     const addDraftLine = (x) => {
       const stock = checkOrder(s, store, [...draft, x], today());
       if (!stock.ok) return stock;
       const p = s.products.find((p) => p.id === x.productId);
+      let added = x;
       if (p?.stockUnit !== "kg_butir") {
         const match = draft.find(
           (line) =>
@@ -467,10 +498,23 @@ export function bindOps(view, s, store, ctx) {
             line.price === x.price &&
             !line.lineDiscount,
         );
-        if (match) match.qty += x.qty;
-        else draft.push(x);
+        if (match) {
+          match.qty += x.qty;
+          added = match;
+        } else draft.push(x);
       } else draft.push(x);
+      recentLine = added;
       showDraft();
+      const list = container.closest(".order-summary-scroll");
+      const row = container
+        .querySelector(`[data-remove-line="${draft.indexOf(added)}"]`)
+        ?.closest(".order-cart-line");
+      if (row && list && list.clientHeight && list.scrollHeight > list.clientHeight) {
+        const item = row.getBoundingClientRect();
+        const frame = list.getBoundingClientRect();
+        if (item.bottom > frame.bottom) list.scrollTop += item.bottom - frame.bottom;
+        if (item.top < frame.top) list.scrollTop += item.top - frame.top;
+      }
       return stock;
     };
     showDraft();
