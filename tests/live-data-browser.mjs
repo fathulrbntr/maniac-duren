@@ -278,7 +278,10 @@ try {
         ?.textContent.includes("55"),
     fixture.product,
   );
-  assert.notEqual(await card.locator("details").getAttribute("open"), null);
+  assert(
+    await name.isVisible(),
+    "The selected product editor stays open after the live redraw",
+  );
   await name.fill("Draf produk jangan hilang");
   await page.evaluate(() => {
     window.liveForm = document.querySelector('dialog[open] input[name="name"]');
@@ -319,7 +322,10 @@ try {
   );
   assert.equal(await name.inputValue(), "Draf produk jangan hilang");
   assert.equal(await search.inputValue(), "Air Uji Koneksi");
-  assert.notEqual(await card.locator("details").getAttribute("open"), null);
+  assert(
+    await name.isVisible(),
+    "The selected product editor stays open after the live redraw",
+  );
   assert.equal(
     fixture.calls.filter((call) => call.action).length,
     beforeMutations,

@@ -212,6 +212,7 @@ try {
   await page.locator("dialog[open]").waitFor({ state: "hidden" });
   await page.locator("[data-transfer]").click();
   assert.match(await page.locator("dialog[open]").innerText(), /Dalam perjalanan/);
+  const dispatchNumber = await page.locator("dialog[open] .modal-head h2").textContent();
   const popupWait = page.waitForEvent("popup");
   await page.locator("[data-print-delivery]").click();
   const popup = await popupWait;
@@ -220,7 +221,7 @@ try {
   assert.match(await popup.locator("body").innerText(), /SURAT JALAN/);
   await popup.pdf({ path: "test-results/warehouse-delivery-qa.pdf", format: "A4" });
   await popup.close();
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await login("cashier");
   assert.equal(await page.locator(".nav-item[data-view=pricing]").count(), 0);
   assert.equal(await page.locator(".nav-item[data-view=products]").count(), 0);
@@ -234,7 +235,8 @@ try {
   assert.equal(await page.locator('#pos-navigation [data-view="storehome"]').count(), 0);
   await nav("receiving");
   await page.locator('summary[aria-label="Filter kiriman"]').click();
-  await page.locator("[data-transfer-search]").fill("SJ-ARN");
+  await page.locator("[data-transfer-search]").fill(dispatchNumber.trim());
+  await page.keyboard.press("Escape");
   await page.locator("[data-transfer]").click();
   await page.locator("[data-receive-code]").fill(code(3));
   await page.locator("[data-receive-code]").press("Enter");

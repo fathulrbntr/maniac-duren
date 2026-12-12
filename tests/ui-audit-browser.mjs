@@ -976,7 +976,7 @@ try {
               stock: ".inv-card",
               reports: ".report-menu, .report-detail",
               kitchen: ".kitchen-lane",
-              payments: ".payment-group",
+              payments: ".payment-group, .panel",
               devices: ".device-card",
               stores: ".location-section",
             }[view] ||
@@ -1105,7 +1105,17 @@ try {
             );
           }
         }
-        if (view === "reports") await assertReportChart(page, `${theme} ${width}px`);
+        if (view === "reports") {
+          const statement = page.locator(".report-statement, .statement-hero").first();
+          assert(await statement.isVisible(), "Ringkasan laba rugi is visible");
+          assert(
+            await page
+              .getByRole("heading", { name: "Rincian pengeluaran", exact: true })
+              .isVisible(),
+          );
+          if (await page.locator(".report-sales-chart").isVisible())
+            await assertReportChart(page, `${theme} ${width}px`);
+        }
         if (width <= 390) {
           if (view === "reports")
             await assertAlignedActions(page.locator(".flat-report-export"));

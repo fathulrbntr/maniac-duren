@@ -132,7 +132,7 @@ try {
   await page.locator("#result-receipt").click();
   assert.match(await page.locator(".receipt-print").innerText(), /Member: Nadia <Test>/);
   assert.match(await page.locator(".receipt-print").innerText(), /Poin diperoleh: 5/);
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog.receipt-dialog[open] .modal-head .close").click();
   assert.equal(state.orders[0].pointsEarned, 5);
   assert.equal(calls.filter((x) => x === "crm_member_save").length, 1);
   // Empty optional field permits guest checkout, while lookup finds the stored member.

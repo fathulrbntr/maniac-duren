@@ -83,7 +83,7 @@ try {
   for (const group of await groups.all()) {
     await group.click();
     const source = page.locator("dialog.report-document[open]");
-    events.push(...(await source.locator("tbody tr td:nth-child(2)").allTextContents()));
+    events.push(...(await source.locator("tbody tr").allTextContents()));
     await source.locator(".modal-head .close").click();
   }
   assert.equal(events.length, 11);
@@ -92,7 +92,7 @@ try {
     ["Reject dipakai untuk olahan", 1],
     ["Hasil olahan reject", 3],
   ])
-    assert.equal(events.filter((value) => value === name).length, count);
+    assert.equal(events.filter((value) => value.includes(name)).length, count);
   await page.screenshot({ path: "../reject-report-086-desktop.png", fullPage: true });
   const downloaded = page.waitForEvent("download");
   await page.locator("#report-excel").click();

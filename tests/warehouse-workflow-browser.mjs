@@ -428,8 +428,11 @@ try {
   await editor.getByRole("button", { name: "Simpan", exact: true }).click();
   await priceRow.filter({ hasText: "Khusus cabang" }).waitFor();
   assert.match(await priceRow.locator("[data-price-sale]").innerText(), /107\.000/);
+  await pricing.locator(".inv-filter-toggle").click();
   const branchLabel = await outlet.locator(`option[value="${otherStore}"]`).textContent();
-  const branchPicker = outlet.locator("..").getByRole("combobox");
+  const branchPicker = page.locator(
+    "#" + (await outlet.getAttribute("data-search-input")),
+  );
   await branchPicker.fill(branchLabel.trim());
   await page.getByRole("option", { name: branchLabel.trim(), exact: true }).click();
   await priceRow.filter({ hasText: "Master Barang" }).waitFor();

@@ -406,7 +406,7 @@ try {
       .count(),
     0,
   );
-  await submit();
+  await page.locator("dialog[open] .modal-head .close").click();
 
   assert.equal(
     await page.locator('#pos-navigation [data-view="legacyTransfers"]').count(),
@@ -435,7 +435,7 @@ try {
   const task = page.locator(`.home-work [data-outbound-open="${orderId}"]`);
   await task.click({ timeout: 4000 });
   await page.locator("[data-wholesale-scan]").waitFor({ timeout: 4000 });
-  await submit();
+  await page.locator("dialog[open] .modal-head .close").click();
   await nav("transferPrep");
   await nav("wholesale");
   assert.equal(
@@ -519,7 +519,7 @@ try {
     0,
   );
   assert.equal(completed("outbound_ready").actor, f.worker);
-  await submit();
+  await page.locator("dialog[open] .modal-head .close").click();
 
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();
@@ -547,7 +547,7 @@ try {
     0,
     "Unpaid invoice does not create deposit obligations",
   );
-  await submit();
+  await page.locator("dialog[open] .modal-head .close").click();
 
   await login("worker");
   await nav("transferPrep");
@@ -562,7 +562,7 @@ try {
   assert.equal(completed("outbound_dispatch"), undefined);
   assert.equal(completed("outbound_issue").actor, f.owner);
   assert.equal(completed("outbound_issue").payload.approveDispatch, true);
-  await submit();
+  await page.locator("dialog[open] .modal-head .close").click();
 
   await login("owner");
   await page.locator("[data-workspace=backoffice]").click();
@@ -607,7 +607,7 @@ try {
     ).pending,
     15000,
   );
-  await submit();
+  await page.locator("dialog[open] .modal-head .close").click();
 
   await login("cashier");
   await nav("home");
