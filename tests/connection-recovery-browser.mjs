@@ -323,6 +323,26 @@ try {
     .waitFor();
   assert.match(await page.locator("#order-total").innerText(), /426\.500/);
   assert.match(await page.locator("#order-discount-amount").innerText(), /34\.120/);
+  for (const selector of ["#order-table", "#order-discount", "[data-member-search]"]) {
+    assert.equal(await page.locator(selector).isVisible(), true, selector);
+  }
+  await scan();
+  const drink = page.locator(".order-cart-line").filter({ hasText: "Air Uji Koneksi" });
+  const fruit = page.locator(".order-cart-line").filter({ hasText: "Durian Bawor" });
+  const drinkPromo = drink.getByRole("combobox", {
+    name: /Diskon untuk Air Uji Koneksi/,
+  });
+  await drinkPromo.click();
+  await page.getByRole("option", { name: "Promo kasir · Rp. 2.500,00" }).click();
+  assert.match(await drink.locator(".order-line-amount b").innerText(), /7\.500/);
+  assert.match(await fruit.locator(".order-line-amount b").innerText(), /426\.500/);
+  assert.match(await page.locator("#order-total").innerText(), /434\.000/);
+  assert.match(await page.locator("#order-discount-amount").innerText(), /36\.620/);
+  await drinkPromo.click();
+  await page.getByRole("option", { name: "Tanpa diskon", exact: true }).click();
+  assert.match(await page.locator("#order-total").innerText(), /436\.500/);
+  await drink.locator("[data-remove-line]").click();
+  assert.match(await page.locator("#order-total").innerText(), /426\.500/);
   assert.equal(
     await page
       .locator("#order-discount option")

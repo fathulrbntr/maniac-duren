@@ -70,14 +70,12 @@ function selectedDisposition(form) {
   return value === "true";
 }
 export function cashierFields(s) {
-  return `${memberFields(s)}<label class="field">Nomor meja<select id="order-table"><option value="">Tanpa meja / takeaway</option>${Array.from({ length: 50 }, (_, i) => `<option value="${i + 1}">Meja ${i + 1}</option>`).join("")}</select></label><label class="field">Catatan pesanan<input id="order-note" maxlength="300" placeholder="Permintaan khusus / catatan tambahan"></label><section class="checkout-discount"><label class="field">Diskon<select id="order-discount"><option value="">Tanpa diskon</option>${(
-    s.discounts || []
-  )
-    .filter((d) => d.active && d.kind !== "per_kg")
-    .map((d) => `<option value="${e(d.id)}">${e(policyLabel(d))}</option>`)
-    .join(
-      "",
-    )}</select></label><p id="discount-status" class="muted" role="status">Diskon membutuhkan persetujuan owner.</p><button id="request-discount" type="button" class="small" hidden>${isOwner(s) ? "Setujui diskon untuk pesanan ini" : "Minta persetujuan owner"}</button></section>`;
+  const promos = (s.discounts || []).filter((d) => d.active && d.kind !== "per_kg");
+  return `<label class="field">Nomor meja<select id="order-table"><option value="">Tanpa meja</option>${Array.from({ length: 50 }, (_, i) => `<option value="${i + 1}">Meja ${i + 1}</option>`).join("")}</select></label>
+    <label class="field">Diskon total<select id="order-discount"><option value="">Tanpa diskon</option>${promos.map((d) => `<option value="${e(d.id)}">${e(policyLabel(d))}</option>`).join("")}</select></label>
+    <div class="order-discount-status"><p id="discount-status" class="muted" role="status"></p><button id="request-discount" type="button" class="small" hidden>${isOwner(s) ? "Setujui diskon untuk pesanan ini" : "Minta persetujuan owner"}</button></div>
+    ${memberFields(s)}
+    <label class="field order-note-field">Catatan pesanan<input id="order-note" maxlength="300" placeholder="Permintaan khusus / catatan tambahan"></label>`;
 }
 export function resultPopup(ctx, { success, title, message, orderId, print = false }) {
   const d = ctx.modal(
@@ -223,7 +221,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
     let a = null,
       invalid = false,
       total = netSubtotal(getDraft()),
-      reason = "Diskon membutuhkan persetujuan owner.";
+      reason = "";
     try {
       const x = approval();
       a = x.a;

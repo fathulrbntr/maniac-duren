@@ -155,7 +155,7 @@ try {
   await search.fire("input");
   note.value = "Meja depan, jangan hapus";
   table.value = "7";
-  options.setAttribute("open", "");
+  assert.equal(options.querySelector("summary"), null);
   await root.querySelector(".order-categories").listeners.click[0]({ target: category });
   const total = root.querySelector("#order-total").textContent;
   assert(hasOrderDraft());
@@ -170,7 +170,10 @@ try {
   assert.equal(root.querySelector("#order-note"), note);
   assert.equal(note.value, "Meja depan, jangan hapus");
   assert.equal(table.value, "7");
-  assert(options.hasAttribute("open"));
+  assert.equal(
+    options.querySelector("#order-discount"),
+    root.querySelector("#order-discount"),
+  );
   assert.equal(category.getAttribute("aria-pressed"), "true");
   assert.equal(cart.querySelector(".order-cart-line"), cartLine);
   assert.equal(root.querySelector("#order-total").textContent, total);

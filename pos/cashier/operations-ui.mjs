@@ -264,14 +264,13 @@ function cartDiscountPicker(s, line, index, name, product) {
     (d) => d.active && (d.kind !== "per_kg" || soldByKg(product, line)),
   );
   const chosen = line.lineDiscount;
-  if (!chosen && !promos.length) return "";
   const stale =
     chosen && !promos.some((d) => d.id === chosen.id && d.version === chosen.version);
-  return `<select class="order-line-promo" data-line-discount="${index}" aria-label="Diskon untuk ${e(name)}, baris ${index + 1}">
-    <option value="">${chosen ? "Tanpa diskon" : "Pilih diskon"}</option>
+  return `<label class="order-line-offer"><span>Promo produk</span><select class="order-line-promo" data-line-discount="${index}" aria-label="Diskon untuk ${e(name)}, baris ${index + 1}" ${!promos.length && !chosen ? "disabled" : ""}>
+    <option value="">${chosen ? "Tanpa diskon" : promos.length ? "Pilih promo" : "Belum ada promo aktif"}</option>
     ${stale ? '<option value="stale" selected disabled>Pilih ulang diskon</option>' : ""}
     ${promos.map((d) => `<option value="${e(d.id)}" ${!stale && chosen?.id === d.id ? "selected" : ""}>${e(d.name)} · ${discountRateLabel(d)}</option>`).join("")}
-  </select>`;
+  </select></label>`;
 }
 function cartLines(s) {
   return (
@@ -303,11 +302,11 @@ function orderSummary(s, itemCount, draftTotal) {
     <div class="order-summary-head"><div><h3 id="order-summary-title" tabindex="-1">Pesanan saat ini</h3>
       <span class="order-count" id="order-item-count">${num(itemCount)} item</span></div>
       <button id="customer-display-open" type="button" class="order-display-button" title="Layar pelanggan wireless" aria-label="Buka layar pelanggan wireless">${uiIcon("display")}</button></div>
-    <div class="order-summary-scroll">
-      <div id="order-draft" class="order-cart-items">${cartLines(s)}</div>
-      <details class="order-options"><summary>Meja, member & diskon ${uiIcon("settings")}</summary><div>${cashierFields(s)}</div></details>
+    <div class="order-summary-body">
+      <div class="order-summary-scroll"><div id="order-draft" class="order-cart-items">${cartLines(s)}</div></div>
+      <section class="order-options" aria-label="Rincian pesanan">${cashierFields(s)}</section>
       <div class="order-bill" id="order-breakdown" hidden><div><span>Subtotal</span><b id="order-subtotal">${money(draftTotal)}</b></div>
-        <div><span>Diskon</span><b id="order-discount-amount">${money(0)}</b></div></div>
+        <div><span>Jumlah potongan</span><b id="order-discount-amount">${money(0)}</b></div></div>
     </div>
     <div class="order-checkout-footer">
       <div class="order-total-row"><span>Total pembayaran</span><button type="button" class="order-cart-jump" aria-label="Lihat pesanan" aria-controls="order-draft"><span data-cart-preview>Lihat pesanan</span> ${uiIcon("next")}</button><strong id="order-total">${money(draftTotal)}</strong></div>
@@ -512,8 +511,9 @@ export function bindOps(view, s, store, ctx) {
       if (row && list && list.clientHeight && list.scrollHeight > list.clientHeight) {
         const item = row.getBoundingClientRect();
         const frame = list.getBoundingClientRect();
-        if (item.bottom > frame.bottom) list.scrollTop += item.bottom - frame.bottom;
-        if (item.top < frame.top) list.scrollTop += item.top - frame.top;
+        if (item.top < frame.top || item.height >= frame.height)
+          list.scrollTop += item.top - frame.top;
+        else if (item.bottom > frame.bottom) list.scrollTop += item.bottom - frame.bottom;
       }
       return stock;
     };
