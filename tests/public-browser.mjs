@@ -141,7 +141,7 @@ async function checkMenuTabs(a, context) {
   assert.equal(await a.evaluate(() => document.activeElement.id), "note-monthong");
   await b.reload();
   await count(b, 3);
-  assert.equal((await b.innerText("#dock-total")).replace(/\D/g, ""), "215000");
+  assert.equal((await b.innerText("#dock-total")).trim(), "Rp. 215.000,00");
   await b.evaluate(() => {
     window.open = (url) => {
       window.testOrder = url;

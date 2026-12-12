@@ -8,7 +8,13 @@ import {
   branchNotesWorkspace,
   openBranchEstimate,
 } from "../barang-keluar/branch-notes-ui.mjs";
-import { recordTable, shipmentBarcodes, shipmentHeading, table, workflowList } from "./supply-session-ui.mjs";
+import {
+  recordTable,
+  shipmentBarcodes,
+  shipmentHeading,
+  table,
+  workflowList,
+} from "./supply-session-ui.mjs";
 import { openBranchDispatch } from "../barang-keluar/branch-dispatch-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { dashboardPage } from "../laporan/dashboard-ui.mjs";
@@ -163,7 +169,8 @@ function supplyTasks(s, space) {
           "Siapkan transfer",
           "Buka nota Back Office, siapkan barang, lalu konfirmasi pengiriman.",
         ),
-      access.stock && s.branchNoteVersion >= 135 &&
+      access.stock &&
+        s.branchNoteVersion >= 135 &&
         action("wholesale", "Wholesale", "Siapkan barang untuk nota wholesale cabang."),
       storeStockActions(access),
       access.kitchen && action("kitchen", "Kitchen", "Pesanan yang perlu disiapkan."),
@@ -192,8 +199,13 @@ function supplyTasks(s, space) {
             ? "Pilih lokasi asal dan cabang tujuan untuk menerbitkan surat jalan."
             : "Kelola dokumen pengiriman ke toko dan penjualan grosir.",
       ),
-      s.branchNoteVersion >= 135 && s.branchStockVersion >= 132 &&
-        action("wholesale", "Wholesale", "Kelola nota grosir, surat jalan, dan tagihan pembeli."),
+      s.branchNoteVersion >= 135 &&
+        s.branchStockVersion >= 132 &&
+        action(
+          "wholesale",
+          "Wholesale",
+          "Kelola nota grosir, surat jalan, dan tagihan pembeli.",
+        ),
       workflowReady(s)
         ? action(
             "pricing",
@@ -466,7 +478,13 @@ function shipmentList(branch, incoming) {
   return filter + '<section class="panel" data-transfer-list></section>';
 }
 export function branchPreparationPage(s, store) {
-  return branchNotesWorkspace(s, store, "store", false, shipmentFilter(true, false, true));
+  return branchNotesWorkspace(
+    s,
+    store,
+    "store",
+    false,
+    shipmentFilter(true, false, true),
+  );
 }
 
 export function transfersPage(s, store, incoming = false, space) {
@@ -491,7 +509,13 @@ export function transfersPage(s, store, incoming = false, space) {
       ? storeStockActions(s.access, true)
       : "";
   if (staged)
-    return branchNotesWorkspace(s, store, space, canSend, shipmentFilter(branch, false, true));
+    return branchNotesWorkspace(
+      s,
+      store,
+      space,
+      canSend,
+      shipmentFilter(branch, false, true),
+    );
   const shipments = shipmentList(branch, incoming);
   if (incoming)
     return `<section class="supply-workspace incoming-workspace">${warehouseNotice(s)}${shipments}${afterReceipt ? `<section class="incoming-shortcuts"><h3>Setelah diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
@@ -805,12 +829,16 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
           )
           .join("")}</section>`
       : "";
-  const heading = shipmentHeading("Rute kiriman", `<span data-transfer-stage>${transferBadge(t, receiving)}</span>`, [
-    ["Dari", t.origin.name],
-    ["Ke", t.destination.name],
-    ["Pengirim", t.carrier],
-    ["Invoice", internal ? null : t.invoiceNo],
-  ]);
+  const heading = shipmentHeading(
+    "Rute kiriman",
+    `<span data-transfer-stage>${transferBadge(t, receiving)}</span>`,
+    [
+      ["Dari", t.origin.name],
+      ["Ke", t.destination.name],
+      ["Pengirim", t.carrier],
+      ["Invoice", internal ? null : t.invoiceNo],
+    ],
+  );
   const inspection =
     expectedPieces > 0 && (t.status === "in_transit" || matched())
       ? `<section class="record-section incoming-inspection" data-receive-inspection>
@@ -844,10 +872,18 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
   if (d.hasAttribute("data-record-detail")) footer.querySelector(".close")?.remove();
   const actions = [printButtons];
   if ((finance || internal) && s.access?.backoffice && t.status !== "cancelled") {
-    if (!internal && t.paid < t.total && !(s.outboundOrders || []).some((o) => o.id === t.id))
-      actions.push('<button type="button" data-transfer-payment>Catat pembayaran</button>');
+    if (
+      !internal &&
+      t.paid < t.total &&
+      !(s.outboundOrders || []).some((o) => o.id === t.id)
+    )
+      actions.push(
+        '<button type="button" data-transfer-payment>Catat pembayaran</button>',
+      );
     if (t.status === "in_transit" && t.paid === 0 && matched() === 0)
-      actions.push('<button type="button" class="danger" data-transfer-cancel>Batalkan kiriman</button>');
+      actions.push(
+        '<button type="button" class="danger" data-transfer-cancel>Batalkan kiriman</button>',
+      );
   }
   footer.insertAdjacentHTML("afterbegin", actions.join(""));
   const print = (type) => {
@@ -894,7 +930,8 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
     // Preserve the expanded details and its focused summary while refreshing
     // only barcode statuses. Quantity fields and confirmation stay untouched.
     if (rows) rows.innerHTML = receiptItemTable(t);
-    else if (t.items.length) list.innerHTML = shipmentBarcodes(t.items.length, receiptItemTable(t));
+    else if (t.items.length)
+      list.innerHTML = shipmentBarcodes(t.items.length, receiptItemTable(t));
     const progressLabel = d.querySelector("[data-receive-progress]");
     if (progressLabel) progressLabel.textContent = progress();
     const meter = d.querySelector("[data-receive-meter]");
@@ -1296,7 +1333,9 @@ export function bindSupply(s, store, view, ctx) {
   if (list) {
     const controls = document.querySelector("[data-transfer-controls]");
     const noteWorkspace = list.closest("[data-branch-workspace]");
-    const search = controls.closest(".list-filter-bar").querySelector("[data-transfer-search]");
+    const search = controls
+      .closest(".list-filter-bar")
+      .querySelector("[data-transfer-search]");
     const statusInput = controls.querySelector("[data-transfer-filter]");
     const draw = () => {
       const status = statusInput.value;

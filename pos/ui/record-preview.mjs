@@ -111,7 +111,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     intent++;
     visit = { pageKey };
   }
-  if (!root) return;
+  if (!root || typeof ResizeObserver !== "function") return;
   const selectors = (readers[view] || []).map((key) => "[data-" + key + "]");
   selectors.push("[data-summary-open]");
   if (!readers[view] && !root.querySelector("[data-summary-open], [data-preview-table]"))
@@ -140,7 +140,8 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
         root.querySelector(
           '[data-order-tab]:not([data-order-tab="cashier"])[aria-selected="true"]',
         )) &&
-      (view !== "production" || !root.querySelector('[data-production-tab="overview"][aria-selected="true"]')) &&
+      (view !== "production" ||
+        !root.querySelector('[data-production-tab="overview"][aria-selected="true"]')) &&
       !(view === "attendance" && root.querySelector("#office-branch")?.value === "");
     root.toggleAttribute("data-record-workspace", !!pinned);
     if ((pinned || view === "reports") && header) bounds.observe(header);
@@ -207,7 +208,10 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
           ?.getAttribute("data-" + tab[0]) || ""
       : "";
     if (view === "transfers" && !kind)
-      return root.querySelector('[data-invoice-tab][aria-pressed="true"]')?.dataset.invoiceTab || "";
+      return (
+        root.querySelector('[data-invoice-tab][aria-pressed="true"]')?.dataset
+          .invoiceTab || ""
+      );
     return kind;
   };
   const updateSection = () => {
@@ -395,7 +399,9 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
           !dialog.hasAttribute("data-record-detail"))
       ) {
         visit.picking = !media.matches && dialog.hasAttribute("data-pick-record");
-        visit.used = visit.picking;
+        // A normal save or dismissal returns to the list. Only an explicit refresh
+        // may reopen a selected preview.
+        visit.used = visit.refreshRoot !== root;
         visit.preferred = visit.selected;
       }
       schedule();

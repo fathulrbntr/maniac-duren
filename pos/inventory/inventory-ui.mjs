@@ -210,11 +210,13 @@ export function inventoryAssetSummary(assets) {
 export function inventoryAssetRow(assets, productId, unit) {
   if (!assets) return [];
   const sku = assets.items.get(unit ? productId + "|" + unit : productId);
-  return [{
-    label: "Nilai aset",
-    value: sku ? assetAmount(sku.known, sku.unknown, sku.lots) : money(0),
-    attributes: { "data-inv-asset": "" },
-  }];
+  return [
+    {
+      label: "Nilai aset",
+      value: sku ? assetAmount(sku.known, sku.unknown, sku.lots) : money(0),
+      attributes: { "data-inv-asset": "" },
+    },
+  ];
 }
 
 function leafCards(rows, mode, state, assets) {
@@ -412,11 +414,14 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
           : '<button type="button" id="movement" class="inv-transfer">Transfer</button><button type="button" class="inv-add" id="add-receipt">' +
             icon("plus") +
             "Barang masuk</button>";
-  const create = mode === "products" && canManage
-    ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`
-    : "";
-  const more = (canManage ? '<button type="button" data-inventory-category-manage>Kelola kategori</button>' : "")
-    + (mode === "stock" ? stockActions : "");
+  const create =
+    mode === "products" && canManage
+      ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`
+      : "";
+  const more =
+    (canManage
+      ? '<button type="button" data-inventory-category-manage>Kelola kategori</button>'
+      : "") + (mode === "stock" ? stockActions : "");
   return `<section class="inventory-workspace sku-workspace" data-inventory-mode="${mode}" data-filters-open="false">
   <h2 class="sr-only">${mode === "stock" ? "Inventory" : "Master Barang"}</h2>
   <div class="list-view-toolbar inv-view-toolbar">${inventoryStatusFilters(
@@ -511,7 +516,8 @@ export function bindInventory(state, store, filter, mode, ctx) {
     if (mode === "stock") {
       const previous = assets;
       assets = store ? inventoryValuation(state, store) : null;
-      root.querySelector("[data-inv-asset-summary]").innerHTML = inventoryAssetSummary(assets);
+      root.querySelector("[data-inv-asset-summary]").innerHTML =
+        inventoryAssetSummary(assets);
       if (previous && !assets) {
         draw();
         return;
@@ -572,7 +578,8 @@ export function bindInventory(state, store, filter, mode, ctx) {
       form.elements.category.value = "";
       form.elements.sort.value = "az";
       form.elements.availability.value = "";
-      for (const select of form.querySelectorAll("select")) select.dispatchEvent(new Event("select-sync"));
+      for (const select of form.querySelectorAll("select"))
+        select.dispatchEvent(new Event("select-sync"));
       draw();
     }
     const actionSelector =

@@ -272,8 +272,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
       blockReason = document.querySelector("#checkout-block-reason");
     if (subtotalNode) subtotalNode.textContent = money(subtotal);
     if (discountNode)
-      discountNode.textContent =
-        total < subtotal ? money(total - subtotal) : money(0);
+      discountNode.textContent = total < subtotal ? money(total - subtotal) : money(0);
     if (blockReason) {
       blockReason.hidden = !save.disabled || !getDraft().length;
       blockReason.textContent = !stock.ok ? stock.reason : status.textContent;

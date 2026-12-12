@@ -1,21 +1,45 @@
 import { escape as e, today } from "../sistem/core.mjs";
 import { quickPeriods, filterDateRange } from "../sistem/filter-dates.mjs";
 
-export function periodOptions(selected, { all, calendar, monthToDate, dayKey = "today" } = {}) {
+export function periodOptions(
+  selected,
+  { all, calendar, monthToDate, dayKey = "today" } = {},
+) {
   const choices = [
     ...(all ? [[all.value, all.label]] : []),
-    ...Object.entries(quickPeriods).map(([key, label]) => [key === "today" ? dayKey : key, label]),
-    ...(calendar ? [["week", "Minggu ini"], ["month", "Bulan ini"]] : []),
+    ...Object.entries(quickPeriods).map(([key, label]) => [
+      key === "today" ? dayKey : key,
+      label,
+    ]),
+    ...(calendar
+      ? [
+          ["week", "Minggu ini"],
+          ["month", "Bulan ini"],
+        ]
+      : []),
     ...(monthToDate ? [["monthToDate", "Bulan ini"]] : []),
     ["custom", "Pilih tanggal"],
   ];
-  return choices.map(([key, label]) =>
-    '<option value="' + e(key) + '"' + (key === selected ? " selected" : "") + '>' + e(label) + '</option>'
-  ).join("");
+  return choices
+    .map(
+      ([key, label]) =>
+        '<option value="' +
+        e(key) +
+        '"' +
+        (key === selected ? " selected" : "") +
+        ">" +
+        e(label) +
+        "</option>",
+    )
+    .join("");
 }
 
 export function periodField(selected, options) {
-  return '<label class="field filter-field"><span>Periode</span><select data-range-preset aria-label="Periode">' + periodOptions(selected, options) + '</select></label>';
+  return (
+    '<label class="field filter-field"><span>Periode</span><select data-range-preset aria-label="Periode">' +
+    periodOptions(selected, options) +
+    "</select></label>"
+  );
 }
 
 // Presets set both bounds before notifying the list. Editing a custom range stays local.

@@ -78,25 +78,21 @@ try {
   assert.equal(await row.locator("td").nth(4).innerText(), "30,24");
   assert.equal(await row.locator("td").nth(5).innerText(), "400");
   assert.equal(await row.locator("td").nth(10).innerText(), "69,76");
-  const journal = page.locator("#report-result details.flat-report-records");
-  await journal.locator("summary").click();
-  assert.equal(await journal.locator("tbody tr").count(), 11);
-  assert.equal(
-    await journal
-      .getByRole("cell", { name: "Ditandai reject (stok asal)", exact: true })
-      .count(),
-    1,
-  );
-  assert.equal(
-    await journal
-      .getByRole("cell", { name: "Reject dipakai untuk olahan", exact: true })
-      .count(),
-    1,
-  );
-  assert.equal(
-    await journal.getByRole("cell", { name: "Hasil olahan reject", exact: true }).count(),
-    3,
-  );
+  const groups = page.locator("#report-result [data-source-group]");
+  const events = [];
+  for (const group of await groups.all()) {
+    await group.click();
+    const source = page.locator("dialog.report-document[open]");
+    events.push(...(await source.locator("tbody tr").allTextContents()));
+    await source.locator(".modal-head .close").click();
+  }
+  assert.equal(events.length, 11);
+  for (const [name, count] of [
+    ["Ditandai reject (stok asal)", 1],
+    ["Reject dipakai untuk olahan", 1],
+    ["Hasil olahan reject", 3],
+  ])
+    assert.equal(events.filter((value) => value.includes(name)).length, count);
   await page.screenshot({ path: "../reject-report-086-desktop.png", fullPage: true });
   const downloaded = page.waitForEvent("download");
   await page.locator("#report-excel").click();

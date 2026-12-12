@@ -20,10 +20,10 @@ const connectionSource = app.slice(
   app.indexOf("async function checkConnection()"),
   app.indexOf("\nfunction showResetRetryArchive("),
 );
-const reportRefreshStart = app.indexOf("    refreshBatchState: async () => {");
-const reportRefreshSource = app.slice(
-  reportRefreshStart,
-  app.indexOf("\n  };", reportRefreshStart),
+const manualStart = app.indexOf("  refreshButton.onclick = async () => {");
+const manualSource = app.slice(
+  manualStart,
+  app.indexOf("\n  const shiftContext =", manualStart),
 );
 const pollSource = app.slice(app.indexOf("setInterval(async () => {"));
 const build = new Function(
@@ -37,7 +37,7 @@ const build = new Function(
        ? {dispatchEvent:(event)=>reportEvents.push(event.detail)}
        : selector==='#batch-results' ? {} : null},checkoutSync=null,
      liveDataViews=new Set(['home','reports']),observeKitchen=()=>{},render=()=>{},pendingRetry=()=>null;
-   let polling=null,verifiedPoll=null,reportRefreshPending=false,reportRefreshRevision=0,view='home',poll;
+   let polling=null,verifiedPoll=null,manualRefreshPending=false,manualRefreshRevision=0,nextPreparationPoll=0,view='home',poll;
    const setInterval=(fn)=>{poll=fn;};
    async function acceptServerState(fresh,read) {
      await accept(fresh,read); state=fresh; stateRevision++; return true;
@@ -45,10 +45,12 @@ const build = new Function(
    ${refreshSource}
    ${connectionSource}
    ${pollSource}
-   const reportContext={${reportRefreshSource}};
-   return {refresh,checkConnection,poll,refreshReport:reportContext.refreshBatchState,
+   const refreshButton={isConnected:true,setAttribute(){},removeAttribute(){}};
+   const updatePage=()=>true,retryStatus=()=>null,toast=()=>{},hasUnsavedForm=()=>false;
+   ${manualSource}
+   return {refresh,checkConnection,poll,refreshReport:refreshButton.onclick,
      reports:()=>{view='reports';},
-     reportPending:()=>reportRefreshPending,
+     reportPending:()=>manualRefreshPending,
      pollingSession:()=>polling?.sessionId,
      session:(id)=>{activeSessionId=id;stateRevision++;},
      changed:()=>{stateRevision++;},

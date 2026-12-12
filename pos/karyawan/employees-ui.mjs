@@ -117,13 +117,16 @@ const badge = (r) => {
   return `<span class="attendance-note ${n.tone}">${n.text}</span>`;
 };
 const period = () =>
-  filterDisclosure(`<div class="attendance-filters filter-fields filter-row">${periodField("month", { calendar: true })}<label class="field">Dari tanggal<input type="date" data-attend-from></label><label class="field">Sampai tanggal<input type="date" data-attend-to></label></div>`);
+  filterDisclosure(
+    `<div class="attendance-filters filter-fields filter-row">${periodField("month", { calendar: true })}<label class="field">Dari tanggal<input type="date" data-attend-from></label><label class="field">Sampai tanggal<input type="date" data-attend-to></label></div>`,
+  );
 function bindRecap(root, state, employee) {
   const select = root.querySelector(".attendance-filters [data-range-preset]"),
     from = root.querySelector("[data-attend-from]"),
     to = root.querySelector("[data-attend-to]");
   const render = () => {
-    const range = select.value === "custom" ? { from: from.value, to: to.value } : select.value;
+    const range =
+      select.value === "custom" ? { from: from.value, to: to.value } : select.value;
     root.querySelector("[data-recap]").innerHTML = recap(state, employee, range);
     if (root.matches?.("dialog")) delete root.dataset.dirty;
   };

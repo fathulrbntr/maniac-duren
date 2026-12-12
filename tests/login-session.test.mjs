@@ -1,3 +1,4 @@
+import { Node } from "./variant-dom.mjs";
 // Exercise the shipped app with controlled storage/network and a minimal DOM.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -71,6 +72,8 @@ if (!scenario) {
   const app = { innerHTML: "" },
     elements = {
       "#active-store": { value: "B" },
+      ".workspace-content": new Node("main"),
+      "#pos-refresh": {},
       "#logout": {},
       "#auth-retry": {},
       "#auth-switch": {},
@@ -88,6 +91,7 @@ if (!scenario) {
     observe() {}
   };
   globalThis.document = {
+    createElement: (tag) => new Node(tag),
     documentElement: { dataset: { theme: "light" } },
     addEventListener: (type, cb) => (listeners[type] ??= []).push(cb),
     querySelector: (s) =>

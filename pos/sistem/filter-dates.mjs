@@ -11,7 +11,7 @@ export function filterDateRange(period, day) {
   const d = new Date(day + "T00:00:00Z");
   const iso = () => d.toISOString().slice(0, 10);
   if (period === "week") {
-    d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
     const from = iso();
     d.setUTCDate(d.getUTCDate() + 6);
     return { from, to: iso() };

@@ -7,6 +7,11 @@ const root = new Node("body"),
   app = new Node("div", { id: "app" });
 app.parent = root;
 root.children.push(app);
+Object.defineProperty(Node.prototype, "isConnected", {
+  get() {
+    return this === root || Boolean(this.parent?.isConnected);
+  },
+});
 root.classList.remove = () => {};
 const disk = new Map(),
   listeners = {};
@@ -135,15 +140,15 @@ assert.equal(root.querySelector(".dash-tabs"), null);
 await root.querySelector("[data-home-sales]").fire("click");
 assert.equal(root.querySelector("#report-period").value, "day");
 assert.equal(root.querySelector("#report-store").value, "a");
-assert(root.querySelector(".dash-line-chart"));
+assert(root.querySelector(".report-summary-sales"));
 await root.querySelector('#pos-navigation [data-view="home"]').fire("click");
-await root.querySelector("#dash-refresh").fire("click");
+await root.querySelector("#pos-refresh").fire("click");
 assert.equal(reads, 2);
 await root.querySelector("#stock-demo-toggle").fire("click");
 assert(root.textContent.includes("MODE DEMO"));
 assert.equal(reads, 2);
 assert.equal(root.querySelector(".dash-tabs"), null);
-await root.querySelector("#dash-refresh").fire("click");
+await root.querySelector("#pos-refresh").fire("click");
 assert.equal(reads, 2, "Refreshing demo must not read the real database");
 await root.querySelector("#stock-demo-toggle").fire("click");
 assert.equal(reads, 3);
@@ -223,7 +228,7 @@ s.unitLots = s.stores.map((st, i) => ({
   date: today(),
   qty: i ? 7 : 2,
 }));
-await root.querySelector("#dash-refresh").fire("click");
+await root.querySelector("#pos-refresh").fire("click");
 const space = async (key) =>
   root.querySelector(`[data-workspace="${key}"]`).fire("click");
 const go = async (key) =>
@@ -257,7 +262,7 @@ await select("#dash-store", "b");
 assert.match(root.querySelector(".home-value").textContent, /7\.500/);
 assert.match(
   root.querySelector(".home-financials").textContent,
-  /Belum disetor.*23\.000.*Omzet hari ini.*Rp\s*0/s,
+  /Belum disetor.*23\.000.*Omzet hari ini.*Rp\.\s*0,00/s,
 );
 await root.querySelector("[data-home-sales]").fire("click");
 assert.equal(root.querySelector("#report-store").value, "b");
@@ -272,7 +277,7 @@ assert.doesNotMatch(pending(), /Nota menunggu penerimaan|Pengajuan petty cash/);
 assert(root.querySelector('.home-work [data-branch-note="n-1"]'));
 // Each document in a multi-note queue opens its own review, within the selected branch.
 s.branchNotes.push({ ...s.branchNotes[0], id: "n-2", number: "NT-2" });
-await root.querySelector("#dash-refresh").fire("click");
+await root.querySelector("#pos-refresh").fire("click");
 const queue = root.querySelector(".home-work-documents");
 assert.match(
   queue.querySelector("summary").textContent,
@@ -311,10 +316,8 @@ assert.match(root.querySelector('[data-price-product="water"]').textContent, /Ou
 await select("[data-retail-store]", "a");
 await go("transfers");
 assert(root.querySelector("[data-transfer-new]"));
-assert.doesNotMatch(
-  root.querySelector("[data-transfer-heading]").textContent,
-  /Outlet [AB]/,
-);
+assert.equal(root.querySelector("[data-transfer-heading]"), null);
+assert.equal(root.querySelectorAll('[data-page="transfers"]').length, 1);
 await go("payments");
 assert.equal(root.querySelector("#office-branch").value, "");
 await select("#office-branch", "a");

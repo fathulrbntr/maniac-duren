@@ -32,14 +32,7 @@ const preferred = {
     "attendance",
     "devices",
   ],
-  store: [
-    "orders",
-    "receiving",
-    "stock",
-    "waste",
-    "kitchen",
-    "attendance",
-  ],
+  store: ["orders", "receiving", "stock", "waste", "kitchen", "attendance"],
 };
 const shortLabels = {
   orders: "Kasir",

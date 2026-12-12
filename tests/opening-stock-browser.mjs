@@ -318,7 +318,10 @@ try {
   await rows.nth(2).getByRole("button", { name: "Hapus produk" }).click();
   await first.locator("summary").click();
   await first.locator('[name="unitCost"]').fill("55000");
-  await entry().locator("[data-opening-total]").filter({ hasText: "144.000" }).waitFor();
+  await entry()
+    .locator("[data-opening-total]")
+    .filter({ hasText: /^Rp\. 144\.000,00$/ })
+    .waitFor();
   assert(
     await entry().evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
     "mobile multi-product layout fits",

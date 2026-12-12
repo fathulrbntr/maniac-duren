@@ -223,7 +223,7 @@ try {
   // A queued task refresh must not consume a click moving focus within the
   // expanded group. The actual bound supplier action still opens its review.
   await transferTasks.locator('[data-branch-note="live-note-0"]').click();
-  const noteReview = page.locator("dialog.clean-detail-dialog[open]");
+  const noteReview = page.locator("dialog[open]:has([data-note-action])");
   await noteReview.waitFor({ state: "visible" });
   await newVoid.waitFor({ state: "visible" });
   assert.notEqual(await transferTasks.getAttribute("open"), null);
@@ -267,7 +267,8 @@ try {
   );
   // Moving from the focused summary to its edit button must not flush a pending
   // live redraw between pointer-down and click and silently discard the click.
-  await card.locator(`[data-edit-product="${fixture.product}"]`).click();
+  await card.locator("[data-catalog-detail]").click();
+  await page.locator(`dialog[open] [data-edit-product="${fixture.product}"]`).click();
   const name = page.locator('dialog[open] input[name="name"]');
   await name.waitFor({ state: "visible" });
   await page.waitForFunction(
@@ -277,7 +278,10 @@ try {
         ?.textContent.includes("55"),
     fixture.product,
   );
-  assert.notEqual(await card.locator("details").getAttribute("open"), null);
+  assert(
+    await name.isVisible(),
+    "The selected product editor stays open after the live redraw",
+  );
   await name.fill("Draf produk jangan hilang");
   await page.evaluate(() => {
     window.liveForm = document.querySelector('dialog[open] input[name="name"]');
@@ -302,16 +306,26 @@ try {
   );
   const refresh = page.getByRole("button", { name: "Perbarui data POS" });
   assert.equal(await refresh.count(), 1);
-  assert(await refresh.evaluate((button) => button.nextElementSibling.matches("[data-theme-toggle]")));
+  assert(
+    await refresh.evaluate((button) =>
+      button.nextElementSibling.matches("[data-theme-toggle]"),
+    ),
+  );
   nextQuantity = 83;
   await refresh.click();
-  await page.waitForFunction((id) =>
-    document.querySelector(`[data-catalog-product="${id}"] [data-card-stock]`)?.textContent.includes("83"),
+  await page.waitForFunction(
+    (id) =>
+      document
+        .querySelector(`[data-catalog-product="${id}"] [data-card-stock]`)
+        ?.textContent.includes("83"),
     fixture.product,
   );
   assert.equal(await name.inputValue(), "Draf produk jangan hilang");
   assert.equal(await search.inputValue(), "Air Uji Koneksi");
-  assert.notEqual(await card.locator("details").getAttribute("open"), null);
+  assert(
+    await name.isVisible(),
+    "The selected product editor stays open after the live redraw",
+  );
   assert.equal(
     fixture.calls.filter((call) => call.action).length,
     beforeMutations,

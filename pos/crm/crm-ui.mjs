@@ -183,7 +183,7 @@ function rulesBody(s) {
     products
       .map((p) => {
         const r = s.pointRules?.find((r) => r.productId === p.id);
-        return `<div class="crm-rule-row" data-rule-name="${e([p.name, p.sku, p.variant].join(" ").toLowerCase())}"><div><b>${e(p.name)}</b><small>${r && r.active ? `${num(r.points)} poin / ${num(r.stepQty)} ${e(r.unit)}` : "Tidak menghasilkan poin"}</small></div><button type="button" data-point-rule="${e(p.id)}" ${s.crmVersion >= 85 ? "" : "disabled"}>Atur poin</button></div>`;
+        return `<div class="crm-rule-row" data-rule-name="${e([p.name, p.sku, p.variant].join(" ").toLowerCase())}"><div><b>${e(p.name)}</b><small>${r && r.active ? `${num(r.points)} poin / ${num(r.stepQty)} ${e(r.unit)}` : "Tidak menghasilkan poin"}</small></div><button type="button" data-preview-manual data-point-rule="${e(p.id)}" ${s.crmVersion >= 85 ? "" : "disabled"}>Atur poin</button></div>`;
       })
       .join("") || "<p>Belum ada produk.</p>"
   }</div></article>`;

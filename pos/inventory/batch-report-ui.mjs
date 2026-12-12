@@ -319,8 +319,15 @@ export function bindBatchReport(s, store, ctx, onFilters) {
     }
   });
   const dates = host.closest(".flat-batch");
-  bindDateRange(dates.querySelector("[data-range-preset]"), dates.querySelector("#batch-from"), dates.querySelector("#batch-to"),
-    () => dates.querySelector("#batch-to").dispatchEvent(new Event("change", { bubbles: true })));
+  bindDateRange(
+    dates.querySelector("[data-range-preset]"),
+    dates.querySelector("#batch-from"),
+    dates.querySelector("#batch-to"),
+    () =>
+      dates
+        .querySelector("#batch-to")
+        .dispatchEvent(new Event("change", { bubbles: true })),
+  );
   for (const k of ["outlet", "supplier", "status", "from", "to", "search"])
     document
       .querySelector("#batch-" + k)

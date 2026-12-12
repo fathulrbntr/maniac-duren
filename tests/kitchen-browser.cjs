@@ -262,12 +262,16 @@ const { chromium } = require("playwright");
     assert.equal(state.orders[0].payment_status, "paid");
     assert.equal(state.unitLots[0].qty, 100);
     await cook.locator(".kitchen-ticket").waitFor({ timeout: 12000 });
-    assert((await cook.locator(".kitchen-note").innerText()).includes("Meja 05"));
+    assert(
+      (await cook.locator(".kitchen-ticket .kitchen-note").innerText()).includes(
+        "Meja 05",
+      ),
+    );
     assert(!(await cook.locator(".kitchen-ticket").innerText()).includes("Crystaline"));
     await cook.locator("[data-op=order_start]").click();
     await cook.locator("[data-op=order_ready]").waitFor();
     await cook.locator("[data-op=order_ready]").click();
-    await cook.getByText("Siap disajikan / diserahkan", { exact: true }).waitFor();
+    await cook.locator('[data-status="ready"] .kitchen-ticket').waitFor();
     await cashier.locator('[data-menu-key="product:other"]').click();
     await openCheckoutOptions(cashier);
     await cashier.locator("#order-note").fill("Catatan tetap ada");
@@ -283,8 +287,8 @@ const { chromium } = require("playwright");
     const receipt = await cashier.locator(".receipt-print").innerText();
     assert.equal(state.orders[0].payment_status, "paid");
     assert.match(receipt, /Pembayaran\s*Tunai/);
-    assert.match(receipt, /Diterima\s*Rp\s*35\.000/);
-    assert.match(receipt, /Kembalian\s*Rp\s*2\.000/);
+    assert.match(receipt, /Diterima\s*Rp\.\s*35\.000/);
+    assert.match(receipt, /Kembalian\s*Rp\.\s*2\.000/);
     await cashier.locator("dialog .close").first().click();
     if (process.env.SCREENSHOT_DIR) {
       fs.mkdirSync(process.env.SCREENSHOT_DIR, { recursive: true });

@@ -178,7 +178,8 @@
   height: var(--control-height);
   white-space: nowrap;
 }
-.opening-stock-entry > button svg, .stock-opname-workspace .toolbar button svg {
+.opening-stock-entry > button svg,
+.stock-opname-workspace .toolbar button svg {
   width: 18px;
   height: 18px;
   flex: none;

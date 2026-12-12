@@ -175,6 +175,10 @@ const ctx = {
     };
   },
 };
+let reloadCosts;
+ctx.onPageRefresh = (reload) => {
+  reloadCosts = reload;
+};
 bindCostPrices(costState, destination.id, ctx);
 const select = root.querySelector("[data-cost-store]"),
   search = root.querySelector("[data-cost-search]"),
@@ -209,7 +213,8 @@ assert.doesNotMatch(list.textContent, /60.000|1.200/);
 search.value = "bb-gula";
 await search.fire("input");
 assert.equal(list.querySelectorAll("[data-cost-product]").length, 1);
-await root.querySelector("[data-cost-refresh]").fire("click");
+await ctx.refresh();
+await reloadCosts();
 assert.equal(select.value, origin.id);
 assert.equal(list.querySelectorAll("[data-cost-product]").length, 2);
 search.value = "SUP-01";

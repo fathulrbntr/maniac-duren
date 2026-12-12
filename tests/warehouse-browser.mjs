@@ -176,7 +176,7 @@ try {
   await page.locator("[data-note-open]").click();
   assert.equal(await page.locator("[data-note-correct]").count(), 0);
   assert.equal(await page.locator("[data-note-pay]").count(), 0);
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await page.locator("[data-note-receive]").click();
   assert.equal(await page.locator("[data-purchase]").getAttribute("readonly"), "");
   assert.equal(await page.locator("[name=invoiceNo]").inputValue(), "SUP-BROWSER");
@@ -189,7 +189,7 @@ try {
   assert.match(await page.locator("[data-total]").innerText(), /6 kg/);
   await page.locator(".weighing-dialog [data-close]").last().click();
   await page.locator(".receipt-shipment-dialog [type=submit]").click();
-  await page.locator("dialog[open]").waitFor({ state: "hidden" });
+  await page.locator("dialog.receipt-shipment-dialog[open]").waitFor({ state: "hidden" });
   await nav("transfers");
   await page.locator("[data-transfer-new]").click();
   await page.locator("[name=toStoreId]").selectOption(store);
@@ -212,6 +212,7 @@ try {
   await page.locator("dialog[open]").waitFor({ state: "hidden" });
   await page.locator("[data-transfer]").click();
   assert.match(await page.locator("dialog[open]").innerText(), /Dalam perjalanan/);
+  const dispatchNumber = await page.locator("dialog[open] .modal-head h2").textContent();
   const popupWait = page.waitForEvent("popup");
   await page.locator("[data-print-delivery]").click();
   const popup = await popupWait;
@@ -220,7 +221,7 @@ try {
   assert.match(await popup.locator("body").innerText(), /SURAT JALAN/);
   await popup.pdf({ path: "test-results/warehouse-delivery-qa.pdf", format: "A4" });
   await popup.close();
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await login("cashier");
   assert.equal(await page.locator(".nav-item[data-view=pricing]").count(), 0);
   assert.equal(await page.locator(".nav-item[data-view=products]").count(), 0);
@@ -234,7 +235,8 @@ try {
   assert.equal(await page.locator('#pos-navigation [data-view="storehome"]').count(), 0);
   await nav("receiving");
   await page.locator('summary[aria-label="Filter kiriman"]').click();
-  await page.locator("[data-transfer-search]").fill("SJ-ARN");
+  await page.locator("[data-transfer-search]").fill(dispatchNumber.trim());
+  await page.keyboard.press("Escape");
   await page.locator("[data-transfer]").click();
   await page.locator("[data-receive-code]").fill(code(3));
   await page.locator("[data-receive-code]").press("Enter");
@@ -350,7 +352,7 @@ try {
   assert.equal(await page.locator(".note-history-item").count(), 3);
   assert.equal(await page.locator("[data-note-cost-kg]").innerText(), money(45000));
   assert.equal(await page.locator("[data-note-cost-piece]").innerText(), money(90000));
-  await page.locator('dialog[open] [type="submit"]').click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await openSidebar(page);
   await page.locator("[data-workspace=backoffice]").click();
   await page.screenshot({
@@ -373,7 +375,7 @@ try {
   await nav("pricing");
   await page.locator('[data-transfer-price="' + product + '"]').click();
   await page.locator("[name=price]").fill("70000");
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   await page.locator("dialog[open]").waitFor({ state: "hidden" });
   await login("waitress");
   await page.locator('.shell[data-page="home"] .home-page').waitFor();
@@ -387,7 +389,7 @@ try {
   );
   assert.equal(await page.locator(".nav-item[data-view=orders]").count(), 0);
   await nav("service");
-  assert.match(await page.locator("main").innerText(), /Pelayanan meja/);
+  assert.match(await page.locator("main").innerText(), /Pelayanan Meja/);
   await login("cutter");
   await nav("cutting");
   await page.locator('[data-open-page-editor="Periksa buah"]').click();

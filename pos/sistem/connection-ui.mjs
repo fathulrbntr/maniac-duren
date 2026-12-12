@@ -86,6 +86,7 @@ export function updateConnectionStatus({
   button.hidden = !!pending;
   button.id = archived ? "review-reset-archive" : "check-connection";
   button.textContent = archived ? "Lihat catatan" : "Coba sambungkan";
-  button.disabled = !!pending || (!archived && offline) || busy || checking || !!storageError;
+  button.disabled =
+    !!pending || (!archived && offline) || busy || checking || !!storageError;
   button.onclick = archived ? reviewArchive : check;
 }

@@ -19,10 +19,15 @@
       throw Error("Harga harus angka Rupiah utuh atau kosong untuk Stok Habis.");
     const n = Number(value);
     if (!Number.isSafeInteger(n) || n < 0 || n > 1000000000)
-      throw Error("Harga harus antara Rp. 0,00 dan Rp. 1.000.000.000,00 dalam rupiah utuh.");
+      throw Error(
+        "Harga harus antara Rp. 0,00 dan Rp. 1.000.000.000,00 dalam rupiah utuh.",
+      );
     return n;
   }
-  const rupiahDigits = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rupiahDigits = new Intl.NumberFormat("id-ID", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   const money = (n) => "Rp. " + rupiahDigits.format(n);
   function migrate(items) {
     if (!Array.isArray(items)) return items;

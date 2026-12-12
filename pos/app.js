@@ -583,12 +583,25 @@ async function reconcilePendingOperation() {
     return false;
   }
 }
+function navigationAccessKey() {
+  return JSON.stringify([
+    state.warehouseVersion,
+    state.access,
+    state.me?.role,
+    (state.stores || []).map((branch) => [branch.id, branch.locationType]),
+  ]);
+}
+let renderedAccessKey;
 function refreshVisibleData() {
+  if (renderedAccessKey !== undefined && renderedAccessKey !== navigationAccessKey()) {
+    render();
+    return;
+  }
   document
     .querySelector("#order-products")
     ?.dispatchEvent(new CustomEvent("stock-refresh", { detail: state }));
   dispatchLiveData(state);
-  updatePreparationBadges(document.getElementById("pos-navigation"), state, store);
+  updatePreparationBadges(document.querySelector("#pos-navigation"), state, store);
   updateConnectionBanner();
 }
 async function checkConnection() {
@@ -678,9 +691,13 @@ async function checkPendingAfterRefresh(before, packingNoteId, isCurrent) {
     latest.pending?.id !== current.pending.id
   )
     return "Antrean atau halaman sudah berubah. Tekan Perbarui untuk memeriksa lagi.";
-  if (note && !state.branchNotes?.some((n) =>
-    n.id === note.id && n.status === "packing" && n.revision === payload.revision
-  ))
+  if (
+    note &&
+    !state.branchNotes?.some(
+      (n) =>
+        n.id === note.id && n.status === "packing" && n.revision === payload.revision,
+    )
+  )
     return "Nota sudah berubah. Tekan Perbarui untuk memeriksa lagi.";
   await mutate(action, latest.pending.payload, { throwOnError: true });
   if (action === "sale") cart = [];
@@ -1596,9 +1613,10 @@ function officeBranchPanel(s, page, selected) {
     ${selected ? "" : `<div class="table-wrap"><table><thead><tr><th>Cabang</th><th>${payments ? "Metode pembayaran aktif" : "Jam kerja (WIB)"}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`}</section>`;
 }
 function workspaceTitles(access) {
-  const base = access.workspace === "backoffice" && access.branchStock
-    ? { ...title, transfers: "Transfer stok" }
-    : title;
+  const base =
+    access.workspace === "backoffice" && access.branchStock
+      ? { ...title, transfers: "Transfer stok" }
+      : title;
   return access.workspace === "store"
     ? {
         ...title,
@@ -1824,6 +1842,7 @@ function bindPageNavigation(root) {
 }
 
 function render() {
+  renderedAccessKey = navigationAccessKey();
   // Inline page forms are rebuilt with the page, including after a successful save.
   for (const editor of document.querySelectorAll("dialog[data-page-form][open]")) {
     editor.close();
@@ -1831,7 +1850,9 @@ function render() {
   }
   view = canonicalPageId(view);
   if (view === "documents" && workspaceAccess().pettyCash) {
-    view = visibleSections(workspaceAccess()).some((section) => section.pages.includes("reports"))
+    view = visibleSections(workspaceAccess()).some((section) =>
+      section.pages.includes("reports"),
+    )
       ? "reports"
       : "home";
   }
@@ -1854,10 +1875,7 @@ function render() {
     if (!permitted.has(view)) view = "home";
   }
 
-  if (
-    ["finance", "batches", "trace"].includes(view) ||
-    view === "salesreport"
-  ) {
+  if (["finance", "batches", "trace"].includes(view) || view === "salesreport") {
     selectReportTab(
       {
         salesreport: "summary",
@@ -1960,7 +1978,7 @@ function render() {
     access,
     dockOptions,
   );
-  updatePreparationBadges(document.getElementById("pos-navigation"), state, store);
+  updatePreparationBadges(document.querySelector("#pos-navigation"), state, store);
   const changeOfficeBranch = async (next) => {
     if (
       busy ||
@@ -2010,7 +2028,9 @@ function render() {
     const packing = document.querySelector("dialog[open][data-packing-note]");
     const session = activeSessionId;
     const isCurrent = () =>
-      session === activeSessionId && refreshButton.isConnected && (!packing || packing.open);
+      session === activeSessionId &&
+      refreshButton.isConnected &&
+      (!packing || packing.open);
     const before = mode === "live" ? retryStatus() : null;
     manualRefreshPending = true;
     manualRefreshRevision++;
@@ -2036,7 +2056,9 @@ function render() {
         preview &&
         !preview.hasAttribute("data-live-region") &&
         !preview.matches('[data-dirty="true"], [data-scan-queue-pending="true"]') &&
-        !preview.querySelector('input:not([type="hidden"]), select, textarea, [data-dirty="true"]')
+        !preview.querySelector(
+          'input:not([type="hidden"]), select, textarea, [data-dirty="true"]',
+        )
       ) {
         preview.close();
       }
@@ -2045,18 +2067,23 @@ function render() {
         const updated = await updatePage();
         if (!refreshButton.isConnected || updated === false) return;
       } else if (
-        !document.querySelector(".workspace-content [data-live-region], #order-products") &&
-        !hasUnsavedForm() && !document.querySelector("dialog[open][data-page-form]")
+        !document.querySelector(
+          ".workspace-content [data-live-region], #order-products",
+        ) &&
+        !hasUnsavedForm() &&
+        !document.querySelector("dialog[open][data-page-form]")
       ) {
         render();
       }
       toast(message || "Data POS sudah diperbarui.");
     } catch (error) {
       if (!isCurrent()) return;
-      packing?.dispatchEvent(new CustomEvent("packing-refresh-error", { detail: error.message }));
-      document.querySelector("#report-result")?.dispatchEvent(
-        new CustomEvent("report-sync", { detail: { error: true } }),
+      packing?.dispatchEvent(
+        new CustomEvent("packing-refresh-error", { detail: error.message }),
       );
+      document
+        .querySelector("#report-result")
+        ?.dispatchEvent(new CustomEvent("report-sync", { detail: { error: true } }));
       toast(error.message);
     } finally {
       manualRefreshPending = false;
@@ -2433,28 +2460,7 @@ function render() {
   updateConnectionBanner();
   if (["orders", "cashier"].includes(view)) void activateCheckoutTerminal(true);
 }
-function presentEditor(dialog, requestClose) {
-  const page = view,
-    area = workspace,
-    branch = store,
-    session = activeSessionId;
-  showWorkspaceEditor(dialog, requestClose, () => {
-    if (
-      view === page &&
-      workspace === area &&
-      store === branch &&
-      activeSessionId === session &&
-      !document.querySelector("dialog[open]")
-    )
-      void returnToPreviousPage();
-  });
-}
-function modal(
-  title,
-  body,
-  submitLabel = "Simpan",
-  { centered = false } = {},
-) {
+function modal(title, body, submitLabel = "Simpan", { centered = false } = {}) {
   const d = document.createElement("dialog");
   d.className = submitLabel === "Tutup" ? "modal detail-dialog" : "modal";
   d.innerHTML = `<div class="modal-head"><h2>${mode === "stock-demo" ? "DEMO · " : ""}${title}</h2><button type="button" class="close" aria-label="Tutup">${uiIcon("close")}</button></div><form>${body}<p class="error" id="form-error"></p><div class="modal-actions"><button type="button" class="close">Batal</button><button class="primary" type="submit" ${submitLabel === "Tutup" ? "data-record-dismiss" : ""}>${submitLabel}</button></div></form>`;
@@ -2497,7 +2503,7 @@ function modal(
   );
   d.setAttribute("aria-label", d.querySelector("h2").textContent);
   if (centered) d.showModal();
-  else presentEditor(d, requestClose);
+  else showWorkspaceEditor(d, requestClose);
   return d;
 }
 function addItem(productId) {
@@ -2678,7 +2684,7 @@ function receipt(saleId) {
       toast("Transaksi dibatalkan dan stok dikembalikan");
     }
   });
-  presentEditor(d, (leavePage = false) => {
+  showWorkspaceEditor(d, (leavePage = false) => {
     if (!busy) d.close(leavePage === true ? "exit-record" : "");
   });
 }

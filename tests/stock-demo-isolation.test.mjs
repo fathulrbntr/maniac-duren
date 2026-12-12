@@ -35,7 +35,7 @@ const serverStateSource = app.slice(
 const build = new Function(
   "env",
   `let {commitMutation,applySupplyResponse,supplyActions,createLiveReadCoordinator,liveDataViews,state,mode='live',busy=false,checkoutSync=null,checkoutInitError=null,document,fetch,config,token='token',refreshToken='',expires=Infinity,store,toast,render,pendingRetry,prepareRetry,settleRetry,reconcileRetry,retryStatus,withRetryLock,updateConnectionBanner,navigator,confirmAction,hasUnsavedForm,confirmLeave,hasOrderDraft,clearOrderDraft}=env;
-let sessions=env.sessions,activeSessionId=sessions.read().sessionId;let connectionFailed=false,reportRefreshPending=false,reportRefreshRevision=0;let stateRevision=0,cart=[],lastSale=null,seenKitchen=new Map(),polling=false,view='kitchen';const observeKitchen=()=>{};let poll;const setInterval=fn=>{poll=fn};
+let sessions=env.sessions,activeSessionId=sessions.read().sessionId;const updatePreparationBadges=()=>{};let connectionFailed=false,manualRefreshPending=false,manualRefreshRevision=0,nextPreparationPoll=0;let stateRevision=0,cart=[],lastSale=null,seenKitchen=new Map(),polling=false,view='kitchen';const observeKitchen=()=>{};let poll;const setInterval=fn=>{poll=fn};
 const liveReads=createLiveReadCoordinator();
 ${serverStateSource}\n${reconcileSource}\n${source}\n${pollSource}\nreturn {switchStockDemo,request,refresh,mutate,adminRpc,poll,getState:()=>state,getMode:()=>mode,isBusy:()=>busy};`,
 );

@@ -61,6 +61,9 @@ try {
   await page.locator("#login-form [type=submit]").click();
   await page.locator("#pos-navigation [data-view=reports]").click();
   await page.locator('[data-report-tab="batches"]').click();
+  await page.locator(".flat-batch-filter > summary").click();
+  await page.locator(".flat-batch-controls [data-range-preset]").selectOption("all");
+  await page.keyboard.press("Escape");
   await page.locator("[data-batch-detail=original]").click();
   const dialog = page.locator("dialog[open]");
   for (const [key, expected] of [

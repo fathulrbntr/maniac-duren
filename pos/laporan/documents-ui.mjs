@@ -38,32 +38,36 @@ const can = (s, k) => !s.access || (k === "DO" ? s.access.stock : s.access.finan
 export function documentsPage(s, store = "") {
   if (s.pettyCashVersion >= 130 && !s.stockDemo) return "";
   const introduction = `${s.warehouseVersion && !s.stockDemo ? '<p class="notice">Distribusi stok memakai <button type="button" data-view="transfers">Pengiriman & Tagihan</button>. Nota masuk durian dibuat di <button type="button" data-view="supplierNotes">Nota Supplier</button>. Dokumen di bawah untuk administrasi dan cetak referensi.</p>' : ""}<div class="intro"><div><p class="muted">PO → pembelian · transaksi POS → invoice / surat jalan · transfer → surat jalan.</p></div><div class="doc-toolbar">${s.me?.role === "owner" ? `<button id="letterhead" ${s.reportsAdminVersion >= 71 ? "" : "disabled"}>Kop surat</button>` : ""}${s.stockDemo && (!s.access || (s.access.finance && s.access.stock && s.access.sell)) ? `<button type="button" id="documents-examples" ${s.stockDemo.documentExamples?.[store || s.stores[0]?.id] || !activeShift(s, store || s.stores[0]?.id) ? "disabled" : ""}>Buat contoh dokumen</button>` : ""}</div></div>${s.reportsAdminVersion >= 71 ? "" : '<p class="notice">Jalankan database/reports-admin-071.sql untuk mengaktifkan penyimpanan dokumen.</p>'}${s.stockDemo ? '<p class="notice">Latihan dokumen: simpan draft, terbitkan, cetak/PDF, dan batalkan. Semua hasil diberi label DEMO. Pembelian dan transfer hanya mengubah stok demo di tab ini.</p>' + (!activeShift(s, store || s.stores[0]?.id) ? '<p class="notice">Untuk membuat contoh dokumen, <button type="button" data-view="orders">buka kasir demo</button> di outlet aktif terlebih dahulu.</p>' : "") : ""}`;
-  return `${introduction}<section class="panel" style="margin-top:18px">${listFilter(field("Cari nomor / referensi", '<input id="doc-search" type="search" placeholder="Nomor surat atau ID transaksi…">'), `${field(
-    "Jenis",
-    `<select id="doc-kind"><option value="">Semua jenis</option>${Object.entries(
-      documentKinds,
-    )
-      .filter(([k]) => can(s, k))
-      .map(([k, v]) => `<option value="${k}">${v}</option>`)
-      .join("")}</select>`,
-  )}${field(
-    "Status",
-    `<select id="doc-status"><option value="">Semua status</option>${Object.entries(
-      statusNames,
-    )
-      .map(([k, v]) => `<option value="${k}">${v}</option>`)
-      .join("")}</select>`,
-  )}${field("Toko", `<select id="doc-store"><option value="">Semua toko yang dapat diakses</option>${opts(s.stores)}</select>`)}`)}<div id="documents-list"></div></section><footer class="page-action-row">${Object.entries(
+  return `${introduction}<section class="panel" style="margin-top:18px">${listFilter(
+    field(
+      "Cari nomor / referensi",
+      '<input id="doc-search" type="search" placeholder="Nomor surat atau ID transaksi…">',
+    ),
+    `${field(
+      "Jenis",
+      `<select id="doc-kind"><option value="">Semua jenis</option>${Object.entries(
         documentKinds,
       )
-        .filter(
-          ([k]) => can(s, k) && !(s.warehouseVersion && !s.stockDemo && k === "PUR"),
-        )
-        .map(
-          ([k, v]) =>
-            `<button class="primary" data-new-document="${k}" ${s.reportsAdminVersion >= 71 ? "" : "disabled"}>+ ${v}</button>`,
-        )
-        .join("")}</footer>`;
+        .filter(([k]) => can(s, k))
+        .map(([k, v]) => `<option value="${k}">${v}</option>`)
+        .join("")}</select>`,
+    )}${field(
+      "Status",
+      `<select id="doc-status"><option value="">Semua status</option>${Object.entries(
+        statusNames,
+      )
+        .map(([k, v]) => `<option value="${k}">${v}</option>`)
+        .join("")}</select>`,
+    )}${field("Toko", `<select id="doc-store"><option value="">Semua toko yang dapat diakses</option>${opts(s.stores)}</select>`)}`,
+  )}<div id="documents-list"></div></section><footer class="page-action-row">${Object.entries(
+    documentKinds,
+  )
+    .filter(([k]) => can(s, k) && !(s.warehouseVersion && !s.stockDemo && k === "PUR"))
+    .map(
+      ([k, v]) =>
+        `<button class="primary" data-new-document="${k}" ${s.reportsAdminVersion >= 71 ? "" : "disabled"}>+ ${v}</button>`,
+    )
+    .join("")}</footer>`;
 }
 function documentReference(d, label, fallback = d.source_id || "—") {
   if (label && label !== d.source_id) return label;

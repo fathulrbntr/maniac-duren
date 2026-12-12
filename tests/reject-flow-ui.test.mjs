@@ -145,7 +145,7 @@ const c = (d, name) => d.querySelector(`[name="${name}"]`),
   submit = (d) => d.querySelector("form").fire("submit");
 try {
   ctx.render();
-  assert.match(root.textContent, /Reject & Waste/);
+  assert.match(root.textContent, /Proses reject/);
   assert.equal(root.querySelectorAll("[data-reject-op]").length, 3);
   const fruitLot = state.lots.find((l) => l.productId === fruit);
   fruitLot.unitCost = 32000;

@@ -830,7 +830,15 @@ export function bindOps(view, s, store, ctx) {
           ),
         )}<p class="muted">Modal buah reject yang diolah dipindahkan ke hasil menurut berat hasil. Selisih kulit/biji belum dianggap kerugian rupiah tersendiri agar modal tidak dihitung dua kali.</p>`;
     };
-    bindDateRange(document.querySelector("#finance-from").closest(".form-grid").querySelector("[data-range-preset]"), document.querySelector("#finance-from"), document.querySelector("#finance-to"), renderFinance);
+    bindDateRange(
+      document
+        .querySelector("#finance-from")
+        .closest(".form-grid")
+        .querySelector("[data-range-preset]"),
+      document.querySelector("#finance-from"),
+      document.querySelector("#finance-to"),
+      renderFinance,
+    );
     for (const k of ["finance-from", "finance-to", "finance-supplier"])
       document.getElementById(k).onchange = renderFinance;
     renderFinance();

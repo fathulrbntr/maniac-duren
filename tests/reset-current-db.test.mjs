@@ -113,3 +113,35 @@ try {
 } finally {
   await db.close();
 }
+
+// A registered terminal, concluded payment and stale retry records are operational data.
+const { checkoutOnlineDatabase } = await import("./helpers/checkout-online-db.mjs");
+const checkout = await checkoutOnlineDatabase();
+try {
+  const device = checkout.device();
+  await checkout.claim(device);
+  const payment = checkout.payment(device);
+  await checkout.commit(device, payment);
+  const result = (await checkout.db.exec(reset)).at(-1).rows[0].reset_report;
+  for (const name of [
+    "checkout_devices",
+    "checkout_terminals",
+    "checkout_terminal_events",
+    "checkout_operations",
+    "checkout_declines",
+  ]) {
+    const table = result.tables.find((row) => row.table === "md_supply." + name);
+    assert.equal(table.action, "reset", name);
+    assert.equal(table.after, 0, name);
+  }
+  assert(
+    result.tables.find((row) => row.table === "md_supply.checkout_operations").before > 0,
+  );
+  assert.notEqual(
+    (await checkout.one("select epoch from md_supply.operation_epoch")).epoch,
+    checkout.epoch,
+  );
+  await assert.rejects(checkout.commit(device, payment), /reset|epoch|muat ulang/i);
+} finally {
+  await checkout.db.close();
+}

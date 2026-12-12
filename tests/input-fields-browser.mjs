@@ -242,7 +242,7 @@ try {
   await supplier.locator("[type=submit]").click();
   await supplier.waitFor({ state: "detached" });
   assert.equal(await note.locator("select option:checked").innerText(), "Supplier Baru");
-  assert.equal(await note.locator("[name=cost0]").inputValue(), "150.000");
+  assert.equal(await note.locator("[name=cost0]").inputValue(), "150.000,00");
   assert.equal(await rawValue(note.locator("[name=cost0]")), "150000");
   assert.equal(await note.locator("[name=invoice]").inputValue(), "NOTA-001");
   assert.equal(

@@ -87,7 +87,13 @@ export class Node {
   dispatchEvent(event) {
     const target = this;
     for (let node = this; node; node = event.bubbles ? node.parent : null) {
-      const e = { type: event.type, target, currentTarget: node, preventDefault() {} };
+      const e = {
+        type: event.type,
+        detail: event.detail,
+        target,
+        currentTarget: node,
+        preventDefault() {},
+      };
       node["on" + event.type]?.(e);
       for (const fn of node.listeners[event.type] || []) fn(e);
     }
@@ -98,6 +104,9 @@ export class Node {
   }
   get type() {
     return this.attrs.type || "";
+  }
+  set type(value) {
+    this.attrs.type = String(value);
   }
   set type(value) {
     this.attrs.type = String(value);
@@ -128,7 +137,18 @@ export class Node {
     this.children = [];
   }
   get elements() {
-    return { namedItem: (name) => this.querySelector(`[name="${name}"]`) };
+    const namedItem = (name) => {
+      const nodes = this.querySelectorAll(`[name="${name}"]`);
+      if (nodes.length <= 1) return nodes[0] || null;
+      Object.defineProperty(nodes, "value", {
+        get: () => nodes.find((node) => node.checked)?.value || "",
+      });
+      return nodes;
+    };
+    return new Proxy(
+      { namedItem },
+      { get: (target, key) => (key in target ? target[key] : namedItem(key)) },
+    );
   }
   setAttribute(k, v) {
     this.attrs[k] = String(v);
@@ -145,6 +165,8 @@ export class Node {
     return k in this.attrs;
   }
   matches(selector) {
+    if (selector.includes(","))
+      return selector.split(",").some((part) => this.matches(part.trim()));
     const tag = selector.match(/^[a-z]+/i)?.[0];
     if (tag && tag.toUpperCase() !== this.tagName) return false;
     const cl = selector.match(/\.([\w-]+)/);
@@ -170,7 +192,10 @@ export class Node {
             if (!c.matches(chain.pop())) return false;
             let a = c.parent;
             while (chain.length) {
+              const direct = chain.at(-1) === ">";
+              if (direct) chain.pop();
               const last = chain.pop();
+              if (direct && !a?.matches(last)) return false;
               while (a && !a.matches(last)) a = a.parent;
               if (!a) return false;
               a = a.parent;
@@ -187,6 +212,29 @@ export class Node {
   }
   querySelector(s) {
     return this.querySelectorAll(s)[0] || null;
+  }
+  get innerHTML() {
+    const escape = (value) =>
+      String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    return (
+      escape(this._text) +
+      this.children
+        .map((child) => {
+          const tag = child.tagName.toLowerCase();
+          const attrs = Object.entries(child.attrs)
+            .map(([key, value]) => " " + key + '="' + escape(value) + '"')
+            .join("");
+          const open = "<" + tag + attrs + ">";
+          return ["input", "img", "br", "hr"].includes(tag)
+            ? open
+            : open + child.innerHTML + "</" + tag + ">";
+        })
+        .join("")
+    );
   }
   set innerHTML(html) {
     this.children = [];
@@ -216,10 +264,28 @@ export class Node {
     }
   }
   insertAdjacentHTML(position, html) {
-    if (position !== "beforeend") throw Error("DOM adapter supports beforeend only");
+    if (!["afterbegin", "beforeend"].includes(position))
+      throw Error("Unsupported insertion position");
     const fragment = new Node();
     fragment.innerHTML = html;
-    for (const child of [...fragment.children]) this.append(child);
+    const reference = position === "afterbegin" ? this.children[0] : null;
+    for (const child of [...fragment.children]) this.insertBefore(child, reference);
+  }
+  before(...nodes) {
+    for (const node of nodes) this.parent?.insertBefore(node, this);
+  }
+  after(...nodes) {
+    if (!this.parent) return;
+    const next = this.parent.children[this.parent.children.indexOf(this) + 1];
+    for (const node of nodes) this.parent.insertBefore(node, next);
+  }
+  toggleAttribute(name, force = !this.hasAttribute(name)) {
+    if (force) this.setAttribute(name, "");
+    else this.removeAttribute(name);
+    return force;
+  }
+  get selectedOptions() {
+    return this.options.filter((option) => option.value === this.value);
   }
   insertBefore(node, reference) {
     if (node === reference) return node;
@@ -239,6 +305,14 @@ export class Node {
   prepend(...nodes) {
     const first = this.children[0] || null;
     for (const node of nodes) this.insertBefore(node, first);
+  }
+  contains(node) {
+    for (let item = node; item; item = item.parent) if (item === this) return true;
+    return false;
+  }
+  replaceWith(node) {
+    this.before(node);
+    this.remove();
   }
   remove() {
     if (this.parent) {

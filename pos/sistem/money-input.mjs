@@ -40,11 +40,21 @@ export function installMoneyInputs(root = document) {
       !["number", "text"].includes(input.type)
     )
       return;
-    const currencyName = input.name || input.dataset.value || input.dataset.bulk || input.dataset.col || "";
-    const isCurrency = moneyName.test(currencyName) || input.matches("[data-rate-price], [data-note-cost]");
-    const discountKind = input.hasAttribute("data-discount-value") ? input.form?.elements.kind : null;
-    const markCurrency = () => input.toggleAttribute("data-rupiah-field",
-      discountKind ? discountKind.value === "amount" || discountKind.value === "per_kg" : isCurrency);
+    const currencyName =
+      input.name || input.dataset.value || input.dataset.bulk || input.dataset.col || "";
+    const isCurrency =
+      moneyName.test(currencyName) ||
+      input.matches("[data-rate-price], [data-note-cost]");
+    const discountKind = input.hasAttribute("data-discount-value")
+      ? input.form?.elements.kind
+      : null;
+    const markCurrency = () =>
+      input.toggleAttribute(
+        "data-rupiah-field",
+        discountKind
+          ? discountKind.value === "amount" || discountKind.value === "per_kg"
+          : isCurrency,
+      );
     markCurrency();
 
     const initial = native.get.call(input);
@@ -54,16 +64,20 @@ export function installMoneyInputs(root = document) {
     if (!input.inputMode) input.inputMode = "decimal";
     let raw = normalizeNumericInput(initial);
     const renderValue = (editing) => {
-      const numeric = raw && /^-?\d+(?:\.\d*)?$/.test(raw) && Number.isFinite(Number(raw));
-      const display = !editing && numeric && input.hasAttribute("data-rupiah-field")
-        ? rupiahNumber(raw) : formatMoneyInput(raw);
-      native.set.call(input, display);
+      const numeric =
+        raw && /^-?\d+(?:\.\d*)?$/.test(raw) && Number.isFinite(Number(raw));
+      const display =
+        !editing && numeric && input.hasAttribute("data-rupiah-field")
+          ? rupiahNumber(raw)
+          : formatMoneyInput(raw);
+      if (native.get.call(input) !== display) native.set.call(input, display);
     };
     discountKind?.addEventListener("change", () => {
       markCurrency();
       renderValue(document.activeElement === input);
     });
-    const boundText = value => input.hasAttribute("data-rupiah-field") ? money(value) : formatMoneyInput(value);
+    const boundText = (value) =>
+      input.hasAttribute("data-rupiah-field") ? money(value) : formatMoneyInput(value);
     const validate = () => {
       const n = Number(raw);
       let error = "";
@@ -80,7 +94,8 @@ export function installMoneyInputs(root = document) {
           step > 0 &&
           Math.abs((n - base) / step - Math.round((n - base) / step)) > 1e-7
         )
-          error = "Nominal tidak sesuai kelipatan " + boundText(input.step || defaultStep);
+          error =
+            "Nominal tidak sesuai kelipatan " + boundText(input.step || defaultStep);
       }
       input.setCustomValidity(error);
     };
@@ -105,8 +120,12 @@ export function installMoneyInputs(root = document) {
       if (raw && Number(raw) === 0) input.select();
     };
     input.addEventListener("focus", () => {
+      const previous = native.get.call(input);
       renderValue(true);
-      selectZero();
+      // Updating the native value resets the browser selection. A replacement
+      // typed on focus must replace the previous amount, including its decimals.
+      if (previous !== native.get.call(input)) input.select();
+      else selectZero();
     });
     input.addEventListener("blur", () => renderValue(false));
     input.addEventListener("click", selectZero);
@@ -122,7 +141,9 @@ export function installMoneyInputs(root = document) {
           displayed.slice(0, caret).replace(/[^\d,]/g, "").length - removedZeroes,
         );
         try {
-          const numberText = input.hasAttribute("data-rupiah-field") ? displayed.trim().replace(/^(-?)Rp\.?\s*/i, "$1") : displayed;
+          const numberText = input.hasAttribute("data-rupiah-field")
+            ? displayed.trim().replace(/^(-?)Rp\.?\s*/i, "$1")
+            : displayed;
           raw = parseMoneyInput(numberText);
         } catch {
           raw = displayed;

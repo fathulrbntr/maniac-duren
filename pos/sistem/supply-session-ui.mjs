@@ -26,20 +26,36 @@ export function noteSegments(name, label, choices, selected) {
 }
 export function documentSectionTabs() {
   return `<div class="note-document-tabs view-tabs segmented-control" role="group" aria-label="Daftar dokumen">
-    ${[["notes", "Daftar nota"], ["delivery", "Surat jalan"], ["cancelled", "Dibatalkan"]].map(([key, label]) =>
-      `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`
-    ).join("")}
+    ${[
+      ["notes", "Daftar nota"],
+      ["delivery", "Surat jalan"],
+      ["cancelled", "Dibatalkan"],
+    ]
+      .map(
+        ([key, label]) =>
+          `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
+      )
+      .join("")}
   </div>`;
 }
 
 const documentSections = new Map();
 export function bindDocumentSections(root, state, store, workspace) {
-  const scope = JSON.stringify([state.me?.userId || state.me?.id, state.dataEpoch, workspace, store, root.dataset.notePane]);
+  const scope = JSON.stringify([
+    state.me?.userId || state.me?.id,
+    state.dataEpoch,
+    workspace,
+    store,
+    root.dataset.notePane,
+  ]);
   const tabs = root.querySelectorAll("[data-note-section-tab]");
   const select = (section) => {
     documentSections.set(scope, section);
     for (const button of tabs)
-      button.setAttribute("aria-pressed", String(button.dataset.noteSectionTab === section));
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.noteSectionTab === section),
+      );
     for (const panel of root.querySelectorAll("[data-note-section], [data-document-for]"))
       panel.hidden = (panel.dataset.noteSection || panel.dataset.documentFor) !== section;
   };

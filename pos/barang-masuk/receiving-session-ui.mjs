@@ -118,7 +118,8 @@ export function varianceTable(s, p, { enterQuantities = false } = {}) {
 }
 function cancelledNotes(s) {
   const notes = s.cancelledReceiptPlans || [];
-  if (!notes.length) return '<p class="empty">Belum ada nota supplier yang dibatalkan.</p>';
+  if (!notes.length)
+    return '<p class="empty">Belum ada nota supplier yang dibatalkan.</p>';
   return table(
     ["Nomor nota / supplier", "Cabang", "Tanggal pembatalan", "Alasan", ""],
     notes.map(
@@ -144,7 +145,15 @@ function noteFilterPanel(s, filters) {
   const locations = s.locations || s.stores || [];
   const payments = { all: "Semua", payable: "Tagihan", settled: "Lunas" };
   return `<details class="page-filter note-filter" name="supplier-options" data-supplier-section="notes"><summary class="filter-trigger">${filterControlContent(count)}</summary><form class="panel filter-fields" role="search" aria-label="Filter nota supplier" data-note-filter>
-    ${field("Status pembayaran", `<select name="payment">${Object.entries(payments).map(([key, label]) => `<option value="${key}" ${key === filters.payment ? "selected" : ""}>${label}</option>`).join("")}</select>`)}
+    ${field(
+      "Status pembayaran",
+      `<select name="payment">${Object.entries(payments)
+        .map(
+          ([key, label]) =>
+            `<option value="${key}" ${key === filters.payment ? "selected" : ""}>${label}</option>`,
+        )
+        .join("")}</select>`,
+    )}
     ${field("Periode", `<select name="period">${periodOptions(filters.period, { all: { value: "", label: "Semua tanggal" } })}</select>`)}
     ${field("Dari tanggal", `<input type="date" name="from" value="${e(filters.from)}">`)}
     ${field("Sampai tanggal", `<input type="date" name="to" value="${e(filters.to)}">`)}
@@ -152,12 +161,14 @@ function noteFilterPanel(s, filters) {
     <div class="filter-actions"><button type="button" data-note-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
 }
 function scopedNotes(plans, filters) {
-  const { from, to } = filters.period === "custom" ? filters : filterDateRange(filters.period, today());
+  const { from, to } =
+    filters.period === "custom" ? filters : filterDateRange(filters.period, today());
   return plans.filter(
     (p) =>
       !p.cancelled &&
       (!filters.branch || p.storeId === filters.branch) &&
-      (!from || p.date >= from) && (!to || p.date <= to),
+      (!from || p.date >= from) &&
+      (!to || p.date <= to),
   );
 }
 export function bindNoteSummary(ctx) {
@@ -169,7 +180,9 @@ export function bindNoteSummary(ctx) {
     document.querySelector(focus)?.focus({ preventScroll: true });
   };
   const { period, from, to } = form.elements;
-  const setRequired = () => { from.required = to.required = period.value === "custom"; };
+  const setRequired = () => {
+    from.required = to.required = period.value === "custom";
+  };
   const syncDates = bindDateRange(period, from, to, setRequired);
   setRequired();
   form.onsubmit = (ev) => {
@@ -187,7 +200,8 @@ export function bindNoteSummary(ctx) {
     if (panel.open) return;
     for (const k of ["period", "branch", "from", "to", "payment"]) {
       form.elements[k].value = noteFilters[k];
-      if (form.elements[k].matches("select")) form.elements[k].dispatchEvent(new Event("select-sync"));
+      if (form.elements[k].matches("select"))
+        form.elements[k].dispatchEvent(new Event("select-sync"));
     }
     setRequired();
     syncDates();
@@ -435,7 +449,12 @@ export function openReceivingSession(
     `<div data-receiving-session><div data-session-summary></div><section data-session-header class="record-section incoming-inspection"><div class="record-section-title"><h3>Pemeriksaan barcode</h3><strong data-session-count></strong></div></section><div data-session-detail></div></div>`,
   );
   d.dataset.receivingPlan = pid;
-  d.classList.add("supply-modal", "detail-dialog", "receiving-session-dialog", "shipment-detail");
+  d.classList.add(
+    "supply-modal",
+    "detail-dialog",
+    "receiving-session-dialog",
+    "shipment-detail",
+  );
   d.querySelector("form").onsubmit = (event) => event.preventDefault();
   const actions = d.querySelector(".modal-actions");
   const body = d.querySelector("[data-receiving-session]");
@@ -536,11 +555,14 @@ export function openReceivingSession(
     const previousScan = header.querySelector(".supply-scan");
     const summary = body.querySelector("[data-session-summary]");
     summary.innerHTML = shipmentHeading("Penerimaan supplier", receiptBadge(p), [
-      ["Dari", name(s, "suppliers", p.supplierId)], ["Ke", name(s, "stores", p.storeId)],
-      ["Tanggal", p.date], ["Diterima", receivedSummary(p)],
+      ["Dari", name(s, "suppliers", p.supplierId)],
+      ["Ke", name(s, "stores", p.storeId)],
+      ["Tanggal", p.date],
+      ["Diterima", receivedSummary(p)],
     ]);
     header.hidden = !fruit;
-    header.querySelector("[data-session-count]").textContent = num(totals.pieces) + " butir";
+    header.querySelector("[data-session-count]").textContent =
+      num(totals.pieces) + " butir";
     if (editable && fruit) {
       if (!previousScan)
         header.insertAdjacentHTML(
@@ -557,22 +579,26 @@ export function openReceivingSession(
       });
     } else previousScan?.remove();
     const barcodesOpen = detail.querySelector(".shipment-barcodes")?.open;
-    detail.innerHTML = `${editable && fruit ? '<p class="muted">Scan berikutnya dapat langsung dilanjutkan. Barcode menunggu di antrean sampai dikonfirmasi server; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="record-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section><div data-receiving-barcodes ${fruit ? "" : "hidden"}>${shipmentBarcodes(totals.pieces, recordTable(
-      ["Barcode", "Produk", "Berat", ...(editable ? ["Aksi"] : [])],
-      p.receiving.scans
-        .slice()
-        .reverse()
-        .map((x) => [
-          `<code>${e(x.barcode)}</code>`,
-          e(name(ctx.getState(), "products", x.productId)),
-          `${num(x.grams / 1000)} kg`,
-          ...(editable
-            ? [
-                `<button type="button" data-session-remove="${e(x.barcode)}">Hapus scan</button>`,
-              ]
-            : []),
-        ]),
-    ), barcodesOpen)}</div>`;
+    detail.innerHTML = `${editable && fruit ? '<p class="muted">Scan berikutnya dapat langsung dilanjutkan. Barcode menunggu di antrean sampai dikonfirmasi server; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="record-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section><div data-receiving-barcodes ${fruit ? "" : "hidden"}>${shipmentBarcodes(
+      totals.pieces,
+      recordTable(
+        ["Barcode", "Produk", "Berat", ...(editable ? ["Aksi"] : [])],
+        p.receiving.scans
+          .slice()
+          .reverse()
+          .map((x) => [
+            `<code>${e(x.barcode)}</code>`,
+            e(name(ctx.getState(), "products", x.productId)),
+            `${num(x.grams / 1000)} kg`,
+            ...(editable
+              ? [
+                  `<button type="button" data-session-remove="${e(x.barcode)}">Hapus scan</button>`,
+                ]
+              : []),
+          ]),
+      ),
+      barcodesOpen,
+    )}</div>`;
     body.querySelectorAll("[data-session-quantity]").forEach((button) => {
       button.onclick = () => {
         if (working || queuePending()) return;

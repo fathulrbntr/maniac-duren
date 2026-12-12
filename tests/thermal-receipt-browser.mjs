@@ -146,9 +146,9 @@ try {
     assert.equal(layout.copies, copies);
     if (rounded) {
       assert.equal((layout.text.match(/Pembulatan/g) || []).length, copies);
-      assert.match(layout.text, /Pembulatan\s*-Rp\s*321/);
-      assert.match(layout.text, /Total\s*Rp\s*512\.000/);
-      assert.match(layout.text, /Kembalian\s*Rp\s*88\.000/);
+      assert.match(layout.text, /Pembulatan\s*-Rp\.\s*321/);
+      assert.match(layout.text, /Total\s*Rp\.\s*512\.000/);
+      assert.match(layout.text, /Kembalian\s*Rp\.\s*88\.000/);
       assert(!layout.text.includes("Diskon"), "Rounding is not printed as a promotion");
     }
     if (copies === 2) {
@@ -428,7 +428,7 @@ try {
   await page.locator(".summary").waitFor({ state: "visible" });
   assert.match(
     await page.locator(".summary").textContent(),
-    /Diskon.*20\.321.*Pembulatan.*-Rp\s*321/s,
+    /Diskon.*20\.321.*Pembulatan.*-Rp\.\s*321/s,
   );
   assert.match(await page.locator(".grand-total").textContent(), /512\.000/);
   await page.screenshot({ path: `${output}/customer-rounding.png`, fullPage: true });
@@ -452,7 +452,7 @@ try {
       },
     });
   });
-  assert.match(await page.locator(".grand-total").textContent(), /Rp\s*0(?:,00)?$/);
+  assert.match(await page.locator(".grand-total").textContent(), /Rp\.\s*0(?:,00)?$/);
   assert.match(await page.locator(".summary").textContent(), /Pembulatan.*499/s);
   assert.equal(
     await page.locator(".welcome").count(),

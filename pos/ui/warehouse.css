@@ -630,8 +630,12 @@
   justify-self: end;
 }
 @container supply-workspace (max-width: 390px) {
-  .document-toolbar { grid-template-columns: minmax(0, 1fr); }
-  .document-toolbar > .note-filter { grid-column: 1; }
+  .document-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-toolbar > .note-filter {
+    grid-column: 1;
+  }
   .document-toolbar .filter-trigger {
     padding-inline: 8px;
     gap: 4px;
@@ -1248,7 +1252,8 @@ dialog.shipment-detail[data-editor-layout="panel"][open],
 .shipment-detail [hidden] {
   display: none !important;
 }
-.shipment-detail :is([data-outbound-detail], [data-receiving-session], [data-session-detail]) {
+.shipment-detail
+  :is([data-outbound-detail], [data-receiving-session], [data-session-detail]) {
   display: grid;
   gap: var(--section-space);
   min-width: 0;

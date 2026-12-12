@@ -133,7 +133,11 @@ try {
   const salesDay = page.locator("[data-sales-day]").first();
   const date = await salesDay.getAttribute("data-sales-day");
   const expected = await page.evaluate(
-    async (day) => (await import("/pos/reports.mjs")).transactions(s).filter((t) => t.date === day).map((t) => t.invoiceNo || "#" + t.id.slice(0, 8)),
+    async (day) =>
+      (await import("/pos/reports.mjs"))
+        .transactions(s)
+        .filter((t) => t.date === day)
+        .map((t) => t.invoiceNo || "#" + t.id.slice(0, 8)),
     date,
   );
   await salesDay.click();

@@ -95,7 +95,11 @@ function fitLists(root, lists, compact) {
 export function bindListScroll(root, scope) {
   const positions = active?.scope === scope ? active.positions : new Map();
   active?.detach();
-  if (!root || root.querySelector(".supplier-note-office, .flat-report")) {
+  if (
+    !root ||
+    typeof ResizeObserver !== "function" ||
+    root.querySelector(".supplier-note-office, .flat-report")
+  ) {
     active = null;
     return;
   }

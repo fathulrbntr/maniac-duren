@@ -237,7 +237,7 @@ try {
   await page.locator("#result-receipt").click();
   assert.match(await page.locator(".receipt-print").innerText(), /Debit BCA/);
   assert.match(await page.locator(".receipt-print").innerText(), /Kasir: Owner demo/);
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog.receipt-dialog[open] .modal-head .close").click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("#pos-navigation [data-view=reports]").click();
   await page.locator('[data-report-tab="payments"]').click();
@@ -247,7 +247,7 @@ try {
   await page.locator("[data-shift-detail]").first().click();
   assert.match(await page.locator("dialog[open]").innerText(), /Debit BCA bersih/);
   assert.match(await page.locator("dialog[open]").innerText(), /50.000/);
-  await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("dialog[open] .modal-head .close").click();
   assert.equal(state.orders.length, 1);
   assert.equal(state.orders[0].payment, "Debit BCA");
   assert.equal(state.orders[0].paid, state.orders[0].total);

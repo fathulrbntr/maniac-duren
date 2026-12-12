@@ -292,7 +292,8 @@ test("Inventory shows on-hand assets for the whole branch and individual SKUs wi
     root.innerHTML = inventoryPanel(s, store, { query }, "stock");
   };
   const total = () => root.querySelector("[data-inv-asset-summary] strong")?.textContent;
-  const itemValue = (id) => root.querySelector(`[data-stock-detail="${id}"] [data-inv-asset] b`)?.textContent;
+  const itemValue = (id) =>
+    root.querySelector(`[data-stock-detail="${id}"] [data-inv-asset] b`)?.textContent;
   draw("a", "Monthong");
   assert.equal(total(), "Rp. 670.000,00");
   assert.equal(itemValue("fruit"), "Rp. 500.000,00");

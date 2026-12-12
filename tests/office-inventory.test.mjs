@@ -225,18 +225,12 @@ const modal = makeModal(),
   previousDocument = globalThis.document,
   calls = [],
   messages = [];
-let current = ui,
-  refreshCalls = 0,
-  refreshAction = async () => {};
+let current = ui;
 const ctx = {
   workspace: "backoffice",
   getState: () => current,
   modal: modal.modal,
   toast: (message) => messages.push(message),
-  refresh: async () => {
-    refreshCalls++;
-    await refreshAction();
-  },
   rpc: async (name, payload) => {
     calls.push({ name, payload });
     return [];
@@ -257,9 +251,10 @@ try {
       selector === "[data-office-inventory]" ? root : get(selector),
   };
   bindOfficeInventory(ui, ctx);
-  const overview = get(".inv-office-overview");
-  assert(!overview.hasAttribute("open"), "Stock overview is initially compact");
-  assert(overview.closest(".inv-filters"), "Optional overview stays in the filter panel");
+  assert.equal(get("[data-inv-totals]"), null);
+  await get("[data-office-stock-details]").fire("click");
+  const stockDetails = modal.latest;
+  const totals = () => stockDetails.querySelector("[data-inv-totals]").textContent;
   assert.equal(get(".inv-search-row .inv-filter-toggle").textContent, "Filter");
   assert.equal(get('[data-inv-status="onhand"] span').textContent, "Tersedia");
   assert.equal(get('[data-inv-status="transit"] span').textContent, "Dikirim");
@@ -281,12 +276,11 @@ try {
     /1,25 kg · 1 butir/,
     "Rejected fruit is physical stock even when not ready to sell",
   );
-  const originalTotals = get("[data-inv-totals]").textContent;
+  const originalTotals = totals();
   const before = structuredClone(current);
   await change("[data-inv-search]", "000123", "input");
-  assert(!overview.hasAttribute("open"), "Searching preserves the collapsed overview");
   assert.deepEqual(ids(), ["fruit", "fruit"]);
-  assert.equal(get("[data-inv-totals]").textContent, originalTotals);
+  assert.equal(totals(), originalTotals);
   await change("[data-inv-search]", "nothing-matches", "input");
   assert.equal(ids().length, 0);
   assert.match(get(".inv-empty").textContent, /Barang tidak ditemukan/);
@@ -307,28 +301,19 @@ try {
     /2 kg · 1 butir/,
   );
   assert.equal(get('[data-inv-status="transit"]').attrs["aria-pressed"], "true");
-  const destinationTotals = get("[data-inv-totals]").textContent;
+  const destinationTotals = totals();
   await click('[data-inv-status="onhand"]');
   assert.deepEqual(ids(), ["flour", "unknown-product"]);
-  assert.equal(get("[data-inv-totals]").textContent, destinationTotals);
+  assert.equal(totals(), destinationTotals);
   await click("[data-inv-reset]");
   assert.equal(get("[data-inv-place]").value, "");
   assert.equal(get("[data-inv-search]").value, "");
   assert.equal(get('[data-inv-status=""]').attrs["aria-pressed"], "true");
-  assert.equal(get("[data-inv-totals]").textContent, originalTotals);
-  await change("[data-inv-type]", "raw");
-  assert.equal(ids().length, 6, "Type filters wait for Apply");
-  await get("#office-inventory-filter").fire("submit");
-  assert.deepEqual(ids(), ["milk", "flour"]);
-  await click("[data-inv-reset]");
+  assert.equal(totals(), originalTotals);
   await change("[data-inv-category]", "fruit-category");
   await get("#office-inventory-filter").fire("submit");
   assert.deepEqual(ids(), ["fruit", "fruit"]);
-  assert.equal(get("[data-inv-totals]").textContent, originalTotals);
-  await click("[data-inv-reset]");
-  await change("[data-inv-sort]", "za");
-  await get("#office-inventory-filter").fire("submit");
-  assert.equal(ids()[0], "unknown-product");
+  assert.equal(totals(), originalTotals);
   await click("[data-inv-reset]");
   await get("[data-inv-rows]").onclick({ target: get('[data-inv-trace="fruit"]') });
   assert.match(modal.latest.textContent, /SJ-INVENTORY-1/);
@@ -353,8 +338,8 @@ try {
     assert.notEqual(modal.latest, previousDialog);
     assert.match(modal.latest.textContent, /MILK/);
   }
-  await change("[data-inv-barcode]", "000123", "input");
-  await get("[data-inv-barcode-form]").fire("submit");
+  stockDetails.querySelector("[data-inv-barcode]").value = "000123";
+  await stockDetails.querySelector("form").fire("submit");
   assert.deepEqual(calls, [{ name: "pos_fruit_history", payload: { code: "000123" } }]);
   assert.match(modal.latest.textContent, /000123/);
   assert.deepEqual(
@@ -365,44 +350,24 @@ try {
   await change("[data-inv-place]", "a");
   await change("[data-inv-search]", "MILK", "input");
   await click('[data-inv-status="onhand"]');
-  await change("[data-inv-type]", "raw");
-  await get("#office-inventory-filter").fire("submit");
-  await click('[data-inv-view="grid"]');
-  const toggle = get(".inv-filter-toggle");
-  toggle.getAttribute = (name) => toggle.attrs[name];
-  await toggle.fire("click");
-  overview.setAttribute("open", "");
-  refreshAction = async () => {
-    current = structuredClone(current);
-    current.unitLots.find((lot) => lot.id === "m1").qty = 120.5;
-  };
-  await get("[data-inv-refresh]").fire("click");
-  assert.equal(refreshCalls, 1);
+  const update = () => root.listeners["pos-data-refresh"][0]({ detail: current });
+  current = structuredClone(current);
+  current.unitLots.find((lot) => lot.id === "m1").qty = 120.5;
+  update();
   assert.deepEqual(ids(), ["milk"]);
   assert.equal(get("[data-inv-place]").value, "a");
   assert.equal(get("[data-inv-search]").value, "MILK");
   assert.equal(get('[data-inv-status="onhand"]').attrs["aria-pressed"], "true");
-  assert.equal(get('[data-inv-view="grid"]').attrs["aria-pressed"], "true");
-  assert.equal(toggle.attrs["aria-expanded"], "true");
-  assert.equal(get(".inv-office-overview"), overview);
-  assert(overview.hasAttribute("open"), "Refresh preserves the expanded overview");
   assert.match(get('[data-inv-id="milk"] [data-inv-onhand]').textContent, /120,5 ml/);
   const previousText = root.textContent;
-  refreshAction = async () => {
-    current = { ...current, me: { id: "different-account" } };
-  };
-  await get("[data-inv-refresh]").fire("click");
-  assert.equal(
-    root.textContent,
-    previousText,
-    "An older refresh must not redraw a different account",
-  );
+  current = { ...current, me: { id: "different-account" } };
+  update();
+  assert.equal(root.textContent, previousText);
   current = { ...current, me: ui.me, access: {} };
-  await get("[data-inv-refresh]").fire("click");
-  await get("[data-inv-barcode-form]").fire("submit");
-  await get("[data-inv-rows]").onclick({ target: get('[data-inv-trace="milk"]') });
-  assert.equal(refreshCalls, 2);
-  assert.equal(calls.length, 1, "Revoked access blocks refresh and barcode requests");
+  update();
+  assert.equal(root.textContent, "");
+  await stockDetails.querySelector("form").fire("submit");
+  assert.equal(calls.length, 1);
   assert.deepEqual(messages, []);
 } finally {
   globalThis.document = previousDocument;
