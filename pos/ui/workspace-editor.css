@@ -229,6 +229,9 @@ dialog.modal[data-editor-layout]
   .modal .device-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .modal .product-price-grid {
+    grid-auto-flow: row;
+  }
   .modal .toolbar,
   .modal .supply-scan {
     flex-wrap: wrap;

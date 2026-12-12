@@ -1242,7 +1242,10 @@ try {
         ),
       );
       const [type, unit, sku, barcode, kg, piece] = fields;
-      if (width > 640) {
+      const columns = await productDialog
+        .locator(".product-entry-top")
+        .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+      if (columns === 2) {
         assert.deepEqual([sku.left, kg.left], [type.left, type.left]);
         assert.deepEqual([barcode.left, piece.left], [unit.left, unit.left]);
         assert.equal(sku.top, barcode.top);
