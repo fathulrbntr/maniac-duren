@@ -53,7 +53,7 @@ export function cashFlowSheets(report, outlet, from, to) {
       ),
     ]);
   };
-  const sheet = (name, rows, unit = "Nilai (Rp)") => ({
+  const sheet = (name, rows, unit = "Nilai (Rp.)") => ({
     name,
     headers: ["Komponen", unit],
     rows: rows.map(([label, value]) => [label, value === 0 ? 0 : value]),
@@ -213,8 +213,8 @@ export function cashFlowSheets(report, outlet, from, to) {
       sheet(
         "Perlu diperiksa",
         [
-          ["Pengeluaran tanpa sumber dana dalam periode (Rp)", pending],
-          ["Pengeluaran tanpa sumber dana sampai " + to + " (Rp)", cumulative],
+          ["Pengeluaran tanpa sumber dana dalam periode (Rp.)", pending],
+          ["Pengeluaran tanpa sumber dana sampai " + to + " (Rp.)", cumulative],
           ...(report.undatedRefunds
             ? [["Refund tanpa tanggal · jumlah transaksi", report.undatedRefunds]]
             : []),

@@ -459,3 +459,31 @@ test("summary statement reconciles expenses, HPP, losses and scope across screen
   assert.equal(summaryStatement(restricted), "");
   assert(!summaryPrint(restricted, {}, "").includes("Listrik"));
 });
+
+test("Rupiah display and Excel currency styles preserve counts, weights, percentages and IDs", async () => {
+  const { money } = await import("../shared/rupiah.mjs");
+  const { reportPrint, summaryPrint } = await import("../pos/laporan/report-export.mjs");
+  const { reportCurrencyValue } = await import("../pos/laporan/report-values.mjs");
+  for (const [v, display] of [[32075305, "Rp. 32.075.305"], [-24056418.09, "-Rp. 24.056.418,09"],
+    [8018886.91, "Rp. 8.018.886,91"], [0.5, "Rp. 0,50"], [0, "Rp. 0"], [-0, "Rp. 0"], [-0.001, "Rp. 0"], [null, "—"]]) {
+    assert.equal(money(v), display);
+  }
+  const statement = { name: "Laba rugi", headers: ["Komponen", "Jumlah (Rp.)"],
+    rows: [["Penjualan bersih", 32075305], ["Harga pokok penjualan", -24056418.09], ["Laba kotor", 8018886.91],
+      ["Pengeluaran operasional", 0], ["Laba / rugi operasional", 8018886.91]] };
+  const stock = { name: "Barang dikirim", headers: ["Barcode", "Kg aktual", "Butir"], rows: [["000001", 1.234, 2]] };
+  const review = { name: "Perlu diperiksa", headers: ["Komponen", "Nilai"],
+    rows: [["Pengeluaran tanpa sumber dana dalam periode (Rp.)", "500.50"], ["Refund tanpa tanggal · jumlah transaksi", 3]] };
+  const expenses = { name: "Rincian pengeluaran", headers: ["Kategori", "Porsi (%)", "Jumlah (Rp.)"], rows: [] };
+  const docs = [statement, expenses, stock, review];
+  assert.equal(reportCurrencyValue(review, review.rows[0], 1), 500.50);
+  assert.equal(reportCurrencyValue(review, review.rows[1], 1), null);
+  for (const html of [reportPrint(docs, {}, ""), summaryPrint(docs, {}, "")]) {
+    assert(html.includes("-Rp. 24.056.418,09") && html.includes("Rp. 0"));
+  }
+  const xlsx = Buffer.from(await workbook(docs).arrayBuffer());
+  assert(xlsx.includes(Buffer.from('<c r="B3" s="3"><v>-24056418.09</v>')));
+  assert(xlsx.includes(Buffer.from('<c r="B2" s="2"><v>32075305</v>')));
+  assert(xlsx.includes(Buffer.from('<c r="B2"><v>1.234</v>')));
+  assert(xlsx.includes(Buffer.from("000001")));
+});

@@ -322,6 +322,7 @@ button {
 }
 
 .hero-price strong {
+  white-space: nowrap;
   font-family: "Manrope", sans-serif;
   font-size: 28px;
   line-height: 1;
@@ -1139,7 +1140,7 @@ footer p {
     font-size: 9px;
   }
   .hero-price strong {
-    font-size: 22px;
+    font-size: 16px;
   }
   .hero-price small {
     font-size: 10px;

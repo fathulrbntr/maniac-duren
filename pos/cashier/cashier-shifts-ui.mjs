@@ -40,7 +40,7 @@ const summary = (sh) => {
       { payment: "QRIS", sales: t.qrisSales, refunds: t.qrisRefunds },
       { payment: "Transfer", sales: t.transferSales, refunds: t.transferRefunds },
     ];
-  return `<dl class="shift-totals"><dt>Uang awal</dt><dd>${money(sh.openingCash)}</dd><dt>Penjualan (${t.salesCount || 0} transaksi)</dt><dd>${money(t.sales || 0)}</dd><dt>Refund (${t.refundCount || 0} transaksi)</dt><dd>−${money(t.refunds || 0)}</dd>${payments.map((x) => `<dt>${e(x.payment)} bersih</dt><dd>${money((x.sales || 0) - (x.refunds || 0))}</dd>`).join("")}${t.cashExpenses ? `<dt>Pengeluaran tunai shift</dt><dd>−${money(t.cashExpenses)}</dd>` : ""}<dt class="shift-total">Kas yang seharusnya</dt><dd class="shift-total">${money(t.expectedCash || 0)}</dd>${sh.closedAt ? `<dt>Kas aktual</dt><dd>${money(sh.closingCash)}</dd><dt>Selisih</dt><dd class="${t.difference ? "error" : ""}">${money(t.difference || 0)}</dd>` : ""}</dl>`;
+  return `<dl class="shift-totals"><dt>Uang awal</dt><dd>${money(sh.openingCash)}</dd><dt>Penjualan (${t.salesCount || 0} transaksi)</dt><dd>${money(t.sales || 0)}</dd><dt>Refund (${t.refundCount || 0} transaksi)</dt><dd>${money(-(t.refunds || 0))}</dd>${payments.map((x) => `<dt>${e(x.payment)} bersih</dt><dd>${money((x.sales || 0) - (x.refunds || 0))}</dd>`).join("")}${t.cashExpenses ? `<dt>Pengeluaran tunai shift</dt><dd>${money(-t.cashExpenses)}</dd>` : ""}<dt class="shift-total">Kas yang seharusnya</dt><dd class="shift-total">${money(t.expectedCash || 0)}</dd>${sh.closedAt ? `<dt>Kas aktual</dt><dd>${money(sh.closingCash)}</dd><dt>Selisih</dt><dd class="${t.difference ? "error" : ""}">${money(t.difference || 0)}</dd>` : ""}</dl>`;
 };
 export function shiftBanner(s, store, { compact = false } = {}) {
   if (s.access && !s.access.sell) return "";
@@ -99,7 +99,7 @@ export function openShiftDialog(ctx, store) {
   if (activeShift(s)) return ctx.toast("Tutup shift sebelumnya terlebih dahulu.");
   const d = ctx.modal(
     "Buka kasir",
-    `<p><b>${e(s.me?.name)}</b><br>${e(outlet(s, store))}</p>${field("Uang awal di laci (Rp)", cashInput("openingCash", 0))}${field("Catatan (opsional)", noteInput())}<p class="muted">Hitung uang tunai yang tersedia sebelum mulai melayani. Satu akun memiliki satu shift terbuka.</p>`,
+    `<p><b>${e(s.me?.name)}</b><br>${e(outlet(s, store))}</p>${field("Uang awal di laci (Rp.)", cashInput("openingCash", 0))}${field("Catatan (opsional)", noteInput())}<p class="muted">Hitung uang tunai yang tersedia sebelum mulai melayani. Satu akun memiliki satu shift terbuka.</p>`,
     "Buka kasir",
   );
   d.classList.add("shift-dialog");
@@ -144,7 +144,7 @@ export async function closeShiftDialog(ctx, key) {
   }
   const d = ctx.modal(
     "Tutup kasir",
-    `<p><b>${e(sh.cashierName)}</b><br>${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-close-summary>${summary(sh)}</div><p class="muted">Kas seharusnya = uang awal + penjualan tunai − refund tunai. Pembayaran non-tunai dan petty cash terpisah dari laci kasir.</p><button type="button" data-recount>Hitung ulang kas</button>${field("Uang tunai yang dihitung (Rp)", cashInput("closingCash"))}<p data-cash-difference role="status">Hitung uang tunai di laci, lalu isi jumlah aktual.</p>${field("Catatan / alasan selisih", noteInput())}<p class="muted">Catatan wajib jika ada selisih atau menutup shift kasir lain. Setelah ditutup, buka shift baru untuk pembayaran berikutnya.</p>`,
+    `<p><b>${e(sh.cashierName)}</b><br>${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-close-summary>${summary(sh)}</div><p class="muted">Kas seharusnya = uang awal + penjualan tunai − refund tunai. Pembayaran non-tunai dan petty cash terpisah dari laci kasir.</p><button type="button" data-recount>Hitung ulang kas</button>${field("Uang tunai yang dihitung (Rp.)", cashInput("closingCash"))}<p data-cash-difference role="status">Hitung uang tunai di laci, lalu isi jumlah aktual.</p>${field("Catatan / alasan selisih", noteInput())}<p class="muted">Catatan wajib jika ada selisih atau menutup shift kasir lain. Setelah ditutup, buka shift baru untuk pembayaran berikutnya.</p>`,
     "Konfirmasi tutup kasir",
   );
   d.classList.add("shift-dialog");
@@ -255,7 +255,7 @@ function entryList(s, shift, rows) {
       ]
         .filter(Boolean)
         .join(" · ");
-      return `<button type="button" class="shift-record" data-shift-receipt="${e(x.sourceId)}" data-source="${e(x.sourceKind)}" title="Buka struk #${e(receiptCode(x.sourceId))}"><span><strong>#${e(receiptCode(x.sourceId))}</strong><small>${e(detail)}</small></span><span><strong>${refund ? "−" : ""}${money(x.amount)}</strong><small>${refund ? "Refund" : "Penjualan"} · ${e(x.payment)}</small></span></button>`;
+      return `<button type="button" class="shift-record" data-shift-receipt="${e(x.sourceId)}" data-source="${e(x.sourceKind)}" title="Buka struk #${e(receiptCode(x.sourceId))}"><span><strong>#${e(receiptCode(x.sourceId))}</strong><small>${e(detail)}</small></span><span><strong>${money(refund ? -x.amount : x.amount)}</strong><small>${refund ? "Refund" : "Penjualan"} · ${e(x.payment)}</small></span></button>`;
     })
     .join("")}</div>`;
 }

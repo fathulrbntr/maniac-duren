@@ -260,10 +260,17 @@ try {
     1,
   );
   assert.equal(JSON.stringify(live), initial);
+  assert.match(printing.printed[0].text, /Rp\. [0-9]/);
+  const reopenReport = async () => {
+    d.close();
+    await banner.querySelector('[data-settlement-store="hi"]').fire("click");
+    await settle();
+    d = modals.latest;
+  };
   ctx.refresh = async () => {
     throw Error("Koneksi terputus");
   };
-  await d.querySelector("[data-settlement-refresh]").fire("click");
+  await reopenReport();
   assert.match(
     d.querySelector("[data-settlement-status]").textContent,
     /Koneksi terputus/,
@@ -271,7 +278,7 @@ try {
   assert.match(d.querySelector(".receipt-print").textContent, /SEMENTARA/);
   let attempts = 0;
   ctx.refresh = async () => ++attempts === 2;
-  await d.querySelector("[data-settlement-refresh]").fire("click");
+  await reopenReport();
   assert.equal(attempts, 2);
   assert.doesNotMatch(d.querySelector(".receipt-print").textContent, /SEMENTARA/);
   attempts = 0;
@@ -279,7 +286,7 @@ try {
     attempts++;
     return false;
   };
-  await d.querySelector("[data-settlement-refresh]").fire("click");
+  await reopenReport();
   assert.equal(attempts, 2);
   assert.match(d.querySelector(".receipt-print").textContent, /SEMENTARA/);
   d.close();

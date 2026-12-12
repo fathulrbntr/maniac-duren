@@ -1030,7 +1030,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
     const m = ctx.modal(
       "Pembayaran " + t.invoiceNo,
       field(
-        "Jumlah dibayar (Rp)",
+        "Jumlah dibayar (Rp.)",
         `<input name="amount" type="number" min="0.01" max="${t.total - t.paid}" step="0.01" required>`,
       ) +
         field(
@@ -1137,7 +1137,7 @@ function noteDialog(s, ctx) {
   }
   const d = ctx.modal(
     branch ? "Buka nota supplier untuk cabang" : "Nota supplier ke gudang",
-    `${branch ? field("Cabang penerima", `<select name="receivingBranch" required><option value="">Pilih cabang penerima</option>${opts(branches)}</select>`) : `<p><b>${e(location(s, wh)?.name)}</b></p>`}<div class="form-grid">${field("Supplier", `<select name="supplierId" required>${opts(s.suppliers)}</select>`)}${field("Nomor nota supplier", autoNumber ? '<input value="Otomatis saat disimpan" readonly>' : '<input name="invoiceNo" maxlength="100" required>')}${field("Tanggal penerimaan", `<input name="date" type="date" value="${today()}" max="${today()}" required>`)}${field("Ongkir bersama (Rp)", '<input name="shippingCost" type="number" min="0" step="any" value="0" required>')}</div>${autoNumber ? noteProofField : ""}<div data-note-lines></div><button type="button" data-note-add>+ Tambah produk</button><p class="muted">Modal batch dihitung dari nilai barang dan bagian ongkir, dibagi jumlah aktual yang diterima.</p>`,
+    `${branch ? field("Cabang penerima", `<select name="receivingBranch" required><option value="">Pilih cabang penerima</option>${opts(branches)}</select>`) : `<p><b>${e(location(s, wh)?.name)}</b></p>`}<div class="form-grid">${field("Supplier", `<select name="supplierId" required>${opts(s.suppliers)}</select>`)}${field("Nomor nota supplier", autoNumber ? '<input value="Otomatis saat disimpan" readonly>' : '<input name="invoiceNo" maxlength="100" required>')}${field("Tanggal penerimaan", `<input name="date" type="date" value="${today()}" max="${today()}" required>`)}${field("Ongkir bersama (Rp.)", '<input name="shippingCost" type="number" min="0" step="any" value="0" required>')}</div>${autoNumber ? noteProofField : ""}<div data-note-lines></div><button type="button" data-note-add>+ Tambah produk</button><p class="muted">Modal batch dihitung dari nilai barang dan bagian ongkir, dibagi jumlah aktual yang diterima.</p>`,
   );
   d.classList.add("supply-modal");
   const getProof = autoNumber ? bindNoteProofField(d) : null;
@@ -1147,7 +1147,7 @@ function noteDialog(s, ctx) {
     list.innerHTML = rows
       .map(
         (r, i) =>
-          `<div class="form-grid" data-note-line="${i}">${field("Produk", `<select data-note-product required><option value="">Ketik nama atau SKU</option>${opts(products, r.productId)}</select>`)}${field("Total harga produk di nota (Rp)", `<input data-note-cost type="number" min="0.01" step="any" value="${e(r.purchaseCost)}" required>`)}${!r.productId ? "" : unitOf(r) !== "kg_butir" ? field(`Jumlah pada nota (${e(unitOf(r))})`, `<input data-note-qty type="number" min="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" step="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" value="${e(r.expectedQty || "")}" required>`) : workflowReady(s) ? field("Berat pada nota (kg)", `<input data-note-kg type="number" min="0.001" max="9000000" step="0.001" value="${e(r.expectedKg || "")}" required>`) + field("Butir pada nota", `<input data-note-pieces type="number" min="1" max="9000000" step="1" value="${e(r.expectedPieces || "")}" required>`) : ""}${rows.length > 1 ? `<button type="button" data-note-remove="${i}">Hapus</button>` : ""}</div>`,
+          `<div class="form-grid" data-note-line="${i}">${field("Produk", `<select data-note-product required><option value="">Ketik nama atau SKU</option>${opts(products, r.productId)}</select>`)}${field("Total harga produk di nota (Rp.)", `<input data-note-cost type="number" min="0.01" step="any" value="${e(r.purchaseCost)}" required>`)}${!r.productId ? "" : unitOf(r) !== "kg_butir" ? field(`Jumlah pada nota (${e(unitOf(r))})`, `<input data-note-qty type="number" min="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" step="${["pcs", "porsi"].includes(unitOf(r)) ? 1 : 0.000001}" value="${e(r.expectedQty || "")}" required>`) : workflowReady(s) ? field("Berat pada nota (kg)", `<input data-note-kg type="number" min="0.001" max="9000000" step="0.001" value="${e(r.expectedKg || "")}" required>`) + field("Butir pada nota", `<input data-note-pieces type="number" min="1" max="9000000" step="1" value="${e(r.expectedPieces || "")}" required>`) : ""}${rows.length > 1 ? `<button type="button" data-note-remove="${i}">Hapus</button>` : ""}</div>`,
       )
       .join("");
     list.querySelectorAll("[data-note-line]").forEach((el) => {
@@ -1396,7 +1396,7 @@ export function bindSupply(s, store, view, ctx) {
             `<select name="unit">${units.map((u) => `<option ${u === r?.unit ? "selected" : ""}>${e(u)}</option>`).join("")}</select>`,
           ) +
             field(
-              "Harga transfer ke toko (Rp)",
+              "Harga transfer ke toko (Rp.)",
               `<input name="price" type="number" min="0.01" step="0.01" value="${r?.price || ""}" required>`,
             ),
         );

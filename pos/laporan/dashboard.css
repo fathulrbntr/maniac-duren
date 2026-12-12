@@ -314,7 +314,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 44px;
+  width: max-content;
+  white-space: nowrap;
   flex-shrink: 0;
   padding: 15px 0;
   font-size: 10px;

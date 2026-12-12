@@ -11,7 +11,7 @@ export function cashPaymentTotals(state, payment, total) {
   if (!Number.isFinite(before) || before < 0) throw Error("Total tidak valid");
   if (!Object.hasOwn(payment, "cashDown500")) return { total: before };
   if (payment.cashDown500 !== true || payment.payment !== "Tunai")
-    throw Error("Pembulatan Rp500 hanya untuk pembayaran tunai");
+    throw Error("Pembulatan Rp. 500 hanya untuk pembayaran tunai");
   if (!cashRoundingAvailable(state))
     throw Error("Pembaruan pembulatan tunai belum tersedia. Muat ulang POS.");
   const rounded = Math.floor(before / 500) * 500;

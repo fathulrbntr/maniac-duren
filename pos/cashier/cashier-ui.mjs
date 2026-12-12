@@ -273,7 +273,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
     if (subtotalNode) subtotalNode.textContent = money(subtotal);
     if (discountNode)
       discountNode.textContent =
-        total < subtotal ? "−" + money(subtotal - total) : money(0);
+        total < subtotal ? money(total - subtotal) : money(0);
     if (blockReason) {
       blockReason.hidden = !save.disabled || !getDraft().length;
       blockReason.textContent = !stock.ok ? stock.reason : status.textContent;
@@ -478,7 +478,7 @@ function paymentDialog(ctx, p, t, onSaved) {
     const rounding = d.querySelector("[data-cash-rounding]");
     rounding.hidden = !selectedTotals.cashRoundingRule;
     rounding.textContent = selectedTotals.cashRoundingRule
-      ? `Sebelum pembulatan: ${money(t.total)}. Pembulatan tunai ke bawah (kelipatan Rp500): −${money(-selectedTotals.cashRounding)}.`
+      ? `Sebelum pembulatan: ${money(t.total)}. Pembulatan tunai ke bawah (kelipatan Rp. 500): ${money(selectedTotals.cashRounding)}.`
       : "";
     qrUI.setMethod(method.value);
     received.checked = false;
@@ -541,7 +541,7 @@ function confirmPayment(ctx, p, t, onSaved) {
   const s = ctx.getState(),
     d = ctx.modal(
       "Konfirmasi pembayaran",
-      `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)}${l.lineDiscount ? ` · ${e(l.lineDiscount.name)}${l.lineDiscount.kind === "per_kg" ? " · " + discountRateLabel(l.lineDiscount) : ""} (−${money(productDiscountAmount(l))})` : ""} <b>${money(lineNet(l))}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>−${money(t.discountAmount)}</b></p>${t.cashRoundingRule ? `<p>Pembulatan tunai ke bawah (Rp500) <b>−${money(-t.cashRounding)}</b></p>` : ""}<p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
+      `<p><b>${e(tableLabel(p.tableNo))}</b> · ${e(p.note || "Tanpa catatan")}</p><p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p><div class="checkout-review">${p.lines.map((l) => `<p>${e(s.products.find((x) => x.id === l.productId)?.name)} × ${num(l.qty)}${l.lineDiscount ? ` · ${e(l.lineDiscount.name)}${l.lineDiscount.kind === "per_kg" ? " · " + discountRateLabel(l.lineDiscount) : ""} (${money(-productDiscountAmount(l))})` : ""} <b>${money(lineNet(l))}</b></p>`).join("")}<hr><p>Subtotal <b>${money(t.subtotal)}</b></p><p>Diskon <b>${money(-t.discountAmount)}</b></p>${t.cashRoundingRule ? `<p>Pembulatan tunai ke bawah (Rp. 500) <b>${money(t.cashRounding)}</b></p>` : ""}<p>Total dibayar <b>${money(t.total)}</b></p><p>${e(p.payment)} <b>${money(p.paid)}</b></p><p>Kembalian <b>${money(Number(p.paid) - t.total)}</b></p></div><p class="muted">${s.stockDemo ? "Ini transaksi demo." : autoPrint ? "Konfirmasi menyimpan transaksi dan membuka proses cetak struk." : "Konfirmasi menyimpan transaksi. Struk dapat dicetak dari detail pesanan."}</p><p id="confirmation-status" role="status"></p>`,
       autoPrint ? "Konfirmasi & cetak struk" : "Konfirmasi pembayaran",
     );
   const isCurrent = paymentContext(ctx);
@@ -1077,7 +1077,7 @@ export function bindDiscounts(ctx) {
     const old = (s.discounts || []).find((d) => d.id === key),
       d = ctx.modal(
         old ? "Ubah diskon" : "Tambah diskon",
-        `<label class="field">Nama diskon<input name="name" maxlength="80" value="${e(old?.name || "")}" required></label><label class="field">Jenis<select name="kind"><option value="percent" ${old?.kind === "percent" ? "selected" : ""}>Persen (%)</option><option value="amount" ${old?.kind === "amount" ? "selected" : ""}>Nominal tetap (Rp)</option>${s.stockDemo || s.lineDiscountVersion >= 148 ? `<option value="per_kg" ${old?.kind === "per_kg" ? "selected" : ""}>Nominal per kg (Rp/kg)</option>` : ""}</select></label><label class="field">Nilai<input type="number" name="value" min="0.01" step="any" value="${old?.value || ""}" required></label><label><input type="checkbox" name="active" ${old?.active !== false ? "checked" : ""}> Aktif</label>`,
+        `<label class="field">Nama diskon<input name="name" maxlength="80" value="${e(old?.name || "")}" required></label><label class="field">Jenis<select name="kind"><option value="percent" ${old?.kind === "percent" ? "selected" : ""}>Persen (%)</option><option value="amount" ${old?.kind === "amount" ? "selected" : ""}>Nominal tetap (Rp.)</option>${s.stockDemo || s.lineDiscountVersion >= 148 ? `<option value="per_kg" ${old?.kind === "per_kg" ? "selected" : ""}>Nominal per kg (Rp./kg)</option>` : ""}</select></label><label class="field">Nilai<input type="number" data-discount-value name="value" min="0.01" step="any" value="${old?.value || ""}" required></label><label><input type="checkbox" name="active" ${old?.active !== false ? "checked" : ""}> Aktif</label>`,
       );
     const requestId = id(),
       discountId = old?.id || id();

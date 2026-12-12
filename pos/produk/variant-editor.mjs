@@ -101,11 +101,11 @@ export function bindVariantEditor(
         : ["salePrice"];
   const priceLabel = (key) =>
     ({
-      priceKg: "Harga jual / kg (Rp)",
-      pricePiece: "Harga jual / butir (Rp)",
-      salePrice: "Harga jual / satuan (Rp)",
-      buyPrice: "Harga beli referensi (Rp / satuan; buah per kg)",
-      buyPricePiece: "Harga beli referensi / butir (Rp)",
+      priceKg: "Harga jual / kg (Rp.)",
+      pricePiece: "Harga jual / butir (Rp.)",
+      salePrice: "Harga jual / satuan (Rp.)",
+      buyPrice: "Harga beli referensi (Rp. / satuan; buah per kg)",
+      buyPricePiece: "Harga beli referensi / butir (Rp.)",
     })[key];
   function drawRows() {
     const common = getCommon(),

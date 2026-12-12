@@ -1,19 +1,16 @@
-import { escape as e, num } from "../sistem/core.mjs";
+import { escape as e, money, num } from "../sistem/core.mjs";
+import { reportCurrencyValue } from "./report-values.mjs";
 import { recordTable } from "../sistem/supply-session-ui.mjs";
 import { itemHeaders, receiptLines, saleFacts, saleReference } from "./reports.mjs";
 import { saleReceiptTable } from "../perangkat/receipt-layout.mjs";
 
-export const reportMoney = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-}).format;
 
-function display(value, title) {
+function display(sheet, row, column) {
+  const value = row[column];
+  const currency = reportCurrencyValue(sheet, row, column);
+  if (currency !== null) return money(currency);
   if (typeof value !== "number") return e(value === "" || value == null ? "—" : value);
-  return /harga|penjualan|bruto|diskon|pembulatan|nominal|piutang|biaya|nilai|jumlah dibayar|laba|hpp/i.test(title)
-    ? reportMoney(value) : num(value);
+  return num(value);
 }
 
 export function openReportReceipt(ctx, s, t) {
@@ -21,7 +18,7 @@ export function openReportReceipt(ctx, s, t) {
   const location = s.stores.find((store) => store.id === t.storeId)?.name;
   const body = `<p>${[t.date, facts.time && facts.time + " WIB", location, facts.cashier, t.buyer].filter(Boolean).map(e).join(" · ")}</p>` +
     (t.order ? saleReceiptTable(t.order) : '<div data-invoice-items></div>' +
-      `<p>${e(t.payment || "Pembayaran tidak tercatat")} · <strong>${reportMoney(t.total)}</strong></p>`);
+      `<p>${e(t.payment || "Pembayaran tidak tercatat")} · <strong>${money(t.total)}</strong></p>`);
   const dialog = ctx.modal(e(saleReference(t)), body, "Tutup", { centered: true });
   dialog.classList.add("report-document");
   const host = dialog.querySelector("[data-invoice-items]");
@@ -63,7 +60,7 @@ export function sourceExplorer(host, sheet, openReceipt, initial = "") {
     const headers = columns[sheet.name] || sheet.headers.slice(0, 5);
     const visible = rows.slice(page * 25, page * 25 + 25);
     const cells = visible.map((row, index) => headers.map((title, i) => {
-      const value = display(row[sheet.headers.indexOf(title)], title);
+      const value = display(sheet, row, sheet.headers.indexOf(title));
       return i === 0 ? `<button type="button" class="report-ref" data-line="${index}">${value}</button>` : value;
     }));
     rowsHost.innerHTML = cells.length ? recordTable(headers, cells) : '<p class="empty">Tidak ada rincian yang cocok.</p>';
@@ -74,7 +71,7 @@ export function sourceExplorer(host, sheet, openReceipt, initial = "") {
       if (sheet.name === "Dokumen penjualan" && openReceipt) return openReceipt(row[sheet.receiptColumn]);
       const backIndex = button.dataset.line;
       const receipt = openReceipt && sheet.receiptColumn != null;
-      rowsHost.innerHTML = `<div class="report-source-actions"><button type="button" data-back>Kembali ke daftar</button>${receipt ? '<button type="button" data-open-receipt>Lihat struk</button>' : ""}</div><dl class="report-facts">${sheet.headers.map((key,i) => `<div><dt>${e(key)}</dt><dd>${display(row[i], key)}</dd></div>`).join("")}</dl>`;
+      rowsHost.innerHTML = `<div class="report-source-actions"><button type="button" data-back>Kembali ke daftar</button>${receipt ? '<button type="button" data-open-receipt>Lihat struk</button>' : ""}</div><dl class="report-facts">${sheet.headers.map((key,i) => `<div><dt>${e(key)}</dt><dd>${display(sheet, row, i)}</dd></div>`).join("")}</dl>`;
       pager.hidden = true;
       search.hidden = true;
       const back = rowsHost.querySelector("[data-back]");

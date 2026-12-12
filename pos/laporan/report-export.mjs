@@ -1,4 +1,5 @@
-import { escape as e } from "../sistem/core.mjs";
+import { reportCurrencyValue } from "./report-values.mjs";
+import { escape as e, money } from "../sistem/core.mjs";
 const utf = new TextEncoder();
 const xml = (v) =>
   String(v ?? "")
@@ -89,15 +90,23 @@ export function workbook(sheets) {
       `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="styles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     ],
   ];
-  files.push(["xl/styles.xml", `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF215743"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]);
+  files.push(["xl/styles.xml", `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;Rp. &quot;#,##0;-&quot;Rp. &quot;#,##0;&quot;Rp. &quot;0"/><numFmt numFmtId="165" formatCode="&quot;Rp. &quot;#,##0.00;-&quot;Rp. &quot;#,##0.00;&quot;Rp. &quot;0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF215743"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]);
   sheets.forEach((s, i) => {
     const rows = [s.headers, ...s.rows];
     const widths = s.headers.map((title) => Math.min(52, Math.max(12, title.length + 4)));
-    for (const row of s.rows)
-      row.forEach((v,i) => { widths[i] = Math.min(52, Math.max(widths[i], String(v ?? "").length + 2)); });
+    const numericCell = (index, value, style = "") => `<c r="${index}"${style}><v>${value}</v></c>`;
+    const cells = rows.map((row, j) => row.map((v, c) => {
+      const index = col(c) + (j + 1);
+      const currency = j ? reportCurrencyValue(s, row, c) : null;
+      const displayed = currency === null ? String(v ?? "") : money(currency);
+      widths[c] = Math.min(52, Math.max(widths[c], displayed.length + 2));
+      if (currency !== null) return numericCell(index, currency, displayed.includes(",") ? ' s="3"' : ' s="2"');
+      if (typeof v === "number" && Number.isFinite(v)) return numericCell(index, v);
+      return `<c r="${index}" t="inlineStr"${j === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+    }).join(""));
     files.push([
       `xl/worksheets/sheet${i + 1}.xml`,
-      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${s.headers.map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="${widths[c]}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r, j) => `<row r="${j + 1}">${r.map((v, c) => (typeof v === "number" && Number.isFinite(v) ? `<c r="${col(c)}${j + 1}"><v>${v}</v></c>` : `<c r="${col(c)}${j + 1}" t="inlineStr"${j === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xml(v)}</t></is></c>`)).join("")}</row>`).join("")}</sheetData><autoFilter ref="A1:${col(s.headers.length - 1)}${rows.length}"/></worksheet>`,
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${s.headers.map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="${widths[c]}" customWidth="1"/>`).join("")}</cols><sheetData>${cells.map((content, j) => `<row r="${j + 1}">${content}</row>`).join("")}</sheetData><autoFilter ref="A1:${col(s.headers.length - 1)}${rows.length}"/></worksheet>`,
     ]);
   });
   return zip(files);
@@ -141,6 +150,8 @@ function printSheet(sheet) {
   return parts.map((indices, part) => {
     const body = rows.map((row, i) => `<tr>${wide ? `<td>${i + 1}</td>` : ""}${indices.map((c) => {
       const value = row[c];
+      const currency = reportCurrencyValue(sheet, row, c);
+      if (currency !== null) return `<td class="numeric">${money(currency)}</td>`;
       return typeof value === "number" ? `<td class="numeric">${reportNumber.format(value)}</td>` :
         `<td>${e(value === "" || value == null ? "—" : value)}</td>`;
     }).join("")}</tr>`).join("");
@@ -156,6 +167,8 @@ function summaryTable(sheet, expenseLinks = false) {
     `<tr>${row.map((value, i) => {
       if (!i && expenseLinks) return `<td><button type="button" class="report-ref" data-expense-group="${e(value)}">${e(value)}</button></td>`;
       const formatter = headers[i] === "Jumlah terjual" ? reportNumber : rupiah;
+      const currency = reportCurrencyValue(sheet, row, i);
+      if (currency !== null) return `<td>${money(currency)}</td>`;
       const text = typeof value === "number" ? formatter.format(value || 0) + (headers[i] === "Porsi (%)" ? "%" : "") : value || "—";
       return `<td>${e(text)}</td>`;
     }).join("")}</tr>`).join("")}</tbody></table>`;
@@ -173,9 +186,9 @@ export function summaryStatement(sheets, expenseLinks = false) {
   const expenseSheet = sheets.find((sheet) => sheet.name === "Rincian pengeluaran");
   const explanation = known ? "Hasil dihitung dari penjualan bersih setelah HPP, waste, koreksi stok, dan pengeluaran yang tercatat." :
     "Sebagian biaya atau tanggal pencatatannya belum lengkap. Periksa HPP, waste, stok opname, dan pengeluaran.";
-  const total = typeof expenses === "number" ? "Rp " + rupiah.format(-expenses || 0) : expenses;
+  const total = typeof expenses === "number" ? money(-expenses) : expenses;
   return `<section class="operating-statement">
-    <div class="report-sales-summary statement-hero"><div class="flat-report-hero"><small>${heading}</small><strong>${known ? "Rp " + rupiah.format(Math.abs(result)) : e(result)}</strong></div>
+    <div class="report-sales-summary statement-hero"><div class="flat-report-hero"><small>${heading}</small><strong>${known ? money(Math.abs(result)) : e(result)}</strong></div>
     <div class="statement-margin"><small>Margin operasional</small><strong>${margin}</strong></div></div>
     <section><h3>Perhitungan laba rugi</h3>${summaryTable(statement)}<p class="statement-note">${explanation}</p></section>
     <section><h3>Rincian pengeluaran</h3>${summaryTable(expenseSheet, expenseLinks)}

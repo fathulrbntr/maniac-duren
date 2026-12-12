@@ -248,7 +248,7 @@ test("dashboard and print expose stock opname separately and retain the recovery
   assert.equal(report.financial.adjustment, -2000);
   assert.equal(report.financial.result, 115000);
   printed = dashboardPrintHTML(state, report);
-  assert.match(printed, /Rp -2\.000,00/);
+  assert.match(printed, /-Rp\. 2\.000</);
   state.money.find((row) => row.event_id === "found-opname").cost = null;
   report = dashboardReport(state, filter);
   assert.equal(report.financial.result, null);
