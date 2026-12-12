@@ -1,4 +1,4 @@
-import { money } from "../../shared/rupiah.mjs";
+import { money, rupiahNumber } from "../../shared/rupiah.mjs";
 
 // All numeric POS fields display Indonesian grouping; .value and FormData stay canonical.
 const moneyName =
@@ -46,13 +46,23 @@ export function installMoneyInputs(root = document) {
     const markCurrency = () => input.toggleAttribute("data-rupiah-field",
       discountKind ? discountKind.value === "amount" || discountKind.value === "per_kg" : isCurrency);
     markCurrency();
-    discountKind?.addEventListener("change", markCurrency);
+
     const initial = native.get.call(input);
     const defaultStep = input.type === "number" ? "1" : "any";
     input.dataset.moneyInput = "true";
     input.type = "text";
     if (!input.inputMode) input.inputMode = "decimal";
     let raw = normalizeNumericInput(initial);
+    const renderValue = (editing) => {
+      const numeric = raw && /^-?\d+(?:\.\d*)?$/.test(raw) && Number.isFinite(Number(raw));
+      const display = !editing && numeric && input.hasAttribute("data-rupiah-field")
+        ? rupiahNumber(raw) : formatMoneyInput(raw);
+      native.set.call(input, display);
+    };
+    discountKind?.addEventListener("change", () => {
+      markCurrency();
+      renderValue(document.activeElement === input);
+    });
     const boundText = value => input.hasAttribute("data-rupiah-field") ? money(value) : formatMoneyInput(value);
     const validate = () => {
       const n = Number(raw);
@@ -79,7 +89,7 @@ export function installMoneyInputs(root = document) {
       get: () => raw,
       set: (value) => {
         raw = normalizeNumericInput(value);
-        native.set.call(input, formatMoneyInput(raw));
+        renderValue(document.activeElement === input);
         validate();
       },
     });
@@ -94,7 +104,11 @@ export function installMoneyInputs(root = document) {
     const selectZero = () => {
       if (raw && Number(raw) === 0) input.select();
     };
-    input.addEventListener("focus", selectZero);
+    input.addEventListener("focus", () => {
+      renderValue(true);
+      selectZero();
+    });
+    input.addEventListener("blur", () => renderValue(false));
     input.addEventListener("click", selectZero);
     input.addEventListener(
       "input",

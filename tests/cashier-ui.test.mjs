@@ -137,7 +137,7 @@ try {
   await submit(d);
   const kgPolicy = state.discounts.find((p) => p.kind === "per_kg");
   assert.equal(kgPolicy.value, 10000);
-  assert.match(discountsPage(state), /10\.000\/kg/);
+  assert.match(discountsPage(state), /Rp\. 10\.000,00\/kg/);
   state.me = cashier;
   state = apply(state, "cashier_shift_open", {
     id: id(),
