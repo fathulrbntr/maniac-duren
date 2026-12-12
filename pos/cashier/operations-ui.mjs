@@ -264,10 +264,12 @@ function cartDiscountPicker(s, line, index, name, product) {
     (d) => d.active && (d.kind !== "per_kg" || soldByKg(product, line)),
   );
   const chosen = line.lineDiscount;
+  if (!promos.length && !chosen)
+    return '<small class="order-no-promo">Tanpa promo</small>';
   const stale =
     chosen && !promos.some((d) => d.id === chosen.id && d.version === chosen.version);
-  return `<label class="order-line-offer"><span>Promo produk</span><select class="order-line-promo" data-line-discount="${index}" aria-label="Diskon untuk ${e(name)}, baris ${index + 1}" ${!promos.length && !chosen ? "disabled" : ""}>
-    <option value="">${chosen ? "Tanpa diskon" : promos.length ? "Pilih promo" : "Belum ada promo aktif"}</option>
+  return `<label class="order-line-offer"><select data-line-discount="${index}" ${chosen ? `title="${e(chosen.name)} · ${discountRateLabel(chosen)}"` : ""} aria-label="Diskon untuk ${e(name)}, baris ${index + 1}">
+    <option value="">${chosen ? "Tanpa diskon" : "Pilih promo"}</option>
     ${stale ? '<option value="stale" selected disabled>Pilih ulang diskon</option>' : ""}
     ${promos.map((d) => `<option value="${e(d.id)}" ${!stale && chosen?.id === d.id ? "selected" : ""}>${e(d.name)} · ${discountRateLabel(d)}</option>`).join("")}
   </select></label>`;
@@ -288,9 +290,9 @@ function cartLines(s) {
           <div class="order-line-amount"><b>${money(lineNet(x))}</b>${amount ? `<small>${money(-amount)}</small>` : ""}</div>
           <div class="order-cart-actions">${cartDiscountPicker(s, x, i, name, p)}
             ${!fruit ? `<div class="order-qty"><button type="button" data-draft-qty="${i}" data-delta="-1" aria-label="Kurangi jumlah ${e(name)}">−</button><span aria-label="Jumlah ${e(name)}">${num(x.qty)}</span><button type="button" data-draft-qty="${i}" data-delta="1" aria-label="Tambah jumlah ${e(name)}">+</button></div>` : ""}
+            ${fruit ? `<details class="order-item-trace"><summary>Detail label buah</summary><small>${num(x.kg)} kg · ${x.pieces} butir · ${e(fruitSupplier(s, x.supplierId))} · ${e((x.lotId || "").slice(0, 8))}${x.barcode ? `<br>${e(x.barcode)}` : ""}</small></details>` : ""}
             <button type="button" class="order-remove" data-remove-line="${i}" aria-label="Hapus ${e(name)}" title="Hapus item">${uiIcon("remove")}</button>
           </div>
-          ${fruit ? `<details class="order-item-trace"><summary>Detail label buah</summary><small>${num(x.kg)} kg · ${x.pieces} butir · ${e(fruitSupplier(s, x.supplierId))} · ${e((x.lotId || "").slice(0, 8))}${x.barcode ? `<br>${e(x.barcode)}` : ""}</small></details>` : ""}
         </article>`;
       })
       .reverse()
