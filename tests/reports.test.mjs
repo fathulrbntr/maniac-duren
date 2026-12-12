@@ -416,3 +416,46 @@ test("report evidence reconciles POS, wholesale, cancellations and receipts with
   assert.equal(sales.allocations.reduce((sum, r) => sum + r.amount, 0), sales.total);
   assert.equal(sales.products.reduce((sum, r) => sum + r.revenue, 0), sales.total);
 });
+
+test("summary statement reconciles expenses, HPP, losses and scope across screen, print and Excel", async () => {
+  const { summaryPrint, summaryStatement } = await import("../pos/laporan/report-export.mjs");
+  const state = structuredClone(basic);
+  const filter = { ...f, store: "a" };
+  state.products[0].category = "Buah";
+  state.sales = [{ id: "one", storeId: "a", date: f.from, total: 100,
+    payment: "Tunai", lines: [{ lotId: "lot", productId: "p", unit: "KG", kg: 2, total: 100 }] }];
+  const expense = { id: "one-cost", store_id: "a", date: f.from, category: "Listrik", amount: 60 };
+  state.expenses = [expense, { ...expense, id: "other", amount: 30, category: "Gaji" },
+    { ...expense, id: "outside", store_id: "b" }, { ...expense, id: "void", voided: true },
+    { ...expense, id: "late", date: "2027-01-01" }];
+  state.events = [{ id: "stock", business_date: f.from }];
+  state.money = [{ store_id: "a", event_id: "stock", category: "adjustment", cost: -5 }];
+  const get = () => reportSheets(state, filter, "summary");
+  const data = get(), statement = Object.fromEntries(data[0].rows);
+  assert.equal(data[0].name, "Laba rugi");
+  assert.equal(statement["Laba kotor"], 80);
+  assert.equal(statement["Selisih stok opname"], 5);
+  assert.equal(statement["Laba / rugi operasional"], -5);
+  assert.equal(statement["Laba / rugi operasional"], marginReport(state, filter).result);
+  const categories = data.find((sheet) => sheet.name === "Rincian pengeluaran").rows;
+  assert.deepEqual(categories.map(([name,, value]) => [name, value]), [["Listrik", 60], ["Gaji", 30]]);
+  assert(Math.abs(categories[0][1] - 100 * 2 / 3) < 1e-8);
+  assert.equal(data.find((sheet) => sheet.name === "Bukti pengeluaran").rows.length, 2);
+  assert.deepEqual(data.find((sheet) => sheet.name === "Penjualan per kategori").rows, [["Buah", 2, "kg", 100]]);
+  assert.match(summaryStatement(data, true), /data-expense-group="Listrik"/);
+  const print = summaryPrint(data, { name: "Depok" }, "Oktober");
+  assert(print.indexOf("Rugi operasional") < print.indexOf("Rincian pengeluaran"));
+  assert(print.indexOf("Rincian pengeluaran") < print.indexOf("Rincian penjualan"));
+  assert(!print.includes("data-expense-group") && !print.includes("one-cost"));
+  assert(Buffer.from(await workbook(data).arrayBuffer()).includes(Buffer.from("Bukti pengeluaran")));
+  state.expenses[0].amount = null;
+  const partial = get();
+  assert.equal(Object.fromEntries(partial[0].rows)["Laba / rugi operasional"], "Belum lengkap");
+  assert(partial.find((sheet) => sheet.name === "Rincian pengeluaran").rows.every((row) => row[1] === ""));
+  assert.match(summaryPrint(partial, {}, ""), /Belum lengkap/);
+  state.access = { reports: true, finance: false };
+  const restricted = get();
+  assert(!restricted.some((sheet) => ["Laba rugi", "Rincian pengeluaran", "Dasar HPP", "Bukti pengeluaran"].includes(sheet.name)));
+  assert.equal(summaryStatement(restricted), "");
+  assert(!summaryPrint(restricted, {}, "").includes("Listrik"));
+});
