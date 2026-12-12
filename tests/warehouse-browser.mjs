@@ -407,6 +407,7 @@ try {
   const reject = page.locator("dialog.reject-modal[open]");
   await reject.locator("[data-fruit-scan]").fill(code(2));
   await reject.locator("[data-fruit-scan]").press("Enter");
+  await reject.locator(".reject-scan-summary > summary").click();
   await reject
     .locator("[data-fruit-scan-list]")
     .getByText(code(2), { exact: true })

@@ -42,6 +42,8 @@ const readers = {
   suppliers: ["edit-kind=suppliers"],
 };
 const tabs = {
+  waste: ["reject-tab", "aria-pressed"],
+  losses: ["reject-tab", "aria-pressed"],
   supplierNotes: ["supplier-tab", "aria-pressed"],
   legacyTransfers: ["invoice-tab", "aria-pressed"],
   shifts: ["shift-tab", "aria-selected"],
@@ -135,6 +137,9 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
     // Cash registers, report summaries and branch selection have their own working surfaces.
     pinned =
       view !== "reports" &&
+      (!root.querySelector("[data-reject-tab]") ||
+        (root.querySelector('[data-reject-tab="history"][aria-pressed="true"]') &&
+          root.querySelector("[data-reject-detail]"))) &&
       view !== "cashier" &&
       (view !== "orders" ||
         root.querySelector(
