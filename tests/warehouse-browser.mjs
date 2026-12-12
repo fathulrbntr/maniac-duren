@@ -404,8 +404,8 @@ try {
   await nav("home");
   await page.locator('.home-shortcuts [data-view="waste"]').click();
   await page.locator("#reject-start-scan").fill(code(2));
-  await page.locator('[data-reject-op="mark"]').click();
-  const reject = page.locator("dialog.reject-modal[open]");
+  await page.locator("[data-fruit-scan-add]").click();
+  const reject = page.locator(".reject-desk");
   await reject.locator(".reject-scan-summary > summary").click();
   await reject
     .locator("[data-fruit-scan-list]")
@@ -424,8 +424,9 @@ try {
       .filter({ hasText: /Foto siap disimpan/ })
       .waitFor();
   }
-  await reject.locator('.modal-actions [type="submit"]').click();
-  await reject.waitFor({ state: "hidden" });
+  await reject.locator('[data-reject-form] [type="submit"]').click();
+  await reject.locator("[data-fruit-scan-total]").waitFor({ state: "hidden" });
+  await reject.locator("[data-reject-detail]").waitFor();
   const statuses = (
     await db.query(
       "select barcode, status from public.md_pos_fruit_units where store_id=$1 order by barcode",

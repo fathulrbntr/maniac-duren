@@ -1,7 +1,6 @@
 import { pageActions } from "../sistem/supply-session-ui.mjs";
-import { barcodeField } from "../ui/barcode-field.mjs";
-import { bindBarcodeInput, normalizeBarcode } from "../perangkat/barcode-scanner.mjs";
-import { checkFruitStockSelection } from "../inventory/fruit-stock.mjs";
+import { uiIcon } from "../ui/ui-icons.mjs";
+import { fruitLot } from "../inventory/fruit-stock.mjs";
 import { listFilter, listSearch, recordFacts, uploadField } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
@@ -10,7 +9,7 @@ import { confirmAction } from "../../shared/confirmation.mjs";
 import {
   attachFruitScanSelection,
   attachRejectFruitScanSelection,
-  rejectScanUnit,
+  rejectScanFields,
 } from "./fruit-scan-selection.mjs";
 import { escape as e, num, money, today, id } from "../sistem/core.mjs";
 import { bindEvidence } from "./waste-evidence.mjs";
@@ -26,9 +25,9 @@ import {
 const field = (label, body) => `<label class="field">${label}${body}</label>`;
 const input = (name, extra = "") =>
   `<input name="${name}" type="number" min="0.000001" step="0.000001" required ${extra}>`;
-const proof = (key, label) =>
+const proof = (key, label, requirement = "") =>
   field(
-    label,
+    label + requirement,
     `${uploadField("Unggah foto bukti", `accept="image/jpeg,image/png,image/webp" data-proof-file="${key}"`)}<small data-proof-status="${key}">Ambil atau pilih foto bukti</small><img data-proof-preview="${key}" alt="Pratinjau ${e(label)}" hidden>`,
   );
 const lookup = (s, key, value) => s[key]?.find((x) => x.id === value)?.name || "—";
@@ -40,7 +39,7 @@ const options = (rows) =>
     .join("");
 const can = (s, p) => !s.access || s.access[p];
 const action = (op, label, lot = "", disabled = false) =>
-  `<button type="button" ${op === "mark" ? 'class="primary"' : ""} data-reject-op="${op}" data-lot="${e(lot)}" ${disabled ? "disabled" : ""}>${label}</button>`;
+  `<button type="button" data-reject-op="${op}" data-lot="${e(lot)}" ${disabled ? "disabled" : ""}>${label}</button>`;
 const rows = (s) =>
   [
     ...(s.rejectRecords || []),
@@ -91,33 +90,29 @@ export function wastePage(s, store) {
   ]
     .filter(Boolean)
     .join("");
-  return `<section class="reject-workspace reject-desk">
+  return `<section class="reject-workspace"><div class="reject-desk">
     <section class="panel reject-intake">
-      <div class="reject-heading"><h2>Scan buah reject</h2>${more ? pageActions(more, "Tindakan stok lainnya") : ""}</div>
-      <p class="muted">Scan buah dari satu batch, lalu masukkan hasil Durpas atau Coral.</p>
-      <div class="reject-scan-controls">${barcodeField(`<input id="reject-start-scan" aria-label="Barcode buah reject" inputmode="numeric" autocomplete="off" maxlength="256" placeholder="Scan atau ketik barcode buah" ${ready && hasFruit ? "" : "disabled"}>`)}${action("mark", "Olah buah", "", !ready || !hasFruit)}</div>
-      <p class="error" data-start-error role="alert"></p>
+      <div class="reject-heading"><h2><span>1</span> Scan buah reject</h2>${more ? pageActions(more, "Tindakan stok lainnya") : ""}</div>
+      <div data-reject-scan>${rejectScanFields(ready && hasFruit)}</div>
       ${!(s.rejectFlowVersion >= 63) ? '<p class="notice">Pembaruan database Reject & Waste 063 belum terpasang. Riwayat tetap dapat dibaca.</p>' : !ready ? '<p class="muted">Akun ini hanya dapat melihat riwayat.</p>' : !store ? '<p class="muted">Pilih cabang untuk mulai mengolah buah.</p>' : !hasFruit ? '<p class="muted">Belum ada stok buah untuk diolah di cabang ini.</p>' : ""}
     </section>
+    ${ready && store ? processingPanel(s, store) : ""}
+    <div class="reject-side">
     ${waiting.length ? `<details class="panel reject-waiting"><summary>Batch menunggu diolah (${num(waiting.length)})</summary>${waitingList(s, waiting, ready)}</details>` : ""}
     <section class="panel reject-register" aria-label="Riwayat reject">
       <div class="reject-heading"><h2>Riwayat reject</h2>${canOpenReport ? '<button type="button" class="link" data-view="reports" data-open-report="batches">Laporan batch supplier</button>' : ""}</div>
       <div ${count ? "" : "hidden"}>${listFilter(listSearch('<input id="reject-history-search" type="search" placeholder="Cari produk, supplier, atau pengolah…" aria-label="Cari riwayat reject">'), `<label class="filter-field">Jenis pencatatan<select id="reject-history-kind"><option value="">Semua proses</option>${options(Object.entries({ ...rejectKinds, legacy: "Olahan lama" }))}</select></label><label class="filter-field">Status pencatatan<select id="reject-history-state"><option value="">Semua status</option><option value="active">Aktif</option><option value="void">Dibatalkan</option></select></label>`)}</div>
       <div id="reject-history" data-list-rows="reject-history"></div><div class="reject-pagination" hidden><button id="reject-history-prev" type="button">Sebelumnya</button><span id="reject-history-count"></span><button id="reject-history-next" type="button">Berikutnya</button></div>
-    </section></section>`;
+    </section></div></div></section>`;
 }
-function openProcessingDialog(kind, s, store, ctx, available, selected, firstUnit) {
-  const continuation = kind === "process",
-    request = id(),
-    rejectLotId = id(),
-    outputIds = Object.fromEntries(
-      ["durpas500", "durpas1000", "coral"].map((key) => [key, id()]),
-    ),
-    specs = wasteOutputProducts(s, ""),
+function processingPanel(s, store) {
+  const specs = wasteOutputProducts(s, ""),
     showCosts = can(s, "finance");
-  const body = `<p class="reject-context muted">Pengolah <strong>${e(s.me?.name || "Akun login")}</strong> · ${e(lookup(s, "stores", store))} · ${today()}</p>
-    <fieldset data-reject-fields class="reject-flow-fields">
-      <section class="reject-flow-section"><h3><span>1</span> Scan buah</h3><div data-reject-scan></div></section>
+  return `<section class="panel reject-processing">
+    <div class="reject-heading"><h2 data-process-title>Proses reject</h2><button type="button" data-clear-reject aria-label="Batalkan proses reject" hidden>${uiIcon("close")}</button></div>
+    <p class="reject-context muted">Pengolah <strong>${e(s.me?.name || "Akun login")}</strong> · ${e(lookup(s, "stores", store))} · ${today()}</p>
+    <form data-reject-form>
+    <fieldset data-reject-fields class="reject-flow-fields" disabled>
       <fieldset data-reject-outputs class="reject-output-fieldset" disabled><legend><span>2</span> Catat hasil olahan</legend>
         <div class="reject-output-grid">${specs
           .map(
@@ -131,27 +126,33 @@ function openProcessingDialog(kind, s, store, ctx, available, selected, firstUni
         <div class="reject-completion-summary"><p data-reject-preview role="status"></p><p data-reject-cost ${showCosts ? "" : "hidden"}></p></div>
       </fieldset>
       <fieldset data-reject-photo-fields class="reject-proof-fieldset" disabled><legend><span>3</span> Foto bukti</legend>
-        <div class="reject-proof-grid"><div>${proof("reject", continuation ? "Foto buah reject" : "Foto buah reject · wajib")}${continuation ? '<small class="muted">Gunakan foto awal, atau unggah jika belum ada.</small>' : ""}</div>
+        <div class="reject-proof-grid"><div>${proof("reject", "Foto buah reject", "<span data-photo-requirement> · wajib</span>")}</div>
         ${specs.map((spec) => `<div data-output-proof="${spec.key}" hidden>${proof(spec.key, `Foto ${spec.label} · wajib`)}</div>`).join("")}</div>
       </fieldset>
-      <details class="reject-notes"><summary>Catatan proses</summary><div class="form-grid">${continuation ? "" : field("Penyebab reject", `<select name="cause"><option value="">Pilih penyebab (opsional)</option>${options(Object.entries(rejectCauses))}</select>`)}${field("Kedaluwarsa hasil (opsional)", `<input name="expiry" type="date" min="${today()}">`)}${field("Catatan (opsional)", '<input name="reason" maxlength="300" placeholder="Kondisi buah atau catatan pengolahan">')}</div></details>
-    </fieldset>`;
-  const d = ctx.modal(
-    continuation ? "Lanjutkan olah reject" : "Proses reject",
-    body,
-    "Simpan hasil",
-  );
-  d.classList.add("reject-modal", "reject-processing-modal");
-  const form = d.querySelector("form"),
+      <details class="reject-notes"><summary>Catatan proses</summary><div class="form-grid"><div data-reject-cause>${field("Penyebab reject", `<select name="cause"><option value="">Pilih penyebab (opsional)</option>${options(Object.entries(rejectCauses))}</select>`)}</div>${field("Kedaluwarsa hasil (opsional)", `<input name="expiry" type="date" min="${today()}">`)}${field("Catatan (opsional)", '<input name="reason" maxlength="300" placeholder="Kondisi buah atau catatan pengolahan">')}</div></details>
+    </fieldset>
+    <p class="error" role="alert" data-reject-error></p>
+    <div class="reject-save"><button class="primary" type="submit" disabled>Simpan hasil</button></div>
+    </form>
+  </section>`;
+}
+
+function bindProcessing(d, s, store, ctx) {
+  const request = id(),
+    rejectLotId = id(),
+    outputIds = Object.fromEntries(
+      ["durpas500", "durpas1000", "coral"].map((key) => [key, id()]),
+    ),
+    showCosts = can(s, "finance"),
+    form = d.querySelector("[data-reject-form]"),
     c = (name) => form.elements.namedItem(name),
     evidence = bindEvidence(form, []),
-    submit = d.querySelector('[type="submit"]'),
-    error = d.querySelector("#form-error"),
-    fields = d.querySelector("[data-reject-fields]");
-  const cancel = d.querySelector(".modal-actions .close");
-  if (cancel) cancel.hidden = true;
-  let selectedFruit = { sourceLotId: "", productId: "", kg: 0, pieces: 0, barcodes: [] },
-    chosen = "",
+    submit = form.querySelector('[type="submit"]'),
+    error = form.querySelector("[data-reject-error]"),
+    fields = form.querySelector("[data-reject-fields]"),
+    clear = d.querySelector("[data-clear-reject]");
+  let continuation = false,
+    selectedFruit = { sourceLotId: "", productId: "", kg: 0, pieces: 0, barcodes: [] },
     saving = false,
     completed = false,
     pendingPayload = null;
@@ -161,7 +162,8 @@ function openProcessingDialog(kind, s, store, ctx, available, selected, firstUni
       qty: Number(c(spec.key + "_qty").value),
     }));
   function preview() {
-    const source = available.find((lot) => lot.id === selectedFruit.sourceLotId),
+    if (!pendingPayload) error.textContent = "";
+    const source = fruitLot(s, selectedFruit.sourceLotId),
       outputs = outputValues(),
       totals = rejectOutputPreview(source, selectedFruit.kg, outputs);
     d.querySelector("[data-reject-outputs]").disabled = !selectedFruit.pieces;
@@ -197,45 +199,71 @@ function openProcessingDialog(kind, s, store, ctx, available, selected, firstUni
           : `Modal buah ${money(totals.inputCost)}${totals.outputKg > 0 ? " · dibagi menurut berat hasil olahan." : " · isi hasil olahan untuk melihat modal per produk."}`
         : "";
   }
-  const selection = attachRejectFruitScanSelection(d, {
-    state: s,
-    store,
-    firstUnit,
-    lotIds: available.map((lot) => lot.id),
-    states: continuation ? ["reject"] : ["available"],
-    sourceLotId:
-      continuation && available.some((lot) => lot.id === selected) ? selected : "",
-    onChange: (value) => {
-      if (chosen && chosen !== value.sourceLotId) {
-        for (const spec of specs) c(spec.key + "_qty").value = "0";
-        evidence.reset();
-      }
-      chosen = value.sourceLotId;
-      if (value.pieces || selectedFruit.pieces) d.dataset.dirty = "true";
-      selectedFruit = value;
-      preview();
+  const selection = attachRejectFruitScanSelection(
+    d.querySelector("[data-reject-scan]"),
+    {
+      getState: () => ctx.getState?.() || s,
+      store,
+      onChange(value, current) {
+        s = current;
+        if (selectedFruit.pieces && !value.pieces) {
+          for (const key of Object.keys(outputIds)) c(key + "_qty").value = "0";
+          for (const name of ["cause", "reason", "expiry"]) c(name).value = "";
+          evidence.reset();
+        }
+        selectedFruit = value;
+        continuation = fruitLot(s, value.sourceLotId)?.quality === "reject";
+        d.querySelector("[data-process-title]").textContent = continuation
+          ? "Lanjutkan olah reject"
+          : "Proses reject";
+        d.querySelector("[data-reject-cause]").hidden = continuation;
+        d.querySelector("[data-photo-requirement]").textContent = continuation
+          ? " · gunakan foto awal atau unggah jika belum ada"
+          : " · wajib";
+        clear.hidden = !value.sourceLotId;
+        form.dataset.dirty = String(!!value.pieces);
+        fields.disabled = submit.disabled = !value.pieces;
+        preview();
+      },
     },
+  );
+  clear.onclick = async () => {
+    if (saving || pendingPayload) return;
+    if (
+      !selectedFruit.pieces ||
+      (await confirmAction("Batalkan proses dan kosongkan hasil scan?"))
+    )
+      ctx.render();
+  };
+  d.querySelectorAll('[data-reject-op="process"]').forEach((button) => {
+    button.onclick = () => {
+      if (selectedFruit.pieces)
+        return ctx.toast("Selesaikan atau batalkan proses yang sedang berjalan.");
+      selection.selectBatch(button.dataset.lot);
+    };
   });
   form.addEventListener("input", preview);
   form.addEventListener("change", preview);
+  let pendingObserver;
+  const stopWatching = () => {
+    pendingObserver?.disconnect();
+    document.removeEventListener?.("pos-operation-confirmed", confirmed);
+  };
   const finish = () => {
+    if (completed) return;
     completed = true;
-    d.close();
+    stopWatching();
+    if (form.isConnected === false) return;
     ctx.render();
     ctx.toast("Proses reject selesai. Stok buah dan hasil olahan sudah diperbarui.");
   };
   const confirmed = (event) => {
     if (
-      !completed &&
-      event.detail?.action === "reject_" + kind &&
+      event.detail?.action === (continuation ? "reject_process" : "reject_mark") &&
       event.detail.id === (pendingPayload?.id || request)
     )
       finish();
   };
-  document.addEventListener?.("pos-operation-confirmed", confirmed);
-  d.addEventListener("close", () =>
-    document.removeEventListener?.("pos-operation-confirmed", confirmed),
-  );
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (saving || completed) return;
@@ -266,7 +294,7 @@ function openProcessingDialog(kind, s, store, ctx, available, selected, firstUni
           throw Object.assign(Error(text), { definitive: true });
         };
         const totals = rejectOutputPreview(
-          available.find((lot) => lot.id === scanned.sourceLotId),
+          fruitLot(s, scanned.sourceLotId),
           scanned.kg,
           outputs,
         );
@@ -331,7 +359,13 @@ function openProcessingDialog(kind, s, store, ctx, available, selected, firstUni
       }
       fields.disabled = true;
       selection.lock(true);
-      if (await ctx.mutate("reject_" + kind, pendingPayload, { throwOnError: true }))
+      if (
+        await ctx.mutate(
+          continuation ? "reject_process" : "reject_mark",
+          pendingPayload,
+          { throwOnError: true },
+        )
+      )
         finish();
       else
         throw Error(
@@ -339,6 +373,17 @@ function openProcessingDialog(kind, s, store, ctx, available, selected, firstUni
         );
     } catch (err) {
       if (err.definitive) pendingPayload = null;
+      // A later refresh can confirm a save whose reply was lost. Release the draft on navigation.
+      if (pendingPayload && form.isConnected !== false) {
+        document.addEventListener?.("pos-operation-confirmed", confirmed);
+        const app = form.closest("#app");
+        if (app && !pendingObserver) {
+          pendingObserver = new MutationObserver(() => {
+            if (!form.isConnected) stopWatching();
+          });
+          pendingObserver.observe(app, { childList: true });
+        }
+      }
       error.textContent =
         err.message +
         (pendingPayload
@@ -347,18 +392,19 @@ function openProcessingDialog(kind, s, store, ctx, available, selected, firstUni
     } finally {
       saving = false;
       if (!completed) {
-        fields.disabled = !!pendingPayload;
+        fields.disabled = !!pendingPayload || !selectedFruit.pieces;
         selection.lock(!!pendingPayload);
-        submit.disabled = false;
+        clear.disabled = !!pendingPayload;
+        submit.disabled = !selectedFruit.pieces;
         submit.textContent = pendingPayload ? "Periksa / kirim ulang" : "Simpan hasil";
       }
     }
   };
   selection.focus();
-  return d;
 }
 
-export function openRejectDialog(kind, s, store, ctx, selected = "", firstUnit) {
+export function openRejectDialog(kind, s, store, ctx, selected = "") {
+  if (!["coral", "loss"].includes(kind)) return;
   if (!can(s, "waste") || !(s.rejectFlowVersion >= 63)) {
     ctx.toast("Hak akses atau pembaruan database belum tersedia");
     return;
@@ -372,8 +418,6 @@ export function openRejectDialog(kind, s, store, ctx, selected = "", firstUnit) 
     );
     return;
   }
-  if (["mark", "process"].includes(kind))
-    return openProcessingDialog(kind, s, store, ctx, available, selected, firstUnit);
   const request = id(),
     outputLotId = id();
   const title =
@@ -506,47 +550,33 @@ export function openRejectDialog(kind, s, store, ctx, selected = "", firstUnit) 
 }
 export function bindWaste(view, s, store, ctx) {
   if (!["waste", "losses"].includes(view)) return;
-  document
-    .querySelectorAll("[data-reject-op]")
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
+  const desk = document.querySelector(".reject-desk");
+  if (!desk) return;
+  const form = desk.querySelector("[data-reject-form]");
+  if (form && !desk.querySelector("#reject-start-scan").disabled)
+    bindProcessing(desk, s, store, ctx);
+  const allowOtherAction = async () => {
+    if (form?.dataset.dirty !== "true") return true;
+    if (form.querySelector("[data-reject-fields]").disabled) return false;
+    if (!(await confirmAction("Batalkan proses reject yang belum disimpan?")))
+      return false;
+    ctx.render();
+    return true;
+  };
+  desk
+    .querySelectorAll('[data-reject-op="coral"], [data-reject-op="loss"]')
+    .forEach((b) => {
+      b.onclick = async () => {
+        if (await allowOtherAction())
           openRejectDialog(
             b.dataset.rejectOp,
             ctx.getState?.() || s,
             store,
             ctx,
             b.dataset.lot,
-          )),
-    );
-  const input = document.querySelector("#reject-start-scan"),
-    startError = document.querySelector("[data-start-error]");
-  const scan = bindBarcodeInput(input, {
-    onScan(raw, settings) {
-      const state = ctx.getState?.() || s;
-      const unit = rejectScanUnit(state, store, normalizeBarcode(raw, settings), [
-        "available",
-        "reject",
-      ]);
-      const kind = unit.status === "reject" ? "process" : "mark";
-      if (!rejectLots(state, store, kind).some((lot) => lot.id === unit.lotId))
-        throw Error("Batch ini belum tersedia untuk diolah di cabang ini.");
-      checkFruitStockSelection(state, unit.lotId, [unit]);
-      startError.textContent = "";
-      return !!openRejectDialog(
-        kind,
-        state,
-        store,
-        ctx,
-        kind === "process" ? unit.lotId : "",
-        unit,
-      );
-    },
-    onError(message) {
-      startError.textContent = message;
-    },
-  });
-  document.querySelector('[data-reject-op="mark"]').onclick = scan;
+          );
+      };
+    });
   let page = 0;
   const history = rows(s).filter((r) => !store || r.storeId === store),
     target = document.querySelector("#reject-history");
@@ -674,7 +704,8 @@ export function bindWaste(view, s, store, ctx) {
     };
     const undo = d.querySelector("[data-reject-void]");
     if (undo)
-      undo.onclick = () => {
+      undo.onclick = async () => {
+        if (!(await allowOtherAction())) return;
         d.close();
         const form = ctx.modal(
           "Batalkan pencatatan",
