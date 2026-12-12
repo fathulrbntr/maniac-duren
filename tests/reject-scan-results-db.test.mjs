@@ -1,3 +1,5 @@
+import { rejectOutputPreview } from "../pos/reject/reject-flow.mjs";
+import { wasteOutputs } from "../pos/reject/waste-products.mjs";
 import { batchReports } from "../pos/inventory/batch-report.mjs";
 import { batchReportSheets } from "../pos/laporan/reports.mjs";
 import test from "node:test";
@@ -130,10 +132,32 @@ test("scanned reject results preserve stock, evidence, inherited cost and retrie
       },
     );
 
+    const patch = fs.readFileSync("database/reject-cost-ratio-170.sql", "utf8");
+    await scenario(
+      "existing output costs and proportions survive installation and retry",
+      async () => {
+        const old = direct();
+        await rpc(f, "reject_mark", old);
+        const before = await snapshot(f);
+        await f.db.exec(patch);
+        await f.db.exec(patch);
+        const after = await rpc(f, "reject_mark", old);
+        assert.deepEqual(await snapshot(f), before);
+        for (const output of old.outputs) {
+          const lot = after.unitLots.find((l) => l.id === output.lotId);
+          const weight = output.qty * (output.key === "durpas500" ? 0.5 : 1);
+          assert(Math.abs(lot.unitCost * lot.qty - (250000 * weight) / 2.75) < 1e-6);
+          const origin = after.origins.find((o) => o.lot_id === lot.id);
+          assert(Math.abs(origin.inputs[0].qty - (5 * weight) / 2.75) < 1e-6);
+        }
+        await undo(old.id);
+      },
+    );
     await scenario(
       "finish transfers source value to actual Durpas and Coral once",
       async () => {
         const request = direct();
+        for (const output of request.outputs) output.costShare = 1;
         const state = await rpc(f, "reject_mark", request);
         assert.equal(state.checkoutVersion, 149);
         assert.equal(state.lots.find((l) => l.id === f.fruitLot).kg, 0);
@@ -165,13 +189,27 @@ test("scanned reject results preserve stock, evidence, inherited cost and retrie
         const line = ledger.rows.find((r) => r[0] === f.fruitLot);
         assert.deepEqual(line.slice(3, 8), [state.me.name, 2, 5, 2.75, 2.25]);
         assert(line[8].includes(record.outputs[0].name));
+        const repricing = (await f.one("select md_supply.cost_snapshot() d")).d;
         for (const output of request.outputs) {
           const lot = state.unitLots.find((l) => l.id === output.lotId);
           const weight = output.qty * (output.key === "durpas500" ? 0.5 : 1);
+          const share = ((output.key === "coral" ? 0.2 : 1) * weight) / 2.15;
+          const saved = record.outputs.find((o) => o.key === output.key);
+          assert.equal(saved.weightKg, weight);
+          assert(Math.abs(saved.costShare - share) < 1e-10);
           assert.equal(lot.qty, output.qty);
           assert.equal(lot.storeId, f.store);
           assert.equal(lot.supplierId, f.supplier);
-          assert(Math.abs(lot.unitCost * lot.qty - (250000 * weight) / 2.75) < 1e-6);
+          assert(Math.abs(lot.unitCost * lot.qty - 250000 * share) < 1e-6);
+          assert(
+            Math.abs(
+              compact.stock.find((x) => x.lot.id === lot.id).equivalent - 5 * share,
+            ) < 1e-6,
+          );
+          for (const snapshot of [state, repricing]) {
+            const row = snapshot.origins.find((o) => o.lot_id === lot.id);
+            assert(Math.abs(row.inputs[0].qty - 5 * share) < 1e-6);
+          }
           const origin = state.origins.find((o) => o.lot_id === lot.id);
           assert.equal(origin.inputs[0].lotId, request.rejectLotId);
         }
@@ -248,6 +286,15 @@ test("scanned reject results preserve stock, evidence, inherited cost and retrie
         );
         assert.equal(result.lots.find((l) => l.id === f.fruitLot).kg, 0);
         assert.equal(result.lots.find((l) => l.id === mark.rejectLotId).kg, 0);
+        const stored = await f.one(
+          "select unit_cost::float8 value from md_pos_unit_lots where id=$1",
+          [process.outputs[2].lotId],
+        );
+        assert(Math.abs(stored.value - (250000 * 0.2) / 2.15) < 1e-6);
+        assert.equal(
+          result.rejectRecords.find((r) => r.id === process.id).inputCost,
+          undefined,
+        );
         const proof = (
           await f.one("select public.pos_reject_evidence($1) p", [process.id])
         ).p;
@@ -307,6 +354,83 @@ test("scanned reject results preserve stock, evidence, inherited cost and retrie
       },
     );
 
+    await scenario(
+      "9.86 kg with mixed outputs matches the POS regardless of sale prices",
+      async () => {
+        const codes = ["92010312260001030013004930", "92010312260001040013004930"];
+        const opening = {
+          id: id(),
+          dataEpoch: epoch,
+          storeId: f.store,
+          date,
+          productId: f.fruit,
+          supplierId: null,
+          costUnit: "butir",
+          unitCost: 319600.33,
+          barcodes: codes,
+        };
+        await f.opening("opening_stock_create", opening);
+        for (const quantities of [
+          [15, 0, 1],
+          [13, 1, 1],
+        ]) {
+          const request = direct({
+            sourceLotId: opening.id,
+            barcodes: codes,
+            kg: 9.86,
+            outputs: outputs(quantities),
+          });
+          const preview = rejectOutputPreview(
+            { unitCost: 639200.66 / 9.86 },
+            9.86,
+            wasteOutputs.map((o, i) => ({
+              ...o,
+              qty: quantities[i],
+              product: { salePrice: i === 1 ? null : 1 },
+            })),
+          );
+          const state = await rpc(f, "reject_mark", request);
+          const record = state.rejectRecords.find((r) => r.id === request.id);
+          assert.equal(record.outputKg, 8.5);
+          assert.equal(record.lossKg, 1.36);
+          assert.equal(record.inputCost, 639200.66);
+          const expected = {
+            durpas500: "41506.54",
+            durpas1000: "83013.07",
+            coral: "16602.61",
+          };
+          let total = 0;
+          for (const output of record.outputs) {
+            const lot = state.unitLots.find((l) => l.id === output.lotId);
+            const cost = preview.outputs.find((o) => o.key === output.key).unitCost;
+            assert.equal(cost.toFixed(2), expected[output.key]);
+            assert(Math.abs(cost - lot.unitCost) < 1e-6);
+            total += lot.unitCost * lot.qty;
+          }
+          assert(Math.abs(total - 639200.66) < 1e-6);
+          await undo(request.id);
+        }
+      },
+    );
+    await scenario(
+      "a single recovered product inherits all cost, including Coral alone",
+      async () => {
+        for (const amounts of [
+          [0, 0, 2],
+          [4, 0, 0],
+          [0, 2, 0],
+        ]) {
+          const request = direct({ outputs: outputs(amounts) });
+          const state = await rpc(f, "reject_mark", request);
+          const result = state.rejectRecords.find((r) => r.id === request.id);
+          assert.equal(result.outputs.length, 1);
+          assert.equal(result.outputs[0].costShare, 1);
+          const lot = state.unitLots.find((l) => l.id === result.outputs[0].lotId);
+          assert.equal(lot.unitCost * lot.receivedQty, 250000);
+          await undo(request.id);
+        }
+      },
+    );
     await scenario(
       "zero recovery records one loss without creating empty output lots",
       async () => {

@@ -30,11 +30,33 @@ export const rejectKinds = {
   loss: "Waste / dibuang",
 };
 export const round = (n) => Math.round(n * 1e6) / 1e6;
+// Cost weights are independent of sale prices. Keep physical yield and waste in real kg.
+export const coralCostRatio = 0.2;
+function allocateCost(outputs) {
+  const weights = outputs.map(
+    (o) => o.weightKg * (o.key === "coral" ? coralCostRatio : 1),
+  );
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return outputs.map((o, index) => ({
+    ...o,
+    costShare: total > 0 ? weights[index] / total : 0,
+  }));
+}
+const outputCost = (inputCost, output) =>
+  inputCost != null && output.qty > 0
+    ? (inputCost * output.costShare) / output.qty
+    : null;
+
 export function rejectOutputPreview(source, kg, outputs) {
   const inputKg = Number(kg),
-    outputKg = round(
-      outputs.reduce((sum, output) => sum + Number(output.qty || 0) * output.weight, 0),
+    allocated = allocateCost(
+      outputs.map(({ key, qty, weight }) => ({
+        key,
+        qty,
+        weightKg: Number(qty || 0) * weight,
+      })),
     ),
+    outputKg = round(allocated.reduce((sum, output) => sum + output.weightKg, 0)),
     knownCost =
       source?.costFinalized !== false &&
       source?.unitCost != null &&
@@ -44,12 +66,9 @@ export function rejectOutputPreview(source, kg, outputs) {
     outputKg,
     lossKg: round(inputKg - outputKg),
     inputCost,
-    outputs: outputs.map((output) => ({
+    outputs: allocated.map((output) => ({
       key: output.key,
-      unitCost:
-        inputCost !== null && outputKg > 0
-          ? (inputCost / outputKg) * output.weight
-          : null,
+      unitCost: outputCost(inputCost, output),
     })),
   };
 }
@@ -203,7 +222,7 @@ export function rejectPlan(s, action, p) {
       Object.assign(doc, {
         outputKg: plan.outputKg,
         lossKg: plan.lossKg,
-        outputs: plan.outputs,
+        outputs: allocateCost(plan.outputs),
         stage: 1,
       });
     }
@@ -269,7 +288,7 @@ export function rejectPlan(s, action, p) {
   }
   return { doc, evidence, source };
 }
-// Same isolated in-memory transactions used by demo mode. Live writes use SQL 063.
+// Same isolated in-memory transactions used by demo mode. Live writes use the same shares in SQL 170.
 export function rejectDemo(s, action, p) {
   for (const k of ["rejectRecords", "events", "journal", "money", "origins", "wasteRuns"])
     s[k] ||= [];
@@ -349,16 +368,14 @@ export function rejectDemo(s, action, p) {
         evidence,
       });
       log(from, -doc.kg, -doc.pieces);
+      s.wasteRuns.find((run) => run.id === p.id).outputs = doc.outputs;
       for (const o of doc.outputs) {
         const out = s.unitLots.find((l) => l.id === o.lotId);
-        out.unitCost =
-          doc.inputCost == null
-            ? null
-            : (doc.inputCost * o.weightKg) / doc.outputKg / o.qty;
+        out.unitCost = outputCost(doc.inputCost, o);
         log(out, o.qty);
         s.origins.push({
           lot_id: o.lotId,
-          inputs: [{ lotId: from.id, qty: (doc.kg * o.weightKg) / doc.outputKg }],
+          inputs: [{ lotId: from.id, qty: doc.kg * o.costShare }],
         });
       }
     } else if (doc.kind === "coral") {

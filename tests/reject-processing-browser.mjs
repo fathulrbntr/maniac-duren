@@ -35,6 +35,7 @@ try {
     "line-discounts-146",
     "per-kg-discounts-148",
     "checkout-outbox-149",
+    "reject-cost-ratio-170",
   ])
     await fixture.db.exec(fs.readFileSync(`database/${name}.sql`, "utf8"));
   const date = (
@@ -278,9 +279,9 @@ try {
     /Modal buah Rp\.\s*300\.000(?:,00)?/,
   );
   for (const [key, amount, unit] of [
-    ["durpas500", "60\\.000", "pcs"],
-    ["durpas1000", "120\\.000", "pcs"],
-    ["coral", "120\\.000", "kg"],
+    ["durpas500", "71\\.428,57", "pcs"],
+    ["durpas1000", "142\\.857,14", "pcs"],
+    ["coral", "28\\.571,43", "kg"],
   ]) {
     const preview = desk.locator(`[data-output-cost="${key}"]`);
     assert.equal(await preview.isVisible(), true);
@@ -357,19 +358,20 @@ try {
       "processed",
     );
   const expected = {
-    durpas500: [2, 60000],
-    durpas1000: [1, 120000],
-    coral: [0.5, 120000],
+    durpas500: [2, 300000 / 4.2],
+    durpas1000: [1, 300000 / 2.1],
+    coral: [0.5, 300000 / 10.5],
   };
   let outputCost = 0;
   for (const line of pending.payload.outputs) {
     const lot = committed.unitLots.find((row) => row.id === line.lotId);
-    assert.deepEqual([lot.qty, lot.unitCost], expected[line.key]);
+    assert.equal(lot.qty, expected[line.key][0]);
+    assert(Math.abs(lot.unitCost - expected[line.key][1]) < 1e-6);
     assert.equal(lot.storeId, fixture.store);
     assert.equal(lot.supplierId, null);
     outputCost += lot.qty * lot.unitCost;
   }
-  assert.equal(outputCost, 300000);
+  assert(Math.abs(outputCost - 300000) < 1e-6);
   assert.equal(committed.money.filter((row) => row.event_id === pending.id).length, 0);
   control.loseReply = false;
   // Keep background reads unavailable until the explicit same-form retry returns.

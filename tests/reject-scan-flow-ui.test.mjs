@@ -190,8 +190,13 @@ try {
   assert.match(desk.querySelector("[data-reject-cost]").textContent, /80.000/);
   assert.match(
     desk.querySelector('[data-output-cost="durpas500"]').textContent,
-    /26\.666,67/,
+    /36\.363,64/,
   );
+  assert.match(
+    desk.querySelector('[data-output-cost="coral"]').textContent,
+    /14\.545,45/,
+  );
+  assert.match(desk.querySelector("[data-reject-cost]").textContent, /20%/);
   assert.equal(desk.querySelector('[data-proof-preview="reject"]').hidden, false);
   await submit(desk);
   assert.equal(posts.length, 1);
@@ -270,7 +275,7 @@ try {
   await prepare(desk);
   assert(desk.querySelector("[data-reject-cost]").hidden);
   assert.equal(desk.querySelector("[data-reject-cost]").textContent, "");
-  assert.doesNotMatch(desk.textContent, /80\.000|26\.666,67/);
+  assert.doesNotMatch(desk.textContent, /80\.000|36\.363,64|14\.545,45/);
   privateState.access.finance = true;
   privateState.lots[0].unitCost = null;
   desk = open(privateState);

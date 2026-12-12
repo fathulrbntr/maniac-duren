@@ -103,6 +103,12 @@ Seluruh hasil nol dicatat sebagai waste. Buah layak pada batch yang sama tetap
 dapat dijual. Reject lama yang sudah dipisahkan dilanjutkan melalui **Olah reject**
 tanpa mengurangi stok buah asal untuk kedua kalinya.
 
+Jika hasilnya campuran, modal per kg Coral sebesar **20% dari modal per kg
+Durpas** di semua cabang. Modal satu kemasan Durpas 1 kg sama dengan dua kemasan
+500 gr sebelum pembulatan. Harga jual tidak memengaruhi perhitungan. Bila hanya
+Durpas atau hanya Coral yang dihasilkan, seluruh modal buah menjadi modal hasil
+tersebut. Berat hasil dan sisa tetap mengikuti timbangan.
+
 ## Fungsi menu
 
 | Kelompok               | Menu        | Fungsi                                             |

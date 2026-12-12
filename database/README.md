@@ -1,5 +1,13 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Pembagian modal hasil reject (170)
+
+Pasang `reject-cost-ratio-170.sql` setelah 169. Salinan CLI ada di
+`supabase/migrations/20261212182152_reject_cost_ratio_170.sql`.
+Untuk proses baru, server menyimpan proporsi modal tiap hasil dalam `costShare`.
+Stok, jurnal, laporan batch dan koreksi nota memakai proporsi ini. Proses lama
+tetap memakai proporsi berat bersih. Migrasi tidak menulis ulang data transaksi.
+
 ## Sumber laporan arus kas (169)
 
 Migrasi `report-sources-169.sql` memperluas pembacaan arus kas dengan jurnal dokumen dan saldo per invoice. Salinan CLI sesuai riwayat terpasang ada di `supabase/migrations/20261211192920_report_sources_169.sql`. POS meminta rincian dengan `sources: true` pada filter RPC yang sama. Saldo dan rincian dihitung pada satu snapshot, dengan izin back office dan keuangan yang sama.
@@ -682,9 +690,8 @@ dan browser tetap diperlukan untuk ketahanan penyimpanan lokal dan printer.
 
 ### Reject dari scan langsung menjadi hasil olahan
 
-Alur **scan buah → hasil Durpas/Coral → bukti foto → Selesai** memakai kontrak
-database yang sudah terpasang; perubahan formulir tidak memerlukan migrasi baru.
-Dispatcher meneruskan `reject_mark` dengan `processNow: true` melalui RPC POS
+Alur **scan buah → hasil Durpas/Coral → bukti foto → Selesai** memakai SQL 170
+untuk pembagian modal. Dispatcher meneruskan `reject_mark` dengan `processNow: true` melalui RPC POS
 yang sama. Satu proses tetap memakai satu batch sumber, daftar barcode asli,
 berat dan jumlah butir sesuai label, serta ID operasi dan ID hasil yang tetap
 saat retry. Barcode batch lain tidak boleh digabungkan ke batch pilihan.
@@ -692,9 +699,11 @@ saat retry. Barcode batch lain tidak boleh digabungkan ke batch pilihan.
 Fungsi reject dan tracking memvalidasi outlet, izin, generasi data, kondisi barcode,
 foto buah asal, serta foto untuk setiap jenis hasil yang jumlahnya positif.
 Penyimpanan atomik mengurangi buah, menandai barcode telah diproses, dan membuat
-stok hasil di outlet yang sama. Seluruh modal buah yang dipakai dibagi menurut
-berat hasil bersih; Durpas 500 gr memakai 0,5 kg per kemasan, Durpas 1 kg memakai
-1 kg per kemasan, dan Coral memakai berat aktual. Stok hasil menyimpan supplier
+stok hasil di outlet yang sama. Modal per kg Durpas dihitung dengan membagi
+modal buah dengan (kg Durpas + 0,2 × kg Coral). Kemasan 500 gr mendapat setengah
+modal kemasan 1 kg. Coral mendapat 20% dari modal per kg Durpas. Jika hanya satu
+jenis hasil, seluruh modal dialokasikan ke hasil tersebut. Harga jual tidak
+dipakai dan berat fisik tetap sesuai hasil aktual. Stok hasil menyimpan supplier
 dan jejak sumber, termasuk stok awal yang suppliernya belum diketahui. Jika
 seluruh hasil nol, pencatatan menghasilkan beban waste tanpa membuat batch kosong.
 
@@ -702,7 +711,7 @@ Reject lama yang sudah dipisahkan tetap dilanjutkan melalui `reject_process`.
 Sumber yang dikurangi adalah stok reject tersebut; buah siap jual asal tidak
 dikurangi lagi. Foto awal dapat diwarisi dari pencatatan reject terdahulu.
 `tests/reject-scan-results-db.test.mjs` menjalankan kontrak ini melalui
-`pos_mutate_027` pada rantai sampai 149, mencakup konsistensi modal, bukti foto,
+`pos_mutate_027` pada rantai sampai 149 dengan patch 170, mencakup modal, bukti foto,
 barcode, akses, atomic rollback, pengiriman ulang, pembatalan, dan stok awal.
 
 ### Void hanya diselesaikan owner (150)
