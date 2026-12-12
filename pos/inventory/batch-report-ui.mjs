@@ -7,7 +7,7 @@ import { fruitStatus } from "../perangkat/scale-label.mjs";
 import { batchProfit, batchProfitTotals, profitState } from "./batch-profit.mjs";
 import { batchMetrics, batchStockCosts, formatPercent } from "./batch-metrics.mjs";
 import { escape as e, num, money } from "../sistem/core.mjs";
-import { batchReports, filteredBatches } from "./batch-report.mjs";
+import { batchOutputSummary, batchReports, filteredBatches } from "./batch-report.mjs";
 import { rejectKinds } from "../reject/reject-flow.mjs";
 const name = (s, k, id) => s[k]?.find((x) => x.id === id)?.name || "—";
 const cost = (n) => (n == null ? "Belum diketahui" : money(n));
@@ -143,7 +143,7 @@ export function bindBatchReport(s, store, ctx, onFilters) {
         .slice(page * 25, page * 25 + 25)
         .map(
           (r) =>
-            `<tr><td><b>${e(name(s, "products", r.root.productId))}</b><small>${e(r.root.date)} · ${e(r.root.id.slice(0, 8))}</small></td><td>${e(sourceName(s, r.root))}<small>${e(r.root.note || "—")}</small></td><td>${num(r.readyKg)} kg siap<small>${num(r.transitKg || 0)} kg dalam perjalanan · ${num(r.rejectKg)} kg reject · ${r.stock.filter((x) => x.lot.qty !== undefined).length} lot olahan tersisa</small></td>${finance ? `<td>${resultValue(batchProfit(s, r).realized)}</td>` : ""}<td><span class="batch-state">${stateLabel(r)}</span></td><td><button type="button" data-batch-detail="${e(r.root.id)}">Telusuri</button></td></tr>`,
+            `<tr><td><b>${e(name(s, "products", r.root.productId))}</b><small>${e(r.root.date)} · ${e(r.root.id.slice(0, 8))}</small></td><td>${e(sourceName(s, r.root))}<small>${e(r.root.note || "—")}</small></td><td>${num(r.readyKg)} kg siap<small>${num(r.transitKg || 0)} kg dalam perjalanan · ${num(r.rejectKg)} kg reject menunggu · ${num(r.processedKg)} kg diolah · ${r.stock.filter((x) => x.lot.qty !== undefined).length} lot olahan tersisa</small></td>${finance ? `<td>${resultValue(batchProfit(s, r).realized)}</td>` : ""}<td><span class="batch-state">${stateLabel(r)}</span></td><td><button type="button" data-batch-detail="${e(r.root.id)}">Telusuri</button></td></tr>`,
         ),
     );
     // Label each existing cell for the responsive record layout, preserving action handlers.
@@ -192,7 +192,7 @@ export function bindBatchReport(s, store, ctx, onFilters) {
         .sort((a, b) => (b.createdAt || b.date).localeCompare(a.createdAt || a.date))
         .map(
           (x) =>
-            `<tr><td>${e(x.date)}</td><td>${e(rejectKinds[x.kind] || "Olahan lama")}${x.voided ? "<small>Dibatalkan</small>" : ""}</td><td>${num(x.kg ?? x.qty)} ${e(x.unit || "kg")}</td><td>${x.outputKg != null ? num(x.outputKg) + " kg" : "—"}</td><td>${x.lossKg != null ? num(x.lossKg) + " kg" : "—"}</td><td>${e(x.reason)}</td></tr>`,
+            `<tr><td>${e(x.date)}<small>${e(x.processedBy || "Belum tercatat")}</small></td><td>${e(rejectKinds[x.kind] || "Olahan lama")}${x.voided ? "<small>Dibatalkan</small>" : ""}</td><td>${num(x.kg ?? x.qty)} ${e(x.unit || "kg")}${x.pieces ? `<small>${num(x.pieces)} butir</small>` : ""}</td><td>${x.outputKg != null ? num(x.outputKg) + " kg" : "—"}<small>${e(batchOutputSummary(x))}</small></td><td>${x.lossKg != null ? num(x.lossKg) + " kg" : "—"}</td><td>${e(x.reason)}</td></tr>`,
         );
     return `<div class="batch-detail"><section class="record-section"><div class="record-section-title"><h3>${e(name(s, "products", l.productId))}</h3><span class="batch-state">${stateLabel(r)}</span></div>
       ${recordFacts([
@@ -246,7 +246,7 @@ export function bindBatchReport(s, store, ctx, onFilters) {
               ].map(([k, v]) => `<tr><td>${k}</td><td>${cost(v)}</td></tr>`),
             )}<p class="muted">Omzet olahan dialokasikan menurut bagian modal batch terhadap seluruh modal bahan item. Transaksi tanpa biaya lengkap / biaya nol belum dialokasikan. Belum termasuk biaya operasional.</p>${projectionHTML(s, r)}`
           : ""
-      }<h3>Pengolahan dan waste</h3>${table(["Tanggal", "Proses", "Input", "Hasil", "Susut", "Alasan"], recordRows)}<h3>Pergerakan stok</h3>${table(
+      }<h3>Riwayat reject dan pengolahan</h3>${table(["Tanggal / pengolah", "Proses", "Bahan", "Hasil olahan", "Sisa", "Alasan"], recordRows)}<h3>Pergerakan stok</h3>${table(
         ["Tanggal", "Kegiatan", "Produk / lot", "Perubahan"],
         r.journal.map((j) => {
           const event = s.events?.find((v) => v.id === j.event_id);

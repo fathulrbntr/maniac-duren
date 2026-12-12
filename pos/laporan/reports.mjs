@@ -11,7 +11,11 @@ import { fruitStatus } from "../perangkat/scale-label.mjs";
 import { batchProfit } from "../inventory/batch-profit.mjs";
 import { batchMetrics, batchStockCosts } from "../inventory/batch-metrics.mjs";
 // One read-only reporting model shared by screen, Excel and PDF.
-import { batchReports, filteredBatches } from "../inventory/batch-report.mjs";
+import {
+  batchOutputSummary,
+  batchReports,
+  filteredBatches,
+} from "../inventory/batch-report.mjs";
 import { cost, complete, sources, financialSummary } from "../transaksi/finance.mjs";
 export const label = (s, key, id) =>
   s[key]?.find((x) => x.id === id)?.name || "Belum terpetakan";
@@ -1421,12 +1425,16 @@ export function batchReportSheets(s, f = {}) {
         "Butir diterima",
         "Siap kg",
         "Dalam perjalanan kg",
-        "Reject kg",
+        "Reject menunggu (kg)",
         "Terjual kg",
         "Terjual butir",
         "Stok ekuivalen asal",
         "Selisih belum terjelaskan",
         "Status",
+        "Reject dicatat (kg)",
+        "Buah diolah (kg)",
+        "Hasil olahan (kg)",
+        "Kulit dan sisa (kg)",
         ...(finance
           ? ["Penjualan langsung", "Alokasi penjualan olahan", "Modal awal"]
           : []),
@@ -1455,6 +1463,10 @@ export function batchReportSheets(s, f = {}) {
               active: "Aktif",
               closed: "Selesai",
             }[r.status],
+        r.markedKg,
+        r.processedKg,
+        batchMetrics(r).outputKg,
+        r.firstLossKg,
         ...(finance
           ? [
               r.fruitRevenue,
@@ -1605,6 +1617,37 @@ export function batchReportSheets(s, f = {}) {
           ...(finance ? [known(c.unitCost), known(c.batchCost)] : []),
         ];
       }),
+    ),
+  });
+  sheets.splice(3, 0, {
+    name: "Pengolahan reject",
+    headers: [
+      "Batch asal",
+      "Tanggal",
+      "Cabang",
+      "Pengolah",
+      "Buah (butir)",
+      "Bahan (kg)",
+      "Hasil (kg)",
+      "Kulit dan sisa (kg)",
+      "Produk hasil",
+      "Status",
+    ],
+    rows: rows.flatMap((r) =>
+      r.records
+        .filter((x) => ["direct", "process", "legacy"].includes(x.kind))
+        .map((x) => [
+          r.root.id,
+          x.date,
+          label(s, "stores", x.storeId),
+          x.processedBy || "Belum tercatat",
+          x.pieces ?? "",
+          x.kg,
+          x.outputKg ?? "",
+          x.lossKg ?? "",
+          batchOutputSummary(x),
+          x.voided ? "Dibatalkan" : "Selesai",
+        ]),
     ),
   });
   if (finance) {

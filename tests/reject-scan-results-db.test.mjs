@@ -1,3 +1,5 @@
+import { batchReports } from "../pos/inventory/batch-report.mjs";
+import { batchReportSheets } from "../pos/laporan/reports.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -144,6 +146,25 @@ test("scanned reject results preserve stock, evidence, inherited cost and retrie
         assert.equal(record.inputCost, 250000);
         assert.equal(record.outputKg, 2.75);
         assert.equal(record.lossKg, 2.25);
+        assert.equal(record.processedBy, state.me.name);
+        const batch = batchReports(state).find((r) => r.root.id === f.fruitLot);
+        assert.equal(batch.root.supplierId, f.supplier);
+        assert.equal(batch.records.filter((r) => r.id === request.id).length, 1);
+        assert.deepEqual(
+          [batch.markedKg, batch.processedKg, batch.firstLossKg],
+          [5, 5, 2.25],
+        );
+        const compact = batchReports({ ...state, origins: [], wasteRuns: [] }).find(
+          (r) => r.root.id === f.fruitLot,
+        );
+        assert(Math.abs(compact.remainingCost - batch.remainingCost) < 0.000001);
+        assert.equal(compact.stock.length, 3);
+        const ledger = batchReportSheets(state, { supplier: f.supplier }).find(
+          (sheet) => sheet.name === "Pengolahan reject",
+        );
+        const line = ledger.rows.find((r) => r[0] === f.fruitLot);
+        assert.deepEqual(line.slice(3, 8), [state.me.name, 2, 5, 2.75, 2.25]);
+        assert(line[8].includes(record.outputs[0].name));
         for (const output of request.outputs) {
           const lot = state.unitLots.find((l) => l.id === output.lotId);
           const weight = output.qty * (output.key === "durpas500" ? 0.5 : 1);
@@ -215,11 +236,16 @@ test("scanned reject results preserve stock, evidence, inherited cost and retrie
         );
         const process = {
           ...direct(),
+          processedBy: "Nama dari perangkat",
           sourceLotId: mark.rejectLotId,
           processNow: false,
           evidence: Object.fromEntries(keys.map((key) => [key, photo])),
         };
         const result = await rpc(f, "reject_process", process);
+        assert.equal(
+          result.rejectRecords.find((row) => row.id === process.id).processedBy,
+          "Kitchen",
+        );
         assert.equal(result.lots.find((l) => l.id === f.fruitLot).kg, 0);
         assert.equal(result.lots.find((l) => l.id === mark.rejectLotId).kg, 0);
         const proof = (

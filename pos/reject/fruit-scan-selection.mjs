@@ -9,11 +9,16 @@ import {
   checkFruitStockSelection,
 } from "../inventory/fruit-stock.mjs";
 
+export function rejectScanUnit(state, store, code, states) {
+  const known = state.fruitUnits?.find((unit) => unit.barcode === code);
+  return stockScanCandidate(state, code, store, known?.lotId || "", states);
+}
+
 // Reject processing starts with a label, so the registered fruit chooses its batch.
 // This inline scanner is separate from the batch picker used by other stock forms.
 export function attachRejectFruitScanSelection(
   dialog,
-  { state, store, lotIds, states = ["available"], sourceLotId = "", onChange },
+  { state, store, lotIds, states = ["available"], sourceLotId = "", firstUnit, onChange },
 ) {
   const box = dialog.querySelector("[data-reject-scan]");
   box.innerHTML = `<div class="reject-scan-controls">${barcodeField('<input data-fruit-scan aria-label="Barcode buah" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode buah">')}<button type="button" data-fruit-scan-add>Tambah</button></div>
@@ -23,9 +28,9 @@ export function attachRejectFruitScanSelection(
   const input = box.querySelector("[data-fruit-scan]"),
     status = box.querySelector("[data-fruit-scan-status]"),
     add = box.querySelector("[data-fruit-scan-add]");
-  let chosen = sourceLotId,
-    units = [],
-    sequence = 0,
+  let chosen = firstUnit?.lotId || sourceLotId,
+    units = firstUnit ? [{ ...firstUnit, scanNo: 1 }] : [],
+    sequence = units.length,
     locked = false;
   const label = (key, value) => state[key]?.find((x) => x.id === value)?.name || "—";
   const snapshot = () => ({
@@ -74,8 +79,7 @@ export function attachRejectFruitScanSelection(
     onScan: (raw, settings) => {
       if (locked) return false;
       const code = normalizeBarcode(raw, settings),
-        known = state.fruitUnits?.find((unit) => unit.barcode === code),
-        unit = stockScanCandidate(state, code, store, known?.lotId || "", states);
+        unit = rejectScanUnit(state, store, code, states);
       if (!lotIds.includes(unit.lotId))
         throw Error("Batch buah ini tidak tersedia untuk proses reject di outlet ini.");
       if (chosen && unit.lotId !== chosen)
@@ -94,6 +98,8 @@ export function attachRejectFruitScanSelection(
   });
   add.onclick = scan;
   draw();
+  if (firstUnit)
+    message("Buah pertama tercatat. Scan buah berikutnya atau isi hasil olahan.");
   return {
     focus: () => input.focus(),
     lock: (value) => {

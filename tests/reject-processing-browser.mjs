@@ -166,11 +166,26 @@ try {
   if ((await group.count()) && (await group.getAttribute("open")) === null)
     await group.locator("summary").click();
   await button.click();
-  await page.locator('[data-reject-tab="history"]').click();
-  await page.locator("#reject-history-search").waitFor();
-  await page.locator('[data-reject-tab="waiting"]').click();
+  const startScan = page.locator("#reject-start-scan");
+  await startScan.waitFor();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: `${screenshots}/entry-${width}.png` });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+  }
   assert.equal(await page.locator("#reject-history-search").isVisible(), false);
-  await page.getByRole("button", { name: "Proses reject", exact: true }).click();
+  await startScan.fill("123");
+  await startScan.press("Enter");
+  await page
+    .locator("[data-start-error]")
+    .filter({ hasText: /barcode|label/i })
+    .waitFor();
+  assert.equal(await page.locator("dialog.reject-modal[open]").count(), 0);
+  await startScan.fill(fixture.barcodes[0]);
+  await startScan.press("Enter");
   const dialog = page.locator("dialog.reject-modal[open]"),
     scan = dialog.locator("[data-fruit-scan]"),
     finish = dialog.locator('.modal-actions [type="submit"]');
@@ -184,7 +199,7 @@ try {
     await scan.fill(barcode);
     await scan.press("Enter");
   };
-  await scanBarcode(fixture.barcodes[0]);
+
   await dialog
     .locator("[data-fruit-scan-total]")
     .filter({ hasText: /1 butir.*2 kg/ })
@@ -357,14 +372,31 @@ try {
   await savedRecord.waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
   await savedRecord.click();
-  const recordDetail = page.locator("dialog[open]").filter({ has: page.locator("[data-reject-proof]") });
+  const recordDetail = page
+    .locator("dialog[open]")
+    .filter({ has: page.locator("[data-reject-proof]") });
   await recordDetail.waitFor();
-  await page.locator('[data-reject-tab="waiting"]').click();
+  assert.match(await recordDetail.innerText(), /Pengolah/);
+  assert((await recordDetail.innerText()).includes(record.processedBy));
+  await recordDetail.locator("button.close[aria-label]").click();
   await recordDetail.waitFor({ state: "hidden" });
-  await page.locator("#reject-panel-waiting").waitFor();
-  assert.equal(await savedRecord.isVisible(), false);
-  await page.locator('[data-reject-tab="history"]').click();
+  const search = page.locator("#reject-history-search");
+  await search.fill("bukan nama pengolah");
+  await savedRecord.waitFor({ state: "hidden" });
+  await search.fill(record.processedBy);
   await savedRecord.waitFor();
+  assert((await savedRecord.innerText()).includes(record.processedBy));
+  await page.locator('[data-open-report="batches"]').click();
+  await page.locator(`[data-batch-detail="${sourceId}"]`).click();
+  const report = page.locator("dialog[open] .batch-detail");
+  await report.waitFor();
+  const processRow = report
+    .locator("tr")
+    .filter({ hasText: "Proses reject" })
+    .filter({ hasText: record.processedBy });
+  await processRow.waitFor();
+  assert((await processRow.innerText()).includes("2,5 kg"));
+  assert((await processRow.innerText()).includes("2 butir"));
   assert.deepEqual(errors, []);
   console.log(
     "PASS unified reject browser: current SQL chain, automatic single-batch scans, duplicate/wrong-batch rejection, required photo previews, mobile/desktop themes, inherited inventory cost, lost-reply retry with unchanged ID and exactly-once results.",

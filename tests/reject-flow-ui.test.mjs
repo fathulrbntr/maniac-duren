@@ -133,20 +133,12 @@ for (const lot of state.lots) {
       lastEvent: lot.id,
     });
 }
-async function scanBatch(d, lot) {
-  for (const unit of state.fruitUnits.filter(
-    (u) => u.lotId === lot && ["available", "reject"].includes(u.status),
-  )) {
-    d.querySelector("[data-fruit-scan]").value = unit.barcode;
-    await d.querySelector("[data-fruit-scan-add]").fire("click");
-  }
-}
 const c = (d, name) => d.querySelector(`[name="${name}"]`),
   submit = (d) => d.querySelector("form").fire("submit");
 try {
   ctx.render();
-  assert.match(root.textContent, /Proses reject/);
-  assert.equal(root.querySelectorAll("[data-reject-op]").length, 3);
+  assert.match(root.textContent, /Scan buah reject/);
+  assert.equal(root.querySelectorAll('[data-reject-op="mark"]').length, 1);
   const fruitLot = state.lots.find((l) => l.productId === fruit);
   fruitLot.unitCost = 32000;
   // Existing records from the previous two-stage workflow still continue safely.
@@ -178,11 +170,14 @@ try {
     "Reject cannot be selected in POS",
   );
   assert.match(root.textContent, /100 kg/);
-  await root
-    .querySelector(`[data-reject-op="process"][data-lot="${marked.rejectLotId}"]`)
-    .fire("click");
+  const waitingCodes = state.fruitUnits.filter((u) => u.lotId === marked.rejectLotId);
+  root.querySelector("#reject-start-scan").value = waitingCodes[0].barcode;
+  await root.querySelector('[data-reject-op="mark"]').fire("click");
   d = m.latest;
-  await scanBatch(d, marked.rejectLotId);
+  for (const unit of waitingCodes.slice(1)) {
+    d.querySelector("[data-fruit-scan]").value = unit.barcode;
+    await d.querySelector("[data-fruit-scan-add]").fire("click");
+  }
   c(d, "durpas500_qty").value = "20";
   c(d, "durpas1000_qty").value = "20";
   c(d, "coral_qty").value = "10";
@@ -276,13 +271,12 @@ try {
   assert.equal(state.unitLots.find((l) => l.id === flesh.id).qty, 6.5);
   assert.equal(state.rejectRecords.find((r) => r.id === lost.id).voided, true);
   // Clearing the scan draft clears output quantities and evidence with its source.
-  await root.querySelector('[data-reject-op="mark"]').fire("click");
-  d = m.latest;
   const nitrogenUnit = state.fruitUnits.find(
     (unit) => unit.productId === nitrogen && unit.status === "available",
   );
-  d.querySelector("[data-fruit-scan]").value = nitrogenUnit.barcode;
-  await d.querySelector("[data-fruit-scan-add]").fire("click");
+  root.querySelector("#reject-start-scan").value = nitrogenUnit.barcode;
+  await root.querySelector('[data-reject-op="mark"]').fire("click");
+  d = m.latest;
   c(d, "durpas500_qty").value = "1";
   await upload(d, "reject");
   assert(!d.querySelector("[data-reject-outputs]").disabled);
