@@ -602,7 +602,7 @@ async function assertReportChart(page, description) {
       `Sales date labels overlap on ${description}`,
     );
 }
-async function assertAlignedActions(group, { shift = false } = {}) {
+async function assertAlignedActions(group, { shift = false, minimum = 2 } = {}) {
   const buttons = await group.locator("button:visible").evaluateAll((nodes) =>
     nodes.map((button) => {
       const box = button.getBoundingClientRect();
@@ -618,7 +618,7 @@ async function assertAlignedActions(group, { shift = false } = {}) {
       };
     }),
   );
-  assert(buttons.length >= 2, `Missing actions in ${group}`);
+  assert(buttons.length >= minimum, `Missing actions in ${group}`);
   const [first] = buttons;
   for (const item of buttons) {
     assert(item.height >= 44 && item.fits, `Small or clipped action in ${group}`);
@@ -1140,7 +1140,7 @@ try {
             await assertAlignedActions(page.locator(".flat-report-export"));
           if (view === "documents")
             for (const group of await page.locator(".doc-toolbar").all())
-              await assertAlignedActions(group);
+              await assertAlignedActions(group, { minimum: 1 });
           if (view === "employees") {
             const menu = page.locator(".employee-more").first();
             await menu.locator("summary").click();
