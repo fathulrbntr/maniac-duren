@@ -83,6 +83,7 @@ export function inventoryAssets(s, store = "") {
         group,
         qty,
         unit: unit || "?",
+        stockUnit: kind === "fruit" ? "kg_butir" : unit || p?.stockUnit || "pcs",
         unitCost,
         value,
       };

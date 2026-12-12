@@ -344,6 +344,34 @@
   gap: 6px;
   font-size: 12px;
 }
+[data-inv-asset-summary]:empty {
+  display: none;
+}
+.inv-asset-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--glass-control);
+  color: var(--inv-ink);
+}
+.inv-asset-summary span,
+.inv-asset-summary small {
+  display: block;
+}
+.inv-asset-summary small {
+  color: var(--inv-muted);
+  font-size: var(--text-xs);
+}
+.inv-asset-summary strong {
+  margin-inline-start: auto;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
 .inv-results {
   display: grid;
   gap: 12px;

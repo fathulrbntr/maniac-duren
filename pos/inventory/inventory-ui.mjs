@@ -20,6 +20,7 @@ import {
   isLegacyStock,
 } from "../produk/catalog.mjs";
 import { availableStock, menuStatus } from "../cashier/order-stock.mjs";
+import { inventoryAssets } from "../laporan/dashboard-report.mjs";
 import { balanceAt, inventorySnapshot } from "./office-inventory.mjs";
 import {
   skuCardHeader,
@@ -182,7 +183,41 @@ function cardMeta(state, p, variant = "") {
   const category = posCategoryName(state, p);
   return `<span data-product-categories>${e(category && category !== "Semua" ? category : itemTypes[p.itemType] || p.itemType)}</span>${variant ? ` · ${e(variant)}` : ""}`;
 }
-function leafCards(rows, mode, state) {
+export function inventoryValuation(state, store, byUnit = false) {
+  if (!state.access?.finance || (store && !state.stores.some((s) => s.id === store)))
+    return null;
+  const assets = inventoryAssets(state, store);
+  const items = new Map();
+  for (const lot of assets.rows) {
+    const key = byUnit ? lot.productId + "|" + lot.stockUnit : lot.productId;
+    const sku = items.get(key) || { known: 0, unknown: 0, lots: 0 };
+    sku.known += lot.value ?? 0;
+    if (lot.value === null) sku.unknown++;
+    sku.lots++;
+    items.set(key, sku);
+  }
+  return { ...assets, items };
+}
+function assetAmount(known, unknown, lots) {
+  if (!unknown) return money(known);
+  return unknown === lots ? "Belum tersedia" : `${money(known)} (sebagian)`;
+}
+export function inventoryAssetSummary(assets) {
+  if (!assets) return "";
+  const note = assets.unknown ? ` · ${num(assets.unknown)} batch belum lengkap` : "";
+  return `<div class="inv-asset-summary"><div><span>Estimasi nilai aset</span><small>Modal stok fisik seluruh produk${note}</small></div><strong>${assetAmount(assets.known, assets.unknown, assets.rows.length)}</strong></div>`;
+}
+export function inventoryAssetRow(assets, productId, unit) {
+  if (!assets) return [];
+  const sku = assets.items.get(unit ? productId + "|" + unit : productId);
+  return [{
+    label: "Nilai aset",
+    value: sku ? assetAmount(sku.known, sku.unknown, sku.lots) : money(0),
+    attributes: { "data-inv-asset": "" },
+  }];
+}
+
+function leafCards(rows, mode, state, assets) {
   return (
     rows
       .map((row) => {
@@ -214,6 +249,7 @@ function leafCards(rows, mode, state) {
             value: e(stockQuantity(row, true)),
             attributes: { "data-inv-transit": "" },
           },
+          ...inventoryAssetRow(assets, p.id),
         ])
       : summaryPrices([row], state)
   }
@@ -288,8 +324,8 @@ function summaryPrices(group, state) {
     },
   ]);
 }
-function cards(rows, mode, state) {
-  if (mode !== "products") return leafCards(rows, mode, state);
+function cards(rows, mode, state, assets) {
+  if (mode !== "products") return leafCards(rows, mode, state, assets);
   const groups = new Map(),
     totals = new Map();
   for (const p of state.products)
@@ -361,6 +397,8 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
   const selectedCategory = cats.some((c) => c.id === filter.category)
     ? filter.category
     : "";
+  const assets = mode === "stock" && store ? inventoryValuation(state, store) : null;
+  const scopeName = (state.stores || []).find((s) => s.id === store)?.name;
   const canManage = !state.access || state.access.master;
   const centralized = state.warehouseVersion && !state.stockDemo,
     warehouse = state.stores.find((x) => x.id === store)?.locationType === "warehouse";
@@ -419,7 +457,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
    )}</select></label>
    <label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp.</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp.</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div>
    <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div></form></div>
-  <div class="inv-content"><div class="inv-context"><span>${e((state.stores || []).find((s) => s.id === store)?.name || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${more ? pageActions(more, "Tindakan barang") : ""}</div><div class="inv-results">${cards(shown, mode, state)}</div></div></div>
+  <div class="inv-content"><div class="inv-context"><span>${e(scopeName || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${more ? pageActions(more, "Tindakan barang") : ""}</div>${mode === "stock" ? `<div data-inv-asset-summary>${inventoryAssetSummary(assets)}</div>` : ""}<div class="inv-results">${cards(shown, mode, state, assets)}</div></div></div>
   ${create ? `<footer class="page-action-row">${create}</footer>` : ""}
  </section>`;
 }
@@ -427,11 +465,12 @@ export function bindInventory(state, store, filter, mode, ctx) {
   const root = document.querySelector(".inventory-workspace");
   if (!root) return;
   let rows = entries(state, store, mode);
+  let assets = mode === "stock" && store ? inventoryValuation(state, store) : null;
   bindProductFilter(root.querySelector('[name="query"]'), () => rows.map((row) => row.p));
   const form = root.querySelector("form");
   const draw = () => {
     const shown = filtered(rows, filter, state);
-    root.querySelector(".inv-results").innerHTML = cards(shown, mode, state);
+    root.querySelector(".inv-results").innerHTML = cards(shown, mode, state, assets);
     root.querySelector("[data-inv-count]").textContent =
       `${shown.length} dari ${rows.length} item`;
     root.querySelectorAll("[data-inv-status]").forEach((b) => {
@@ -469,6 +508,15 @@ export function bindInventory(state, store, filter, mode, ctx) {
   bindLiveData(root, state, (fresh) => {
     state = fresh;
     rows = entries(state, store, mode);
+    if (mode === "stock") {
+      const previous = assets;
+      assets = store ? inventoryValuation(state, store) : null;
+      root.querySelector("[data-inv-asset-summary]").innerHTML = inventoryAssetSummary(assets);
+      if (previous && !assets) {
+        draw();
+        return;
+      }
+    }
     drawLive();
   });
   results.addEventListener("focusout", (event) => {
