@@ -432,11 +432,9 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-.note-office [data-note-pane][hidden],
 .note-office [data-note-section][hidden],
 .note-office [data-document-for][hidden],
 .supply-workspace [data-supplier-section][hidden],
-.page-action-row [data-create-kind][hidden],
 .outgoing-notes > [data-invoice-table]:empty,
 .supply-modal [data-transfer-line] [hidden] {
   display: none;

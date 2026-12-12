@@ -2331,22 +2331,13 @@ try {
         await assertDialogFits(view, width);
         await dialog.locator(".modal-head .close").click();
       }
-      if (view === "transfers") {
-        const transferTab = page.locator('[data-note-tab="transfer"]');
-        const wholesaleTab = page.locator('[data-note-tab="wholesale"]');
-        const showList = async () => {
-          const picker = page.locator(
-            'dialog[data-editor-layout="center"][open] .record-list-picker',
-          );
-          if (await picker.isVisible()) await picker.click();
-        };
-        await showList();
-        await transferTab.click();
-        assert(await page.locator("[data-transfer-new]").isVisible());
-        assert(await page.locator("[data-outbound-new]").isHidden());
-        assert.equal(await page.locator(".note-summary:visible").count(), 1);
-        await showList();
-        await wholesaleTab.click();
+      const showList = async () => {
+        const picker = page.locator(
+          'dialog[data-editor-layout="center"][open] .record-list-picker',
+        );
+        if (await picker.isVisible()) await picker.click();
+      };
+      if (view === "wholesale") {
         await showList();
         await page.locator('[data-note-section-tab="cancelled"]').click();
         if (width < 600) {
@@ -2361,17 +2352,17 @@ try {
           const panel = await placeholder.boundingBox();
           assert(list.x + list.width <= panel.x + 1);
           await page
-            .locator('#pos-navigation [data-view="transfers"]')
+            .locator('#pos-navigation [data-view="wholesale"]')
             .evaluate((button) => {
               button.click();
               button.click();
             });
           assert(await placeholder.isVisible());
-          assert.equal(await wholesaleTab.getAttribute("aria-pressed"), "true");
+          assert.equal(await page.locator(".shell").getAttribute("data-page"), "wholesale");
         }
         await page.locator('[data-note-section-tab="notes"]').click();
         await showList();
-        assert.equal(await wholesaleTab.getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator(".shell").getAttribute("data-page"), "wholesale");
         assert(await page.locator("[data-transfer-new]").isHidden());
         assert(await page.locator("[data-outbound-new]").isVisible());
         assert(await page.locator("[data-invoice-summary]").isVisible());
@@ -2384,17 +2375,20 @@ try {
           ),
         );
         await page.locator("[data-invoice-reset]").click();
-        await transferTab.click();
+      }
+      if (view === "transfers") {
         await showList();
+        assert(await page.locator("[data-transfer-new]").isVisible());
+        assert.equal(await page.locator("[data-outbound-page]").count(), 0);
         const branchFilter = page.locator("[data-branch-filter]");
         const chooseStatus = async (status) => {
-          await page.locator('.transfer-summary [data-document-for="notes"] .filter-trigger').click();
+          await page.locator('[data-branch-workspace] [data-document-for="notes"] .filter-trigger').click();
           await branchFilter.locator('[name="branch-stage"][value="' + status + '"] + span').click();
           await branchFilter.getByRole("button", { name: "Terapkan" }).click();
           assert(await branchFilter.isHidden());
         };
         assert(await branchFilter.isHidden());
-        const toolbar = page.locator(".transfer-summary .document-toolbar");
+        const toolbar = page.locator("[data-branch-workspace] .document-toolbar");
         assert(await toolbar.locator('[data-document-for="notes"] .note-filter').isVisible());
         assert.deepEqual(await toolbar.locator("[data-note-section-tab]").allTextContents(), [
           "Daftar nota", "Surat jalan", "Dibatalkan",

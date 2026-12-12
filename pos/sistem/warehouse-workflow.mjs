@@ -45,7 +45,7 @@ export function pendingWorkItems(s, store, space) {
         o.status === (central ? "ready" : "packing"),
     );
     tasks.push([
-      central ? "transfers" : "transferPrep",
+      "wholesale",
       central ? "Wholesale menunggu persetujuan" : "Wholesale perlu disiapkan",
       orders.length,
       orders,

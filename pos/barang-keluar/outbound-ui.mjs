@@ -1,5 +1,6 @@
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
+import { warehouseEnabled } from "../sistem/warehouse-flow.mjs";
 import { isWarehouseDocument } from "../sistem/workspaces.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 import { wholesaleRates, wholesaleRateRows } from "./wholesale-scan.mjs";
@@ -28,6 +29,8 @@ import {
   field,
   workflowList,
   noteFigures,
+  documentSectionTabs,
+  bindDocumentSections,
   recordTable,
   name,
   options,
@@ -272,13 +275,14 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
   const filter = `<details class="page-filter note-filter" name="wholesale-options" data-document-for="notes" data-invoice-filters><summary class="filter-trigger">${invoiceFilterControl(filters)}</summary>${filterPanel}</details>`;
   if (kind === "wholesale") {
     view.delivery = wholesaleDeliveries(orders, view.cancelled);
-    return `<section class="outgoing-notes" data-outbound-page data-outbound-kind="wholesale">
-        <div class="note-toolbar document-toolbar">${filter}</div>
+    return `<section class="supply-workspace note-office outgoing-notes" id="wholesale-notes" data-note-pane="wholesale" data-outbound-page data-outbound-kind="wholesale">
+        <div class="note-toolbar document-toolbar">${documentSectionTabs()}${filter}</div>
         ${bo ? `<section class="note-summary" aria-label="Ringkasan wholesale" data-invoice-summary data-document-for="notes">${wholesaleSummary(view, filters.payment)}</section>` : ""}
       <div data-note-section="notes" class="outgoing-notes">
       ${["drafts", "issued"].map((group) => `<div data-invoice-table="${group}">${wholesaleGroup(s, view, bo, group)}</div>`).join("")}
       </div>
       ${["cancelled", "delivery"].map((group) => `<div data-note-section="${group}" data-invoice-table="${group}" hidden>${wholesaleGroup(s, view, bo, group)}</div>`).join("")}
+      ${showCreate && bo && warehouseEnabled(s) && s.stores?.length ? '<footer class="page-action-row"><button class="primary" type="button" data-outbound-new="wholesale">+ Buat nota</button></footer>' : ""}
     </section>`;
   }
   const legacy = kind === "legacy";
@@ -316,7 +320,9 @@ export function bindOutboundPage(s, store, ctx) {
   const kind = root.dataset.outboundKind === "all" ? null : root.dataset.outboundKind;
   const compact = kind === "wholesale";
   const panel = root.querySelector("[data-invoice-filters]");
-  if (!compact) {
+  if (compact) {
+    bindDocumentSections(root, s, store, ctx.workspace);
+  } else {
     const scope = JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, store, ctx.workspace, kind]);
     const tabs = root.querySelectorAll("[data-invoice-tab]");
     const selectSection = (section) => {

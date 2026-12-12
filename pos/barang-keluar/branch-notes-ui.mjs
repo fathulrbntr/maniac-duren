@@ -20,10 +20,11 @@ import {
   workflowList,
   noteSegments,
   noteFigures,
+  documentSectionTabs,
+  bindDocumentSections,
 } from "../sistem/supply-session-ui.mjs";
 import { progressBadge, progressButton } from "../ui/progress-ui.mjs";
 import { outboundInventory, shipmentProgress } from "../sistem/warehouse-workflow.mjs";
-import { outboundPage } from "./outbound-ui.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 import { transferStatus } from "../sistem/warehouse-flow.mjs";
 
@@ -127,15 +128,9 @@ function transferOverview(s, store, query, selected, expanded = false) {
   return { summary, list, archive };
 }
 
-const selectedTabs = new Map();
-const tabKey = (s, store, space) =>
-  JSON.stringify([s.me?.userId || s.me?.id, s.dataEpoch, space, store]);
 export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
   const office = space === "backoffice";
-  const wholesale = selectedTabs.get(tabKey(s, store, space))?.kind === "wholesale";
   const overview = transferOverview(s, office ? null : store, "", "all");
-  const create = (type, attr) =>
-    `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
   const filter = `<div class="list-filter-bar" data-document-for="notes">${listSearch('<input type="search" data-branch-search aria-label="Cari nota" placeholder="Cari nomor nota, cabang, atau pengirim…">')}<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
         <form class="panel filter-fields" role="search" aria-label="Cari nota transfer" data-branch-filter>
           <div class="field"><span>Status transfer</span>${noteSegments(
@@ -151,78 +146,21 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
           <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
         </form>
       </details></div>`;
-  const primary = office && canSend
-    ? create("transfer", "data-transfer-new") +
-      create("wholesale", 'data-outbound-new="wholesale"')
-    : "";
-  return `<section class="supply-workspace note-office" data-branch-workspace>
-    <header class="note-heading">
-      <div class="view-tabs segmented-control" role="group" aria-label="Jenis nota">
-        <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer stok</button>
-        <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
-      </div>
-    </header>
-    <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
+  return `<section class="supply-workspace note-office" id="transfer-notes" data-branch-workspace data-note-pane="transfer">
       <div class="note-toolbar document-toolbar">
-        <div class="note-document-tabs view-tabs segmented-control" role="group" aria-label="Daftar dokumen">
-          ${[
-            ["notes", "Daftar nota"],
-            ["delivery", "Surat jalan"],
-            ["cancelled", "Dibatalkan"],
-          ]
-            .map(
-              ([key, label]) =>
-                `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
-            )
-            .join("")}
-        </div>
+        ${documentSectionTabs()}
         ${filter}${deliveryFilter}
       </div>
       <section class="note-summary transfer-summary" data-branch-summary data-document-for="notes" aria-label="Ringkasan transfer">${overview.summary}</section>
       <div class="outgoing-notes" data-branch-list data-note-section="notes">${overview.list}</div>
       <section class="panel note-list-panel" data-note-section="cancelled" hidden><h3>Nota transfer dibatalkan</h3><div data-branch-archive>${overview.archive}</div></section>
       <section class="panel note-list-panel" data-note-section="delivery" hidden><h3>Surat jalan transfer</h3><div data-transfer-list></div></section>
-    </div>
-    <div id="wholesale-notes" data-note-pane="wholesale" ${wholesale ? "" : "hidden"}>${outboundPage(s, store, space, "wholesale", false)}</div>
-    ${primary ? `<footer class="page-action-row">${primary}</footer>` : ""}
+    ${office && canSend ? '<footer class="page-action-row"><button class="primary" type="button" data-transfer-new>+ Buat nota</button></footer>' : ""}
   </section>`;
 }
 
 function bindNoteWorkspace(root, s, store, ctx, openNote) {
-  const key = tabKey(s, store, ctx.workspace);
-  const pageTitle = root.closest("main")?.querySelector(".workspace-title h1");
-  let { kind, section } = selectedTabs.get(key) || { kind: "transfer", section: "notes" };
-  const documentTabs = root.querySelector(".note-document-tabs");
-  const select = () => {
-    selectedTabs.set(key, { kind, section });
-    if (pageTitle)
-      pageTitle.textContent = kind === "transfer" ? "Nota transfer" : "Nota wholesale";
-    for (const button of root.querySelectorAll("[data-note-tab]"))
-      button.setAttribute("aria-pressed", String(button.dataset.noteTab === kind));
-    for (const button of root.querySelectorAll("[data-note-section-tab]"))
-      button.setAttribute(
-        "aria-pressed",
-        String(button.dataset.noteSectionTab === section),
-      );
-    for (const pane of root.querySelectorAll("[data-note-pane]")) {
-      pane.hidden = pane.dataset.notePane !== kind;
-      if (!pane.hidden) {
-        const toolbar = pane.querySelector(".document-toolbar");
-        if (documentTabs.parentElement !== toolbar) toolbar.prepend(documentTabs);
-      }
-    }
-    for (const panel of root.querySelectorAll("[data-note-section], [data-document-for]"))
-      panel.hidden = (panel.dataset.noteSection || panel.dataset.documentFor) !== section;
-    for (const btn of root.querySelectorAll("[data-create-kind]"))
-      btn.hidden = btn.dataset.createKind !== kind;
-  };
-  select();
-  for (const button of root.querySelectorAll("[data-note-tab], [data-note-section-tab]"))
-    button.onclick = () => {
-      kind = button.dataset.noteTab || kind;
-      section = button.dataset.noteSectionTab || section;
-      select();
-    };
+  bindDocumentSections(root, s, store, ctx.workspace);
   const form = root.querySelector("[data-branch-filter]");
   const trigger = form.closest("details").querySelector("summary");
   const search = root.querySelector("[data-branch-search]");

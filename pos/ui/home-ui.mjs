@@ -16,6 +16,7 @@ const preferred = {
   backoffice: [
     "supplierNotes",
     "transfers",
+    "wholesale",
     "officeInventory",
     "products",
     "pricing",

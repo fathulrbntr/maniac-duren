@@ -159,7 +159,7 @@ export function showWorkspaceEditor(dialog, requestClose, returnToPage) {
         target.closest('[data-view][aria-current="page"]')?.dataset.view ===
           app.querySelector(".shell")?.dataset.page ||
         target.closest(
-          '[data-note-tab][aria-pressed="true"], [data-note-section-tab][aria-pressed="true"], .document-toolbar button[aria-pressed="true"], .list-view-toolbar button[aria-pressed="true"], [role="tab"][aria-selected="true"]',
+          '[data-note-section-tab][aria-pressed="true"], .document-toolbar button[aria-pressed="true"], .list-view-toolbar button[aria-pressed="true"], [role="tab"][aria-selected="true"]',
         )
       )
         return;
