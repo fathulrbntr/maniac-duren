@@ -108,8 +108,32 @@ try {
   await page.locator("dialog[open] [type=submit]").click();
   await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();
   await openCheckoutOptions(page);
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fields = [
+      page.getByRole("combobox", { name: "Nomor meja", exact: true }),
+      page.getByRole("textbox", { name: "Catatan pesanan" }),
+      page.getByRole("combobox", { name: "Diskon total", exact: true }),
+      page.getByRole("textbox", { name: "Cari member", exact: true }),
+      page.locator("[data-member-new]"),
+    ];
+    assert.equal(
+      (await fields[2].inputValue()) || (await fields[2].getAttribute("placeholder")),
+      "Diskon",
+    );
+    const [table, note, discount, search, add] = await Promise.all(
+      fields.map((field) => field.boundingBox()),
+    );
+    assert(
+      table && note && discount && search && add,
+      `Semua kontrol tampil pada ${width}px`,
+    );
+    assert(table.y === note.y && note.y === discount.y && search.y === add.y);
+    assert(table.x + table.width <= note.x && note.x + note.width <= discount.x);
+    assert(search.y >= table.y + table.height && search.x + search.width <= add.x);
+    assert(add.y + add.height - table.y <= 96, `Dua baris ringkas pada ${width}px`);
+  }
   await page.locator("[data-member-search]").fill("Nadia");
-  await page.locator("[data-member-find]").click();
   await page
     .locator("[data-member-results]")
     .getByText("Belum ditemukan.", { exact: false })
@@ -122,6 +146,7 @@ try {
   await page.locator("dialog[open] [name=waOptIn]").check();
   await page.screenshot({ path: "../crm-member-modal.png" });
   await page.locator("dialog[open] [type=submit]").click();
+  await page.locator("[data-member-info] summary").click();
   await page.locator("[data-member-selected]").waitFor();
   assert.match(await page.locator("[data-member-points]").innerText(), /5 poin/);
   assert.equal(await page.locator("[data-member-selected] test").count(), 0);
@@ -138,8 +163,9 @@ try {
   // Empty optional field permits guest checkout, while lookup finds the stored member.
   await openCheckoutOptions(page);
   await page.locator("[data-member-search]").fill("081234567890");
-  await page.locator("[data-member-find]").click();
+  await page.locator("[data-member-search]").press("Enter");
   await page.locator("[data-pick-member]").click();
+  await page.locator("[data-member-info] summary").click();
   assert.match(await page.locator("[data-member-selected]").innerText(), /Saldo 5 poin/);
   await page.locator("[data-member-clear]").click();
   await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();

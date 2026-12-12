@@ -16,10 +16,23 @@ const field = (label, body) => `<label class="field">${label}${body}</label>`;
 const when = (v) =>
   v ? new Date(v).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "—";
 const read = (ctx, p) => ctx.crmRead(p);
-export function memberFields(s) {
+export function memberFields(s, { compact = false } = {}) {
   if (!(s.crmVersion >= 85))
     return '<p class="muted">Member & poin tersedia setelah patch database CRM 085 dipasang.</p>';
-  return `<section class="checkout-member" data-member-picker><div class="crm-heading"><b>Customer / member</b><span class="pill">Opsional</span></div><div class="crm-search"><input data-member-search aria-label="Cari member" autocomplete="off" placeholder="Cari nama / nomor telepon"><button type="button" data-member-find>Cari</button></div><div data-member-results class="member-results" role="status"></div><div data-member-selected class="member-selected" hidden></div><div class="crm-actions"><button type="button" class="small" data-member-new>+ Member baru</button><button type="button" class="small" data-member-clear hidden>Tanpa member</button></div><p class="muted" data-member-points>Transaksi dapat dilanjutkan tanpa member.</p></section>`;
+  const search = `<input data-member-search aria-label="Cari member" autocomplete="off" placeholder="${compact ? "Cari member" : "Cari nama / nomor telepon"}">`;
+  const add =
+    '<button type="button" class="small" data-member-new>+ Member baru</button>';
+  const clear =
+    '<button type="button" class="small" data-member-clear hidden>Tanpa member</button>';
+  const results = '<div data-member-results class="member-results" role="status"></div>';
+  const selected = '<div data-member-selected class="member-selected" hidden></div>';
+  const points =
+    '<p class="muted" data-member-points>Transaksi dapat dilanjutkan tanpa member.</p>';
+  if (compact)
+    return `<section class="checkout-member member-compact" aria-label="Member" data-member-picker>
+      ${search}<details data-member-info hidden><summary title="Detail member"><span data-member-name></span></summary>${selected}${points}${clear}</details>
+      ${add}${results}</section>`;
+  return `<section class="checkout-member" data-member-picker><div class="crm-heading"><b>Customer / member</b><span class="pill">Opsional</span></div><div class="crm-search">${search}<button type="button" data-member-find>Cari</button></div>${results}${selected}<div class="crm-actions">${add}${clear}</div>${points}</section>`;
 }
 export function memberDialog(ctx, member, onSaved) {
   const m = member || {
@@ -77,7 +90,8 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
   const search = box.querySelector("[data-member-search]"),
     results = box.querySelector("[data-member-results]"),
     selected = box.querySelector("[data-member-selected]"),
-    clear = box.querySelector("[data-member-clear]");
+    clear = box.querySelector("[data-member-clear]"),
+    info = box.querySelector("[data-member-info]");
   let member = null,
     seq = 0,
     timer;
@@ -91,8 +105,15 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
     }
   };
   const choose = (m) => {
+    clearTimeout(timer);
     member = m;
     seq++;
+    if (info) {
+      info.open = false;
+      info.hidden = !m;
+      search.hidden = !!m;
+      info.querySelector("[data-member-name]").textContent = m?.name || "";
+    }
     results.replaceChildren();
     selected.hidden = !m;
     clear.hidden = !m;
@@ -101,6 +122,7 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
       : "";
     search.value = m ? m.name : "";
     refresh();
+    if (info && m) info.querySelector("summary").focus({ preventScroll: true });
   };
   const lookup = async () => {
     const ticket = ++seq,
@@ -119,7 +141,8 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
             (m) =>
               `<button type="button" data-pick-member="${e(m.id)}"><b>${e(m.name)}</b><span>${e(m.phone)} · ${num(m.balance)} poin</span></button>`,
           )
-          .join("") || "<p>Belum ditemukan. Tambahkan member baru di bawah.</p>";
+          .join("") ||
+        "<p>Belum ditemukan. Pilih + Member baru untuk menambahkannya.</p>";
       if (data.total > data.members.length)
         results.insertAdjacentHTML(
           "beforeend",
@@ -144,7 +167,8 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
     clear.hidden = true;
     refresh();
     clearTimeout(timer);
-    timer = setTimeout(lookup, 300);
+    results.replaceChildren();
+    if (search.value.trim()) timer = setTimeout(lookup, 300);
   });
   search.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") {
@@ -153,11 +177,14 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
       lookup();
     }
   });
-  box.querySelector("[data-member-find]").onclick = () => {
+  box.querySelector("[data-member-find]")?.addEventListener("click", () => {
     clearTimeout(timer);
     lookup();
+  });
+  clear.onclick = () => {
+    choose(null);
+    search.focus();
   };
-  clear.onclick = () => choose(null);
   box.querySelector("[data-member-new]").onclick = () => memberDialog(ctx, null, choose);
   return { get: () => member, refresh };
 }
