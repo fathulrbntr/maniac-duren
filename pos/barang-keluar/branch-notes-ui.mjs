@@ -1,6 +1,6 @@
 import { bindDialogRefresh } from "../ui/workspace-editor.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
-import { filterControlContent } from "../ui/workflow-ui.mjs";
+import { listSearch, filterControlContent } from "../ui/workflow-ui.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
@@ -136,7 +136,7 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
   const overview = transferOverview(s, office ? null : store, "", "all");
   const create = (type, attr) =>
     `<button type="button" class="primary" data-create-kind="${type}" ${attr} ${wholesale === (type === "wholesale") ? "" : "hidden"}><span aria-hidden="true">+</span> Buat nota</button>`;
-  const filter = `<div class="list-filter-bar" data-document-for="notes">${field("Cari nota", '<input type="search" data-branch-search placeholder="Nomor nota, cabang, atau pengirim">')}<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
+  const filter = `<div class="list-filter-bar" data-document-for="notes">${listSearch('<input type="search" data-branch-search aria-label="Cari nota" placeholder="Cari nomor nota, cabang, atau pengirim…">')}<details class="page-filter note-filter" name="branch-options"><summary class="filter-trigger">${filterControlContent()}</summary>
         <form class="panel filter-fields" role="search" aria-label="Cari nota transfer" data-branch-filter>
           <div class="field"><span>Status transfer</span>${noteSegments(
             "branch-stage",
@@ -157,30 +157,28 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
     : "";
   return `<section class="supply-workspace note-office" data-branch-workspace>
     <header class="note-heading">
-      <div class="note-type-tabs" role="group" aria-label="Jenis nota">
+      <div class="view-tabs segmented-control" role="group" aria-label="Jenis nota">
         <button type="button" data-note-tab="transfer" aria-pressed="${!wholesale}" aria-controls="transfer-notes">Transfer stok</button>
         <button type="button" data-note-tab="wholesale" aria-pressed="${wholesale}" aria-controls="wholesale-notes">Wholesale</button>
       </div>
     </header>
     <div id="transfer-notes" class="outgoing-notes" data-note-pane="transfer" ${wholesale ? "hidden" : ""}>
-      <section class="note-summary transfer-summary" aria-label="Ringkasan transfer">
-        <div class="note-toolbar document-toolbar">
-          <div class="note-document-tabs segmented-control" role="group" aria-label="Daftar dokumen">
-            ${[
-              ["notes", "Daftar nota"],
-              ["delivery", "Surat jalan"],
-              ["cancelled", "Dibatalkan"],
-            ]
-              .map(
-                ([key, label]) =>
-                  `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
-              )
-              .join("")}
-          </div>
-          ${filter}${deliveryFilter}
+      <div class="note-toolbar document-toolbar">
+        <div class="note-document-tabs view-tabs segmented-control" role="group" aria-label="Daftar dokumen">
+          ${[
+            ["notes", "Daftar nota"],
+            ["delivery", "Surat jalan"],
+            ["cancelled", "Dibatalkan"],
+          ]
+            .map(
+              ([key, label]) =>
+                `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
+            )
+            .join("")}
         </div>
-        <div class="outgoing-notes" data-branch-summary data-document-for="notes">${overview.summary}</div>
-      </section>
+        ${filter}${deliveryFilter}
+      </div>
+      <section class="note-summary transfer-summary" data-branch-summary data-document-for="notes" aria-label="Ringkasan transfer">${overview.summary}</section>
       <div class="outgoing-notes" data-branch-list data-note-section="notes">${overview.list}</div>
       <section class="panel note-list-panel" data-note-section="cancelled" hidden><h3>Nota transfer dibatalkan</h3><div data-branch-archive>${overview.archive}</div></section>
       <section class="panel note-list-panel" data-note-section="delivery" hidden><h3>Surat jalan transfer</h3><div data-transfer-list></div></section>

@@ -1,4 +1,4 @@
-import { filterControlContent } from "../ui/workflow-ui.mjs";
+import { listSearch, filterControlContent } from "../ui/workflow-ui.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
@@ -198,9 +198,8 @@ export function officeInventoryPage(s, workspace) {
   if (!allowed(s, workspace)) return "";
   return `<section class="inventory-workspace sku-workspace" data-office-inventory data-inventory-mode="office" data-filters-open="false">
     <h2 class="sr-only">Inventory</h2>
-    ${canOpeningStock(s, workspace) ? `<div class="opening-stock-entry"><button type="button" data-opening-stocks>${icon("add")}Stok awal</button></div>` : ""}
-    <div class="list-view-toolbar inv-view-toolbar">${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}<button type="button" data-office-stock-details data-preview-manual aria-haspopup="dialog">Rincian</button></div>
-    <div class="inv-search-row"><label class="inv-search">${icon("search")}<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search></label><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="office-inventory-options" aria-expanded="false">${filterControlContent()}</button></div>
+    <div class="list-view-toolbar inv-view-toolbar">${inventoryStatusFilters(statusItems(inventorySnapshot(s)), "", "Posisi stok fisik")}</div>
+    <div class="inv-search-row">${listSearch(`<input type="search" placeholder="Cari nama, SKU atau barcode…" aria-label="Cari barang" data-inv-search>`, { className: "inv-search" })}<button type="button" data-office-stock-details data-preview-manual aria-haspopup="dialog">Rincian</button><button type="button" class="inv-filter-toggle filter-trigger" aria-controls="office-inventory-options" aria-expanded="false">${filterControlContent()}</button></div>
     <div class="inv-layout"><div class="inv-filters" id="office-inventory-options">
       <form role="search" aria-label="Filter inventory" id="office-inventory-filter" class="filter-fields">
         <label class="inv-filter-section filter-field"><span class="inv-label">Lokasi stok</span><select name="place" data-inv-place></select></label>
@@ -210,7 +209,7 @@ export function officeInventoryPage(s, workspace) {
     </div><div class="inv-content">
       <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span></div>
       <div class="inv-results" data-inv-rows></div>
-    </div></div></section>`;
+    </div></div>${canOpeningStock(s, workspace) ? `<footer class="page-action-row opening-stock-entry"><button type="button" data-opening-stocks>${icon("add")}Stok awal</button></footer>` : ""}</section>`;
 }
 
 export function bindOfficeInventory(s, ctx, initialPlace = "") {

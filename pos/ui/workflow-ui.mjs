@@ -10,7 +10,11 @@ export function filterDisclosure(fields) {
   return `<details class="page-filter"><summary class="filter-trigger">${filterControlContent()}</summary>${fields}</details>`;
 }
 
-// Search stays in the list toolbar while criteria share the anchored filter popup.
+export function listSearch(input, { action = "", className = "" } = {}) {
+  const tag = action ? "div" : "label";
+  return `<${tag} class="list-search${className ? " " + e(className) : ""}">${action || uiIcon("search")}${input}</${tag}>`;
+}
+
 export function listFilter(search, fields) {
   return `<div class="list-filter-bar">${search}${filterDisclosure(`<div class="filter-fields">${fields}</div>`)}</div>`;
 }

@@ -211,7 +211,7 @@ function supplierNoteSummaryPanel(plans, selectedBalance, filter) {
   const count = (metric) => `${num(metric.count)} nota`;
   return `<section class="note-summary" id="supplier-note-summary" aria-label="Ringkasan nota">
     <div class="note-toolbar document-toolbar">
-      <div class="note-document-tabs segmented-control" role="group" aria-label="Daftar dokumen supplier">
+      <div class="note-document-tabs view-tabs segmented-control" role="group" aria-label="Daftar dokumen supplier">
         <button type="button" data-supplier-tab="notes" aria-pressed="true">Daftar nota</button>
         <button type="button" data-supplier-tab="cancelled" aria-pressed="false">Dibatalkan</button>
       </div>${filter}

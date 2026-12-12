@@ -1,6 +1,6 @@
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { hasWarehouseDocuments } from "./workspaces.mjs";
-import { filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
+import { listSearch, filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { serviceOrders } from "../cashier/order-stock.mjs";
 import {
@@ -436,7 +436,7 @@ function transferTable(rows, finance = true, showOrigin = false, incoming = fals
   );
 }
 function shipmentFilter(branch, incoming, notes) {
-  return `<div class="list-filter-bar"${notes ? ' data-document-for="delivery" hidden' : ""}><label class="filter-field">Cari kiriman<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman"></label><details class="page-filter${notes ? " note-filter" : ""}"><summary class="filter-trigger" aria-label="Filter kiriman">${filterControlContent()}</summary><form class="supply-filters panel filter-fields" role="search" aria-label="Filter kiriman" data-transfer-controls><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
+  return `<div class="list-filter-bar"${notes ? ' data-document-for="delivery" hidden' : ""}>${listSearch(`<input type="search" data-transfer-search placeholder="${branch ? "Cari surat jalan atau cabang…" : "Cari nomor surat jalan, invoice, atau toko…"}" aria-label="Cari kiriman">`)}<details class="page-filter${notes ? " note-filter" : ""}"><summary class="filter-trigger" aria-label="Filter kiriman">${filterControlContent()}</summary><form class="supply-filters panel filter-fields" role="search" aria-label="Filter kiriman" data-transfer-controls><label class="filter-field">Status kiriman<select data-transfer-filter aria-label="Status kiriman"><option value="">Semua status</option>${Object.entries(
     notes
       ? {
           approved: "Siap dikirim",

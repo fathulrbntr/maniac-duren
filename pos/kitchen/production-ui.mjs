@@ -1,4 +1,4 @@
-import { filterDisclosure } from "../ui/workflow-ui.mjs";
+import { filterDisclosure, listSearch } from "../ui/workflow-ui.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
@@ -40,9 +40,17 @@ const recipeState = (s, r) => {
   });
   return { needs };
 };
+function kitchenNavigation(current) {
+  const pages = [["recipes", "Resep"], ["production", "Produksi bahan"], ["stock", "Lihat stok"]];
+  return `<div class="view-tabs segmented-control" role="group" aria-label="Navigasi dapur">${pages.map(([view, label]) =>
+    view === current ? `<span aria-current="page">${label}</span>` : `<button type="button" data-view="${view}">${label}</button>`
+  ).join("")}</div>`;
+}
 export function recipesPage(s, store) {
   const recipes = s.recipes || [];
-  return `<div class="intro recipe-workspace"><div><p class="muted">Resep berlaku untuk semua cabang. Stok baru diperiksa saat produksi di cabang tujuan.</p></div><div class="intro-actions"><button data-view="stock">Lihat stok</button><button data-view="production">Produksi bahan</button></div></div><div class="summary-grid"><div class="summary-card"><span>Total resep global</span><b>${recipes.length}</b></div><div class="summary-card"><span>Cakupan</span><b class="positive">Semua cabang</b></div><div class="summary-card"><span>Status</span><b>Aktif</b></div></div><section class="panel"><div class="recipe-search"><label class="filter-field">Cari resep<input aria-label="Cari resep" id="recipe-search" placeholder="Cari nama resep atau hasil..." autocomplete="off"></label></div><div class="recipe-grid" id="recipe-cards">${
+  return `<div class="recipe-workspace">${kitchenNavigation("recipes")}
+    <div class="recipe-search">${listSearch('<input type="search" aria-label="Cari resep" id="recipe-search" placeholder="Cari resep atau hasil produksi…" autocomplete="off">')}</div>
+    <section class="panel"><p class="muted">${num(recipes.length)} resep · Semua cabang. Stok diperiksa saat produksi di cabang tujuan.</p><div class="recipe-grid" id="recipe-cards">${
     recipes
       .map((r) => {
         const out = item(s, r.outputId),
@@ -51,7 +59,7 @@ export function recipesPage(s, store) {
       })
       .join("") ||
     '<div class="empty">Belum ada resep. Daftarkan bahan dan hasil produksi di Master data.</div>'
-  }</div><footer class="page-action-row"><button class="primary" id="new-recipe">Tambah resep</button></footer></section>`;
+  }</div><footer class="page-action-row"><button class="primary" id="new-recipe">Tambah resep</button></footer></section></div>`;
 }
 let productionSection = {};
 export function productionPage(s, store) {
@@ -61,12 +69,12 @@ export function productionPage(s, store) {
     .reverse();
   const history = productionSection.store === store && productionSection.tab === "history";
   const statusFilter = '<label class="filter-field">Status produksi<select id="production-status"><option value="all">Semua status</option><option value="active">Aktif</option><option value="voided">Dibatalkan</option></select></label>';
-  return `<header class="production-heading"><div class="production-tools">
-    <details class="production-options"><summary aria-label="Opsi produksi">•••</summary><div><button type="button" data-view="stock">Lihat stok</button><button type="button" data-view="recipes">Master resep</button><details><summary>Panduan produksi</summary><p>Pilih resep dan jumlah batch. Periksa kebutuhan bahan dan hasil aktual sebelum menyimpan.</p></details></div></details></div></header>
-    <div class="note-summary"><div class="list-view-toolbar"><nav class="segmented-control" aria-label="Tampilan produksi" role="tablist">${[["overview", "Produksi"], ["history", "Riwayat"]].map(([key, label]) => `<button type="button" role="tab" id="production-tab-${key}" data-production-tab="${key}" aria-controls="${key === "history" ? "production-log" : "production-overview"}" aria-selected="${(key === "history") === history}">${label}</button>`).join("")}</nav></div></div>
+  return `<header class="production-heading">${kitchenNavigation("production")}<div class="production-tools">
+    <details class="production-options"><summary aria-label="Opsi produksi">•••</summary><div><strong>Panduan produksi</strong><p>Pilih resep dan jumlah batch. Periksa kebutuhan bahan dan hasil aktual sebelum menyimpan.</p></div></details></div></header>
+    <div class="list-view-toolbar"><nav class="view-tabs segmented-control" aria-label="Tampilan produksi" role="tablist">${[["overview", "Produksi"], ["history", "Riwayat"]].map(([key, label]) => `<button type="button" role="tab" id="production-tab-${key}" data-production-tab="${key}" aria-controls="${key === "history" ? "production-log" : "production-overview"}" aria-selected="${(key === "history") === history}">${label}</button>`).join("")}</nav></div>
     <section id="production-overview" role="tabpanel" aria-labelledby="production-tab-overview" ${history ? "hidden" : ""}><div class="summary-grid"><div class="summary-card"><span>Total produksi</span><b>${rows.length}</b></div><div class="summary-card"><span>Produksi aktif</span><b class="positive">${rows.filter((r) => !r.voided).length}</b></div><div class="summary-card"><span>Dibatalkan</span><b>${rows.filter((r) => r.voided).length}</b></div></div></section>
     <section class="panel" id="production-log" role="tabpanel" aria-labelledby="production-tab-history" ${history ? "" : "hidden"}><h3>Riwayat produksi</h3>
-    <div class="list-filter-bar"><label class="filter-field">Cari produksi<input id="production-search" placeholder="Cari resep atau tanggal…" autocomplete="off"></label><div data-production-history-filter>${filterDisclosure(`<div class="filter-fields">${statusFilter}</div>`)}</div></div>
+    <div class="list-filter-bar">${listSearch('<input type="search" id="production-search" aria-label="Cari produksi" placeholder="Cari resep atau tanggal…" autocomplete="off">')}<div data-production-history-filter>${filterDisclosure(`<div class="filter-fields">${statusFilter}</div>`)}</div></div>
     <div class="production-history" id="production-history">${rows.map((r) => `<article class="production-card" data-production-card data-production-search="${e(`${r.date} ${r.recipeName} ${r.outputName} ${item(s, r.outputId)?.sku || ""}`.toLowerCase())}" data-production-status="${r.voided ? "voided" : "active"}"><div class="card-heading"><div><h3><button type="button" class="record-title" data-summary-open="${e(r.id)}">${e(r.recipeName)}</button></h3><small>${e(r.date)} · ${e(r.id.slice(0, 8))} · v${e(r.recipeVersion)} · ${num(r.batches)} batch</small></div><span class="status-pill ${r.voided ? "status-danger" : "status-success"}">${r.voided ? "Dibatalkan" : "Aktif"}</span></div><div class="production-result"><b>${num(r.actualQty)} ${e(unitLabel[r.unit])}</b><span>${e(r.outputName)}</span><small>Target ${num(r.expectedQty)}</small></div><div class="recipe-ingredients">${ingredientsText(r.ingredients)}</div>${r.voided ? `<p class="muted">${e(r.voidReason || "Tanpa alasan")}</p>` : `<button class="small danger" data-void-production="${e(r.id)}">Batalkan pencatatan</button>`}</article>`).join("") || '<div class="empty">Belum ada produksi di cabang ini.</div>'}</div></section><footer class="page-action-row"><form aria-label="Produksi dari resep" id="production-form" data-page-editor="Catat produksi"><div class="form-grid">${field("Resep", `<select name="recipeId" required><option value="">Pilih resep</option>${opts((s.recipes || []).filter((r) => !(item(s, r.outputId)?.durianOutput === "daging" && r.ingredients.some((i) => item(s, i.productId)?.durianOutput === "coral"))))}</select>`)}${field("Tanggal produksi", `<input name="date" type="date" value="${today()}" required>`)}${field("Berapa kali resep dibuat?", '<input name="batches" type="number" min="1" max="10000" step="1" value="1" required>')}${field("Hasil aktual (sesuai satuan resep)", '<input name="actualQty" type="number" min="0.000001" step="any" required>')}${field("Kedaluwarsa hasil (opsional)", '<input name="expiry" type="date">')}${field("Catatan", '<input name="note" maxlength="300" placeholder="Contoh: produksi pagi">')}</div><div id="production-preview" aria-live="polite"><p class="muted">Pilih resep untuk melihat kebutuhan bahan.</p></div><p class="error" id="production-error"></p><button type="submit" class="primary" ${store ? "" : "disabled"}>Simpan</button></form></footer>`;
 
 }

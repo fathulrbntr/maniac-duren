@@ -100,11 +100,6 @@
   display: block;
   margin-top: 0.5rem;
 }
-.opening-stock-entry {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.8rem;
-}
 .stock-opname-workspace .inv-empty [data-opening-create] {
   margin-top: 1rem;
 }
