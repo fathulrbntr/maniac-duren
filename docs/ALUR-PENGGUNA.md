@@ -143,4 +143,8 @@ Di komputer, pilih jenis laporan di kolom kiri. Di ponsel, ketuk **Pilih laporan
 
 Klik tanggal atau kelompok untuk melihat dokumen yang membentuk angka tersebut. Pada daftar dokumen penjualan, klik nomor untuk membaca struk atau invoice. Di Arus kas, Jurnal arus kas mengikuti tanggal uang bergerak. Invoice dengan piutang menampilkan sisa tagihan pada akhir periode.
 
-Excel dan Cetak / PDF mengambil seluruh halaman laporan terpilih beserta data sumber pada filter yang diterapkan. Pencarian di dalam rincian membantu menemukan baris di lembar tersebut. Excel menyimpan angka sebagai angka dan barcode sebagai teks.
+Excel mengambil seluruh halaman laporan terpilih beserta data sumber pada filter yang diterapkan. Untuk laporan selain Ringkasan, Cetak / PDF juga menyertakan data sumber. Pencarian di dalam rincian membantu menemukan baris di lembar tersebut. Excel menyimpan angka sebagai angka dan barcode sebagai teks.
+
+Pada **Ringkasan**, akun dengan akses keuangan melihat laba atau rugi operasional, margin, dan pengeluaran per kategori. Pilih kategori untuk membaca bukti pengeluarannya. Buka **Rincian penjualan** untuk melihat kanal, pembayaran, kategori produk, dan diskon. Nilai laba mengikuti **HPP & Hasil** untuk cabang dan periode yang sama. Biaya yang belum lengkap ditandai pada laporan.
+
+Cetakan Ringkasan memakai A4 tegak. Bagian pertama memuat laba rugi dan pengeluaran, lalu rincian penjualan dimulai pada halaman berikutnya. Jumlah halaman menyesuaikan banyaknya kategori. Dokumen transaksi dan bukti tersedia di layar dan pada ekspor Excel.

@@ -26,7 +26,7 @@ import {
   fundingNames,
   fundingOptions,
 } from "../transaksi/cash-flow.mjs";
-import { downloadWorkbook, printWindow, reportPrint } from "./report-export.mjs";
+import { downloadWorkbook, printWindow, reportPrint, summaryPrint, summarySales, summaryStatement } from "./report-export.mjs";
 import { batchReportPage, bindBatchReport } from "../inventory/batch-report-ui.mjs";
 const options = (s) =>
   `<option value="">Semua toko</option>${s.stores.map((t) => `<option value="${e(t.id)}">${e(t.name)}</option>`).join("")}`;
@@ -438,7 +438,7 @@ export function bindReports(s, store, ctx) {
       if (t) openReportReceipt(ctx, s, t);
     };
     const sources = activeSheets.filter((sheet) =>
-      ["Dokumen penjualan", "Item penjualan", "Asal penjualan supplier", "Pembatalan penjualan", "Jejak stok", "Barang dikirim", "Barcode kiriman", "Biaya pembentuk hasil", "Pemakaian pembentuk HPP"].includes(sheet.name));
+      ["Dokumen penjualan", "Item penjualan", "Asal penjualan supplier", "Pembatalan penjualan", "Jejak stok", "Barang dikirim", "Barcode kiriman", "Biaya pembentuk hasil", "Pemakaian pembentuk HPP", "Bukti pengeluaran", "Dasar HPP", "Dasar koreksi stok"].includes(sheet.name));
     let drill = null;
     let rows = [],
       headers = [],
@@ -446,9 +446,10 @@ export function bindReports(s, store, ctx) {
       calculationNote = "";
     if (tab === "summary") {
       const [cashier, wholesale] = activeSheets.find((sheet) => sheet.name === "Penjualan per kanal").rows;
-      intro = `<section class="report-sales-summary"><div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div>
+      intro = summaryStatement(activeSheets, true) || `<section class="report-sales-summary"><div class="flat-report-hero"><small>Penjualan bersih</small><strong>${money(a.total)}</strong></div>
         <div class="flat-metrics">${stat("Kasir", money(cashier[2]))}${stat("Wholesale terkirim", money(wholesale[2]))}${stat("Transaksi", num(a.tx.length))}</div>
         </section>`;
+      intro += `<details class="report-summary-sales"><summary>Rincian penjualan</summary>${summarySales(activeSheets)}</details>`;
       const calculation = activeSheets.find((sheet) => sheet.name === "Perhitungan penjualan");
       calculationNote = `<details class="flat-report-info"><summary>Cara menghitung penjualan bersih</summary>
         ${table(calculation.headers, calculation.rows.map(([key, value]) => [e(key), money(value)]))}
@@ -619,6 +620,13 @@ export function bindReports(s, store, ctx) {
     page = Math.min(page, max);
     const renderTable = table;
     result.innerHTML = `${intro}<section class="flat-report-records" data-columns="${headers.length}"><h3>${recordTitles[tab]}</h3>${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${calculationNote}${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button></footer>` : ""}`;
+    for (const button of result.querySelectorAll("[data-expense-group]")) {
+      button.onclick = () => {
+        const sheet = sheetNamed("Bukti pengeluaran");
+        const group = button.dataset.expenseGroup;
+        openSources(group, { ...sheet, rows: sheet.rows.filter((row) => row[2] === group) });
+      };
+    }
     for (const info of result.querySelectorAll(".flat-report-info"))
       result.querySelector(".flat-report-records").after(info);
     $("#r-prev").onclick = () => {
@@ -842,14 +850,15 @@ export function bindReports(s, store, ctx) {
           sheets = exportSheets(f);
         printWindow(
           "Laporan Maniac Duren",
-          reportPrint(
+          (tab === "summary" ? summaryPrint : reportPrint)(
             sheets,
             h,
             tab === "batches"
               ? `Jejak sepanjang umur batch · penerimaan ${f.from || "sejak awal"} hingga ${f.to || "sekarang"}`
-              : tabs[tab] + " · " + (f.period === "all" ? "Sejak awal sampai " + f.to : f.from + " — " + f.to),
+              : tabs[tab] + " · " + (f.period === "all" ? "Sejak awal sampai " + reportDates.format(new Date(f.to)) :
+                reportDates.formatRange(new Date(f.from), new Date(f.to))),
           ),
-          true,
+          tab !== "summary",
         );
       } catch (err) {
         ctx.toast(err.message);

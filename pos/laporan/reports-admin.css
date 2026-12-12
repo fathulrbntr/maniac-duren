@@ -529,3 +529,36 @@
   .flat-report .record-table td, .report-document .record-table td { padding: 2px 0; }
   .flat-report .record-table tbody tr + tr td, .report-document .record-table tbody tr + tr td { border: 0; }
 }
+
+.operating-statement, .report-summary-sales[open] { display: grid; gap: 18px; min-width: 0; }
+.operating-statement h3, .report-summary-sales h3 { margin: 0 0 8px; font-size: var(--text-md); }
+.operating-statement .statement-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.statement-margin { display: grid; gap: 3px; }
+.statement-margin small, .statement-note, .summary-empty { color: var(--muted); }
+.statement-margin strong { font-size: var(--text-md); }
+.statement-note { margin: 7px 0 0; font-size: var(--text-sm); }
+.report-detail .statement-table {
+  width: 100%; min-width: 0; border-collapse: collapse;
+  font-variant-numeric: tabular-nums; table-layout: fixed;
+}
+.report-detail .statement-table :is(th, td) {
+  white-space: normal; overflow-wrap: anywhere; padding: 9px 6px;
+  text-align: end; border-bottom: 1px solid var(--line);
+}
+.report-detail .statement-table :is(th, td):first-child { text-align: start; }
+.report-detail .statement-table :is(th, td):last-child { width: 39%; }
+.report-detail .statement-table th { font-size: var(--text-sm); color: var(--muted); }
+.operating-statement > section:first-of-type tbody tr:last-child { font-weight: var(--weight-semibold); }
+.statement-total {
+  display: flex; justify-content: space-between; gap: 8px; padding: 11px 6px;
+  background: var(--glass-control); border-radius: var(--radius-control);
+}
+.statement-table .report-ref {
+  padding: 0; min-height: 36px; border: 0; box-shadow: none; background: none;
+  text-align: start; white-space: normal; overflow-wrap: anywhere;
+}
+.report-summary-sales { margin: 0; border-block: 1px solid var(--line); }
+.report-summary-sales summary { cursor: pointer; color: var(--accent); padding-block: 12px; font-weight: var(--weight-semibold); }
+.report-summary-sales[open] { padding-bottom: 14px; }

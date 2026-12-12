@@ -8,7 +8,7 @@ import { batchProfit } from "../inventory/batch-profit.mjs";
 import { batchMetrics, batchStockCosts } from "../inventory/batch-metrics.mjs";
 // One read-only reporting model shared by screen, Excel and PDF.
 import { batchReports, filteredBatches } from "../inventory/batch-report.mjs";
-import { sources, financialSummary } from "../transaksi/finance.mjs";
+import { cost, complete, sources, financialSummary } from "../transaksi/finance.mjs";
 export const label = (s, key, id) =>
   s[key]?.find((x) => x.id === id)?.name || "Belum terpetakan";
 export const isPaid = (o) =>
@@ -691,6 +691,41 @@ function voidedSales(s, f) {
   return { name: "Pembatalan penjualan", headers: ["Tanggal penjualan", "ID transaksi", "Toko", "Nilai dibatalkan", "Tanggal void", "Alasan"], rows };
 }
 
+// The statement, expense documents and exports use the same scoped ledger as HPP & Hasil.
+function operatingSheets(s, f, sales) {
+  const { totals, lines } = financialSummary(s, f, sales.tx);
+  const groups = new Map();
+  const receipts = [...totals.expenses].sort((a, b) => b.date.localeCompare(a.date));
+  const evidence = receipts.map((row) => {
+    const group = row.category?.trim() || "Tanpa kategori";
+    if (!groups.has(group)) groups.set(group, []);
+    const value = cost(row.amount);
+    groups.get(group).push(value);
+    return [row.date, label(s, "stores", row.store_id), group, row.description || "", value ?? "Belum lengkap",
+      row.reference || "", row.id];
+  });
+  const amounts = [...groups].map(([name, values]) => [name, complete(values)]);
+  amounts.sort((a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity) || a[0].localeCompare(b[0], "id"));
+  const debit = (value) => value == null ? "Belum lengkap" : -value || 0;
+  return [
+    { name: "Laba rugi", headers: ["Komponen", "Jumlah (Rp)"], rows: [
+      ["Penjualan bersih", sales.total], ["Harga pokok penjualan", debit(totals.cogs)],
+      ["Laba kotor", totals.gross ?? "Belum lengkap"], ["Waste", debit(totals.loss)],
+      ["Selisih stok opname", debit(totals.adjustment)], ["Pengeluaran operasional", debit(totals.operating)],
+      ["Laba / rugi operasional", totals.result ?? "Belum lengkap"],
+    ] },
+    { name: "Rincian pengeluaran", headers: ["Kategori", "Porsi (%)", "Jumlah (Rp)"], rows:
+      amounts.map(([group, value]) => [group, totals.operating > 0 && value != null ? value / totals.operating * 100 : "", value ?? "Belum lengkap"]) },
+    { name: "Bukti pengeluaran", headers: ["Tanggal", "Toko", "Kategori", "Keterangan", "Nominal", "Referensi", "ID sumber"], rows: evidence },
+    { name: "Dasar HPP", headers: ["Tanggal", "Struk / invoice", "Produk", "Toko", "HPP", "ID transaksi"], receiptColumn: 5,
+      rows: lines.map(({transaction: t, line, cost: value}) => [t.date, saleReference(t), line?.name || "Transaksi tanpa rincian produk",
+        label(s, "stores", t.storeId), value ?? "Belum lengkap", t.id]) },
+    { name: "Dasar koreksi stok", headers: ["Dokumen", "Jenis", "Toko", "Nilai biaya"], rows:
+      [...totals.losses, ...totals.adjustments].map((row) => [row.event_id, row.category === "loss" ? "Waste" : "Stok opname",
+        label(s, "stores", row.store_id), row.cost ?? "Belum lengkap"]) },
+  ];
+}
+
 export function reportSheets(s, f, selected = "all", model = {}) {
   const all = selected === "all";
   const sheets = [];
@@ -701,6 +736,8 @@ export function reportSheets(s, f, selected = "all", model = {}) {
     (all || ["summary", "products", "stores", "suppliers", "payments"].includes(selected))
   ) {
     const a = model.sales || salesReport(s, f, { traceSuppliers: all || selected === "suppliers" });
+    if (selected === "summary" && (!s.access || s.access.finance))
+      sheets.push(...operatingSheets(s, f, a));
     if (all || selected === "summary")
       add(
         "Ringkasan",
@@ -725,7 +762,7 @@ export function reportSheets(s, f, selected = "all", model = {}) {
         ["Supplier", "Metode", "Penjualan bersih"],
         a.suppliers.map((r) => [r.name, r.method, r.revenue]),
       );
-    if (all || selected === "payments")
+    if (all || selected === "payments" || selected === "summary")
       add(
         "Pembayaran",
         ["Metode pembayaran", "Transaksi", "Penjualan bersih"],
@@ -733,6 +770,31 @@ export function reportSheets(s, f, selected = "all", model = {}) {
       );
     const documents = salesDocuments(s, a);
     sheets.push(documents);
+    if (selected === "summary") {
+      const catalog = new Map((s.products || []).map((p) => [p.id, p]));
+      const categories = new Map();
+      for (const row of a.products) {
+        const group = catalog.get(row.id)?.category || "Tanpa kategori";
+        const unit = row.unit || "—";
+        const key = JSON.stringify([group, unit]);
+        const entry = categories.get(key) || [group, unit === "—" ? "" : 0, unit, 0];
+        if (unit !== "—") entry[1] += row.qty;
+        entry[3] += row.revenue;
+        categories.set(key, entry);
+      }
+      add("Penjualan per kategori", ["Kategori produk", "Jumlah terjual", "Satuan", "Penjualan bersih"],
+        [...categories.values()].sort((a, b) => b[3] - a[3]));
+      const discounts = new Map();
+      for (const row of documents.rows) {
+        const channel = row[3], value = row[9];
+        if (!(value > 0)) continue;
+        const entry = discounts.get(channel) || [channel, 0, 0];
+        entry[1]++;
+        entry[2] += value;
+        discounts.set(channel, entry);
+      }
+      add("Diskon penjualan", ["Kanal", "Transaksi diskon", "Diskon tercatat"], [...discounts.values()]);
+    }
     if (all || selected === "summary") {
       const channels = new Map();
       for (const row of documents.rows) {
