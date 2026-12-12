@@ -151,6 +151,26 @@ try {
   };
   first = await newCashier("cashier", 1440);
   second = await newCashier("cashier2", 390);
+  // The phone keeps one working payment action above the dock while browsing products.
+  const phone = second.page;
+  const cart = phone.locator(".order-summary");
+  const scan = await phone.locator("#order-scan").boundingBox();
+  const summary = await cart.boundingBox();
+  const products = await phone.locator("#order-products").boundingBox();
+  assert(
+    summary.y >= scan.y + scan.height && summary.y + summary.height <= products.y + 1,
+  );
+  await phone.locator("#order-products").scrollIntoViewIfNeeded();
+  const pay = await phone.locator("#save-order").boundingBox();
+  const dock = await phone.locator(".system-dock").boundingBox();
+  assert(pay.y >= 0 && pay.y + pay.height <= dock.y);
+  await phone.getByRole("button", { name: "Lihat pesanan" }).click();
+  assert(
+    await phone
+      .locator("#order-summary-title")
+      .evaluate((el) => el === document.activeElement),
+  );
+
   const claims = fixture.calls.filter((c) => c.action === "checkout_terminal_claim");
   assert.equal(claims.length, 2);
   assert.equal(new Set(claims.map((c) => c.payload.checkoutDeviceId)).size, 2);

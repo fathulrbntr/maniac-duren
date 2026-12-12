@@ -270,6 +270,8 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
     const subtotalNode = document.querySelector("#order-subtotal"),
       discountNode = document.querySelector("#order-discount-amount"),
       blockReason = document.querySelector("#checkout-block-reason");
+    const breakdown = document.querySelector("#order-breakdown");
+    if (breakdown) breakdown.hidden = total >= subtotal;
     if (subtotalNode) subtotalNode.textContent = money(subtotal);
     if (discountNode)
       discountNode.textContent = total < subtotal ? money(total - subtotal) : money(0);
@@ -278,7 +280,6 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
       blockReason.textContent = !stock.ok ? stock.reason : status.textContent;
     }
     document.querySelector("#order-total").textContent = money(total);
-    save.textContent = `${s.stockDemo ? "Uji pembayaran" : "Bayar sekarang"} · ${money(total)}`;
   };
   for (const node of [table, note, select]) {
     node.addEventListener("change", () => {

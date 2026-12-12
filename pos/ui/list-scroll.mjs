@@ -17,7 +17,6 @@ const collections = [
   ".order-transactions",
   "#history-list",
   "#order-products",
-  "#order-draft",
   ".pos-layout .products",
   "[data-list-rows]",
 ];
@@ -51,8 +50,7 @@ function fitLists(root, lists, compact) {
     if (
       node.closest("details:not([open]), [hidden], [popover]") ||
       // The catalogue uses the checkout column on wide screens and its own limit on phones.
-      (checkout && node.id === "order-products") ||
-      (sideBySide && node.id === "order-draft")
+      (checkout && node.id === "order-products")
     )
       continue;
     const box = node.getBoundingClientRect();
