@@ -112,6 +112,7 @@ async function prepare(desk) {
   await scan(desk, state.fruitUnits[0].barcode);
   field(desk, "durpas500_qty").value = "2";
   field(desk, "coral_qty").value = "0.5";
+  field(desk, "reason").value = "Buah terlalu matang";
   for (const key of ["reject", "durpas500", "coral"]) await upload(desk, key);
   await desk.querySelector("form").fire("input");
 }
@@ -131,8 +132,13 @@ try {
   assert(empty.querySelector("#reject-start-scan").disabled);
   assert(empty.querySelector("[data-reject-fields]").disabled);
   let desk = open();
-  for (const name of ["sourceLotId", "kg", "pieces", "processNow"])
+  for (const name of ["sourceLotId", "kg", "pieces", "processNow", "cause", "expiry"])
     assert.equal(field(desk, name), null, "No manual source or repeated quantity input");
+  assert.equal(desk.querySelectorAll('[name="reason"]').length, 1);
+  assert.doesNotMatch(
+    desk.textContent,
+    /Unggah foto bukti|Ambil atau pilih|Catatan proses/,
+  );
   assert.equal(desk.querySelector('[type="submit"]').textContent, "Simpan hasil");
   assert(desk.querySelector("[data-reject-outputs]").disabled);
   await submit(desk);
@@ -185,6 +191,9 @@ try {
   assert.match(error(desk), /melebihi berat buah/);
   field(desk, "durpas500_qty").value = "2";
   field(desk, "coral_qty").value = "0.5";
+  await submit(desk);
+  assert.match(error(desk), /foto hasil Coral/);
+  assert.equal(posts.length, 0);
   await upload(desk, "coral");
   await desk.querySelector("form").fire("input");
   assert.match(desk.querySelector("[data-reject-cost]").textContent, /80.000/);
@@ -198,6 +207,13 @@ try {
   );
   assert.match(desk.querySelector("[data-reject-cost]").textContent, /20%/);
   assert.equal(desk.querySelector('[data-proof-preview="reject"]').hidden, false);
+  for (const reason of ["", "   ", " x ", "z".repeat(301)]) {
+    field(desk, "reason").value = reason;
+    await submit(desk);
+    assert.match(error(desk), /Keterangan buah reject wajib/);
+    assert.equal(posts.length, 0);
+  }
+  field(desk, "reason").value = "  Kulit pecah  ";
   await submit(desk);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].action, "reject_mark");
@@ -206,7 +222,7 @@ try {
   assert.equal(posts[0].payload.kg, 2);
   assert.equal(posts[0].payload.pieces, 1);
   assert.equal(posts[0].payload.cause, "other");
-  assert.equal(posts[0].payload.reason, "Pengolahan buah reject");
+  assert.equal(posts[0].payload.reason, "Kulit pecah");
   assert.deepEqual(posts[0].payload.barcodes, [state.fruitUnits[0].barcode]);
   assert.equal(posts[0].options.throwOnError, true);
   assert.equal(renders, 1);

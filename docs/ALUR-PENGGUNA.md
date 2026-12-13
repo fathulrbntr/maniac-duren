@@ -96,8 +96,11 @@ catatan yang keliru. Bukti dan riwayatnya tetap ada.
 ## Reject setelah penerimaan
 
 Di beranda toko atau halaman penerimaan, buka **Catat atau olah reject** sesuai
-akses akun. Scan buah dari satu batch, isi hasil aktual Durpas/Coral dan bukti foto
-buah serta setiap hasil positif, lalu selesaikan. Server mengurangi buah asal
+akses akun. Scan buah dari satu batch. Isi jumlah Durpas dan Coral, lalu tekan
+**Foto** di setiap baris yang jumlahnya lebih dari nol. Isi **Keterangan buah
+reject** (3–300 karakter) dan tambahkan foto buah asal di samping kolom itu.
+Jika foto awal sudah tersedia, gunakan foto tersebut atau pilih penggantinya.
+Tekan **Simpan hasil**. Server mengurangi buah asal
 dan memasukkan hasil olahan ke inventory beserta modalnya dalam satu transaksi.
 Seluruh hasil nol dicatat sebagai waste. Buah layak pada batch yang sama tetap
 dapat dijual. Reject lama yang sudah dipisahkan dilanjutkan melalui **Olah reject**

@@ -16,7 +16,6 @@ import { bindEvidence } from "./waste-evidence.mjs";
 import { wasteOutputProducts } from "./waste-products.mjs";
 import {
   rejectLots,
-  rejectCauses,
   lossCauses,
   rejectKinds,
   fleshProduct,
@@ -26,11 +25,17 @@ import {
 const field = (label, body) => `<label class="field">${label}${body}</label>`;
 const input = (name, extra = "") =>
   `<input name="${name}" type="number" min="0.000001" step="0.000001" required ${extra}>`;
-const proof = (key, label, requirement = "") =>
+const proof = (key, label) =>
   field(
-    label + requirement,
+    label,
     `${uploadField("Unggah foto bukti", `accept="image/jpeg,image/png,image/webp" data-proof-file="${key}"`)}<small data-proof-status="${key}">Ambil atau pilih foto bukti</small><img data-proof-preview="${key}" alt="Pratinjau ${e(label)}" hidden>`,
   );
+const photoControl = (key, label) =>
+  `<span class="upload-field reject-photo">
+    ${uiIcon("camera")}<span aria-hidden="true">Foto</span>
+    <img data-proof-preview="${key}" alt="Pratinjau foto ${e(label)}" hidden>
+    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Foto ${e(label)}" data-proof-file="${key}" aria-describedby="reject-photo-${key}">
+  </span><small id="reject-photo-${key}" data-proof-status="${key}" role="status"></small>`;
 const lookup = (s, key, value) => s[key]?.find((x) => x.id === value)?.name || "—";
 const lotLabel = (s, l) =>
   `${lookup(s, "products", l.productId)} · ${lookup(s, "suppliers", l.supplierId)} · ${l.date} · ${l.id.slice(0, 8)} · ${num(l.kg ?? l.qty)} ${l.kg !== undefined ? "kg / " + l.pieces + " butir" : l.unit}`;
@@ -120,17 +125,21 @@ function processingPanel(s, store) {
             (spec) => `<div class="reject-output-card">
           <label for="reject-${spec.key}" data-output-name="${spec.key}">${spec.label}</label>
           <div class="reject-quantity"><input id="reject-${spec.key}" name="${spec.key}_qty" type="number" min="0" step="${spec.unit === "kg" ? "0.000001" : "1"}" inputmode="${spec.unit === "kg" ? "decimal" : "numeric"}" value="0" aria-describedby="reject-unit-${spec.key}" required><span id="reject-unit-${spec.key}">${spec.unit}</span></div>
+          ${photoControl(spec.key, spec.label)}
           <small data-output-error="${spec.key}" class="error"></small><small data-output-cost="${spec.key}" ${showCosts ? "" : "hidden"}></small>
         </div>`,
           )
           .join("")}</div>
         <div class="reject-completion-summary"><p data-reject-preview role="status"></p><p data-reject-cost ${showCosts ? "" : "hidden"}></p></div>
       </fieldset>
-      <fieldset data-reject-photo-fields class="reject-proof-fieldset" disabled><legend><span>3</span> Foto bukti</legend>
-        <div class="reject-proof-grid"><div>${proof("reject", "Foto buah reject", "<span data-photo-requirement> · wajib</span>")}</div>
-        ${specs.map((spec) => `<div data-output-proof="${spec.key}" hidden>${proof(spec.key, `Foto ${spec.label} · wajib`)}</div>`).join("")}</div>
+      <fieldset class="reject-proof-fieldset">
+        <legend><span>3</span> <label for="reject-reason">Keterangan buah reject <span aria-hidden="true">*</span></label></legend>
+        <div class="reject-reason">
+          <input id="reject-reason" name="reason" required minlength="3" maxlength="300" placeholder="Tulis kondisi buah">
+          ${photoControl("reject", "buah reject")}
+          <small data-photo-inherited hidden>Foto awal tersedia</small>
+        </div>
       </fieldset>
-      <details class="reject-notes"><summary>Catatan proses</summary><div class="form-grid"><div data-reject-cause>${field("Penyebab reject", `<select name="cause"><option value="">Pilih penyebab (opsional)</option>${options(Object.entries(rejectCauses))}</select>`)}</div>${field("Kedaluwarsa hasil (opsional)", `<input name="expiry" type="date" min="${today()}">`)}${field("Catatan (opsional)", '<input name="reason" maxlength="300" placeholder="Kondisi buah atau catatan pengolahan">')}</div></details>
     </fieldset>
     <p class="error" role="alert" data-reject-error></p>
     <div class="reject-save"><button class="primary" type="submit" disabled>Simpan hasil</button></div>
@@ -153,6 +162,7 @@ function bindProcessing(d, s, store, ctx) {
     fields = form.querySelector("[data-reject-fields]"),
     clear = d.querySelector("[data-clear-reject]");
   let continuation = false,
+    priorPhoto = false,
     selectedFruit = { sourceLotId: "", productId: "", kg: 0, pieces: 0, barcodes: [] },
     saving = false,
     completed = false,
@@ -168,14 +178,15 @@ function bindProcessing(d, s, store, ctx) {
       outputs = outputValues(),
       totals = rejectOutputPreview(source, selectedFruit.kg, outputs);
     d.querySelector("[data-reject-outputs]").disabled = !selectedFruit.pieces;
-    d.querySelector("[data-reject-photo-fields]").disabled = !selectedFruit.pieces;
     for (const output of outputs) {
       d.querySelector(`[data-output-name="${output.key}"]`).textContent =
         output.product?.name || output.label;
       d.querySelector(`[data-output-error="${output.key}"]`).textContent = source
         ? output.error
         : "";
-      d.querySelector(`[data-output-proof="${output.key}"]`).hidden = !(output.qty > 0);
+      const photo = form.querySelector(`[data-proof-file="${output.key}"]`);
+      photo.disabled = !(output.qty > 0);
+      photo.setAttribute("aria-required", String(output.qty > 0));
       const cost = totals.outputs.find((item) => item.key === output.key)?.unitCost;
       d.querySelector(`[data-output-cost="${output.key}"]`).textContent =
         showCosts && output.qty > 0 && totals.outputKg <= selectedFruit.kg
@@ -218,7 +229,7 @@ function bindProcessing(d, s, store, ctx) {
         s = current;
         if (selectedFruit.pieces && !value.pieces) {
           for (const key of Object.keys(outputIds)) c(key + "_qty").value = "0";
-          for (const name of ["cause", "reason", "expiry"]) c(name).value = "";
+          c("reason").value = "";
           evidence.reset();
         }
         selectedFruit = value;
@@ -226,10 +237,18 @@ function bindProcessing(d, s, store, ctx) {
         d.querySelector("[data-process-title]").textContent = continuation
           ? "Lanjutkan olah reject"
           : "Proses reject";
-        d.querySelector("[data-reject-cause]").hidden = continuation;
-        d.querySelector("[data-photo-requirement]").textContent = continuation
-          ? " · gunakan foto awal atau unggah jika belum ada"
-          : " · wajib";
+        priorPhoto =
+          continuation &&
+          (s.rejectRecords || []).some(
+            (record) =>
+              !record.voided &&
+              record.rejectLotId === value.sourceLotId &&
+              (record.hasEvidence || record.evidence?.reject),
+          );
+        d.querySelector("[data-photo-inherited]").hidden = !priorPhoto;
+        form
+          .querySelector('[data-proof-file="reject"]')
+          .setAttribute("aria-required", String(!priorPhoto));
         clear.hidden = !value.sourceLotId;
         form.dataset.dirty = String(!!value.pieces);
         fields.disabled = submit.disabled = !value.pieces;
@@ -294,12 +313,7 @@ function bindProcessing(d, s, store, ctx) {
           throw err;
         }
         const outputs = outputValues(),
-          photos = evidence.values(),
-          previous = (s.rejectRecords || []).find(
-            (record) => !record.voided && record.rejectLotId === scanned.sourceLotId,
-          ),
-          priorPhoto =
-            continuation && (previous?.hasEvidence || previous?.evidence?.reject);
+          photos = evidence.values();
         const invalid = (text) => {
           throw Object.assign(Error(text), { definitive: true });
         };
@@ -324,18 +338,11 @@ function bindProcessing(d, s, store, ctx) {
           if (output.qty > 0 && output.error) invalid(output.error);
           if (output.qty > 0 && !photos[output.key])
             invalid(`Tambahkan foto hasil ${output.label}.`);
+          if (!output.qty) photos[output.key] = "";
         }
-        const expiry = c("expiry").value;
-        if (expiry && (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || expiry < today()))
-          invalid("Kedaluwarsa hasil tidak valid.");
-        const reason =
-          c("reason").value.trim() ||
-          (continuation ? "" : rejectCauses[c("cause").value]) ||
-          "Pengolahan buah reject";
+        const reason = c("reason").value.trim();
         if (reason.length < 3 || reason.length > 300)
-          invalid(
-            "Catatan diisi 3–300 karakter, atau kosongkan untuk memakai penyebab reject.",
-          );
+          invalid("Keterangan buah reject wajib diisi 3–300 karakter.");
         if (
           !(await confirmAction(
             totals.outputKg > 0
@@ -355,7 +362,7 @@ function bindProcessing(d, s, store, ctx) {
           barcodes: scanned.barcodes,
           kg: scanned.kg,
           pieces: scanned.pieces,
-          cause: continuation ? "" : c("cause").value || "other",
+          cause: continuation ? "" : "other",
           reason,
           evidence: photos,
           outputs: outputs.map((output) => ({
@@ -363,7 +370,7 @@ function bindProcessing(d, s, store, ctx) {
             productId: output.product?.id || "",
             qty: output.qty,
             lotId: outputIds[output.key],
-            expiry,
+            expiry: "",
           })),
         };
       }
