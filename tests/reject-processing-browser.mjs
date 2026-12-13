@@ -224,6 +224,17 @@ try {
   assert(await finish.isEnabled());
   assert(await desk.locator('[name="durpas500_qty"]').isEnabled());
   assert(await desk.locator('[data-proof-file="reject"]').isEnabled());
+  const reason = desk.getByLabel("Keterangan buah reject");
+  assert(await reason.isVisible());
+  assert.equal(await reason.evaluate((field) => field.required), true);
+  assert.equal(await desk.locator('[name="cause"],[name="expiry"]').count(), 0);
+  for (const key of ["durpas500", "durpas1000", "coral"]) {
+    const row = desk
+      .locator(".reject-output-card")
+      .filter({ has: page.locator(`[name="${key}_qty"]`) });
+    assert(await row.locator(".reject-photo").isVisible());
+    assert(await row.locator(`[data-proof-file="${key}"]`).isDisabled());
+  }
   await page.screenshot({ path: `${screenshots}/first-scan.png` });
   assert.equal(await finish.innerText(), "Simpan hasil");
   assert.equal(await desk.locator('select[name="sourceLotId"]').count(), 0);
@@ -283,6 +294,9 @@ try {
     ["durpas1000", "142\\.857,14", "pcs"],
     ["coral", "28\\.571,43", "kg"],
   ]) {
+    const photo = desk.locator(`[data-proof-file="${key}"]`);
+    assert(await photo.isEnabled());
+    assert.equal(await photo.getAttribute("aria-required"), "true");
     const preview = desk.locator(`[data-output-cost="${key}"]`);
     assert.equal(await preview.isVisible(), true);
     assert.match(
@@ -291,17 +305,26 @@ try {
     );
   }
   await finish.click();
+  assert(await reason.evaluate((field) => field.validity.valueMissing));
+  assert.equal(calls.length, 0);
+  await reason.fill("Kulit pecah saat dibuka");
+  await finish.click();
   await desk.locator("[data-reject-error]").filter({ hasText: /foto/i }).waitFor();
   assert.equal(calls.length, 0, "missing proof cannot create any inventory movement");
   for (const key of ["reject", "durpas500", "durpas1000", "coral"]) {
-    await desk
-      .locator(`[data-proof-file="${key}"]`)
-      .setInputFiles("shared/assets/logo.png");
-    await desk
-      .locator(`[data-proof-status="${key}"]`)
-      .filter({ hasText: /siap disimpan/ })
-      .waitFor();
+    if (key === "coral") {
+      await finish.click();
+      await desk
+        .locator("[data-reject-error]")
+        .filter({ hasText: /foto hasil Coral/ })
+        .waitFor();
+      assert.equal(calls.length, 0);
+    }
+    const chooser = page.waitForEvent("filechooser");
+    await desk.locator(`.reject-photo:has([data-proof-file="${key}"])`).click();
+    await (await chooser).setFiles("shared/assets/logo.png");
     await desk.locator(`[data-proof-preview="${key}"]`).waitFor({ state: "visible" });
+    assert(await desk.locator(`[data-proof-status="${key}"]`).isHidden());
   }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -348,6 +371,7 @@ try {
   const committed = await ownerRead(),
     record = committed.rejectRecords.find((row) => row.id === pending.id);
   assert.equal(record.kind, "direct");
+  assert.equal(record.reason, "Kulit pecah saat dibuka");
   assert.equal(record.inputCost, 300000);
   assert.equal(record.outputKg, 2.5);
   assert.equal(committed.lots.find((row) => row.id === sourceId).kg, 0);

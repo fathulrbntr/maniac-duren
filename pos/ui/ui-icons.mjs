@@ -2,6 +2,8 @@ import { appIcons } from "../vendor/apps-sdk-icons.mjs";
 
 // Operational symbols without a matching Apps SDK icon use the same 24px grid.
 const operationalIcons = {
+  camera:
+    '<path d="M5 6.5h2.5L9 4h6l1.5 2.5H19a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 19 19.5H5A2.5 2.5 0 0 1 2.5 17V9A2.5 2.5 0 0 1 5 6.5Z"/><circle cx="12" cy="12.5" r="3.75"/>',
   scan: '<path d="M8 3.5H6A2.5 2.5 0 0 0 3.5 6v2m12.5-4.5h2A2.5 2.5 0 0 1 20.5 6v2m0 8v2a2.5 2.5 0 0 1-2.5 2.5h-2m-8 0H6A2.5 2.5 0 0 1 3.5 18v-2M7.5 8v8m3-8v8m4-8v8m3-8v8"/>',
   truck:
     '<path d="M4 5.5h9a1.5 1.5 0 0 1 1.5 1.5v9.5H9m-4.5 0H3V7a1.5 1.5 0 0 1 1-1.5ZM14.5 9H17a2 2 0 0 1 1.6.8l2.5 3.2a2 2 0 0 1 .4 1.2v2.3h-1.4m-5.6 0h1.2"/><circle cx="6.8" cy="16.8" r="2.2"/><circle cx="18" cy="16.8" r="2.2"/>',

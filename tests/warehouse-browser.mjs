@@ -411,7 +411,6 @@ try {
     .locator("[data-fruit-scan-list]")
     .getByText(code(2), { exact: true })
     .waitFor();
-  await reject.locator(".reject-notes > summary").click();
   await reject.locator('[name="reason"]').fill("Kulit pecah saat diperiksa di toko");
   await reject.locator('[name="durpas500_qty"]').fill("1");
   await reject.locator('[name="coral_qty"]').fill("0,5");
@@ -419,10 +418,7 @@ try {
     await reject
       .locator(`[data-proof-file="${key}"]`)
       .setInputFiles("shared/assets/logo.png");
-    await reject
-      .locator(`[data-proof-status="${key}"]`)
-      .filter({ hasText: /Foto siap disimpan/ })
-      .waitFor();
+    await reject.locator(`[data-proof-preview="${key}"]`).waitFor({ state: "visible" });
   }
   await reject.locator('[data-reject-form] [type="submit"]').click();
   await reject.locator("[data-fruit-scan-total]").waitFor({ state: "hidden" });
