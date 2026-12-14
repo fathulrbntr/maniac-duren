@@ -67,17 +67,21 @@ gudang. Nota wholesale dari cabang tetap berada di tab **Wholesale**.
 1. Buka nota di cabang yang menangani barang. Saat kolom scan muncul,
    satu akun di satu jendela memegang sesi. Akun lain bisa mengerjakan nota
    berbeda. Untuk bergantian, tunggu antrean kosong lalu tutup pop-up.
-   Di perangkat kedua, tekan **Coba lagi**.
+   Di perangkat kedua, tekan **Ulangi**.
 2. Pindai label satu per satu. POS langsung mengirim setiap barcode secara
    berurutan. Kolom scan tetap aktif selama menunggu jawaban. Jumlah dan
    berat terkonfirmasi hanya menghitung barang yang sudah tersimpan di server.
    Daftar barcode menampilkan 50 baris per halaman.
-3. Bila koneksi terputus, antrean tersimpan di perangkat. Masuk kembali
-   dengan akun dan perangkat yang sama. Buka nota, periksa barcode, lalu pilih
-   **Lanjutkan antrean scan** atau **Kirim ulang scan**. Jangan hapus data
-   aplikasi. Jika perangkat terputus, sesi lepas paling lambat 90 detik
-   setelah konfirmasi sesi terakhir. Periksa antrean lama sebelum bergantian.
-4. Tunggu konfirmasi semua barcode sebelum menyelesaikan penerimaan atau
+3. Jika halaman dimuat ulang di tab yang sama, POS membuka kembali nota dan
+   memeriksa sesi ke server. Barcode yang sudah tersimpan tidak perlu dipindai
+   lagi. Jika masih ada antrean, periksa jumlahnya lalu tekan **Lanjutkan**
+   atau **Ulangi**.
+4. Bila koneksi terputus, antrean tersimpan di perangkat. Masuk kembali
+   dengan akun dan perangkat yang sama. Buka nota dan periksa antrean sebelum
+   melanjutkan. Jangan hapus data aplikasi. Sesi terlepas paling lambat
+   90 detik setelah konfirmasi sesi terakhir. Periksa antrean lama sebelum
+   bergantian.
+5. Tunggu konfirmasi semua barcode sebelum menyelesaikan penerimaan atau
    mengajukan Wholesale. Stok penerimaan dibukukan saat diselesaikan, sedangkan
    barang Wholesale keluar setelah persetujuan Back Office.
 

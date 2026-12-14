@@ -15,9 +15,12 @@ const epoch = id(),
   orderId = id(),
   noteId = id();
 const saved = deferred(),
-  resume = deferred();
+  resume = deferred(),
+  committed = deferred(),
+  finishResponse = deferred();
 let browser,
   serial = Promise.resolve(),
+  dropOpen = false,
   lost = false;
 const calls = [],
   errors = [];
@@ -25,11 +28,12 @@ const action = (name, payload) =>
   f.mutate(name, { id: id(), dataEpoch: epoch, ...payload });
 const label = (i) => "9201031226" + String(200 + i).padStart(6, "0") + "0013002000";
 async function client(actor, store = f.store) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
   page.setDefaultTimeout(7000);
   await acceptConfirmations(page);
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("**/*", async (route) => {
+  await context.route("**/*", async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
       json = (value) => route.fulfill({ json: value });
@@ -61,6 +65,18 @@ async function client(actor, store = f.store) {
         if (args.action === "outbound_scan" && args.payload.barcode === f.barcodes[0]) {
           saved.resolve();
           await resume.promise;
+        }
+        if (
+          dropOpen &&
+          args.action === "scan_session" &&
+          args.payload.command === "open"
+        ) {
+          dropOpen = false;
+          return route.abort("failed");
+        }
+        if (args.action === "receipt_scan" && args.payload.barcode === label(2)) {
+          committed.resolve();
+          await finishResponse.promise;
         }
         if (args.action === "receipt_scan" && !lost) {
           lost = true;
@@ -200,11 +216,18 @@ try {
   );
   assert.equal(calls.filter((x) => x.action === "outbound_scan").length, 2);
   await input.fill("");
+  await worker.reload();
+  await input.waitFor();
+  assert.match(await worker.locator("[data-outbound-total]").innerText(), /2 butir/);
+  assert.equal(calls.filter((x) => x.action === "outbound_scan").length, 2);
   const released = worker.waitForResponse((r) =>
     r.request().postData()?.includes('"command":"close"'),
   );
   await close(worker);
   await released;
+  await worker.reload();
+  await worker.locator(".home-page").waitFor();
+  assert(await input.isHidden());
   await owner.locator("[data-scan-session] button").click();
   await owner.locator("[data-wholesale-scan]").waitFor();
   assert.match(await owner.locator("[data-outbound-total]").innerText(), /2 butir/);
@@ -217,9 +240,15 @@ try {
   await worker.locator("[data-scan-queue-retry]").waitFor();
   await assertScanColor(worker.locator("[data-scan-queue] .error"), "danger");
   assert(await worker.locator("[data-session-finish]").isDisabled());
+  await worker.reload();
+  await scan.waitFor();
+  await worker.locator("[data-scan-queue-retry]").waitFor();
+  assert.equal(calls.filter((x) => x.action === "receipt_scan").length, 1);
+  assert(await worker.locator("[data-session-finish]").isDisabled());
   await worker.locator("[data-scan-queue-retry]").click();
   await worker.locator("[data-session-count]").filter({ hasText: "1 butir" }).waitFor();
   const supplierStatus = worker.locator("dialog[open] #form-error");
+  await supplierStatus.filter({ hasText: "sudah tersimpan" }).waitFor();
   await assertScanColor(supplierStatus, "success");
   await type(scan, label(1));
   await supplierStatus.filter({ hasText: "sudah tersimpan" }).waitFor();
@@ -227,11 +256,86 @@ try {
   const attempts = calls.filter((row) => row.action === "receipt_scan");
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[0], attempts[1]);
-  for (let i = 2; i <= 52; i++) await type(scan, label(i));
+  await worker.reload();
+  await scan.waitFor();
+  assert(await scan.evaluate((el) => el === document.activeElement));
+  assert.equal(
+    await worker.locator("dialog[open]").getAttribute("data-receiving-plan"),
+    planId,
+  );
+  await worker.locator("[data-session-count]").filter({ hasText: "1 butir" }).waitFor();
+  await open(owner, "supplierNotes", "session-open", planId);
+  await locked.waitFor();
+  assert(await owner.locator("[data-session-code]").isHidden());
+  await close(owner);
+  const otherDevice = await client(f.worker);
+  await open(otherDevice, "supplierNotes", "session-open", planId);
+  await otherDevice
+    .locator("[data-scan-session]")
+    .filter({ hasText: "perangkat lain" })
+    .waitFor();
+  assert(await otherDevice.locator("[data-session-code]").isHidden());
+  await otherDevice.context().close();
+  // A popup inherits the login and a copy of the opener's tab storage.
+  const [twin] = await Promise.all([
+    worker.waitForEvent("popup"),
+    worker.evaluate(() => {
+      window.open(location.href);
+    }),
+  ]);
+  await twin.locator("#pos-main").waitFor();
+  await twin.reload();
+  await twin
+    .locator("[data-scan-session]")
+    .filter({ hasText: "tab lain" })
+    .waitFor({ timeout: 7000 });
+  assert(await twin.locator("[data-session-code]").isHidden());
+  await twin.close();
+  console.log("PASS supplier reload after lost ACK and duplicate tab exclusion");
+  // Reload after commit but before acknowledgment. Neither opening the
+  // document nor retrying its lost open response should resubmit the scan.
+  await type(scan, label(2));
+  await Promise.race([
+    committed.promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(Error("Missing second label")), 7000),
+    ),
+  ]);
+  dropOpen = true;
+  await worker.reload();
+  finishResponse.resolve();
+  await worker.locator("[data-scan-session] button").click();
+  await scan.waitFor();
+  const pending = worker
+    .locator("[data-scan-queue]")
+    .getByRole("button", { name: "Lanjutkan" });
+  await pending.waitFor();
+  assert(await worker.locator("[data-session-finish]").isDisabled());
+  const secondLabel = () =>
+    calls.filter(
+      (row) => row.action === "receipt_scan" && row.payload.barcode === label(2),
+    );
+  assert.equal(secondLabel().length, 1);
+  await pending.click();
+  await supplierStatus.filter({ hasText: "sudah tersimpan" }).waitFor();
+  assert.equal(secondLabel().length, 2);
+  assert.deepEqual(secondLabel()[0], secondLabel()[1]);
+  await worker.locator("[data-session-count]").filter({ hasText: "2 butir" }).waitFor();
+  console.log("PASS in-flight reload, lost session confirmation and manual queue resume");
+  for (let i = 3; i <= 52; i++) await type(scan, label(i));
   await worker
     .locator("[data-session-count]")
     .filter({ hasText: "52 butir" })
     .waitFor({ timeout: 25000 });
+  assert.equal(
+    (
+      await f.one(
+        "select count(*)::int n from md_supply.receipt_scans where plan_id=$1",
+        [planId],
+      )
+    ).n,
+    52,
+  );
   await worker.locator(".shipment-barcodes summary").click();
   assert.equal(await worker.locator("[data-receiving-barcodes] code").count(), 50);
   await worker.locator("[data-next-labels]").click();
@@ -290,10 +394,15 @@ try {
     ).n,
     1,
   );
+  await receiver.setViewportSize({ width: 390, height: 840 });
+  await receiver.reload();
+  await receiver.locator("[data-receive-code]").waitFor();
+  assert.equal(await receiver.locator("[data-receive-meter]").getAttribute("value"), "1");
   await close(receiver);
   assert.deepEqual(errors, []);
   console.log("PASS transfer destination confirmation");
 } finally {
+  finishResponse.resolve();
   resume.resolve();
   await browser?.close();
   await serial;
