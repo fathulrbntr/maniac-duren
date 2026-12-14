@@ -2179,13 +2179,17 @@ try {
       step = { ...step, phase: "back office", theme, width, view };
       await nav(view);
       await page.evaluate(() => document.fonts.ready);
-      await inspectPageFilters(
-        page,
-        `Back Office ${view} ${theme} ${width}px`,
-        [390, 1280].includes(width)
-          ? path.join(output, `filters-${view}-${theme}-${width}.png`)
-          : null,
-      );
+      const inspectFilters = () =>
+        inspectPageFilters(
+          page,
+          `Back Office ${view} ${theme} ${width}px`,
+          [390, 1280].includes(width)
+            ? path.join(output, `filters-${view}-${theme}-${width}.png`)
+            : null,
+        );
+      // Check automatic selection before interacting with the catalog controls.
+      const previewFirst = view === "products" && exerciseInventory;
+      if (!previewFirst) await inspectFilters();
       const geometry = await page.evaluate(() => {
         const fits = (el) => el.scrollWidth <= el.clientWidth + 1;
         const content = document.querySelector(".workspace-content");
@@ -2629,6 +2633,7 @@ try {
           }
           await page.locator("dialog[open] .modal-head .close").click();
           await details.waitFor({ state: "detached" });
+          await inspectFilters();
         }
         if (exerciseInventory) {
           const rows = catalog.locator(".inv-results[data-scroll-list]");
