@@ -1,5 +1,15 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Chatroom karyawan (171)
+
+Pasang `employee-chatroom-171.sql` setelah 170 di Supabase dengan Auth dan Storage.
+Salinan CLI ada di `supabase/migrations/20261214051746_employee_chatroom_171.sql`.
+Skema privat `md_chat` memblokir akses tabel langsung. RLS tanpa kebijakan tabel
+memang disengaja. RPC `public.md_chatroom` memeriksa sesi, karyawan aktif dan
+keanggotaan. Bucket privat `md-chatroom` membatasi tipe dan ukuran berkas (25 MB).
+Jalankan `node --test tests/chatroom-db.test.mjs` untuk menguji izin dan riwayat.
+Setelah build, jalankan `node tests/chatroom-browser.mjs` untuk alur dua akun uji.
+
 ## Pembagian modal hasil reject (170)
 
 Pasang `reject-cost-ratio-170.sql` setelah 169. Salinan CLI ada di
