@@ -29,6 +29,8 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
       "wholesale-branch-approval-164",
       "wholesale-estimates-165",
       "wholesale-estimates-165",
+      "wholesale-store-scanner-172",
+      "wholesale-store-scanner-172",
     ])
       await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
     const epoch = id();
@@ -176,6 +178,35 @@ test("branch packs labels, admin approves and posts wholesale exactly once", asy
     assert.equal(await held(), 0);
     orderId = id();
     const scan = { barcode: f.barcodes[0] };
+    // An owner can prepare an existing fruit note only in its source store.
+    await create([{ ...rate, estimateQty: 6 }]);
+    const storeScope = { packingStoreId: f.store };
+    const scopedScan = { ...scan, ...storeScope };
+    await assert.rejects(act("outbound_scan", scan), /petugas cabang/);
+    await assert.rejects(
+      act("outbound_scan", { ...scan, packingStoreId: id() }),
+      /petugas cabang/,
+    );
+    await f.as(f.admin);
+    await assert.rejects(act("outbound_scan", scopedScan), /petugas cabang/);
+    await f.as(f.other);
+    await assert.rejects(act("outbound_scan", scopedScan));
+    await f.as(f.owner);
+    await act("outbound_scan", scopedScan);
+    await assert.rejects(act("outbound_scan_remove", scan), /petugas cabang/);
+    await act("outbound_scan_remove", scopedScan);
+    assert.deepEqual((await current()).items, []);
+    await act("outbound_scan", scopedScan);
+    await assert.rejects(act("outbound_ready"), /petugas cabang/);
+    await f.as(f.admin);
+    await assert.rejects(act("outbound_scan_remove", scopedScan), /petugas cabang/);
+    await assert.rejects(act("outbound_ready", storeScope), /petugas cabang/);
+    await f.as(f.owner);
+    await act("outbound_ready", storeScope);
+    assert.equal((await current()).status, "ready");
+    await untouched();
+    await act("outbound_cancel", { reason: "Selesai pengujian owner" });
+    orderId = id();
     const confirm = {
       approveDispatch: true,
       paymentMode: "paid",

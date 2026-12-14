@@ -1,5 +1,16 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Penyiapan wholesale di mode Toko (172)
+
+Pasang `wholesale-store-scanner-172.sql` setelah 171. Salinan CLI ada di
+`supabase/migrations/20261214070849_wholesale_store_scanner_172.sql`.
+Owner dapat memindai, menghapus scan dan mengajukan nota di mode Toko.
+Server memeriksa peran akun aktif dan mencocokkan `packingStoreId` dengan
+cabang asal. Izin petugas stok cabang tetap berlaku. Persetujuan dan pengeluaran
+barang tetap di Back Office. Migrasi tidak menulis ulang nota.
+Uji dengan `node --test tests/wholesale-branch-approval-db.test.mjs` dan
+`node tests/wholesale-completion-browser.mjs` setelah build.
+
 ## Chatroom karyawan (171)
 
 Pasang `employee-chatroom-171.sql` setelah 170 di Supabase dengan Auth dan Storage.
@@ -88,8 +99,8 @@ melalui `wholesaleApprovalVersion` bernilai 164.
 
 - Admin menyimpan satu harga per kg untuk setiap SKU buah tanpa batch
   atau `fruitScans`. Barang satuan tetap memakai alokasi FIFO.
-- Hanya petugas stok cabang asal yang bisa memindai, menghapus scan
-  dan mengajukan nota. Setiap SKU buah harus sudah dipindai.
+- Petugas stok cabang asal bisa memindai, menghapus scan dan mengajukan
+  nota. Setiap SKU buah harus sudah dipindai. Lihat juga izin owner di 172.
 - Admin dapat membuka ulang penyiapan untuk koreksi. `outbound_issue`
   memerlukan `approveDispatch` bernilai benar dan pilihan pembayaran.
   Persetujuan, pembayaran langsung bila ada, invoice, surat jalan, jurnal
