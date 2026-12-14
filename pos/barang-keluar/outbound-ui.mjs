@@ -1090,7 +1090,7 @@ export function openOutbound(s, oid, ctx, automatic = false) {
       );
     if (o.deliveryNo || o.invoiceNo)
       actions.push(
-        '<button type="button" data-outbound-print="delivery" title="Cetak surat jalan">Surat</button>',
+        `<button type="button" data-outbound-print="delivery" title="Cetak surat jalan">${bo && o.invoiceNo ? "Surat" : "Cetak"}</button>`,
       );
     if (bo && o.invoiceNo && balance.remaining > 0 && o.status !== "cancelled")
       actions.push(

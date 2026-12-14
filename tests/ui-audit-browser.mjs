@@ -2540,6 +2540,8 @@ try {
         };
         assert(await branchFilter.isHidden());
         const toolbar = page.locator("[data-branch-workspace] .document-toolbar");
+        // The selected section is retained when revisiting Transfer at another width.
+        await toolbar.locator('[data-note-section-tab="notes"]').click();
         assert(
           await toolbar.locator('[data-document-for="notes"] .note-filter').isVisible(),
         );
@@ -2587,7 +2589,12 @@ try {
         assert.equal(await page.locator("[data-transfer-search]").isVisible(), true);
         await transferFilter.focus();
         await transferFilter.press("Enter");
+        const transferPopup = page.locator(
+          '[data-document-for="delivery"] [data-filter-popup]',
+        );
+        await transferPopup.waitFor();
         await page.keyboard.press("Escape");
+        await transferPopup.waitFor({ state: "hidden" });
         await page.locator("[data-transfer-search]").fill("tidak cocok");
         assert.equal(await page.locator("[data-transfer]").count(), 0);
         await page.locator("[data-transfer-search]").fill("SJ-CBG");

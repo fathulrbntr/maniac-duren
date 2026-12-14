@@ -817,7 +817,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
         )
         .join("");
   const goodsSection = `<section class="record-section incoming-batches"><h3>Barang per batch</h3>${goods || '<p class="empty">Belum ada barang.</p>'}</section>`;
-  const printButtons = `${finance ? '<button type="button" data-print-invoice title="Cetak invoice">Invoice</button>' : ""}<button type="button" data-print-delivery title="Cetak surat jalan">Surat</button>`;
+  const printButtons = `${finance ? '<button type="button" data-print-invoice title="Cetak invoice">Invoice</button>' : ""}<button type="button" data-print-delivery title="Cetak surat jalan">${finance ? "Surat" : "Cetak"}</button>`;
   const units =
     canReceive && t.lines.some((l) => l.kind === "unit")
       ? `<section class="record-section" data-receive-entry><h3>Jumlah barang satuan</h3>${t.lines
