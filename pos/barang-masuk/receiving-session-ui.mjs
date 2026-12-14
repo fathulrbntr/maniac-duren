@@ -28,6 +28,7 @@ import {
   name,
   shipmentHeading,
   shipmentBarcodes,
+  barcodeRows,
   submitSession,
   bindRecovery,
   noteFigures,
@@ -567,7 +568,7 @@ export function openReceivingSession(
       if (!previousScan)
         header.insertAdjacentHTML(
           "beforeend",
-          `<div class="supply-scan">${barcodeField('<input data-session-code data-scan-queue-input autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error">')}<button type="button" data-session-scan data-scan-queue-add>Scan</button></div>`,
+          `<div class="supply-scan">${barcodeField('<input data-session-code data-editor-refocus data-scan-queue-input autocomplete="off" maxlength="26" inputmode="numeric" placeholder="Scan barcode buah" aria-label="Scan barcode buah" aria-describedby="form-error">')}<button type="button" data-session-scan data-scan-queue-add>Scan</button></div>`,
         );
       else
         previousScan.querySelectorAll("input,button").forEach((node) => {
@@ -578,25 +579,12 @@ export function openReceivingSession(
         node.disabled = true;
       });
     } else previousScan?.remove();
+    queue?.syncSession?.(editable && fruit);
     const barcodesOpen = detail.querySelector(".shipment-barcodes")?.open;
+    const barcodePage = detail.querySelector("[data-receive-rows]")?.dataset.page;
     detail.innerHTML = `${editable && fruit ? '<p class="muted">Scan berikutnya dapat langsung dilanjutkan. Barcode menunggu di antrean sampai dikonfirmasi server; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="record-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section><div data-receiving-barcodes ${fruit ? "" : "hidden"}>${shipmentBarcodes(
       totals.pieces,
-      recordTable(
-        ["Barcode", "Produk", "Berat", ...(editable ? ["Aksi"] : [])],
-        p.receiving.scans
-          .slice()
-          .reverse()
-          .map((x) => [
-            `<code>${e(x.barcode)}</code>`,
-            e(name(ctx.getState(), "products", x.productId)),
-            `${num(x.grams / 1000)} kg`,
-            ...(editable
-              ? [
-                  `<button type="button" data-session-remove="${e(x.barcode)}">Hapus scan</button>`,
-                ]
-              : []),
-          ]),
-      ),
+      "",
       barcodesOpen,
     )}</div>`;
     body.querySelectorAll("[data-session-quantity]").forEach((button) => {
@@ -728,15 +716,39 @@ export function openReceivingSession(
       actions.innerHTML = "";
       actions.remove();
     }
-    body.querySelectorAll("[data-session-remove]").forEach(
-      (b) =>
-        (b.onclick = async () => {
-          if (
-            !queuePending() &&
-            (await confirmAction("Hapus scan ini dari daftar penerimaan?"))
-          )
-            perform("receipt_scan_remove", { barcode: b.dataset.sessionRemove });
-        }),
+    if (barcodePage)
+      detail.querySelector("[data-receive-rows]").dataset.page = barcodePage;
+    barcodeRows(
+      detail,
+      p.receiving.scans,
+      (rows) =>
+        recordTable(
+          ["Barcode", "Produk", "Berat", ...(editable ? ["Aksi"] : [])],
+          rows.map((x) => [
+            `<code>${e(x.barcode)}</code>`,
+            e(name(ctx.getState(), "products", x.productId)),
+            `${num(x.grams / 1000)} kg`,
+            ...(editable
+              ? [
+                  `<button type="button" data-session-remove="${e(x.barcode)}">Hapus scan</button>`,
+                ]
+              : []),
+          ]),
+        ),
+      (box) => {
+        const pending = !!queuePending();
+        box.querySelectorAll("[data-session-remove]").forEach((b) => {
+          b.disabled = pending;
+          b.onclick = async () => {
+            if (
+              !queuePending() &&
+              (await confirmAction("Hapus scan ini dari daftar penerimaan?"))
+            )
+              perform("receipt_scan_remove", { barcode: b.dataset.sessionRemove });
+          };
+        });
+      },
+      true,
     );
   };
   const inChangingRegion = (node) => {
@@ -792,13 +804,17 @@ export function openReceivingSession(
           ...(state.dataEpoch ? { dataEpoch: state.dataEpoch } : {}),
         };
       },
-      send: async (payload) => {
+      reload: (fresh) => {
+        p = fresh.receiptPlans.find((row) => row.id === pid);
+        draw();
+      },
+      send: async (payload, scanCtx) => {
         const pending = loadWorkflowPending(ctx.getState(), pid);
         if (pending && pending.payload.id !== payload.id)
           throw Error(
             "Selesaikan pemulihan penyimpanan sebelumnya sebelum melanjutkan antrean scan.",
           );
-        await saveWorkflow(ctx.getState(), pid, ctx, "receipt_scan", payload);
+        await saveWorkflow(ctx.getState(), pid, scanCtx, "receipt_scan", payload);
         const acknowledged = () => {
           const current = ctx.getState().receiptPlans.find((row) => row.id === pid);
           return (

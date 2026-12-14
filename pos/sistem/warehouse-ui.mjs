@@ -11,6 +11,7 @@ import {
 import {
   recordTable,
   shipmentBarcodes,
+  barcodeRows,
   shipmentHeading,
   table,
   workflowList,
@@ -844,7 +845,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
       ? `<section class="record-section incoming-inspection" data-receive-inspection>
       <div class="record-section-title"><h3>Pemeriksaan barcode</h3><strong data-receive-progress>${progress()}</strong></div>
       <progress data-receive-meter aria-label="Barcode cocok" max="${expectedPieces}" value="${matched()}"></progress>
-      ${scanField ? `<div class="supply-scan" data-receive-entry>${barcodeField('<input data-receive-code data-scan-queue-input autocomplete="off" spellcheck="false" placeholder="Scan barcode buah" aria-label="Scan barcode penerimaan">')}<button type="button" data-receive-add data-scan-queue-add>Scan</button></div><p data-receive-message role="status"></p>` : ""}
+      ${scanField ? `<div class="supply-scan" data-receive-entry>${barcodeField('<input data-receive-code data-editor-refocus data-scan-queue-input autocomplete="off" spellcheck="false" placeholder="Scan barcode buah" aria-label="Scan barcode penerimaan">')}<button type="button" data-receive-add data-scan-queue-add>Scan</button></div><p data-receive-message role="status"></p>` : ""}
     </section>`
       : "";
   const d = ctx.modal(
@@ -861,7 +862,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
         : ""
     }${inspection}
     ${goodsSection}${units}
-    <div data-receive-list>${t.items.length ? shipmentBarcodes(t.items.length, receiptItemTable(t)) : ""}</div>
+    <div data-receive-list>${t.items.length ? shipmentBarcodes(t.items.length, "") : ""}</div>
     ${canReceive ? '<label class="supply-check" data-receive-entry><input type="checkbox" name="confirmed" required> Semua barang sudah diperiksa dan sesuai surat jalan.</label>' : ""}
     ${t.note ? `<p>${e(t.note)}</p>` : ""}`,
     canReceive ? "Selesaikan penerimaan" : "Tutup",
@@ -919,19 +920,22 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
       node.disabled = !canReceive;
     });
   };
+  const showTransferRows = () =>
+    barcodeRows(d, t.items, (items) => receiptItemTable({ ...t, items }));
+  showTransferRows();
   const updateReceipt = (fresh) => {
     const current = fresh.transfers.find((row) => row.id === t.id);
     if (!current) return;
     t = current;
     canReceive = receiving && fresh.access?.receive && t.status === "in_transit";
     d.querySelector("[data-transfer-stage]").innerHTML = transferBadge(t, receiving);
+    scanQueue?.syncSession?.(canReceive);
     const list = d.querySelector("[data-receive-list]");
     const rows = list.querySelector("[data-receive-rows]");
     // Preserve the expanded details and its focused summary while refreshing
     // only barcode statuses. Quantity fields and confirmation stay untouched.
-    if (rows) rows.innerHTML = receiptItemTable(t);
-    else if (t.items.length)
-      list.innerHTML = shipmentBarcodes(t.items.length, receiptItemTable(t));
+    if (!rows && t.items.length) list.innerHTML = shipmentBarcodes(t.items.length, "");
+    showTransferRows();
     const progressLabel = d.querySelector("[data-receive-progress]");
     if (progressLabel) progressLabel.textContent = progress();
     const meter = d.querySelector("[data-receive-meter]");
@@ -965,8 +969,9 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
           ...(state.dataEpoch ? { dataEpoch: state.dataEpoch } : {}),
         };
       },
-      send: async (payload) => {
-        await ctx.mutate("transfer_scan", payload, { throwOnError: true });
+      reload: updateReceipt,
+      send: async (payload, scanCtx) => {
+        await scanCtx.mutate("transfer_scan", payload, { throwOnError: true });
         const acknowledged = () =>
           ctx
             .getState()

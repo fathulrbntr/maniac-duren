@@ -1,5 +1,24 @@
 # Struktur dan urutan SQL Maniac Duren
 
+## Sesi scan per nota (173)
+
+Pasang `scan-sessions-173.sql` setelah 172 tanpa reset. Salinan CLI ada di
+`supabase/migrations/20261214080744_scan_sessions_173.sql`. Rilis PWA bersama
+pembaruan database. Tutup sesi scan lama setelah antrean kosong, lalu buka
+ulang POS. Versi lama belum membawa token jendela untuk scan baru.
+
+- RPC gudang memakai `scan_session` untuk membuka, memperpanjang dan menutup
+  sesi penerimaan supplier, penerimaan transfer atau penyiapan Wholesale.
+  Sesi unik per jenis dan nota, diperpanjang setiap 25 detik dan habis setelah
+  90 detik tanpa perpanjangan. Tabel privat hanya diakses melalui dispatcher.
+- Server memeriksa izin cabang, akun, status nota, dan token setiap kali
+  menyimpan scan. Token jendela terpisah dari ID operasi yang dipakai ulang.
+  Tanggapan scan terkonfirmasi memperbarui berat dan jumlah. Kegagalan yang
+  belum pasti tetap tersimpan di antrean perangkat.
+- Uji SQL dengan `node --test tests/scan-sessions-db.test.mjs`. Setelah build,
+  jalankan `node tests/scan-sessions-browser.mjs` dan
+  `node tests/wholesale-completion-browser.mjs`.
+
 ## Penyiapan wholesale di mode Toko (172)
 
 Pasang `wholesale-store-scanner-172.sql` setelah 171. Salinan CLI ada di

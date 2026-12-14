@@ -25,7 +25,7 @@ sebagai infrastruktur bersama. Tidak ada repository baru atau salinan aplikasi.
 | Folder               | Contoh pekerjaan                                                             | Pemilik kode utama                                                                  |
 | -------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `pos/cashier/`       | POS cashier, keranjang, pembayaran, shift, void, settlement, antrean offline | `operations-ui.mjs`, `cashier-ui.mjs`, `checkout-outbox.mjs`, `checkout-sync.mjs`   |
-| `pos/barang-masuk/`  | Nota supplier, bukti nota, penerimaan, timbang dan antrean scan              | `supplier-notes-ui.mjs`, `receiving-session-ui.mjs`, `scan-queue.mjs`               |
+| `pos/barang-masuk/`  | Nota supplier, bukti nota, penerimaan, timbang dan antrean scan              | `supplier-notes-ui.mjs`, `receiving-session-ui.mjs`, `scan-queue.mjs`, `scan-session.mjs`               |
 | `pos/barang-keluar/` | Nota transfer, penyiapan, wholesale, surat jalan dan penyerahan              | `branch-notes-ui.mjs`, `outbound-ui.mjs`, `receipt-shipment.mjs`                    |
 | `pos/inventory/`     | Stok tersedia/dikirim, jejak batch, stok awal, opname dan modal batch        | `inventory-ui.mjs`, `office-inventory.mjs`, `stock-opname.mjs`, `opening-stock.mjs` |
 | `pos/reject/`        | Scan buah reject, bukti foto, hasil Durpas/Coral, waste dan modal hasil      | `waste-ui.mjs`, `reject-flow.mjs`, `waste-evidence.mjs`                             |

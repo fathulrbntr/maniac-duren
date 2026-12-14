@@ -310,6 +310,7 @@ let state = emptyState(),
   store = "",
   cart = [],
   busy = false,
+  scanInFlight = null,
   lastSale = null;
 installSearchableSelects(document.body, () => state);
 let checkoutSync = null,
@@ -351,19 +352,20 @@ function updateConnectionBanner() {
   const live = mode === "live",
     status = live ? retryStatus() : {},
     root = document.querySelector(".workspace-content");
+  // The scan panel owns in-flight progress. Keep connection failures and
+  // unresolved operations visible, without pushing the list down on each scan.
+  const pending =
+    scanInFlight && status.pending?.id === scanInFlight ? null : status.pending;
   updateConnectionStatus({
     root,
     live:
       live &&
-      (!checkoutSync?.enabled() ||
-        !!status.pending ||
-        !!status.error ||
-        !!status.archivedCount),
+      (!checkoutSync?.enabled() || !!pending || !!status.error || !!status.archivedCount),
     offline: navigator.onLine === false,
     failed: connectionFailed,
     checking: connectionChecking,
     busy,
-    pending: status.pending,
+    pending,
     archivedCount: status.archivedCount,
     reviewArchive: showResetRetryArchive,
     storageError: status.error,
@@ -597,6 +599,9 @@ function refreshVisibleData() {
     render();
     return;
   }
+  // The scanner applies its own confirmed delta. Other live regions refresh
+  // on normal reads or when the document closes.
+  if (scanInFlight) return;
   document
     .querySelector("#order-products")
     ?.dispatchEvent(new CustomEvent("stock-refresh", { detail: state }));
@@ -1296,7 +1301,7 @@ async function refreshAutomatically(sessionId, revision) {
 async function mutate(
   action,
   payload,
-  { throwOnError = false, checkoutTransition = false } = {},
+  { throwOnError = false, checkoutTransition = false, scanToken } = {},
 ) {
   if (mode === "live" && state.checkoutVersion >= 149) {
     try {
@@ -1381,15 +1386,18 @@ async function mutate(
   }
   stateRevision++;
   busy = true;
-  const queuedScan = ["receipt_scan", "transfer_scan"].includes(action);
-  const controls = [...document.querySelectorAll("button,input,select,textarea")]
-    .filter(
-      (node) =>
-        !queuedScan ||
-        (!node.hasAttribute("data-scan-queue-input") &&
-          !node.hasAttribute("data-scan-queue-add")),
-    )
-    .map((node) => ({ node, disabled: node.disabled }));
+  const queuedScan = ["receipt_scan", "transfer_scan", "outbound_scan"].includes(action);
+  scanInFlight = queuedScan && scanToken ? payload.id : null;
+  const controls = scanInFlight
+    ? []
+    : [...document.querySelectorAll("button,input,select,textarea")]
+        .filter(
+          (node) =>
+            !queuedScan ||
+            (!node.hasAttribute("data-scan-queue-input") &&
+              !node.hasAttribute("data-scan-queue-add")),
+        )
+        .map((node) => ({ node, disabled: node.disabled }));
   controls.forEach(({ node }) => (node.disabled = true));
   const performCommit = async () => {
     if (mutationMode !== mode || sessionId !== activeSessionId)
@@ -1421,6 +1429,9 @@ async function mutate(
         action,
         payload,
         async (...args) => {
+          // Add the short-lived window credential only at the transport boundary.
+          if (scanInFlight)
+            args[1] = { ...args[1], payload: { ...args[1].payload, scanToken } };
           const response = await request(...args);
           partial = response?.supplyDelta === true || response?.warehouseDelta === true;
           return response;
@@ -1498,6 +1509,7 @@ async function mutate(
     if (throwOnError) throw error;
     return false;
   } finally {
+    scanInFlight = null;
     busy = false;
     controls.forEach(({ node, disabled }) => {
       if (node.isConnected) node.disabled = disabled;
@@ -2115,6 +2127,8 @@ function render() {
   };
   const supplyContext = {
     retryStatus,
+    scanSession: (payload) =>
+      adminRpc("pos_warehouse_mutate", { action: "scan_session", payload }),
     readSupplierNoteProof: (planId) =>
       adminRpc("pos_supplier_note_proof", { plan_id: planId }),
     ...shiftContext,

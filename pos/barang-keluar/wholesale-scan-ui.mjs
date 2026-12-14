@@ -10,13 +10,13 @@ export function wholesaleScanner() {
     <div class="record-section-title"><h3><label for="wholesale-barcode">Penyiapan barcode</label></h3><button type="button" data-wholesale-camera>Aktifkan kamera</button></div>
     <div class="lookup-preview" hidden><video muted playsinline></video><span aria-hidden="true"></span></div>
     <p class="lookup-status" role="status"></p>
-    <div class="supply-scan">${barcodeField('<input id="wholesale-barcode" data-wholesale-scan data-editor-refocus autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode">')}<button type="button" data-wholesale-add>Scan</button></div>
+    <div class="supply-scan">${barcodeField('<input id="wholesale-barcode" data-wholesale-scan data-scan-queue-input data-editor-refocus autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode">')}<button type="button" data-wholesale-add data-scan-queue-add>Scan</button></div>
     <p data-scan-result role="status"></p>
-    <small>Scan buah per butir. Barcode buah tersimpan otomatis. Untuk barang satuan, periksa jumlah fisik sebelum mengirim ke admin.</small>
+    <small>Scan buah per butir. Tunggu tanda tersimpan sebelum mengajukan. Untuk barang satuan, periksa jumlah fisik sebelum mengirim ke admin.</small>
   </section>`;
 }
 // Keep one camera and input for the entire dialog, including across scan responses.
-export function bindWholesaleScanner(d, getState, getOrder, save) {
+export function bindWholesaleScanner(d, getState, getOrder, enqueue) {
   const root = d.querySelector(".wholesale-scan");
   const input = root.querySelector("[data-wholesale-scan]");
   const result = root.querySelector("[data-scan-result]");
@@ -60,18 +60,17 @@ export function bindWholesaleScanner(d, getState, getOrder, save) {
     )
       throw Error("Produk atau batch tidak tercantum di nota ini.");
     if (scan) {
-      result.className = "muted";
-      result.textContent = "Menyimpan barcode…";
-      if (!(await save(scan.barcode))) {
-        onError("Scan belum dikonfirmasi. Periksa pesan dan daftar barcode.");
-        return false;
+      const captured = await enqueue(scan.barcode);
+      if (captured.duplicate) {
+        onError("Barcode sudah ada dalam antrean.");
+        return true;
       }
     } else if (qty) counts.set(lot.id, qty);
-    result.className = "positive";
+    result.className = scan ? "muted" : "positive";
     result.textContent = [
       product.name,
       scan
-        ? num(scan.grams / 1000) + " kg · Tersimpan"
+        ? num(scan.grams / 1000) + " kg · Menunggu konfirmasi"
         : qty
           ? num(qty) + " " + lot.unit + " · Konfirmasi saat selesai"
           : "Periksa jumlah fisik saat selesai",
@@ -111,6 +110,10 @@ export function bindWholesaleScanner(d, getState, getOrder, save) {
     root,
     input,
     stop: camera.stop,
+    saved(code) {
+      result.className = "positive";
+      result.textContent = code + " · Tersimpan";
+    },
     clear() {
       result.textContent = "";
     },

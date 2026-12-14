@@ -1,11 +1,12 @@
 import { escape as e } from "../sistem/core.mjs";
+import { scanSession } from "./scan-session.mjs";
 import { createScanQueue } from "./scan-queue.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 
 export function bindScanQueue(
   dialog,
   ctx,
-  { kind, documentId, prepare, send, changed, saved, automatic = false },
+  { kind, documentId, prepare, send, changed, saved, reload, automatic = false },
 ) {
   const initial = ctx.getState();
   const actor = initial.me?.userId || initial.me?.id;
@@ -15,7 +16,7 @@ export function bindScanQueue(
   box.dataset.scanQueue = "";
   box.setAttribute("role", "status");
   dialog.querySelector("form").insertBefore(box, dialog.querySelector(".modal-actions"));
-  let queue;
+  let queue, session;
   const active = () => {
     const current = ctx.getState();
     return (
@@ -28,13 +29,29 @@ export function bindScanQueue(
     if (active()) dialog.querySelector("#form-error").textContent = err.message;
   };
   const update = (status) => {
-    if (!active()) return;
+    if (!active() || (session && !session.usable())) return;
+    if (
+      status.pending &&
+      !status.error &&
+      !status.rows[0]?.error &&
+      (status.rows.length || status.writing) &&
+      !automatic &&
+      session
+    ) {
+      // Stable single-line progress, updated in place during a burst.
+      box.hidden = false;
+      dialog.dataset.scanQueuePending = "true";
+      box.textContent =
+        status.rows.length + status.writing + " scan menunggu konfirmasi server";
+      changed?.(status);
+      return;
+    }
     dialog.dataset.scanQueuePending = String(status.pending);
     box.hidden = !status.pending && !status.error;
     const first = status.rows[0];
     box.innerHTML = status.error
       ? `<p class="error">${e(status.error)}</p>`
-      : `${status.pending ? `<p>${status.rows.length} scan menunggu konfirmasi server${status.sending ? " · Mengirim…" : ""}. Stok bertambah setelah penerimaan diselesaikan.</p>` : ""}${first?.error ? `<p class="error"><code>${e(first.code)}</code> · ${e(first.error)}</p><button type="button" data-scan-queue-retry>Kirim ulang scan</button>${first.discardable ? '<button type="button" data-scan-queue-discard>Lewati scan yang ditolak</button>' : ""}` : ""}`;
+      : `${status.pending ? `<p>${status.rows.length + status.writing} scan menunggu konfirmasi server</p>` : ""}${first?.error ? `<p class="error"><code>${e(first.code)}</code> · ${e(first.error)}</p><button type="button" data-scan-queue-retry>Kirim ulang scan</button>${first.discardable ? '<button type="button" data-scan-queue-discard>Lewati scan yang ditolak</button>' : ""}` : ""}`;
     if (automatic && first && !first.error && !status.sending && !status.error) {
       const resume = document.createElement("button");
       resume.type = "button";
@@ -46,7 +63,7 @@ export function bindScanQueue(
       };
       box.append(resume);
     }
-    if (status.pending || status.error)
+    if (status.error || first?.error || (status.pending && (automatic || !session)))
       box.insertAdjacentHTML(
         "beforeend",
         '<button type="button" data-scan-queue-close>Tutup, simpan antrean</button>',
@@ -59,7 +76,7 @@ export function bindScanQueue(
       ?.addEventListener("click", async () => {
         if (
           await confirmAction(
-            `Scan barcode ${first.code} ditolak dan belum menambah stok. Lewati barcode ini dari antrean?`,
+            `Barcode ${first.code} belum tersimpan. Lewati barcode ini dari antrean?`,
           )
         )
           await queue.discardRejected(first.id).catch(error);
@@ -82,8 +99,18 @@ export function bindScanQueue(
     queue = createScanQueue({
       scope,
       prepare,
-      send,
-      active,
+      send: async (payload) => {
+        try {
+          await send(payload, session ? { ...ctx, mutate: session.mutate } : ctx);
+        } catch (err) {
+          if (session && err.code === "P0173") {
+            err.definitive = false;
+            session.blocked(err.message);
+          }
+          throw err;
+        }
+      },
+      active: () => active() && (!session || session.usable()),
       onChange: update,
       onSaved: saved,
     });
@@ -107,7 +134,21 @@ export function bindScanQueue(
     return queue;
   }
   dialog.addEventListener("close", () => queue.close());
-  update(queue.status());
-  if (!automatic) void queue.flush();
+  const ready = () => {
+    if (!queue.status().pending) automatic = false;
+    update(queue.status());
+    if (!automatic && queue.status().pending) void queue.flush();
+  };
+  if (initial.scanSessionVersion >= 173) {
+    session = scanSession(dialog, ctx, {
+      kind,
+      documentId,
+      active,
+      onReady: ready,
+      reload,
+    });
+    queue.syncSession = (enabled) => session.sync(enabled);
+    session.sync(!!dialog.querySelector("[data-scan-queue-input]"));
+  } else ready();
   return queue;
 }

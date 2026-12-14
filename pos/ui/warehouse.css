@@ -1694,6 +1694,22 @@ dialog.detail-dialog .record-table td small {
 .clean-difference {
   color: var(--warning);
 }
+.barcode-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.shipment-detail [data-scan-session] button {
+  margin-inline-start: 8px;
+}
+.shipment-detail [data-scan-queue] {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
 .wholesale-scan {
   display: grid;
   gap: 8px;

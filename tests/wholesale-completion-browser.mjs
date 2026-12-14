@@ -4,36 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID as id } from "node:crypto";
 import { chromium } from "playwright";
-import { openingStockDatabase } from "./helpers/opening-stock-db.mjs";
+import { scanSessionsDatabase } from "./helpers/scan-sessions-db.mjs";
 import { openSidebar } from "./helpers/browser-sidebar.mjs";
 
 // Exercise the shipped UI against the real branch/wholesale RPCs. Keep the
 // legacy outbound browser fixture intact so both server contracts stay covered.
-const f = await openingStockDatabase({ seed: true });
+const f = await scanSessionsDatabase();
 let browser;
 try {
-  for (const patch of [
-    "line-discounts-146",
-    "per-kg-discounts-148",
-    "checkout-outbox-149",
-    "void-owner-approval-150",
-    "receipt-finish-performance-151",
-    "void-stock-correction-152",
-    "cash-rounding-down500-153",
-    "read-performance-154",
-    "supply-read-performance-155",
-    "read-memory-156",
-    "wholesale-branch-stock-157",
-    "wholesale-branch-repair-158",
-    "attendance-read-access-159",
-    "wholesale-units-161",
-    "wholesale-branch-deposits-162",
-    "wholesale-invoice-scans-163",
-    "wholesale-branch-approval-164",
-    "wholesale-estimates-165",
-    "wholesale-store-scanner-172",
-  ])
-    await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
   const coral = id();
   await f.db.query(
     "insert into md_pos_products(id,sku,name,item_type,stock_unit,price_kg,price_piece,category) select $1,'CORAL-EST','Coral Bawor Uji','finished','kg',price_kg,price_piece,category from md_pos_products where id=$2",
