@@ -21,9 +21,9 @@ export function memberFields(s, { compact = false } = {}) {
     return '<p class="muted">Member & poin tersedia setelah patch database CRM 085 dipasang.</p>';
   const search = `<input data-member-search aria-label="Cari member" autocomplete="off" placeholder="${compact ? "Cari member" : "Cari nama / nomor telepon"}">`;
   const add =
-    '<button type="button" class="small" data-member-new>+ Member baru</button>';
+    '<button type="button" class="small" data-member-new title="Member baru">Tambah</button>';
   const clear =
-    '<button type="button" class="small" data-member-clear hidden>Tanpa member</button>';
+    '<button type="button" class="small" data-member-clear hidden title="Tanpa member">Nonmember</button>';
   const results = '<div data-member-results class="member-results" role="status"></div>';
   const selected = '<div data-member-selected class="member-selected" hidden></div>';
   const points =
@@ -141,8 +141,7 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
             (m) =>
               `<button type="button" data-pick-member="${e(m.id)}"><b>${e(m.name)}</b><span>${e(m.phone)} · ${num(m.balance)} poin</span></button>`,
           )
-          .join("") ||
-        "<p>Belum ditemukan. Pilih + Member baru untuk menambahkannya.</p>";
+          .join("") || "<p>Belum ditemukan. Pilih Tambah untuk mendaftarkan member.</p>";
       if (data.total > data.members.length)
         results.insertAdjacentHTML(
           "beforeend",
@@ -200,7 +199,7 @@ export function crmPage(s) {
   if (!crmAdmin(s))
     return '<section class="panel">CRM tersedia di Back Office.</section>';
   const ready = s.crmVersion >= 85;
-  return `<section class="crm-page">${ready ? "" : '<p class="notice">Pasang database/crm-loyalty-085.sql lalu muat ulang.</p>'}<div class="view-tabs segmented-control" role="group" aria-label="Tampilan CRM"><button data-crm-tab="members" aria-pressed="true">Member</button>${s.me.role === "owner" || (s.pettyCashVersion >= 130 && s.me.role === "admin") ? '<button data-crm-tab="rules" aria-pressed="false">Aturan poin</button>' : ""}<button data-crm-tab="whatsapp" aria-pressed="false">Promosi WhatsApp</button></div><section data-crm-panel="members"><div class="list-filter-bar">${listSearch('<input id="crm-query" type="search" aria-label="Cari member" placeholder="Cari nama atau nomor telepon…" autocomplete="off">', { action: `<button id="crm-search" type="button" aria-label="Cari member" title="Cari member" ${ready ? "" : "disabled"}>${uiIcon("search")}</button>` })}<div data-crm-member-filter>${filterDisclosure('<div class="filter-fields"><label class="crm-consent"><input type="checkbox" id="crm-optin"><span>Setuju promosi saja</span></label></div>')}</div></div><div class="panel"><div id="crm-members" aria-live="polite"></div><div class="crm-pagination"><button id="crm-prev" type="button">Sebelumnya</button><span id="crm-page-label"></span><button id="crm-next" type="button">Berikutnya</button></div></div></section><section data-crm-panel="rules" hidden>${rulesBody(s)}</section><section data-crm-panel="whatsapp" hidden><article class="panel"><span class="pill">Belum terhubung ke WhatsApp</span><h3>Kontak promosi dengan persetujuan</h3><p>Ekspor member aktif yang setuju menerima promosi. Nomor tersimpan dalam format internasional, misalnya 62812…</p><p>Untuk broadcast otomatis, hubungkan WhatsApp Business Platform / penyedia API resmi, template promosi yang disetujui, dan webhook status serta berhenti berlangganan.</p><p class="muted">Ekspor ini tidak mengirim pesan. Perbarui persetujuan sebelum kampanye; daftar lama mungkin memuat pelanggan yang sudah berhenti.</p><button type="button" id="crm-export" ${ready ? "" : "disabled"}>Ekspor kontak promosi CSV</button><p data-export-status role="status"></p></article></section><p id="crm-error" class="error" role="alert"></p><footer class="page-action-row"><button type="button" id="crm-new" class="primary" ${ready ? "" : "disabled"}>+ Member baru</button></footer></section>`;
+  return `<section class="crm-page">${ready ? "" : '<p class="notice">Pasang database/crm-loyalty-085.sql lalu muat ulang.</p>'}<div class="view-tabs segmented-control" role="group" aria-label="Tampilan CRM"><button data-crm-tab="members" aria-pressed="true">Member</button>${s.me.role === "owner" || (s.pettyCashVersion >= 130 && s.me.role === "admin") ? '<button data-crm-tab="rules" aria-pressed="false" title="Aturan poin">Poin</button>' : ""}<button data-crm-tab="whatsapp" aria-pressed="false" title="Promosi WhatsApp">WhatsApp</button></div><section data-crm-panel="members"><div class="list-filter-bar">${listSearch('<input id="crm-query" type="search" aria-label="Cari member" placeholder="Cari nama atau nomor telepon…" autocomplete="off">', { action: `<button id="crm-search" type="button" aria-label="Cari member" title="Cari member" ${ready ? "" : "disabled"}>${uiIcon("search")}</button>` })}<div data-crm-member-filter>${filterDisclosure('<div class="filter-fields"><label class="crm-consent"><input type="checkbox" id="crm-optin"><span>Setuju promosi saja</span></label></div>')}</div></div><div class="panel"><div id="crm-members" aria-live="polite"></div><div class="crm-pagination"><button id="crm-prev" type="button">Sebelumnya</button><span id="crm-page-label"></span><button id="crm-next" type="button">Berikutnya</button></div></div></section><section data-crm-panel="rules" hidden>${rulesBody(s)}</section><section data-crm-panel="whatsapp" hidden><article class="panel"><span class="pill">Belum terhubung ke WhatsApp</span><h3>Kontak promosi dengan persetujuan</h3><p>Ekspor member aktif yang setuju menerima promosi. Nomor tersimpan dalam format internasional, misalnya 62812…</p><p>Untuk broadcast otomatis, hubungkan WhatsApp Business Platform / penyedia API resmi, template promosi yang disetujui, dan webhook status serta berhenti berlangganan.</p><p class="muted">Ekspor ini tidak mengirim pesan. Perbarui persetujuan sebelum kampanye; daftar lama mungkin memuat pelanggan yang sudah berhenti.</p><button type="button" id="crm-export" ${ready ? "" : "disabled"} title="Ekspor kontak promosi CSV">Ekspor</button><p data-export-status role="status"></p></article></section><p id="crm-error" class="error" role="alert"></p><footer class="page-action-row"><button type="button" id="crm-new" class="primary" ${ready ? "" : "disabled"} title="Member baru">Tambah</button></footer></section>`;
 }
 const ruleProducts = (s) =>
   s.products.filter((p) => !["raw", "prep"].includes(p.itemType));
@@ -210,7 +209,7 @@ function rulesBody(s) {
     products
       .map((p) => {
         const r = s.pointRules?.find((r) => r.productId === p.id);
-        return `<div class="crm-rule-row" data-rule-name="${e([p.name, p.sku, p.variant].join(" ").toLowerCase())}"><div><b>${e(p.name)}</b><small>${r && r.active ? `${num(r.points)} poin / ${num(r.stepQty)} ${e(r.unit)}` : "Tidak menghasilkan poin"}</small></div><button type="button" data-preview-manual data-point-rule="${e(p.id)}" ${s.crmVersion >= 85 ? "" : "disabled"}>Atur poin</button></div>`;
+        return `<div class="crm-rule-row" data-rule-name="${e([p.name, p.sku, p.variant].join(" ").toLowerCase())}"><div><b>${e(p.name)}</b><small>${r && r.active ? `${num(r.points)} poin / ${num(r.stepQty)} ${e(r.unit)}` : "Tidak menghasilkan poin"}</small></div><button type="button" data-preview-manual data-point-rule="${e(p.id)}" ${s.crmVersion >= 85 ? "" : "disabled"} title="Atur poin">Poin</button></div>`;
       })
       .join("") || "<p>Belum ada produk.</p>"
   }</div></article>`;
@@ -277,7 +276,7 @@ async function memberDetail(ctx, m) {
         ["Email", m.email],
         ["Persetujuan dicatat", when(m.consentAt)],
       ])}
-      <div class="record-actions"><button type="button" data-member-edit>Ubah data / persetujuan</button></div></section><h3>Riwayat transaksi & poin</h3><p class="muted">Saldo mencakup seluruh outlet. Riwayat menampilkan outlet yang dapat Anda akses.</p><div data-member-history role="status">Memuat…</div><div class="crm-pagination"><button type="button" data-history-prev>Sebelumnya</button><span data-history-page></span><button type="button" data-history-next>Berikutnya</button></div>`,
+      <div class="record-actions"><button type="button" data-member-edit title="Ubah data / persetujuan">Edit</button></div></section><h3>Riwayat transaksi & poin</h3><p class="muted">Saldo mencakup seluruh outlet. Riwayat menampilkan outlet yang dapat Anda akses.</p><div data-member-history role="status">Memuat…</div><div class="crm-pagination"><button type="button" data-history-prev>Sebelumnya</button><span data-history-page></span><button type="button" data-history-next>Berikutnya</button></div>`,
     "Tutup",
   );
   d.querySelector("form").onsubmit = (ev) => {

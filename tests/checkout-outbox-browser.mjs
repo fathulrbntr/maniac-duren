@@ -125,7 +125,7 @@ try {
     await page.locator("#save-order").click();
     await page.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
     await page.locator('dialog[open] [name="paid"]').fill("20000");
-    await page.getByRole("button", { name: "Lanjut konfirmasi", exact: true }).click();
+    await page.getByRole("button", { name: "Lanjut", exact: true }).click();
     await page
       .getByRole("heading", { name: "Konfirmasi pembayaran", exact: true })
       .waitFor();
@@ -316,7 +316,7 @@ try {
       .waitFor();
     await target.locator("#save-order").click();
     await target.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
-    await target.getByRole("button", { name: "Lanjut konfirmasi", exact: true }).click();
+    await target.getByRole("button", { name: "Lanjut", exact: true }).click();
     await target
       .getByRole("heading", { name: "Konfirmasi pembayaran", exact: true })
       .waitFor();

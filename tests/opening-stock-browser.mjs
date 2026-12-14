@@ -172,7 +172,7 @@ try {
     "opening stock does not fabricate a supplier invoice",
   );
   assert.equal(calls.filter((call) => call.action === "opening_stock_create").length, 1);
-  await detail().getByRole("button", { name: "Edit supplier" }).click();
+  await detail().getByRole("button", { name: "Edit", exact: true }).click();
   const edit = page.getByRole("dialog").filter({ hasText: "Edit supplier stok awal" });
   await edit.locator('[name="supplierId"]').selectOption(fixture.supplier);
   await edit.locator('[type="submit"]').click();
@@ -302,7 +302,7 @@ try {
   await first.locator("[data-opening-code]").fill(newCode);
   await first.locator("[data-opening-code]").press("Enter");
   await first.locator('[name="unitCost"]').fill("50000");
-  await entry().getByRole("button", { name: "Tambah produk" }).click();
+  await entry().getByRole("button", { name: "Tambah", exact: true }).click();
   await second.locator('[name="productId"]').selectOption(fixture.fruit);
   await second.locator("[data-opening-code]").fill(newCode);
   await second.locator("[data-opening-code]").press("Enter");
@@ -314,8 +314,8 @@ try {
   await second.locator('[name="qty"]').fill("4");
   await second.locator('[name="unitCost"]').fill("3000");
   await second.locator('[name="supplierId"]').selectOption(fixture.supplier);
-  await entry().getByRole("button", { name: "Tambah produk" }).click();
-  await rows.nth(2).getByRole("button", { name: "Hapus produk" }).click();
+  await entry().getByRole("button", { name: "Tambah", exact: true }).click();
+  await rows.nth(2).getByRole("button", { name: "Hapus", exact: true }).click();
   await first.locator("summary").click();
   await first.locator('[name="unitCost"]').fill("55000");
   await entry()

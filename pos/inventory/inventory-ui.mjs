@@ -255,7 +255,7 @@ function leafCards(rows, mode, state, assets) {
         ])
       : summaryPrices([row], state)
   }
-  ${mode === "products" ? `<button class="inv-more" type="button" data-edit-product="${e(p.id)}" aria-label="Edit ${e(p.name)}">Edit barang ${icon("arrow")}</button>` : ""}
+  ${mode === "products" ? `<button class="inv-more" type="button" data-edit-product="${e(p.id)}" aria-label="Edit ${e(p.name)}">Edit ${icon("arrow")}</button>` : ""}
  </article></div>`;
       })
       .join("") ||
@@ -354,7 +354,7 @@ function cards(rows, mode, state, assets) {
           .filter((c) => group.some((row) => inPosCategory(state, row.p, c.id)))
           .map((c) => c.name)
           .join(" · ");
-        const action = `<button type="button" class="inv-add-first-variant" ${grouped ? `data-add-variant="${e(p.variantGroupId)}"` : `data-add-product-variant="${e(p.id)}"`} aria-label="Tambah variant ${e(title)}"><span aria-hidden="true">+</span> Tambah Variant</button>`;
+        const action = `<button type="button" class="inv-add-first-variant" ${grouped ? `data-add-variant="${e(p.variantGroupId)}"` : `data-add-product-variant="${e(p.id)}"`} aria-label="Tambah variant ${e(title)}"><span aria-hidden="true">+</span> Varian</button>`;
         const detailRows =
           !grouped && p.variantGroupId
             ? group.map((row) => ({
@@ -406,21 +406,21 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
     warehouse = state.stores.find((x) => x.id === store)?.locationType === "warehouse";
   const stockActions =
     state.branchStockVersion >= 132 && !state.stockDemo && !warehouse
-      ? `${state.access?.stock ? '<button type="button" id="add-receipt" class="inv-add">Terima dari supplier</button>' : ""}${state.access?.receive ? '<button type="button" data-view="receiving">Terima dari cabang</button>' : ""}`
+      ? `${state.access?.stock ? '<button type="button" id="add-receipt" class="inv-add" title="Terima dari supplier">Supplier</button>' : ""}${state.access?.receive ? '<button type="button" data-view="receiving" title="Terima dari cabang">Cabang</button>' : ""}`
       : state.branchStockVersion >= 132 && !state.stockDemo && warehouse
         ? ""
         : centralized
-          ? `${warehouse && state.access?.dispatch ? '<button type="button" id="movement" class="inv-transfer">Kirim ke toko</button>' : ""}${warehouse && state.access?.stock ? '<button type="button" class="inv-add" id="add-receipt">Barang masuk gudang</button>' : ""}${!warehouse && state.access?.receive ? '<button type="button" class="inv-add" data-view="receiving">Terima kiriman</button>' : ""}`
+          ? `${warehouse && state.access?.dispatch ? '<button type="button" id="movement" class="inv-transfer" title="Kirim ke toko">Kirim</button>' : ""}${warehouse && state.access?.stock ? '<button type="button" class="inv-add" id="add-receipt" title="Barang masuk gudang">Terima</button>' : ""}${!warehouse && state.access?.receive ? '<button type="button" class="inv-add" data-view="receiving" title="Terima kiriman">Terima</button>' : ""}`
           : '<button type="button" id="movement" class="inv-transfer">Transfer</button><button type="button" class="inv-add" id="add-receipt">' +
             icon("plus") +
-            "Barang masuk</button>";
+            "Terima</button>";
   const create =
     mode === "products" && canManage
-      ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah barang</button>`
+      ? `<button type="button" class="inv-add" id="add-catalog-product">${icon("plus")}Tambah</button>`
       : "";
   const more =
     (canManage
-      ? '<button type="button" data-inventory-category-manage>Kelola kategori</button>'
+      ? '<button type="button" data-inventory-category-manage title="Kelola kategori">Kategori</button>'
       : "") + (mode === "stock" ? stockActions : "");
   return `<section class="inventory-workspace sku-workspace" data-inventory-mode="${mode}" data-filters-open="false">
   <h2 class="sr-only">${mode === "stock" ? "Inventory" : "Master Barang"}</h2>
@@ -461,7 +461,7 @@ export function inventoryPanel(state, store, filter = {}, mode = "products") {
      filter.availability || "",
    )}</select></label>
    <label class="inv-check"><input type="checkbox" name="expired" ${filter.expired ? "checked" : ""}><span>Ada stok kedaluwarsa</span></label><div class="inv-price-filters"><label class="filter-field"><span class="inv-label">Harga minimum</span><span class="inv-price"><span>Rp.</span><input type="number" min="0" step="any" name="minPrice" value="${e(filter.minPrice || "")}" aria-label="Harga minimum"></span></label><label class="filter-field"><span class="inv-label">Harga maksimum</span><span class="inv-price"><span>Rp.</span><input type="number" min="0" step="any" name="maxPrice" value="${e(filter.maxPrice || "")}" aria-label="Harga maksimum"></span></label></div>
-   <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div></form></div>
+   <div class="filter-actions"><button type="button" data-inv-reset>Reset</button></div></form></div>
   <div class="inv-content"><div class="inv-context"><span>${e(scopeName || "")}</span><span data-inv-count aria-live="polite">${shown.length} dari ${rows.length} item</span>${more ? pageActions(more, "Tindakan barang") : ""}</div>${mode === "stock" ? `<div data-inv-asset-summary>${inventoryAssetSummary(assets)}</div>` : ""}<div class="inv-results">${cards(shown, mode, state, assets)}</div></div></div>
   ${create ? `<footer class="page-action-row">${create}</footer>` : ""}
  </section>`;
@@ -673,7 +673,7 @@ export function bindInventory(state, store, filter, mode, ctx) {
                   dual
                     ? `${num(l.kg)} kg / ${num(l.pieces)} butir`
                     : `${num(l.qty)} ${e(p.stockUnit)}`,
-                  `${dual ? e({ ready: "Matang / siap jual", unripe: "Belum matang", unsorted: "Belum disortir", reject: "Reject" }[l.quality] || l.quality || "—") : e(l.expiry || "Tanpa tanggal")}<small>${e(l.note || "")}</small>${l.weighings?.length ? `<button type="button" data-weigh-log="${e(l.id)}">Riwayat timbang</button>` : ""}`,
+                  `${dual ? e({ ready: "Matang / siap jual", unripe: "Belum matang", unsorted: "Belum disortir", reject: "Reject" }[l.quality] || l.quality || "—") : e(l.expiry || "Tanpa tanggal")}<small>${e(l.note || "")}</small>${l.weighings?.length ? `<button type="button" data-weigh-log="${e(l.id)}" title="Riwayat timbang">Riwayat</button>` : ""}`,
                 ]),
               )
             : '<p class="muted">Belum ada penerimaan di toko ini.</p>'

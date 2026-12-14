@@ -98,7 +98,7 @@ export function sourceExplorer(host, sheet, openReceipt, initial = "") {
         return openReceipt(row[sheet.receiptColumn]);
       const backIndex = button.dataset.line;
       const receipt = openReceipt && sheet.receiptColumn != null;
-      rowsHost.innerHTML = `<div class="report-source-actions"><button type="button" data-back>Kembali ke daftar</button>${receipt ? '<button type="button" data-open-receipt>Lihat struk</button>' : ""}</div><dl class="report-facts">${sheet.headers.map((key, i) => `<div><dt>${e(key)}</dt><dd>${display(sheet, row, i)}</dd></div>`).join("")}</dl>`;
+      rowsHost.innerHTML = `<div class="report-source-actions"><button type="button" data-back title="Kembali ke daftar">Kembali</button>${receipt ? '<button type="button" data-open-receipt title="Lihat struk">Struk</button>' : ""}</div><dl class="report-facts">${sheet.headers.map((key, i) => `<div><dt>${e(key)}</dt><dd>${display(sheet, row, i)}</dd></div>`).join("")}</dl>`;
       pager.hidden = true;
       search.hidden = true;
       const back = rowsHost.querySelector("[data-back]");

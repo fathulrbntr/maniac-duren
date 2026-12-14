@@ -236,7 +236,7 @@ try {
     assert(await row.locator(`[data-proof-file="${key}"]`).isDisabled());
   }
   await page.screenshot({ path: `${screenshots}/first-scan.png` });
-  assert.equal(await finish.innerText(), "Simpan hasil");
+  assert.equal(await finish.innerText(), "Simpan");
   assert.equal(await desk.locator('select[name="sourceLotId"]').count(), 0);
   assert.equal(await desk.locator('input[name="kg"]:visible').count(), 0);
   assert.equal(await desk.locator('input[name="pieces"]:visible').count(), 0);

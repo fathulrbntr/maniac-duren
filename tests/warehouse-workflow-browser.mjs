@@ -288,7 +288,7 @@ try {
   const receiptActions = receiptDialog.locator(".modal-actions");
   assert.deepEqual(await receiptActions.getByRole("button").allTextContents(), [
     "Jeda",
-    "Selesaikan penerimaan",
+    "Selesai",
   ]);
   const receiptScreenshotOutput =
     process.env.SCREENSHOT_DIR || "test-results/warehouse-workflow";
@@ -336,9 +336,7 @@ try {
     .waitFor({ state: "visible" });
   assert.deepEqual(await savedCodes.allTextContents(), newestFirst);
   await receiptActions.getByRole("button", { name: "Lanjutkan", exact: true }).click();
-  await receiptActions
-    .getByRole("button", { name: "Selesaikan penerimaan", exact: true })
-    .click();
+  await receiptActions.getByRole("button", { name: "Selesai", exact: true }).click();
   const decision = page.getByRole("alertdialog", { name: "Konfirmasi tindakan" });
   const logo = decision.getByRole("img", { name: "Maniac Duren" });
   await logo.waitFor();
@@ -355,13 +353,9 @@ try {
   assert(Math.abs(bounds.y + bounds.height / 2 - screen.height / 2) < 2);
   await page.keyboard.press("Escape");
   await decision.waitFor({ state: "detached" });
-  await receiptActions
-    .getByRole("button", { name: "Selesaikan penerimaan", exact: true })
-    .click();
+  await receiptActions.getByRole("button", { name: "Selesai", exact: true }).click();
   await decision.getByRole("button", { name: "Batal" }).click();
-  await receiptActions
-    .getByRole("button", { name: "Selesaikan penerimaan", exact: true })
-    .click();
+  await receiptActions.getByRole("button", { name: "Selesai", exact: true }).click();
   await decision.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await receiptActions.waitFor({ state: "detached" });
   await receiptDialog.locator(".modal-head .close").click();
@@ -483,7 +477,7 @@ try {
   await archiveTab.tap();
   assert(await page.locator("[data-note-cancelled]").isVisible());
   assert(await filterButton.isHidden());
-  await summary.getByRole("button", { name: "Daftar nota" }).click();
+  await summary.getByRole("button", { name: "Nota", exact: true }).click();
   await selectPayment("settled");
   assert.match(await settled.innerText(), /Nilai lunas · 0 nota/);
   assert.equal(
@@ -505,7 +499,7 @@ try {
   await summary.locator(".note-figures > summary").click();
   assert.match(await summary.locator(".note-totals > div").first().innerText(), /0 nota/);
   await filterButton.click();
-  await filter.getByRole("button", { name: "Reset filter" }).click();
+  await filter.getByRole("button", { name: "Reset", exact: true }).click();
   assert.equal(await payment.inputValue(), "all");
   await selectPayment("settled");
   await page.getByRole("button", { name: "Perbarui data POS" }).click();
@@ -698,11 +692,7 @@ try {
     assert((await enter.boundingBox()).height >= 44);
     assert(await receiptDialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
   }
-  assert(
-    await receiptDialog
-      .getByRole("button", { name: "Selesaikan penerimaan" })
-      .isDisabled(),
-  );
+  assert(await receiptDialog.getByRole("button", { name: "Selesai" }).isDisabled());
   await enter.click();
   const qty = page.getByLabel("Jumlah diterima (pcs)", { exact: true });
   assert(
@@ -716,11 +706,7 @@ try {
   const editQty = unitRow.getByRole("button", { name: `Ubah jumlah untuk ${item.name}` });
   await editQty.waitFor();
   assert.match(await unitRow.innerText(), /120 pcs/);
-  assert(
-    await receiptDialog
-      .getByRole("button", { name: "Selesaikan penerimaan" })
-      .isEnabled(),
-  );
+  assert(await receiptDialog.getByRole("button", { name: "Selesai" }).isEnabled());
   await editQty.click();
   assert.equal(await qty.inputValue(), "120");
   assert.deepEqual(errors, []);

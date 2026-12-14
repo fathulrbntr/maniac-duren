@@ -90,7 +90,7 @@ export function evidenceButton(run, key = "") {
     ? run.evidence?.[key] || (run.hasEvidence && key === "reject")
     : run.hasEvidence || Object.values(run.evidence || {}).some(Boolean);
   return exists
-    ? `<button type="button" class="small" data-waste-evidence="${e(run.id)}" data-waste-evidence-key="${e(key)}">Lihat bukti</button>`
+    ? `<button type="button" class="small" data-waste-evidence="${e(run.id)}" data-waste-evidence-key="${e(key)}" title="Lihat bukti">Bukti</button>`
     : "";
 }
 export function bindEvidenceHistory(state, ctx) {

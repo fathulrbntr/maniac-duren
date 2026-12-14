@@ -23,8 +23,8 @@ const collections = [
 const selector = collections.join(",");
 const compactSections = [
   [".team-stats, .summary-grid, .petty-balances", "Ringkasan"],
-  [".report-sales-chart", "Tren penjualan"],
-  [".flat-report-breakdown", "Rincian penjualan"],
+  [".report-sales-chart", "Tren"],
+  [".flat-report-breakdown", "Rincian"],
   ["[data-list-options]", ""],
 ];
 let active;

@@ -29,7 +29,7 @@ export function scanSession(dialog, ctx, { kind, documentId, active, onReady, re
     if (retry) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = "Coba lagi";
+      button.textContent = "Ulangi";
       button.onclick = () => void acquire();
       notice.append(" ", button);
     }

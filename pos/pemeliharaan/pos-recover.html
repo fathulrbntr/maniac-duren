@@ -18,17 +18,24 @@
         dan salinan data yang sudah aman dibuang.
       </p>
       <p id="status" role="status" aria-live="polite">
-        Tekan Periksa transaksi untuk melihat antrean pada perangkat ini.
+        Tekan Periksa untuk melihat antrean pada perangkat ini.
       </p>
       <div class="actions">
-        <button type="button" id="inspect" class="secondary">Periksa transaksi</button
-        ><button type="button" id="recover">Bersihkan cache</button>
+        <button type="button" id="inspect" class="secondary" title="Periksa transaksi">
+          Periksa</button
+        ><button type="button" id="recover" title="Bersihkan cache">Bersihkan</button>
       </div>
       <section id="pending" class="notice" hidden>
         <strong>Data lokal tetap disimpan</strong>
         <p id="pending-detail"></p>
-        <button type="button" id="backup" class="secondary" hidden>
-          Unduh cadangan transaksi
+        <button
+          type="button"
+          id="backup"
+          class="secondary"
+          hidden
+          title="Unduh cadangan transaksi"
+        >
+          Unduh
         </button>
       </section>
       <p>
@@ -45,7 +52,7 @@
         >
       </p>
       <div class="actions" id="done" hidden>
-        <a id="open-pos" class="button" href="/pos/">Buka POS</a>
+        <a id="open-pos" class="button" href="/pos/">Buka</a>
       </div>
       <noscript
         ><p>Aktifkan JavaScript untuk memeriksa dan membersihkan POS.</p></noscript

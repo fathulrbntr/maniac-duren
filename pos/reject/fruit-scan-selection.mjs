@@ -160,7 +160,7 @@ export function attachFruitScanSelection(
   const box = document.createElement("section");
   box.className = "fruit-scan-selection";
   box.innerHTML =
-    '<div class="fruit-scan-overview"><div><strong>Catatan barcode buah</strong><p data-fruit-scan-summary aria-live="polite"></p></div><button type="button" data-fruit-scan-open>Catat barcode buah</button></div><p data-fruit-batch-info class="form-help"></p><p class="form-help">Hanya label yang sudah terdaftar pada batch ini yang dapat dicatat. Stok berubah setelah pencatatan utama diselesaikan.</p>';
+    '<div class="fruit-scan-overview"><div><strong>Catatan barcode buah</strong><p data-fruit-scan-summary aria-live="polite"></p></div><button type="button" data-fruit-scan-open title="Catat barcode buah">Scan</button></div><p data-fruit-batch-info class="form-help"></p><p class="form-help">Hanya label yang sudah terdaftar pada batch ini yang dapat dicatat. Stok berubah setelah pencatatan utama diselesaikan.</p>';
   const anchor = source.closest(".field") || source.closest("label") || source;
   anchor.parentNode.insertBefore(box, anchor.nextSibling);
   const opener = box.querySelector("[data-fruit-scan-open]");
@@ -243,7 +243,7 @@ export function attachFruitScanSelection(
     if (!lot || child) return;
     child = document.createElement("dialog");
     child.className = "modal weighing-dialog fruit-stock-scan-dialog";
-    child.innerHTML = `<div class="modal-head"><h2>Catat barcode buah</h2><button type="button" data-fruit-scan-close aria-label="Tutup pencatatan barcode">${uiIcon("close")}</button></div><p class="fruit-scan-batch">${e(batchText(lot))}</p><form class="weigh-scan"><label>Scan barcode buah<div class="weigh-scan-controls">${barcodeField('<input data-fruit-scan type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan label tracking 26 digit">')}<button type="submit" data-fruit-scan-add>Catat barcode</button></div></label><p data-fruit-scan-status role="status" aria-live="polite">Scan buah satu per satu dari batch ini.</p></form><div data-fruit-scan-list class="table-wrap"></div><p data-fruit-scan-total class="fruit-scan-total" aria-live="polite"></p><p class="form-help">Catatan terbaru tampil paling atas. Selesai mencatat menyimpan daftar sementara; stok belum berubah.</p><div class="modal-actions"><button type="button" data-fruit-scan-close class="primary">Selesai mencatat</button></div>`;
+    child.innerHTML = `<div class="modal-head"><h2>Catat barcode buah</h2><button type="button" data-fruit-scan-close aria-label="Tutup pencatatan barcode">${uiIcon("close")}</button></div><p class="fruit-scan-batch">${e(batchText(lot))}</p><form class="weigh-scan"><label>Scan barcode buah<div class="weigh-scan-controls">${barcodeField('<input data-fruit-scan type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan label tracking 26 digit">')}<button type="submit" data-fruit-scan-add title="Catat barcode">Scan</button></div></label><p data-fruit-scan-status role="status" aria-live="polite">Scan buah satu per satu dari batch ini.</p></form><div data-fruit-scan-list class="table-wrap"></div><p data-fruit-scan-total class="fruit-scan-total" aria-live="polite"></p><p class="form-help">Catatan terbaru tampil paling atas. Selesai mencatat menyimpan daftar sementara; stok belum berubah.</p><div class="modal-actions"><button type="button" data-fruit-scan-close class="primary" title="Selesai mencatat">Selesai</button></div>`;
     document.body.append(child);
     scanInput = child.querySelector("[data-fruit-scan]");
     const status = child.querySelector("[data-fruit-scan-status]"),
@@ -308,7 +308,7 @@ export function attachFruitScanSelection(
     payload: () => {
       if (!fruitLot(state, source.value)) return {};
       if (child)
-        throw Error("Klik Selesai mencatat sebelum menyelesaikan pencatatan utama.");
+        throw Error("Klik Selesai untuk mengonfirmasi daftar barcode terlebih dahulu.");
       if (source.value !== chosen)
         throw Error("Batch asal berubah. Pilih ulang batch dan catat barcode kembali.");
       units.forEach((u) =>

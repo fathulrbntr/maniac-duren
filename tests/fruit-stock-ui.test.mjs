@@ -108,7 +108,10 @@ try {
   assert.match(w.querySelector("tbody tr").textContent, /Buah 2/);
   assert.equal(c(d, "kg").value, "4");
   await d.querySelector("form").fire("submit");
-  assert.match(d.querySelector("#form-error").textContent, /Selesai mencatat/);
+  assert.match(
+    d.querySelector("#form-error").textContent,
+    /Klik Selesai .*daftar barcode/,
+  );
   assert.equal(posts.length, 0);
   await w.querySelector("[data-remove-fruit]").fire("click");
   assert.equal(c(d, "kg").value, "2");

@@ -160,7 +160,7 @@ export function employeesPage(view, s, store) {
       ? ""
       : '<div class="notice">Jalankan SQL update 016 sebelum menyimpan perubahan karyawan atau absensi.</div>';
   if (view === "attendance")
-    return `<div class="team-workspace">${warning}<div class="team-heading"><div><p>Satu catatan per hari · waktu server WIB</p></div></div><div class="attendance-layout"><section class="team-panel" data-list-options="Absensi hari ini"><span class="team-eyebrow">ABSENSI HARI INI · ${today()}</span><h3>${e(s.me?.name || "Karyawan")}</h3><div class="attendance-times"><div><small>Check-in pertama</small><strong>${time(mine?.clock_in)}</strong></div><div><small>Check-out terakhir</small><strong>${time(mine?.clock_out)}</strong></div></div>${badge(mine)}<div class="team-actions"><button class="primary" data-attend="attendance_in" ${mine ? "disabled" : ""}>${mine ? "Sudah check-in" : "Check-in"}</button><button data-attend="attendance_out" ${mine ? "" : "disabled"}>${mine?.clock_out ? "Ubah check-out" : "Check-out"}</button></div><p>Check-in pertama dipertahankan. Check-out berikutnya memperbarui waktu terakhir pada catatan yang sama.</p></section><section class="team-panel" data-list-options="Jam kerja"><span class="team-eyebrow">JAM KERJA CABANG</span><h3>${e(s.stores.find((x) => x.id === store)?.name)}</h3>${s.me?.role === "owner" ? `<form id="work-hours" data-page-editor="Atur jam kerja"><div class="form-grid">${field("Jam masuk (WIB)", `<input type="time" name="startTime" value="${hours?.start_time?.slice(0, 5) || ""}" required>`)}${field("Jam pulang (WIB)", `<input type="time" name="endTime" value="${hours?.end_time?.slice(0, 5) || ""}" required>`)}</div><button class="primary" type="submit">Simpan</button></form>` : `<h3>${hours ? `${hours.start_time.slice(0, 5)} – ${hours.end_time.slice(0, 5)} WIB` : "Belum diatur owner"}</h3>`}<p>Perubahan berlaku pada check-in berikutnya. Jadwal yang sudah tercatat tetap tersimpan.</p></section></div><section class="team-panel"><div class="team-heading"><h3>Rekap absensi saya</h3></div>${period()}<div data-recap data-preview-table="Rekap absensi">${recap(s, s.me?.id, "month")}</div></section></div>`;
+    return `<div class="team-workspace">${warning}<div class="team-heading"><div><p>Satu catatan per hari · waktu server WIB</p></div></div><div class="attendance-layout"><section class="team-panel" data-list-options="Absensi"><span class="team-eyebrow">ABSENSI HARI INI · ${today()}</span><h3>${e(s.me?.name || "Karyawan")}</h3><div class="attendance-times"><div><small>Check-in pertama</small><strong>${time(mine?.clock_in)}</strong></div><div><small>Check-out terakhir</small><strong>${time(mine?.clock_out)}</strong></div></div>${badge(mine)}<div class="team-actions"><button class="primary" data-attend="attendance_in" ${mine ? "disabled" : ""}>${mine ? "Tercatat" : "Masuk"}</button><button data-attend="attendance_out" ${mine ? "" : "disabled"}>${mine?.clock_out ? "Edit" : "Pulang"}</button></div><p>Check-in pertama dipertahankan. Check-out berikutnya memperbarui waktu terakhir pada catatan yang sama.</p></section><section class="team-panel" data-list-options="Jadwal"><span class="team-eyebrow">JAM KERJA CABANG</span><h3>${e(s.stores.find((x) => x.id === store)?.name)}</h3>${s.me?.role === "owner" ? `<form id="work-hours" data-page-editor="Atur jam kerja"><div class="form-grid">${field("Jam masuk (WIB)", `<input type="time" name="startTime" value="${hours?.start_time?.slice(0, 5) || ""}" required>`)}${field("Jam pulang (WIB)", `<input type="time" name="endTime" value="${hours?.end_time?.slice(0, 5) || ""}" required>`)}</div><button class="primary" type="submit">Simpan</button></form>` : `<h3>${hours ? `${hours.start_time.slice(0, 5)} – ${hours.end_time.slice(0, 5)} WIB` : "Belum diatur owner"}</h3>`}<p>Perubahan berlaku pada check-in berikutnya. Jadwal yang sudah tercatat tetap tersimpan.</p></section></div><section class="team-panel"><div class="team-heading"><h3>Rekap absensi saya</h3></div>${period()}<div data-recap data-preview-table="Rekap absensi">${recap(s, s.me?.id, "month")}</div></section></div>`;
   return `<div class="team-workspace">${warning}<div class="team-stats">${[
     ["Total karyawan", rows.length],
     ["Aktif", rows.filter((x) => x.active).length],
@@ -184,11 +184,11 @@ export function employeesPage(view, s, store) {
                   .join("")
                   .toUpperCase(),
               )}</span>`
-        }</div><div class="employee-card-footer"><span class="employee-status ${x.active ? "is-active" : "is-inactive"}">${x.active ? "Aktif" : "Nonaktif"}</span><details class="employee-more"><summary aria-label="Aksi ${e(x.name)}" title="Detail dan akun">${uiIcon("more")}</summary><div><button data-detail="${e(x.id)}">Detail & rekap</button>${!canEditStaff(s, x.role) ? "" : !x.user_id ? `<button data-account="${e(x.id)}">Buat akun</button>` : `<button data-password="${e(x.id)}">Ubah password</button>`}</div></details></div></article>`,
+        }</div><div class="employee-card-footer"><span class="employee-status ${x.active ? "is-active" : "is-inactive"}">${x.active ? "Aktif" : "Nonaktif"}</span><details class="employee-more"><summary aria-label="Aksi ${e(x.name)}" title="Detail dan akun">${uiIcon("more")}</summary><div><button data-detail="${e(x.id)}" title="Detail & rekap">Detail</button>${!canEditStaff(s, x.role) ? "" : !x.user_id ? `<button data-account="${e(x.id)}" title="Buat akun">Akun</button>` : `<button data-password="${e(x.id)}" title="Ubah password">Sandi</button>`}</div></details></div></article>`,
     )
     .join(
       "",
-    )}</div><p data-team-empty class="empty" hidden>Tidak ada karyawan yang cocok.</p><div class="team-heading team-pagination"><span data-team-count></span><div class="team-actions"><button data-prev>Sebelumnya</button><button data-next>Berikutnya</button></div></div><footer class="page-action-row"><button class="primary" data-employee-new>+ Tambah karyawan</button></footer></div>`;
+    )}</div><p data-team-empty class="empty" hidden>Tidak ada karyawan yang cocok.</p><div class="team-heading team-pagination"><span data-team-count></span><div class="team-actions"><button data-prev>Sebelumnya</button><button data-next>Berikutnya</button></div></div><footer class="page-action-row"><button class="primary" data-employee-new title="Tambah karyawan">Tambah</button></footer></div>`;
 }
 async function photoData(file, kind) {
   return (await compressPhoto(file, kind)).photo;
@@ -244,7 +244,7 @@ export function bindEmployees(view, s, store, ctx) {
         const message = (saved ? "Data karyawan sudah tersimpan. " : "") + err.message;
         if (error) error.textContent = message;
         ctx.toast(message);
-        if (saved && afterSave) button.textContent = "Coba lagi";
+        if (saved && afterSave) button.textContent = "Ulangi";
       } finally {
         busy = false;
         if (d.open) button.disabled = false;
@@ -291,7 +291,7 @@ export function bindEmployees(view, s, store, ctx) {
               `<option value="${k}" ${k === x.role ? "selected" : ""}>${n}</option>`,
           )
           .join("")}</select>`,
-      )}${field("Status", `<select name="active"><option value="true" ${x.active ? "selected" : ""}>Aktif</option><option value="false" ${!x.active ? "selected" : ""}>Nonaktif</option></select>`)}</div>${employeeDetailsForm(x, s.employeeDetailsVersion >= 70)}${!x.user_id ? `<h3>Akun login</h3>${field("Password awal", '<input name="initialPassword" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Minimal 6 karakter"><button type="button" data-toggle-initial-password aria-pressed="false">Tampilkan password</button>')}<p>Isi password untuk sekaligus membuat akun login. Email wajib diisi dan status harus Aktif. Kosongkan password jika hanya ingin menyimpan data karyawan.</p>` : ""}<p>Role awal Staff memiliki akses absensi. ${s.pettyCashVersion >= 130 ? "Admin Back Office mengatur peran dan akses karyawan operasional." : "Owner dapat mengatur role dan akses tambahan."}</p><h3>Foto profil</h3>${uploadField("Unggah foto profil", 'data-profile accept="image/jpeg,image/png,image/webp"')}<img class="ktp-preview" data-profile-preview ${x.profile_photo ? `src="${e(x.profile_photo)}"` : "hidden"} alt="Preview foto profil"><button type="button" data-remove-profile>Hapus foto profil</button><h3>Foto KTP</h3><p>${x.has_ktp ? "Foto tersimpan. Pilih file untuk mengganti." : "Belum ada foto."} ${s.pettyCashVersion >= 130 ? "Foto KTP dapat dibuka oleh pengelola akun ini." : "Hanya owner dapat membuka foto KTP."}</p>${uploadField("Unggah foto KTP", 'data-photo accept="image/jpeg,image/png,image/webp"')}<img class="ktp-preview" data-photo-preview hidden alt="Preview foto KTP"><button type="button" data-remove-photo>Hapus foto KTP</button><div data-owner-access-note hidden><b>Owner mendapatkan akses penuh ke semua fitur dan semua toko.</b></div><div data-employee-access><h3>Cabang yang boleh diakses</h3><div class="check-grid">${s.stores.map((t) => `<label><input type="checkbox" name="storeIds" value="${e(t.id)}" ${x.store_ids.includes(t.id) ? "checked" : ""}> ${e(t.name)}</label>`).join("")}</div><h3>Tambahan hak akses</h3>${s.warehouseVersion ? "<p>Harga dan keuangan pusat khusus Admin Back Office / Owner. Penerimaan, waitress, dan potong mengikuti role.</p>" : ""}<div class="check-grid">${Object.entries(
+      )}${field("Status", `<select name="active"><option value="true" ${x.active ? "selected" : ""}>Aktif</option><option value="false" ${!x.active ? "selected" : ""}>Nonaktif</option></select>`)}</div>${employeeDetailsForm(x, s.employeeDetailsVersion >= 70)}${!x.user_id ? `<h3>Akun login</h3>${field("Password awal", '<input name="initialPassword" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Minimal 6 karakter"><button type="button" data-toggle-initial-password aria-pressed="false" title="Tampilkan password">Tampilkan</button>')}<p>Isi password untuk sekaligus membuat akun login. Email wajib diisi dan status harus Aktif. Kosongkan password jika hanya ingin menyimpan data karyawan.</p>` : ""}<p>Role awal Staff memiliki akses absensi. ${s.pettyCashVersion >= 130 ? "Admin Back Office mengatur peran dan akses karyawan operasional." : "Owner dapat mengatur role dan akses tambahan."}</p><h3>Foto profil</h3>${uploadField("Unggah foto profil", 'data-profile accept="image/jpeg,image/png,image/webp"')}<img class="ktp-preview" data-profile-preview ${x.profile_photo ? `src="${e(x.profile_photo)}"` : "hidden"} alt="Preview foto profil"><button type="button" data-remove-profile title="Hapus foto profil">Hapus</button><h3>Foto KTP</h3><p>${x.has_ktp ? "Foto tersimpan. Pilih file untuk mengganti." : "Belum ada foto."} ${s.pettyCashVersion >= 130 ? "Foto KTP dapat dibuka oleh pengelola akun ini." : "Hanya owner dapat membuka foto KTP."}</p>${uploadField("Unggah foto KTP", 'data-photo accept="image/jpeg,image/png,image/webp"')}<img class="ktp-preview" data-photo-preview hidden alt="Preview foto KTP"><button type="button" data-remove-photo title="Hapus foto KTP">Hapus</button><div data-owner-access-note hidden><b>Owner mendapatkan akses penuh ke semua fitur dan semua toko.</b></div><div data-employee-access><h3>Cabang yang boleh diakses</h3><div class="check-grid">${s.stores.map((t) => `<label><input type="checkbox" name="storeIds" value="${e(t.id)}" ${x.store_ids.includes(t.id) ? "checked" : ""}> ${e(t.name)}</label>`).join("")}</div><h3>Tambahan hak akses</h3>${s.warehouseVersion ? "<p>Harga dan keuangan pusat khusus Admin Back Office / Owner. Penerimaan, waitress, dan potong mengikuti role.</p>" : ""}<div class="check-grid">${Object.entries(
         perms,
       )
         .filter(([k]) => !s.warehouseVersion || !["finance", "master"].includes(k))
@@ -336,9 +336,8 @@ export function bindEmployees(view, s, store, ctx) {
     d.querySelector("[data-toggle-initial-password]")?.addEventListener("click", (ev) => {
       const visible = passwordInput.type === "password";
       passwordInput.type = visible ? "text" : "password";
-      ev.currentTarget.textContent = visible
-        ? "Sembunyikan password"
-        : "Tampilkan password";
+      ev.currentTarget.textContent = visible ? "Sembunyikan" : "Tampilkan";
+      ev.currentTarget.title = visible ? "Sembunyikan sandi" : "Tampilkan sandi";
       ev.currentTarget.setAttribute("aria-pressed", String(visible));
     });
 
@@ -458,7 +457,7 @@ export function bindEmployees(view, s, store, ctx) {
             .map(([k, v]) => `<div><dt>${k}</dt><dd>${e(v || "Belum diisi")}</dd></div>`)
             .join(
               "",
-            )}</dl>${employeeDetailsInfo(x)}<h3>Foto KTP</h3><div data-document>${!canEditStaff(s, x.role) ? "Dikelola owner" : x.has_ktp ? '<button type="button" data-open-document>Lihat foto KTP</button>' : "Belum diunggah"}</div><div class="team-heading"><h3>Rekap absensi</h3></div>${period()}<div data-recap>${recap(s, x.id, "month")}</div>`,
+            )}</dl>${employeeDetailsInfo(x)}<h3>Foto KTP</h3><div data-document>${!canEditStaff(s, x.role) ? "Dikelola owner" : x.has_ktp ? '<button type="button" data-open-document title="Lihat foto KTP">Foto</button>' : "Belum diunggah"}</div><div class="team-heading"><h3>Rekap absensi</h3></div>${period()}<div data-recap>${recap(s, x.id, "month")}</div>`,
         );
         d.classList.add("employee-dialog", "employee-recap-dialog");
         d.querySelector("[type=submit]").hidden = true;
@@ -510,7 +509,7 @@ export function bindEmployees(view, s, store, ctx) {
             if (!d.open || err.sessionChanged) return;
             if (error) error.textContent = err.message;
             ctx.toast(err.message);
-            q.textContent = "Coba lagi";
+            q.textContent = "Ulangi";
           } finally {
             if (d.open) q.disabled = false;
           }
@@ -548,7 +547,7 @@ export function bindEmployees(view, s, store, ctx) {
             if (!d.open || err.sessionChanged) return;
             if (error) error.textContent = err.message;
             ctx.toast(err.message);
-            button.textContent = "Coba lagi";
+            button.textContent = "Ulangi";
           } finally {
             if (d.open) button.disabled = false;
           }

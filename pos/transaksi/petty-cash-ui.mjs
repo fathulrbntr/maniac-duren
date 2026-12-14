@@ -38,7 +38,7 @@ export function pettyPanel(s, store, office = false, pending = null) {
         )
       : '<p class="empty">Belum ada pengajuan.</p>';
     return `<section class="panel receipt-list-panel"><header class="header-row"><div><small>Saldo petty cash</small><h2>${money(s.pettyBalances?.[store] || 0)}</h2></div>${hasPending ? '<span class="pill">Menunggu Back Office</span>' : ""}</header>
-      <h3>Riwayat pengajuan</h3>${list}${hasPending ? "" : '<footer class="page-action-row"><button type="button" data-petty-action="petty_request">Ajukan pengisian dana</button></footer>'}</section>`;
+      <h3>Riwayat pengajuan</h3>${list}${hasPending ? "" : '<footer class="page-action-row"><button type="button" data-petty-action="petty_request" title="Ajukan pengisian dana">Ajukan</button></footer>'}</section>`;
   }
   const header = `<div class="supply-stats petty-balances"><div class="stat"><small>Saldo ${companyName}</small><strong>${s.retailBalance == null ? "—" : money(s.retailBalance)}</strong></div><div class="stat"><small>Pengajuan menunggu</small><strong>${rows.filter((r) => r.status === "pending").length}</strong></div></div>
        <section class="panel"><div class="header-row"><h2>Petty cash per toko</h2></div><div class="table-wrap petty-stores"><table><thead><tr><th>Toko</th><th class="numeric">Saldo petty cash</th></tr></thead><tbody>${Object.entries(
@@ -67,7 +67,7 @@ export function pettyPanel(s, store, office = false, pending = null) {
         }),
       )
     : '<p class="empty">Belum ada pengajuan.</p>';
-  return `${header}<section class="panel" data-preview-table="Pengajuan petty cash"><h3>Pengajuan petty cash</h3>${requests}</section><footer class="page-action-row"><button data-pt-expense>Catat biaya operasional</button></footer>`;
+  return `${header}<section class="panel" data-preview-table="Pengajuan petty cash"><h3>Pengajuan petty cash</h3>${requests}</section><footer class="page-action-row"><button data-pt-expense title="Catat biaya operasional">Catat</button></footer>`;
 }
 
 export function bindPetty(s, store, ctx) {
@@ -107,7 +107,7 @@ export function bindPetty(s, store, ctx) {
           ? '<label class="field">Jumlah pengajuan (Rp.)<input name="amount" type="number" inputmode="numeric" min="1" max="1000000000000000" step="1" required></label>'
           : `<p>${e(s.stores.find((b) => b.id === request.store_id)?.name)} · ${money(request.amount)}</p>`) +
           `<label class="field">${creating ? "Keperluan / rincian biaya" : action === "petty_pay" ? "Referensi pencairan dana" : "Alasan penolakan"}<textarea name="note" minlength="3" maxlength="300" required></textarea></label><p role="alert" class="error" data-petty-error></p>`,
-        action === "petty_pay" ? "Simpan" : title,
+        creating ? "Ajukan" : action === "petty_pay" ? "Simpan" : "Tolak",
       );
       const form = d.querySelector("form"),
         operation = id();

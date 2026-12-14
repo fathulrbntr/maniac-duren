@@ -242,7 +242,9 @@ try {
     view = "reports";
     draw();
   });
-  const picker = page.getByRole("button", { name: "Pilih laporan" });
+  const picker = page
+    .locator(".report-menu")
+    .getByRole("button", { name: "Laporan", exact: true });
   await picker.click();
   await page.locator('[data-report-tab="summary"]').click();
   assert.equal(await picker.getAttribute("aria-expanded"), "false");

@@ -13,7 +13,7 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
     <section class="lookup-summary" aria-live="polite"></section>
     <div class="lookup-preview" hidden><video muted playsinline></video><span aria-hidden="true"></span></div>
     <p class="lookup-status" role="status"></p>
-    <button type="button" data-lookup-camera>Aktifkan kamera</button>
+    <button type="button" data-lookup-camera title="Aktifkan kamera">Kamera</button>
     <div class="field"><label for="lookup-code">Barcode atau SKU</label><div class="lookup-input">${barcodeField('<input id="lookup-code" type="text" data-lookup-code autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="Scan barcode atau ketik SKU">')}<button type="submit" class="primary">Cari</button></div></div>
     <div class="lookup-result"></div></div>`,
   );
@@ -33,7 +33,7 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
   };
   const lookup = (code, fromCamera = false) => {
     stop();
-    camera.textContent = "Pindai lagi";
+    camera.textContent = "Pindai";
     status.textContent = "";
     try {
       const item = lookupItem(getState(), code, storeId, workspace, {

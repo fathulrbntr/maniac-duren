@@ -55,13 +55,13 @@ export function noteSegments(name, label, choices, selected) {
 export function documentSectionTabs() {
   return `<div class="note-document-tabs view-tabs segmented-control" role="group" aria-label="Daftar dokumen">
     ${[
-      ["notes", "Daftar nota"],
-      ["delivery", "Surat jalan"],
+      ["notes", "Nota", "Daftar nota"],
+      ["delivery", "Surat", "Surat jalan"],
       ["cancelled", "Dibatalkan"],
     ]
       .map(
-        ([key, label]) =>
-          `<button type="button" data-note-section-tab="${key}" aria-pressed="${key === "notes"}">${label}</button>`,
+        ([key, label, title]) =>
+          `<button type="button" data-note-section-tab="${key}" title="${title || label}" aria-pressed="${key === "notes"}">${label}</button>`,
       )
       .join("")}
   </div>`;
@@ -184,7 +184,7 @@ export function bindRecovery(d, ctx, key, reopen) {
     box.innerHTML = beforeReset
       ? "<p>Catatan sebelum reset tetap tersimpan di perangkat dan tidak dapat dikirim ulang. Tutup dokumen lama dan gunakan data terbaru.</p>"
       : saved
-        ? '<p>Penyimpanan sebelumnya belum dikonfirmasi. Data dan ID operasi tetap disimpan di perangkat ini.</p><button type="button" data-session-refresh>Periksa hasil penyimpanan</button><button type="button" data-session-retry>Kirim ulang</button>'
+        ? '<p>Penyimpanan sebelumnya belum dikonfirmasi. Data dan ID operasi tetap disimpan di perangkat ini.</p><button type="button" data-session-refresh title="Periksa hasil penyimpanan">Periksa</button><button type="button" data-session-retry title="Kirim ulang">Ulangi</button>'
         : "";
     box.querySelector("[data-session-refresh]")?.addEventListener("click", async () => {
       try {

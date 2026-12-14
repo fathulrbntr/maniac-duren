@@ -52,7 +52,7 @@ function rows(catalog, query = "") {
     products.map(({ product, batches }) => {
       const { price, source } = costPriceSummary(batches);
       return `<tr data-cost-product="${e(product.id)}"><td><b>${e(product.name)}</b><small>${e(product.sku)}</small></td>
-       <td>${price}<small>${source}</small></td><td><button type="button" data-cost-detail="${e(product.id)}" ${batches.length ? "" : "disabled"}>Lihat batch</button></td></tr>`;
+       <td>${price}<small>${source}</small></td><td><button type="button" data-cost-detail="${e(product.id)}" ${batches.length ? "" : "disabled"} title="Lihat batch">Batch</button></td></tr>`;
     }),
   );
 }

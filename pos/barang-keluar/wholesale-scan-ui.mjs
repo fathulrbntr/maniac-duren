@@ -7,7 +7,7 @@ import { wholesaleScan } from "./wholesale-scan.mjs";
 
 export function wholesaleScanner() {
   return `<section class="record-section incoming-inspection wholesale-scan">
-    <div class="record-section-title"><h3><label for="wholesale-barcode">Penyiapan barcode</label></h3><button type="button" data-wholesale-camera>Aktifkan kamera</button></div>
+    <div class="record-section-title"><h3><label for="wholesale-barcode">Penyiapan barcode</label></h3><button type="button" data-wholesale-camera title="Aktifkan kamera">Kamera</button></div>
     <div class="lookup-preview" hidden><video muted playsinline></video><span aria-hidden="true"></span></div>
     <p class="lookup-status" role="status"></p>
     <div class="supply-scan">${barcodeField('<input id="wholesale-barcode" data-wholesale-scan data-scan-queue-input data-editor-refocus autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode">')}<button type="button" data-wholesale-add data-scan-queue-add>Scan</button></div>

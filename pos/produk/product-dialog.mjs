@@ -50,10 +50,10 @@ export function productDialog({
  <fieldset class="product-entry-fields">
  <div class="product-entry-top">
  ${field("Nama Barang", `<input name="name" value="${e(p.name || "")}" required maxlength="100" autocomplete="off" ${p.variantGroupId ? "readonly" : ""}>`, "product-name-field")}
- <div class="field product-category-field"><span id="product-category-label">Kategori</span>${editing ? `<details class="product-category-info"><summary data-product-category-names>${e(posCategoryName(state, p))}</summary><p>Kategori mengikuti Master Barang, Stok, dan POS. Gunakan Kelola kategori untuk mengubah pilihan.</p></details>` : `<select name="posCategory" aria-labelledby="product-category-label"><option value="">Semua</option>${options(Object.fromEntries(posCategories(state).map((c) => [c.id, c.name])), "")}</select><span data-product-category-names hidden>Semua</span>`}</div>
+ <div class="field product-category-field"><span id="product-category-label">Kategori</span>${editing ? `<details class="product-category-info"><summary data-product-category-names>${e(posCategoryName(state, p))}</summary><p>Kategori mengikuti Master Barang, Stok, dan POS. Gunakan Kategori untuk mengubah pilihan.</p></details>` : `<select name="posCategory" aria-labelledby="product-category-label"><option value="">Semua</option>${options(Object.fromEntries(posCategories(state).map((c) => [c.id, c.name])), "")}</select><span data-product-category-names hidden>Semua</span>`}</div>
  ${field("Jenis Barang", `<select name="itemType" ${locked ? "disabled" : ""}>${options(itemTypes, p.itemType)}</select>`, "product-type-field")}<input type="hidden" name="category" value="${e(p.category || "")}">
  ${field("Satuan stok", `<select name="stockUnit" ${locked ? "disabled" : ""}>${options(stockUnits, p.stockUnit)}</select>`, "product-unit-field")}
- <div class="product-photo-editor"><div class="product-photo-frame"><img id="photo-preview" alt="Pratinjau foto produk" ${photo ? `src="${e(photo)}"` : "hidden"}></div><div class="product-photo-controls"><b>Foto produk</b><label class="product-upload"><span>Unggah foto produk</span><input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Unggah foto produk" aria-describedby="product-photo-help"></label><button type="button" id="remove-photo" ${photo ? "" : "hidden"}>Hapus foto</button></div><small id="photo-dummy-note" hidden></small><p id="photo-status" role="status" hidden></p></div>
+ <div class="product-photo-editor"><div class="product-photo-frame"><img id="photo-preview" alt="Pratinjau foto produk" ${photo ? `src="${e(photo)}"` : "hidden"}></div><div class="product-photo-controls"><b>Foto produk</b><label class="product-upload"><span>Unggah</span><input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Unggah foto produk" aria-describedby="product-photo-help"></label><button type="button" id="remove-photo" ${photo ? "" : "hidden"} title="Hapus foto">Hapus</button></div><small id="photo-dummy-note" hidden></small><p id="photo-status" role="status" hidden></p></div>
  </div>
  ${editing && p.variantGroupId ? `<p class="variant-notice">Varian dari <b>${e(p.variantGroupName)}</b>. Nama lengkap tetap digunakan dalam stok dan Olah Reject.</p>` : ""}
  <fieldset id="single-product-fields"><div class="product-price-grid">
@@ -64,7 +64,7 @@ export function productDialog({
  ${field("Harga Beli /kg", `<input name="buyPrice" type="number" min="0" max="1000000000000" step="any" inputmode="decimal" value="${e(p.buyPrice ?? "")}">`, "product-buy-field")}
  ${field("Harga Beli /butir", `<input name="buyPricePiece" type="number" min="0" max="1000000000000" step="any" inputmode="decimal" value="${e(p.buyPricePiece ?? "")}">`, "product-piece-buy-field")}
  </div>${editing ? field("Keterangan varian", `<input name="variant" value="${e(p.variant || "")}" maxlength="100" ${p.variantGroupId ? "readonly" : ""}>`, "product-variant-note") : ""}</fieldset>
- ${editing ? "" : `<div class="product-variant-action"><input type="checkbox" name="hasVariants" hidden><button type="button" data-toggle-product-variants aria-expanded="false" aria-controls="variant-product-fields">+ Tambah varian</button></div><fieldset id="variant-product-fields" hidden disabled>${variantEditorMarkup()}</fieldset>`}
+ ${editing ? "" : `<div class="product-variant-action"><input type="checkbox" name="hasVariants" hidden><button type="button" data-toggle-product-variants aria-expanded="false" aria-controls="variant-product-fields" title="Tambah varian">Varian</button></div><fieldset id="variant-product-fields" hidden disabled>${variantEditorMarkup()}</fieldset>`}
  <details class="product-extra"><summary>Stok & informasi tambahan</summary>
  <p class="muted">${locked ? "Jenis dan satuan mengikuti barang yang sudah terdaftar." : "Gunakan gram untuk berat bahan dan ml untuk cairan."}</p>
  <p id="product-photo-help" class="muted">Foto JPG, PNG, atau WebP otomatis diperkecil hingga maksimal 2 MB.</p>
@@ -83,9 +83,9 @@ export function productDialog({
                `<p>${store === null ? e(state.stores.find((l) => l.id === a.storeId)?.name || "—") + " · " : ""}${e(a.date)} · ${e(a.reason)}<br><small>${e(JSON.stringify(a.before))} → ${e(JSON.stringify(a.after))}</small></p>`,
            )
            .join("") || '<p class="muted">Belum ada penyesuaian.</p>'
-       }</details><button type="button" class="danger" id="delete-product">Hapus produk</button>`
+       }</details><button type="button" class="danger" id="delete-product" title="Hapus produk">Hapus</button>`
      : ""
- }</details></fieldset>${editing ? "" : '<button type="button" data-finish-product hidden>Selesai — periksa kategori nanti</button>'}`,
+ }</details></fieldset>${editing ? "" : '<button type="button" data-finish-product hidden title="Selesai — periksa kategori nanti">Selesai</button>'}`,
   );
   d.classList.add("product-modal", "product-entry-modal");
   const f = d.querySelector("form"),
@@ -128,7 +128,8 @@ export function productDialog({
     }
     const button = d.querySelector("[data-toggle-product-variants]");
     if (button) {
-      button.textContent = enabled ? "− Tanpa varian" : "+ Tambah varian";
+      button.textContent = enabled ? "Nonaktifkan" : "Varian";
+      button.title = enabled ? "Nonaktifkan varian" : "Tambah varian";
       button.setAttribute("aria-expanded", String(enabled));
     }
   }
@@ -212,7 +213,7 @@ export function productDialog({
               : "Minuman";
     d.querySelector("[data-product-category-help]").textContent = material
       ? "Bahan internal tersedia di Master Barang dan Stok. Gunakan filter Jenis item untuk Bahan Baku atau Bahan Produksi."
-      : "Kategori mengikuti Master Barang, Stok, dan POS. Pilih Semua bila belum ingin menentukan kategori. Kategori tambahan dapat diatur melalui Kelola kategori.";
+      : "Kategori mengikuti Master Barang, Stok, dan POS. Pilih Semua bila belum ingin menentukan kategori. Kategori tambahan dapat diatur melalui Kategori.";
     if (c("posCategory")) c("posCategory").disabled = material;
     const unitLabel = {
       kg_butir: "kg",
@@ -369,7 +370,7 @@ export function productDialog({
         );
         if (!category)
           throw Error(
-            "Kategori sudah tidak tersedia. Gunakan Kelola kategori setelah menutup form.",
+            "Kategori sudah tidak tersedia. Gunakan Kategori setelah menutup form.",
           );
         // A confirmed product write may replace app state. Include the confirmed
         // rows locally for callers without getState; never create a second product.
@@ -395,9 +396,9 @@ export function productDialog({
       finish(savedProducts.message);
     } catch (err) {
       error(
-        `Barang sudah tersimpan. Kategori belum terkonfirmasi: ${err.message} Klik Coba lagi kategori untuk melanjutkan.`,
+        `Barang sudah tersimpan. Kategori belum terkonfirmasi: ${err.message} Klik Ulangi untuk melanjutkan.`,
       );
-      d.querySelector('[type="submit"]').textContent = "Coba lagi kategori";
+      d.querySelector('[type="submit"]').textContent = "Ulangi";
     }
   }
   async function afterSave(rows, message, categoryId) {
@@ -411,7 +412,7 @@ export function productDialog({
     await finishCategory();
   }
   d.querySelector("[data-finish-product]")?.addEventListener("click", () =>
-    finish("Barang tersimpan. Periksa kategorinya melalui Kelola kategori."),
+    finish("Barang tersimpan. Periksa kategorinya melalui Kategori."),
   );
   f.onsubmit = async (ev) => {
     ev.preventDefault();

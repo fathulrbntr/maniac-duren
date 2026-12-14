@@ -73,7 +73,7 @@ try {
   await page.locator("#save-order").click();
   await page.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
   await page.locator('dialog[open] [name="paid"]').fill("20000");
-  await page.getByRole("button", { name: "Lanjut konfirmasi", exact: true }).click();
+  await page.getByRole("button", { name: "Lanjut", exact: true }).click();
 
   // Start on patch 148. The original online request has an unknown result and
   // must retain its existing dispatcher and exact body through the upgrade.

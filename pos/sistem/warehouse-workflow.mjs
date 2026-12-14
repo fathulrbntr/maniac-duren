@@ -346,7 +346,7 @@ export async function saveWorkflow(
     (previous.action !== action || signature(previous.payload) !== signature(payload))
   )
     throw Error(
-      "Ada penyimpanan belum pasti. Perbarui lalu gunakan Kirim ulang terlebih dahulu.",
+      "Ada penyimpanan belum pasti. Perbarui lalu pilih Ulangi terlebih dahulu.",
     );
   const request = previous || { action, payload };
   storage.setItem(pendingKey(s, key), JSON.stringify(request));

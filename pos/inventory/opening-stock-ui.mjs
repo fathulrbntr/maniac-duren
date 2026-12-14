@@ -55,7 +55,7 @@ export function openOpeningStocks(s, storeId, ctx) {
     "Stok awal",
     `<div class="opening-stock-heading"><p class="muted">Catat barang yang sudah ada beserta modalnya. Setiap baris produk menjadi satu batch.</p></div>
     ${listFilter(field("Cari stok awal", '<input type="search" data-opening-search placeholder="Nama barang, SKU, nomor, atau catatan">'), field("Lokasi", `<select data-opening-store><option value="">Semua lokasi</option>${options(s.stores || [], storeId)}</select>`) + field("Status", '<select data-opening-status><option value="">Semua status</option><option value="posted">Tercatat</option><option value="voided">Dibatalkan</option></select>'))}
-    <div data-opening-history></div><footer class="page-action-row"><button type="button" class="primary" data-opening-new>${uiIcon("add")}Input stok awal</button></footer>`,
+    <div data-opening-history></div><footer class="page-action-row"><button type="button" class="primary" data-opening-new title="Input stok awal">${uiIcon("add")}Tambah</button></footer>`,
   );
   dialog.classList.add("opening-stock-dialog");
   const store = dialog.querySelector("[data-opening-store]"),
@@ -121,7 +121,7 @@ export function openOpeningStocks(s, storeId, ctx) {
             };
           }),
         )
-      : '<div class="inv-empty"><strong>Belum ada stok awal untuk pilihan ini</strong><small>Gunakan Input stok awal untuk mencatat jumlah fisik dan harga modal barang.</small></div>';
+      : '<div class="inv-empty"><strong>Belum ada stok awal untuk pilihan ini</strong><small>Pilih Tambah untuk mencatat jumlah fisik dan harga modal barang.</small></div>';
     list.querySelectorAll("[data-opening-detail]").forEach((button) => {
       button.onclick = () => {
         dialog.close();
@@ -184,7 +184,7 @@ export function openOpeningStockDetail(s, openingId, ctx) {
             .join("")}</details>`
         : ""
     }
-    <div class="opening-stock-actions">${row.status === "posted" && Array.isArray(row.supplierEdits) ? '<button type="button" data-opening-supplier>Edit supplier</button>' : ""}<button type="button" data-opening-history-open>Riwayat stok awal</button>${row.status === "posted" && row.canVoid ? '<button type="button" class="danger" data-opening-void>Batalkan stok awal</button>' : ""}</div>
+    <div class="opening-stock-actions">${row.status === "posted" && Array.isArray(row.supplierEdits) ? '<button type="button" data-opening-supplier title="Edit supplier">Edit</button>' : ""}<button type="button" data-opening-history-open title="Riwayat stok awal">Riwayat</button>${row.status === "posted" && row.canVoid ? '<button type="button" class="danger" data-opening-void title="Batalkan stok awal">Batalkan</button>' : ""}</div>
     ${row.status === "posted" && !row.canVoid ? '<p class="muted">Batch ini sudah digunakan atau berubah. Pencatatan awal tetap disimpan untuk riwayat.</p>' : ""}`,
   );
   dialog.classList.add("opening-stock-dialog");
@@ -305,10 +305,10 @@ export function openNewOpeningStock(s, storeId, ctx) {
       `<p class="muted">Setiap baris produk menjadi satu batch dengan harga modal sendiri.</p>
       <fieldset data-opening-fields><div class="form-grid">${field("Lokasi stok", `<select name="storeId" required><option value="">Pilih lokasi</option>${options(s.stores, storeId)}</select>`)}${field("Tanggal stok awal", `<input type="date" name="date" value="${today()}" max="${today()}" required>`)}</div>
       <div class="opening-stock-products" data-opening-products></div>
-      ${multi ? `<button type="button" data-opening-add>${uiIcon("add")}Tambah produk</button>` : ""}</fieldset>
+      ${multi ? `<button type="button" data-opening-add>${uiIcon("add")}Tambah</button>` : ""}</fieldset>
       <div class="opening-stock-total" aria-live="polite"><span>Total nilai stok awal</span><strong data-opening-total>—</strong></div>
       <p class="muted">Pembayaran atau utang supplier dicatat melalui alur masing-masing.</p>`,
-      "Simpan stok awal",
+      "Simpan",
     );
   dialog.classList.add("opening-stock-dialog");
   const form = dialog.querySelector("form"),
@@ -449,7 +449,7 @@ export function openNewOpeningStock(s, storeId, ctx) {
     } finally {
       working = false;
       submit.disabled = false;
-      submit.textContent = pending ? "Coba lagi" : "Simpan stok awal";
+      submit.textContent = pending ? "Ulangi" : "Simpan";
     }
   };
   return dialog;
@@ -469,7 +469,7 @@ function openingProductEditor({
     <div class="opening-stock-product-body"><div class="form-grid">${field("Barang / SKU", '<select name="productId" required><option value="">Pilih barang</option></select>')}</div>
     <div data-opening-product-fields><p class="muted">Pilih barang untuk mengisi jumlah dan harga modal.</p></div>
     <div class="form-grid">${field("Supplier (opsional)", `<select name="supplierId"><option value="">Tanpa supplier</option>${options(ctx.getState().suppliers || [])}</select>`)}${field("Catatan (opsional)", '<textarea name="note" rows="2" maxlength="300" placeholder="Catatan batch"></textarea>')}</div>
-    <button type="button" data-opening-delete hidden>Hapus produk</button></div>`;
+    <button type="button" data-opening-delete hidden title="Hapus produk">Hapus</button></div>`;
   const c = (name) => row.querySelector(`[name="${name}"]`),
     productFields = row.querySelector("[data-opening-product-fields]");
   bindSupplierSelect(c("supplierId"), ctx);

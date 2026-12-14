@@ -137,7 +137,7 @@ export function showWirelessDisplay(ctx, store) {
   const url = new URL("./customer-display.html", import.meta.url).href;
   const dialog = ctx.modal(
     "Layar pelanggan wireless",
-    `<p>Buka alamat ini di browser tablet:</p><p><a href="${e(url)}" target="_blank" rel="noopener">${e(url)}</a></p><p>Tablet dan kasir harus terhubung ke internet. Wi-Fi boleh berbeda.</p><section data-display-pair role="status"></section><p data-display-error role="alert"></p><div class="header-row"><button type="button" data-display-create ${demo ? "disabled" : ""}>Buat kode pasangan</button><button type="button" data-display-stop>Putuskan tablet</button></div>${demo ? "<p>Mode demo: gunakan layar pada komputer yang sama. Sambungan tablet tersedia pada mode operasional.</p>" : ""}<p><button type="button" data-display-local>Layar di komputer ini ↗</button></p>`,
+    `<p>Buka alamat ini di browser tablet:</p><p><a href="${e(url)}" target="_blank" rel="noopener">${e(url)}</a></p><p>Tablet dan kasir harus terhubung ke internet. Wi-Fi boleh berbeda.</p><section data-display-pair role="status"></section><p data-display-error role="alert"></p><div class="header-row"><button type="button" data-display-create ${demo ? "disabled" : ""} title="Buat kode pasangan">Kode</button><button type="button" data-display-stop title="Putuskan tablet">Putuskan</button></div>${demo ? "<p>Mode demo: gunakan layar pada komputer yang sama. Sambungan tablet tersedia pada mode operasional.</p>" : ""}<p><button type="button" data-display-local title="Layar di komputer ini">Lokal</button></p>`,
     "Selesai",
   );
   dialog.querySelector("form").onsubmit = (ev) => {
@@ -150,7 +150,8 @@ export function showWirelessDisplay(ctx, store) {
   const draw = (state) => {
     const code = host.session?.code;
     create.disabled = demo || state.status === "creating";
-    create.textContent = code ? "Buat kode baru" : "Buat kode pasangan";
+    create.textContent = code ? "Perbarui" : "Kode";
+    create.title = code ? "Buat kode baru" : "Buat kode pasangan";
     const text = {
       idle: "Belum ada tablet terhubung.",
       creating: "Menyiapkan kode…",
@@ -158,11 +159,11 @@ export function showWirelessDisplay(ctx, store) {
       pending: "Tablet meminta sambungan. Cocokkan kode verifikasi pada kedua layar.",
       connected: "Tablet terpasang. Pesanan dan QR akan diperbarui otomatis.",
       offline: "Koneksi terputus. Tablet menyembunyikan QR sambil menunggu sambungan.",
-      expired: "Kode sudah kedaluwarsa. Buat kode baru.",
+      expired: "Kode sudah kedaluwarsa. Pilih Perbarui.",
       closed: "Sesi berakhir. Pasangkan kembali tablet.",
       error: state.error,
     };
-    area.innerHTML = `<p>${e(text[state.status] || "Menghubungkan…")}</p>${code && ["waiting", "pending"].includes(state.status) ? `<h2>${e(code.slice(0, 5) + "-" + code.slice(5))}</h2>` : ""}${state.status === "pending" ? `<p>Kode verifikasi tablet: <strong>${e(state.verificationCode)}</strong></p><button type="button" data-display-approve>Kode sesuai · Izinkan tablet</button>` : ""}`;
+    area.innerHTML = `<p>${e(text[state.status] || "Menghubungkan…")}</p>${code && ["waiting", "pending"].includes(state.status) ? `<h2>${e(code.slice(0, 5) + "-" + code.slice(5))}</h2>` : ""}${state.status === "pending" ? `<p>Kode verifikasi tablet: <strong>${e(state.verificationCode)}</strong></p><button type="button" data-display-approve title="Kode sesuai · Izinkan tablet">Izinkan</button>` : ""}`;
     area
       .querySelector("[data-display-approve]")
       ?.addEventListener("click", () => run(() => host.approve(state.verificationCode)));

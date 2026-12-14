@@ -4,14 +4,14 @@ const accept = "image/jpeg,image/png,image/webp";
 export const noteProofField = `<fieldset class="note-proof-field">
   <legend>Bukti foto nota <small>(opsional)</small></legend>
   <div class="note-proof-actions">
-    <button type="button" data-pick="camera">Ambil foto</button>
-    <button type="button" data-pick="gallery">Pilih foto</button>
+    <button type="button" data-pick="camera" title="Ambil foto">Kamera</button>
+    <button type="button" data-pick="gallery" title="Pilih foto">Galeri</button>
   </div>
   <input type="file" data-source="camera" accept="${accept}" capture="environment" hidden>
   <input type="file" data-source="gallery" accept="${accept}" hidden>
   <p class="muted" data-photo-status role="status"></p>
   <img class="deposit-proof-preview" alt="Pratinjau bukti foto nota" hidden>
-  <button type="button" data-clear-photo hidden>Hapus foto</button>
+  <button type="button" data-clear-photo hidden title="Hapus foto">Hapus</button>
 </fieldset>`;
 
 export function bindNoteProofField(dialog) {

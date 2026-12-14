@@ -284,7 +284,7 @@ try {
   assert(await retry.locator("[name=name]").isDisabled());
   assert(await retry.locator("[name=initialPassword]").isEnabled());
   await retry.locator("[name=initialPassword]").fill("retried-fixture-password");
-  await retry.getByRole("button", { name: "Coba lagi", exact: true }).click();
+  await retry.getByRole("button", { name: "Ulangi", exact: true }).click();
   await retry.waitFor({ state: "hidden" });
   const recovered = await employee("account.retry");
   assert.equal(recovered.id, saved.id);

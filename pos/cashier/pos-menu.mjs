@@ -221,7 +221,7 @@ export function posVariantDialog({
   const d = modal(
     "Pilih varian",
     `<div class="pos-variant-heading"><h3>${e(initial.name)}</h3><p class="muted">Pilih varian yang akan dijual, lalu konfirmasi.</p></div><label class="field">Cari varian<input type="text" data-variant-search placeholder="Ketik nama atau SKU" autocomplete="off"></label><div class="pos-variant-options" data-sale-variants role="radiogroup" aria-label="Pilihan varian"></div><div class="pos-variant-confirmation" data-variant-confirmation aria-live="polite">Belum ada varian dipilih.</div>`,
-    "Tambah ke pesanan",
+    "Tambah",
     { centered: true },
   );
   d.classList.add("pos-sale-variant-modal");
@@ -247,10 +247,7 @@ export function posVariantDialog({
   function updateConfirmation(entry) {
     const product = entry?.products.find((p) => p.id === selected);
     submit.disabled = !product;
-    submit.textContent =
-      product?.stockUnit === "kg_butir"
-        ? "Konfirmasi · Penjualan buah"
-        : "Konfirmasi · Tambah ke pesanan";
+    submit.textContent = product?.stockUnit === "kg_butir" ? "Lanjut" : "Tambah";
     d.querySelector("[data-variant-confirmation]").textContent = product
       ? `${product.name} · ${posPriceLabel(product)}`
       : "Belum ada varian dipilih.";

@@ -98,7 +98,7 @@ const prepare = async (page, note) => {
   );
   await page.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
   await page.locator('dialog[open] [name="paid"]').fill("20000");
-  await page.getByRole("button", { name: "Lanjut konfirmasi", exact: true }).click();
+  await page.getByRole("button", { name: "Lanjut", exact: true }).click();
   await page
     .getByRole("heading", { name: "Konfirmasi pembayaran", exact: true })
     .waitFor();
@@ -161,7 +161,7 @@ try {
     await compact.waitFor();
     assert.equal(await compact.locator("[data-checkout-title]").isVisible(), false);
     assert.equal(await compact.locator("[data-checkout-message]").isVisible(), false);
-    const device = compact.getByRole("button", { name: "Perangkat kasir", exact: true });
+    const device = compact.getByRole("button", { name: "Perangkat", exact: true });
     await device.waitFor();
     const bounds = await device.boundingBox();
     assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
@@ -334,7 +334,7 @@ try {
   assert.equal(await first.page.locator("dialog[open]").count(), 0);
 
   await compactCheckout(first.page)
-    .getByRole("button", { name: "Perangkat kasir", exact: true })
+    .getByRole("button", { name: "Perangkat", exact: true })
     .click();
   const queue = first.page.locator("dialog[open]").filter({
     has: first.page.getByRole("heading", {
@@ -346,16 +346,14 @@ try {
   await rejectedRow.filter({ hasText: /Ditolak server/ }).waitFor();
   assert.equal(await rejectedRow.locator("[data-checkout-retry]").count(), 0);
   assert.equal(await rejectedRow.locator("[data-checkout-receipt]").count(), 0);
-  await queue.getByRole("button", { name: "Unduh catatan", exact: true }).waitFor();
-  await queue.getByRole("button", { name: "Lepas perangkat ini", exact: true }).waitFor();
+  await queue.getByRole("button", { name: "Unduh", exact: true }).waitFor();
+  await queue.getByRole("button", { name: "Lepas", exact: true }).waitFor();
   await closeDialogs(first.page);
   await queue.waitFor({ state: "detached" });
   await first.page.locator("#save-order").click();
   await first.page.locator('dialog[open] select[name="payment"]').selectOption("Tunai");
   await first.page.locator('dialog[open] [name="paid"]').fill("20000");
-  await first.page
-    .getByRole("button", { name: "Lanjut konfirmasi", exact: true })
-    .click();
+  await first.page.getByRole("button", { name: "Lanjut", exact: true }).click();
   await submit(first.page);
   await receipt(first.page, 4);
   const resumed = await waitRecords(first.page, 5);

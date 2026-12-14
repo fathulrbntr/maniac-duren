@@ -214,7 +214,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
   const visible = menu.slice(0, 8);
   const extra = menu.slice(visible.length);
   const toggle = extra.length
-    ? '<button type="button" class="home-menu-toggle" data-home-more aria-expanded="false" aria-controls="home-extra">Semua menu</button>'
+    ? '<button type="button" class="home-menu-toggle" data-home-more aria-expanded="false" aria-controls="home-extra" title="Semua menu">Menu</button>'
     : "";
   return `<div class="home-page" data-report-store="${e(scopeStore)}" data-report-from="${day}" data-report-to="${day}" data-report-period="day">
     <section class="home-hero" aria-labelledby="home-headline"><div class="home-hero-meta">${accountProfile(s)}<div class="home-context"><span>${pageIcon("stores")}${e(place)}</span><time datetime="${day}">${e(dateFormat.format(new Date(day + "T12:00:00Z")))}</time></div></div>
@@ -336,7 +336,8 @@ export function bindHome({ setHidden }) {
       const extra = root.querySelector("#home-extra");
       extra.hidden = !extra.hidden;
       more.setAttribute("aria-expanded", String(!extra.hidden));
-      more.textContent = extra.hidden ? "Semua menu" : "Ringkas";
+      more.textContent = extra.hidden ? "Menu" : "Ringkas";
+      more.title = extra.hidden ? "Semua menu" : "Ringkas menu";
     };
   const eye = root.querySelector("[data-home-eye]");
   if (eye)
