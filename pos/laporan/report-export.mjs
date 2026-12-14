@@ -135,7 +135,7 @@ export function printWindow(title, html, landscape = false) {
   const w = window.open("", "_blank");
   if (!w) throw Error("Izinkan pop-up untuk membuka cetakan A4.");
   w.document.write(
-    `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${e(title)}</title><style>${printStyles}${landscape ? "@page{size:A4 landscape}" : ""}</style></head><body><div class="no-print"><button id="print">Cetak / Simpan PDF</button><span>Pilih ukuran A4. Untuk PDF pilih tujuan “Simpan sebagai PDF”.</span></div>${html}</body></html>`,
+    `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${e(title)}</title><style>${printStyles}${landscape ? "@page{size:A4 landscape}" : ""}</style></head><body><div class="no-print"><button id="print" title="Cetak / Simpan PDF">Cetak</button><span>Pilih ukuran A4. Untuk PDF pilih tujuan “Simpan sebagai PDF”.</span></div>${html}</body></html>`,
   );
   w.document.close();
   w.document.getElementById("print").onclick = () => w.print();

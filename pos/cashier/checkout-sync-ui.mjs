@@ -96,11 +96,10 @@ export function updateCheckoutStatus({
   box.querySelector("[data-checkout-title]").textContent = inline ? "" : title;
   box.querySelector("[data-checkout-message]").textContent = inline ? "" : message;
   const claim = box.querySelector("#checkout-activate");
-  claim.textContent = status.onlineRequired
-    ? status.claiming
-      ? "Menyiapkan perangkat…"
-      : "Aktifkan perangkat kasir"
+  claim.title = status.onlineRequired
+    ? "Aktifkan perangkat kasir"
     : "Aktifkan kasir cepat";
+  claim.textContent = status.claiming ? "Menyiapkan…" : "Aktifkan";
   claim.hidden =
     active ||
     !!terminal ||
@@ -109,7 +108,7 @@ export function updateCheckoutStatus({
   claim.onclick = activate;
   const list = box.querySelector("#checkout-sync-details");
   list.hidden = inline && !hasDeviceDetails;
-  list.textContent = inline ? "Perangkat kasir" : "Lihat transaksi";
+  list.textContent = inline ? "Perangkat" : "Transaksi";
   list.onclick = details;
 }
 
@@ -126,7 +125,7 @@ export function showCheckoutQueue(controller, ctx, storeId) {
   );
   const d = ctx.modal(
     "Transaksi tersimpan di kasir",
-    `<p class="muted">Pembayaran dan pengiriman data memiliki status terpisah. Pengiriman ulang memakai transaksi yang sama.</p><div class="checkout-sync-list">${rows.map((r) => `<article data-checkout-id="${e(r.id)}"><div><strong>#${e(receiptCode(r.order.id))} · ${money(r.order.total)}</strong><small>${e(r.order.business_date)} · ${e(r.order.payment)} · ${r.status === "synced" ? "Tersinkron" : r.status === "rejected" ? "Ditolak server" : r.status === "review" ? "Perlu diperiksa" : "Menunggu sinkronisasi"}</small>${r.lastError ? `<p class="error">${e(r.lastError)}</p>` : ""}</div><div class="checkout-sync-actions">${r.payload.checkoutOnline !== true || r.status === "synced" ? `<button type="button" class="small" data-checkout-receipt="${e(r.order.id)}">Struk</button>` : ""}${!["synced", "rejected"].includes(r.status) ? `<button type="button" class="small" data-checkout-retry="${e(r.id)}">Kirim ulang</button>` : ""}</div></article>`).join("") || '<p class="muted">Belum ada transaksi tersimpan di perangkat ini.</p>'}</div><div class="checkout-sync-actions">${rows.length ? '<button type="button" class="small" data-checkout-export>Unduh catatan</button>' : ""}${terminal?.terminalId === status.terminalId ? '<button type="button" class="small" data-checkout-release>Lepas perangkat ini</button>' : ""}</div>`,
+    `<p class="muted">Pembayaran dan pengiriman data memiliki status terpisah. Pengiriman ulang memakai transaksi yang sama.</p><div class="checkout-sync-list">${rows.map((r) => `<article data-checkout-id="${e(r.id)}"><div><strong>#${e(receiptCode(r.order.id))} · ${money(r.order.total)}</strong><small>${e(r.order.business_date)} · ${e(r.order.payment)} · ${r.status === "synced" ? "Tersinkron" : r.status === "rejected" ? "Ditolak server" : r.status === "review" ? "Perlu diperiksa" : "Menunggu sinkronisasi"}</small>${r.lastError ? `<p class="error">${e(r.lastError)}</p>` : ""}</div><div class="checkout-sync-actions">${r.payload.checkoutOnline !== true || r.status === "synced" ? `<button type="button" class="small" data-checkout-receipt="${e(r.order.id)}">Struk</button>` : ""}${!["synced", "rejected"].includes(r.status) ? `<button type="button" class="small" data-checkout-retry="${e(r.id)}" title="Kirim ulang">Ulangi</button>` : ""}</div></article>`).join("") || '<p class="muted">Belum ada transaksi tersimpan di perangkat ini.</p>'}</div><div class="checkout-sync-actions">${rows.length ? '<button type="button" class="small" data-checkout-export title="Unduh catatan">Unduh</button>' : ""}${terminal?.terminalId === status.terminalId ? '<button type="button" class="small" data-checkout-release title="Lepas perangkat ini">Lepas</button>' : ""}</div>`,
     "Tutup",
   );
   d.querySelector("form").onsubmit = (event) => {

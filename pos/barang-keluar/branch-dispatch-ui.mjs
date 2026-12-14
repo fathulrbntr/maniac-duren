@@ -45,10 +45,10 @@ export function openBranchDispatch(s, ctx) {
       ${field("Pengirim", `<select name="senderId" aria-label="Pengirim" required><option value="">Pilih karyawan</option>${options(senders)}</select>`)}
     </div>
     <div class="branch-dispatch-lines" data-lines></div>
-    <button type="button" data-add-line>+ Tambah barang</button>
+    <button type="button" data-add-line title="Tambah barang">Tambah</button>
     ${field("Catatan", '<textarea name="note" maxlength="500" rows="2"></textarea>')}
     <p class="notice">Stok asal berkurang saat dikirim. Stok tujuan bertambah setelah cabang mengonfirmasi penerimaan.</p>`,
-    "Terbitkan surat jalan dan kirim",
+    "Kirim",
   );
   dialog.classList.add("supply-modal", "branch-dispatch");
   const form = dialog.querySelector("form");
@@ -124,7 +124,7 @@ export function openBranchDispatch(s, ctx) {
     </div>
     <small data-stock></small>
     <div data-fruit hidden>
-      <div class="supply-scan">${field("Scan barcode buah", barcodeField('<input data-scan autocomplete="off" spellcheck="false" placeholder="Scan barcode buah">'))}<button type="button" data-add-code>Tambah barcode</button></div>
+      <div class="supply-scan">${field("Scan barcode buah", barcodeField('<input data-scan autocomplete="off" spellcheck="false" placeholder="Scan barcode buah">'))}<button type="button" data-add-code title="Tambah barcode">Scan</button></div>
       <p data-scan-result role="status"></p>
       <details hidden><summary>Daftar barcode</summary><div class="supply-scan-list" data-codes></div></details>
     </div>

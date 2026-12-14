@@ -138,7 +138,7 @@ assert(
 axis.querySelector("[data-axis-current]").value = "Reguler";
 await d.querySelector("form").fire("submit");
 assert.equal(posted.length, 0);
-assert.match(d.querySelector("#form-error").textContent, /Susun daftar/);
+assert.match(d.querySelector("#form-error").textContent, /Klik Susun .*daftar varian/);
 await d.querySelector("[data-build-variants]").fire("click");
 d.querySelector('[data-value="salePrice"]').value = "30000";
 await d.querySelector("form").fire("submit");

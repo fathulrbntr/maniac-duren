@@ -109,7 +109,7 @@ export function stockOpnamePage(s, storeId, workspace) {
       <div data-opname-sessions>${sessions.length ? sessionRows(s, sessions) : emptyOpname(s, workspace)}</div>
     </section>
     <p class="inv-footnote">Buah dihitung melalui barcode. Barang satuan dihitung per batch. Stok berubah hanya setelah disetujui Back Office; bila ada mutasi selama penghitungan, buat sesi baru dengan stok terbaru.</p>
-  <footer class="page-action-row">${canOpeningStock(s, workspace) ? `<button type="button" data-opening-create ${sessions.length ? "hidden" : ""}>Input stok awal</button>` : ""}<button type="button" class="primary" data-opname-create ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat opname</button></footer></section>`;
+  <footer class="page-action-row">${canOpeningStock(s, workspace) ? `<button type="button" data-opening-create ${sessions.length ? "hidden" : ""} title="Input stok awal">Pembukaan</button>` : ""}<button type="button" class="primary" data-opname-create title="Buat opname" ${stores.length ? "" : "disabled"}>${uiIcon("add")}Buat</button></footer></section>`;
 }
 
 function bindSave(dialog, ctx, task, onSaved) {
@@ -149,7 +149,7 @@ export function openNewStockOpname(s, storeId, ctx) {
       ${field("Cabang", `<select name="storeId" required>${options(stores, storeId)}</select>`)}
       ${field("Catatan", '<textarea name="note" rows="2" maxlength="300" placeholder="Contoh: Pemeriksaan stok sebelum buka toko"></textarea>')}
       <p class="muted">Selesaikan penerimaan dan penyiapan kiriman terlebih dahulu. Persediaan awal yang belum tercatat dimasukkan melalui Stok awal di Back Office sebelum memulai opname.</p>`,
-      "Mulai hitung",
+      "Mulai",
     );
   dialog.classList.add("opname-modal");
   bindSave(
@@ -191,7 +191,7 @@ function countRows(s, session) {
           label: "Selisih",
           value: `<span class="opname-qty ${opnameHasDifference(line) ? "opname-difference" : ""}">${delta ? qty(line, delta.qty, delta.pieces, true) : "—"}${line.identityChanged ? "<small>Barcode berbeda</small>" : ""}</span>`,
         },
-      ])}<div class="opname-line-action">${line.reason ? `<small>${e(line.reason)}</small>` : ""}<button type="button" data-opname-line="${index}" aria-label="${session.status === "draft" ? "Hitung" : "Rincian"} ${e(line.productName)} batch ${e(line.lotId.slice(0, 8))}">${session.status === "draft" ? (opnameCounted(line) ? "Ubah hitungan" : "Hitung") : "Rincian"}</button></div></article></div>`;
+      ])}<div class="opname-line-action">${line.reason ? `<small>${e(line.reason)}</small>` : ""}<button type="button" data-opname-line="${index}" aria-label="${session.status === "draft" ? "Hitung" : "Rincian"} ${e(line.productName)} batch ${e(line.lotId.slice(0, 8))}">${session.status === "draft" ? (opnameCounted(line) ? "Edit" : "Hitung") : "Rincian"}</button></div></article></div>`;
     })
     .join("")}</div>`;
 }
@@ -215,9 +215,9 @@ export function openStockOpname(s, sessionId, ctx) {
     ${countRows(s, session)}
     ${session.cancelReason ? `<p>Alasan pembatalan: ${e(session.cancelReason)}</p>` : ""}
     <div class="opname-actions">
-      ${draft ? `<button type="button" class="primary" data-opname-submit ${summary.complete ? "" : "disabled"}>Ajukan hasil</button>` : ""}
-      ${approve ? '<button type="button" class="primary" data-opname-approve>Setujui & sesuaikan stok</button>' : ""}
-      ${["draft", "submitted"].includes(session.status) ? '<button type="button" data-opname-cancel>Batalkan opname</button>' : ""}
+      ${draft ? `<button type="button" class="primary" data-opname-submit ${summary.complete ? "" : "disabled"} title="Ajukan hasil">Ajukan</button>` : ""}
+      ${approve ? '<button type="button" class="primary" data-opname-approve title="Setujui & sesuaikan stok">Setujui</button>' : ""}
+      ${["draft", "submitted"].includes(session.status) ? '<button type="button" data-opname-cancel title="Batalkan opname">Batalkan</button>' : ""}
     </div>
     ${session.status === "submitted" && !approve ? '<p class="muted">Hasil sudah diajukan. Persetujuan dilakukan oleh owner atau admin di Back Office.</p>' : ""}
     ${session.status === "completed" ? '<p class="muted">Stok sudah disesuaikan. Hasil ini terkunci dan tersimpan di riwayat mutasi.</p>' : ""}`,
@@ -313,8 +313,8 @@ export function openStockOpnameLine(s, sessionId, index, ctx, onSaved) {
     }
     <div class="opname-count-difference" data-opname-count-difference></div>
     ${field("Alasan selisih", `<textarea name="reason" rows="2" maxlength="300" ${editable ? "" : "readonly"} placeholder="Wajib jika hitungan berbeda dari sistem">${e(line.reason || "")}</textarea>`)}
-    ${editable ? `<p class="muted">${fruit ? "Barcode tersimpan setelah tombol Simpan hitungan ditekan. " : ""}Barang tambahan yang belum tercatat harus diterima melalui nota supplier.</p>` : ""}`,
-    editable ? "Simpan hitungan" : "Tutup",
+    ${editable ? `<p class="muted">${fruit ? "Barcode tersimpan setelah tombol Simpan ditekan. " : ""}Barang tambahan yang belum tercatat harus diterima melalui nota supplier.</p>` : ""}`,
+    editable ? "Simpan" : "Tutup",
   );
   dialog.classList.add("opname-modal");
   const form = dialog.querySelector("form"),

@@ -78,7 +78,7 @@ try {
   clearOrderDraft();
   render();
   assert.equal(hasOrderDraft(), false);
-  assert.match(root.querySelector("#save-order").textContent, /Uji pembayaran/);
+  assert.match(root.querySelector("#save-order").textContent, /^Simulasi$/);
   await root.querySelector("#order-products").listeners.click[0]({
     target:
       root.querySelector(`[data-menu-key="product:${f.water.id}"]`) ||

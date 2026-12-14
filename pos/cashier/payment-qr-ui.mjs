@@ -6,7 +6,7 @@ import { openCustomerDisplay } from "../perangkat/customer-display-channel.mjs";
 import { money } from "../sistem/core.mjs";
 
 export function paymentQRFields(demo) {
-  return `<section data-edc-qr hidden><h3>QRIS dari EDC BCA</h3><p>Masukkan total belanja di EDC dan buat QR pembayaran. Scan QR tersebut di bawah atau pilih fotonya.</p><label class="field">Scan QR dari EDC${barcodeField(`<textarea data-qr-payload rows="1" maxlength="2953" autocomplete="off" spellcheck="false" placeholder="Scan QR dari EDC" ${demo ? "disabled" : ""}></textarea>`)}</label><label class="field">Foto QR dari EDC${uploadField("Unggah foto QR", `data-qr-file  accept="image/png,image/jpeg,image/webp" ${demo ? "disabled" : ""}`)}</label><p data-qr-merchant role="status">${demo ? "Mode demo: QR pembayaran nyata dinonaktifkan." : "Foto dibaca di perangkat ini dan tidak diunggah."}</p><label class="payment-receive-confirm"><input data-qr-confirm type="checkbox" ${demo ? "disabled" : ""}> Nama merchant di QR sudah sesuai toko pada EDC.</label><div class="header-row"><button data-qr-show type="button" ${demo ? "disabled" : ""}>Tampilkan QR</button><button data-qr-clear type="button">Sembunyikan QR</button></div><p data-qr-status role="status">QR opsional. Pelanggan juga dapat scan langsung pada EDC.</p><button data-customer-open type="button">Hubungkan tablet / layar pelanggan ↗</button></section>`;
+  return `<section data-edc-qr hidden><h3>QRIS dari EDC BCA</h3><p>Masukkan total belanja di EDC dan buat QR pembayaran. Scan QR tersebut di bawah atau pilih fotonya.</p><label class="field">Scan QR dari EDC${barcodeField(`<textarea data-qr-payload rows="1" maxlength="2953" autocomplete="off" spellcheck="false" placeholder="Scan QR dari EDC" ${demo ? "disabled" : ""}></textarea>`)}</label><label class="field">Foto QR dari EDC${uploadField("Unggah foto QR", `data-qr-file  accept="image/png,image/jpeg,image/webp" ${demo ? "disabled" : ""}`)}</label><p data-qr-merchant role="status">${demo ? "Mode demo: QR pembayaran nyata dinonaktifkan." : "Foto dibaca di perangkat ini dan tidak diunggah."}</p><label class="payment-receive-confirm"><input data-qr-confirm type="checkbox" ${demo ? "disabled" : ""}> Nama merchant di QR sudah sesuai toko pada EDC.</label><div class="header-row"><button data-qr-show type="button" ${demo ? "disabled" : ""} title="Tampilkan QR">Tampilkan</button><button data-qr-clear type="button" title="Sembunyikan QR">Sembunyikan</button></div><p data-qr-status role="status">QR opsional. Pelanggan juga dapat scan langsung pada EDC.</p><button data-customer-open type="button" title="Hubungkan tablet / layar pelanggan">Hubungkan</button></section>`;
 }
 export function bindPaymentQR(
   dialog,
@@ -36,7 +36,7 @@ export function bindPaymentQR(
     try {
       const qr = validatePaymentQR(field.value, total);
       info.textContent = `${qr.merchant} · ${qr.city} · ${money(qr.amount)}`;
-      status.textContent = "Periksa merchant, lalu pilih Tampilkan QR.";
+      status.textContent = "Periksa merchant, lalu pilih Tampilkan.";
     } catch (error) {
       info.textContent = field.value
         ? error.message

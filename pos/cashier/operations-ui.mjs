@@ -167,7 +167,7 @@ function transactionOrders(s, store) {
 
 function transactionActions(s, order) {
   if (!allowed(s, "sell")) return "";
-  if (!isPaid(order)) return button("Bayar sekarang", "pay", order.id, "primary");
+  if (!isPaid(order)) return button("Bayar", "pay", order.id, "primary");
   if (needsKitchen(order))
     return order.status === "ready"
       ? button("Selesai", "order_complete", order.id, "primary")
@@ -311,8 +311,8 @@ function orderSummary(s, itemCount, draftTotal) {
         <div><span>Jumlah potongan</span><b id="order-discount-amount">${money(0)}</b></div></div>
     </div>
     <div class="order-checkout-footer">
-      <div class="order-total-row"><span>Total pembayaran</span><button type="button" class="order-cart-jump" aria-label="Lihat pesanan" aria-controls="order-draft"><span data-cart-preview>Lihat pesanan</span> ${uiIcon("next")}</button><strong id="order-total">${money(draftTotal)}</strong></div>
-      <button class="primary full order-save" id="save-order" ${draft.length ? "" : "disabled"}>${s.stockDemo ? "Uji pembayaran" : "Bayar sekarang"}</button>
+      <div class="order-total-row"><span>Total pembayaran</span><button type="button" class="order-cart-jump" aria-label="Lihat pesanan" aria-controls="order-draft"><span data-cart-preview>Pesanan</span> ${uiIcon("next")}</button><strong id="order-total">${money(draftTotal)}</strong></div>
+      <button class="primary full order-save" id="save-order" ${draft.length ? "" : "disabled"}>${s.stockDemo ? "Simulasi" : "Bayar"}</button>
       <p id="order-stock-message" class="order-payment-hint" aria-live="polite"></p><p id="checkout-block-reason" class="order-payment-hint" role="status" hidden></p>
     </div></aside>`;
 }
@@ -335,7 +335,7 @@ export function opsPage(view, s, store) {
     const itemCount = countCartItems(s);
     const scannerEnabled = readDeviceSettings().scanner.enabled;
     const cashier = allowed(s, "sell")
-      ? `<div class="order-screen"><section class="panel order-catalog" aria-label="Katalog produk"><div class="order-catalog-tools"><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari produk atau SKU</span><input id="order-search" type="search" placeholder="Cari produk atau SKU" autocomplete="off"></label><div class="order-barcode-entry">${barcodeField(`<input aria-label="Scan barcode produk" id="order-scan" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan barcode produk" ${scannerEnabled ? "" : "disabled"}>`)}<button type="button" id="order-scan-add" ${scannerEnabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${scannerEnabled ? "" : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category">Tambah kategori</button><button type="button" id="manage-pos-categories">Kelola kategori & produk</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid" role="region" aria-label="Daftar produk" tabindex="0">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section>${orderSummary(s, itemCount, draftTotal)}</div>`
+      ? `<div class="order-screen"><section class="panel order-catalog" aria-label="Katalog produk"><div class="order-catalog-tools"><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari produk atau SKU</span><input id="order-search" type="search" placeholder="Cari produk atau SKU" autocomplete="off"></label><div class="order-barcode-entry">${barcodeField(`<input aria-label="Scan barcode produk" id="order-scan" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan barcode produk" ${scannerEnabled ? "" : "disabled"}>`)}<button type="button" id="order-scan-add" ${scannerEnabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${scannerEnabled ? "" : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category" title="Tambah kategori">Kategori</button><button type="button" id="manage-pos-categories" title="Kelola kategori & produk">Kelola</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid" role="region" aria-label="Daftar produk" tabindex="0">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section>${orderSummary(s, itemCount, draftTotal)}</div>`
       : "";
     html = orderWorkspace(s, store, cashier);
   }
@@ -476,7 +476,7 @@ export function bindOps(view, s, store, ctx) {
       if (preview)
         preview.textContent = recentLine
           ? nm(s, "products", recentLine.productId)
-          : "Lihat pesanan";
+          : "Pesanan";
       totalNode.textContent = money(total);
       countNode.textContent = `${num(count)} item`;
       const stock = checkOrder(s, store, draft, today());
@@ -915,7 +915,7 @@ function kitchenPage(s, store) {
     header(
       "Antrean Kitchen",
       `Hanya ${itemTypes.recipe} yang sudah lunas masuk antrean. Tekan Diproses saat mulai membuat pesanan, lalu Selesai saat siap diantar.`,
-      '<button id="kitchen-sound" type="button">Aktifkan suara</button>',
+      '<button id="kitchen-sound" type="button" title="Aktifkan suara">Suara</button>',
     ) +
     `<div class="kitchen-status" id="kitchen-sync" role="status">${s.stockDemo ? "Mode demo · hanya di tab ini" : "Pembaruan otomatis setiap 5 detik"} · ${orders.filter((o) => o.status === "queued").length} pesanan menunggu</div><div class="kitchen-board">${[
       ["queued", "Pesanan baru"],

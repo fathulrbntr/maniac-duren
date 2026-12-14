@@ -85,7 +85,7 @@ assert(!session.querySelector("[data-session-code]"));
 const entry = session.querySelector("[data-session-quantity]");
 assert.equal(session.dataset.scanQueuePending, "false");
 assert.equal(entry.disabled, false, "unit receiving stays editable with no queued scans");
-assert.equal(entry.textContent, "Isi jumlah diterima");
+assert.equal(entry.textContent, "Isi");
 assert(entry.closest("tr").textContent.includes("Susu"));
 assert(session.querySelector("[data-session-finish]").disabled);
 await entry.fire("click");
@@ -107,7 +107,7 @@ assert.equal(calls[0][1].expectedSessionRevision, 1);
 plan.receiving.quantities.milk = { qty: 975 };
 const updated = openReceivingSession(state, plan.id, ctx);
 const edit = updated.querySelector("[data-session-quantity]");
-assert.equal(edit.textContent, "Ubah jumlah");
+assert.equal(edit.textContent, "Edit");
 assert(edit.closest("td").textContent.includes("975 ml"));
 assert.equal(updated.querySelector("[data-session-finish]").disabled, false);
 assert(

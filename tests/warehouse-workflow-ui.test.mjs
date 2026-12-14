@@ -874,7 +874,7 @@ assert(d.querySelector("[data-session-code]"));
 assert(!d.textContent.includes("500.000"));
 const footerButtons = () =>
   d.querySelectorAll(".modal-actions button").map((button) => button.textContent);
-assert.deepEqual(footerButtons(), ["Jeda", "Selesaikan penerimaan"]);
+assert.deepEqual(footerButtons(), ["Jeda", "Selesai"]);
 assert(!d.querySelector("[data-receiving-session] [data-session-finish]"));
 await d.querySelector(".modal-actions [data-session-pause]").fire("click");
 assert.equal(s.receiptPlans[0].receiving.status, "paused");
@@ -882,7 +882,7 @@ assert(!d.querySelector("[data-session-code]"));
 assert.deepEqual(footerButtons(), ["Lanjutkan"]);
 await d.querySelector(".modal-actions [data-session-resume]").fire("click");
 assert.equal(s.receiptPlans[0].receiving.status, "open");
-assert.deepEqual(footerButtons(), ["Jeda", "Selesaikan penerimaan"]);
+assert.deepEqual(footerButtons(), ["Jeda", "Selesai"]);
 approveDecision = false;
 await d.querySelector(".modal-actions [data-session-finish]").fire("click");
 assert.equal(s.receiptPlans[0].receiving.status, "open");

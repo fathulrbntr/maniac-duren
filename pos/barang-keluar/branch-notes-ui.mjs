@@ -143,7 +143,7 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
             ],
             "all",
           )}</div>
-          <div class="filter-actions"><button type="button" data-branch-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div>
+          <div class="filter-actions"><button type="button" data-branch-reset>Reset</button><button type="submit" class="primary">Terapkan</button></div>
         </form>
       </details></div>`;
   return `<section class="supply-workspace note-office" id="transfer-notes" data-branch-workspace data-note-pane="transfer">
@@ -155,7 +155,7 @@ export function branchNotesWorkspace(s, store, space, canSend, deliveryFilter) {
       <div class="outgoing-notes" data-branch-list data-note-section="notes">${overview.list}</div>
       <section class="panel note-list-panel" data-note-section="cancelled" hidden><h3>Nota transfer dibatalkan</h3><div data-branch-archive>${overview.archive}</div></section>
       <section class="panel note-list-panel" data-note-section="delivery" hidden><h3>Surat jalan transfer</h3><div data-transfer-list></div></section>
-    ${office && canSend ? '<footer class="page-action-row"><button class="primary" type="button" data-transfer-new>+ Buat nota</button></footer>' : ""}
+    ${office && canSend ? '<footer class="page-action-row"><button class="primary" type="button" data-transfer-new title="Buat nota">Buat</button></footer>' : ""}
   </section>`;
 }
 
@@ -251,7 +251,7 @@ export function openBranchEstimate(s, ctx) {
     ${field("Toko tujuan", '<select name="toStoreId" required disabled><option value="">Pilih toko tujuan</option></select>')}
     ${field("Pengirim", `<select name="senderId" required><option value="">Pilih karyawan</option>${options(senders)}</select>`)}
     </div>
-    <div data-lines></div><button type="button" data-add-line>+ Tambah produk</button>
+    <div data-lines></div><button type="button" data-add-line title="Tambah produk">Tambah</button>
     ${field("Catatan", '<textarea name="note" maxlength="500" rows="2"></textarea>')}`,
     "Simpan",
   );
@@ -407,7 +407,7 @@ function openPacking(s, n, ctx) {
         ? shipmentBarcodes(codes.size, '<div data-codes class="supply-scan-list"></div>')
         : "") +
       '<p role="status" data-pack-status></p>',
-    "Ajukan ke Back Office",
+    "Ajukan",
   );
   const form = d.querySelector("form"),
     scan = form.querySelector("[data-scan]");
@@ -613,16 +613,12 @@ function openPacking(s, n, ctx) {
 function openReview(n, ctx, office) {
   const actions = [];
   if (office && ["packing", "ready", "approved"].includes(n.status))
-    actions.push(btn("cancel", "Batalkan nota"));
+    actions.push(btn("cancel", "Batalkan"));
   if (n.deliveryNo && n.status !== "cancelled" && n.transferStatus !== "cancelled")
-    actions.push(btn("print", "Cetak surat jalan"));
+    actions.push(btn("print", "Cetak"));
   if (office && n.status === "ready")
-    actions.push(
-      btn("return", "Kembalikan ke toko"),
-      btn("approve", "Setujui dan terbitkan surat jalan"),
-    );
-  if (!office && n.status === "approved")
-    actions.push(btn("ship", "Konfirmasi barang dikirim"));
+    actions.push(btn("return", "Kembalikan"), btn("approve", "Setujui"));
+  if (!office && n.status === "approved") actions.push(btn("ship", "Kirim"));
   const d = noteDialog(
     ctx,
     n.number,

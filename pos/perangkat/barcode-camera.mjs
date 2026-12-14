@@ -73,6 +73,7 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
     video.srcObject = null;
     preview.hidden = true;
     camera.disabled = false;
+    camera.title = "Aktifkan kamera";
   };
   const start = async () => {
     stop();
@@ -101,7 +102,8 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
       await video.play();
       if (token !== generation || !d.open) return;
       camera.disabled = false;
-      camera.textContent = "Matikan kamera";
+      camera.textContent = "Matikan";
+      camera.title = "Matikan kamera";
       status.textContent = "Sejajarkan barcode dengan garis di tengah.";
       const next = () => {
         if (token !== generation || !d.open) return;
@@ -109,13 +111,13 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
           const code = decode(video);
           if (code) {
             stop();
-            camera.textContent = "Pindai lagi";
+            camera.textContent = "Pindai";
             status.textContent = "";
             onCode(code);
           } else timer = setTimeout(next, 200);
         } catch {
           stop();
-          camera.textContent = "Coba kamera lagi";
+          camera.textContent = "Ulangi";
           status.textContent =
             "Kamera tidak dapat membaca gambar. Coba lagi atau masukkan kode.";
         }
@@ -124,7 +126,7 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
     } catch (error) {
       if (token !== generation) return;
       stop();
-      camera.textContent = "Coba kamera lagi";
+      camera.textContent = "Ulangi";
       status.textContent =
         error.name === "NotAllowedError"
           ? "Akses kamera belum diizinkan. Izinkan kamera atau masukkan kode."
@@ -134,12 +136,12 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
   camera.onclick = () => {
     if (!stream) return start();
     stop();
-    camera.textContent = "Aktifkan kamera";
+    camera.textContent = "Kamera";
     status.textContent = "";
   };
   const suspend = () => {
     stop();
-    camera.textContent = "Aktifkan kamera";
+    camera.textContent = "Kamera";
     status.textContent = "";
   };
   const onVisibility = () => {

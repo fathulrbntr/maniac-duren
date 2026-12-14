@@ -468,7 +468,7 @@ function shipmentFilter(branch, incoming, notes) {
     )
     .join(
       "",
-    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset filter</button></div></form></details></div>`;
+    )}</select></label><div class="filter-actions"><button type="button" data-transfer-reset>Reset</button></div></form></details></div>`;
 }
 function shipmentList(branch, incoming) {
   const filter = shipmentFilter(branch, incoming, false);
@@ -521,20 +521,20 @@ export function transfersPage(s, store, incoming = false, space) {
   if (incoming)
     return `<section class="supply-workspace incoming-workspace">${warehouseNotice(s)}${shipments}${afterReceipt ? `<section class="incoming-shortcuts"><h3>Setelah diterima</h3><div class="supply-task-grid">${afterReceipt}</div></section>` : ""}</section>`;
   const actions = canSend
-    ? '<button type="button" class="primary" data-transfer-new>+ Buat pengiriman</button>'
+    ? '<button type="button" class="primary" data-transfer-new title="Buat pengiriman">Buat</button>'
     : "";
   return `<section class="supply-workspace">${warehouseNotice(s)}<p class="transfer-instructions">${branch ? "Surat jalan seluruh cabang" : "Setiap kiriman memiliki invoice, surat jalan, dan jejak barcode."}</p>${shipments}${actions ? `<footer class="page-action-row" data-transfer-heading>${actions}</footer>` : ""}</section>`;
 }
 export function pricingPage(s, store, workspace = "backoffice") {
   if (workflowReady(s) || s.branchPricingVersion >= 123 || s.branchStockVersion >= 132)
     return branchPricingPage(s, store, workspace);
-  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">BACK OFFICE</span><h2>Harga transfer ke toko</h2><p>Harga ini terpisah dari modal batch dan harga jual pelanggan. Invoice yang sudah terbit tetap memakai harga saat dikirim.</p></div><button type="button" data-view="products">Master harga jual</button></div><section class="panel">${table(
+  return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">BACK OFFICE</span><h2>Harga transfer ke toko</h2><p>Harga ini terpisah dari modal batch dan harga jual pelanggan. Invoice yang sudah terbit tetap memakai harga saat dikirim.</p></div><button type="button" data-view="products" title="Master harga jual">Harga</button></div><section class="panel">${table(
     ["Produk", "Harga transfer", "Satuan", "Aksi"],
     s.products
       .filter((p) => p.itemType !== "recipe")
       .map((p) => {
         const r = s.transferPrices?.find((x) => x.productId === p.id);
-        return `<tr><td><b>${e(p.name)}</b><small>${e(p.sku)}</small></td><td>${r ? money(r.price) : '<span class="error">Belum diatur</span>'}</td><td>${e(r?.unit || p.stockUnit)}</td><td><button type="button" data-transfer-price="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"}>Atur harga</button></td></tr>`;
+        return `<tr><td><b>${e(p.name)}</b><small>${e(p.sku)}</small></td><td>${r ? money(r.price) : '<span class="error">Belum diatur</span>'}</td><td>${e(r?.unit || p.stockUnit)}</td><td><button type="button" data-transfer-price="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"} title="Atur harga">Harga</button></td></tr>`;
       }),
   )}</section></section>`;
 }
@@ -547,7 +547,7 @@ export function supplierNotesPage(s, store, space) {
     );
   const receiveAction = (p) =>
     !p.receivedId
-      ? `<button type="button" data-note-receive="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"}>Scan penerimaan</button>`
+      ? `<button type="button" data-note-receive="${e(p.id)}" ${warehouseEnabled(s) ? "" : "disabled"} title="Scan penerimaan">Scan</button>`
       : "";
   return `<section class="supply-workspace">${warehouseNotice(s)}<div class="supply-hero"><div><span class="supply-eyebrow">PENERIMAAN SUPPLIER</span><h2>Nota barang masuk gudang</h2><p>Admin mengisi harga nota dan ongkir. Petugas gudang memilih nota lalu scan seluruh buah.</p></div></div>${
     backOffice(s, space) && !s.stockDemo
@@ -566,7 +566,7 @@ export function supplierNotesPage(s, store, space) {
             return `<tr data-progress="${progress}"><td><b>${e(p.invoiceNo)}</b><small>${e(name(s, "suppliers", p.supplierId))}</small></td><td>${e(p.date)}</td><td>${notePaymentCell(p, "invoice")}</td><td>${notePaymentCell(p, "shipping")}</td><td>${progressBadge(progress)}</td><td>${progressButton(progress, "note-open", p.id, `nota ${p.invoiceNo}`)}${receiveAction(p)}</td></tr>`;
           }),
         )}</section>`
-  }${s.access?.backoffice ? `<footer class="page-action-row"><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"}>+ Nota supplier</button></footer>` : ""}</section>`;
+  }${s.access?.backoffice ? `<footer class="page-action-row"><button type="button" class="primary" data-note-new ${warehouseEnabled(s) ? "" : "disabled"} title="Nota supplier">Buat</button></footer>` : ""}</section>`;
 }
 function savingForm(d, callback) {
   let saving = false;
@@ -623,7 +623,7 @@ export function openDispatch(s, store, ctx) {
     units = [];
   const d = ctx.modal(
     "Buat pengiriman toko",
-    `<div class="supply-step"><b>1</b><span>Pilih tujuan dan pengantar</span></div><div class="form-grid">${field("Toko tujuan", `<select name="toStoreId" required><option value="">Pilih toko</option>${opts(targets)}</select>`)}${field("Pengantar / kendaraan", '<input name="carrier" maxlength="150" required placeholder="Nama pengantar, plat kendaraan">')}</div><div class="supply-step"><b>2</b><span>Scan barang yang dikirim</span></div><div class="supply-scan">${barcodeField('<input data-dispatch-scan autocomplete="off" spellcheck="false" maxlength="26" placeholder="Scan barcode buah" aria-label="Scan barcode kirim">')}<button type="button" data-dispatch-add>Tambah barcode</button></div><p data-scan-message role="status"></p><div data-dispatch-codes></div><details><summary>Tambahkan bahan / produk satuan</summary><div class="form-grid">${field(
+    `<div class="supply-step"><b>1</b><span>Pilih tujuan dan pengantar</span></div><div class="form-grid">${field("Toko tujuan", `<select name="toStoreId" required><option value="">Pilih toko</option>${opts(targets)}</select>`)}${field("Pengantar / kendaraan", '<input name="carrier" maxlength="150" required placeholder="Nama pengantar, plat kendaraan">')}</div><div class="supply-step"><b>2</b><span>Scan barang yang dikirim</span></div><div class="supply-scan">${barcodeField('<input data-dispatch-scan autocomplete="off" spellcheck="false" maxlength="26" placeholder="Scan barcode buah" aria-label="Scan barcode kirim">')}<button type="button" data-dispatch-add title="Tambah barcode">Tambah</button></div><p data-scan-message role="status"></p><div data-dispatch-codes></div><details><summary>Tambahkan bahan / produk satuan</summary><div class="form-grid">${field(
       "Lot barang",
       `<select data-unit-lot><option value="">Pilih lot</option>${(s.unitLots || [])
         .filter((l) => l.storeId === store && l.qty > 0)
@@ -632,8 +632,8 @@ export function openDispatch(s, store, ctx) {
             `<option value="${e(l.id)}">${e(name(s, "products", l.productId))} · ${num(l.qty)} ${e(l.unit)} · ${e(l.id.slice(0, 8))}</option>`,
         )
         .join("")}</select>`,
-    )}${field("Jumlah", '<input data-unit-qty type="number" min="0.001" step="any">')}</div><button type="button" data-unit-add>Tambah barang</button></details><div class="supply-step"><b>3</b><span>Periksa invoice dan kirim</span></div><div data-dispatch-summary></div>${field("Catatan", '<textarea name="note" maxlength="500" rows="2"></textarea>')}<p class="notice">Stok asal berkurang saat dikirim. Stok tujuan bertambah setelah diterima.</p>`,
-    "Terbitkan invoice & kirim",
+    )}${field("Jumlah", '<input data-unit-qty type="number" min="0.001" step="any">')}</div><button type="button" data-unit-add title="Tambah barang">Tambah</button></details><div class="supply-step"><b>3</b><span>Periksa invoice dan kirim</span></div><div data-dispatch-summary></div>${field("Catatan", '<textarea name="note" maxlength="500" rows="2"></textarea>')}<p class="notice">Stok asal berkurang saat dikirim. Stok tujuan bertambah setelah diterima.</p>`,
+    "Kirim",
   );
   d.classList.add("supply-modal");
   const request = id(),
@@ -774,7 +774,7 @@ export function openWarehouseReceipt(s, store, ctx) {
       "Nomor nota",
       `<select name="plan">${plans.map((x) => `<option value="${e(x.id)}">${e(x.invoiceNo)} · ${e(name(s, "suppliers", x.supplierId))}</option>`).join("")}</select>`,
     ),
-    "Buka penerimaan",
+    "Buka",
   );
   d.querySelector("form").onsubmit = (ev) => {
     ev.preventDefault();
@@ -817,7 +817,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
         )
         .join("");
   const goodsSection = `<section class="record-section incoming-batches"><h3>Barang per batch</h3>${goods || '<p class="empty">Belum ada barang.</p>'}</section>`;
-  const printButtons = `${finance ? '<button type="button" data-print-invoice>Cetak invoice</button>' : ""}<button type="button" data-print-delivery>Cetak surat jalan</button>`;
+  const printButtons = `${finance ? '<button type="button" data-print-invoice title="Cetak invoice">Invoice</button>' : ""}<button type="button" data-print-delivery title="Cetak surat jalan">Surat</button>`;
   const units =
     canReceive && t.lines.some((l) => l.kind === "unit")
       ? `<section class="record-section" data-receive-entry><h3>Jumlah barang satuan</h3>${t.lines
@@ -865,7 +865,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
     <div data-receive-list>${t.items.length ? shipmentBarcodes(t.items.length, "") : ""}</div>
     ${canReceive ? '<label class="supply-check" data-receive-entry><input type="checkbox" name="confirmed" required> Semua barang sudah diperiksa dan sesuai surat jalan.</label>' : ""}
     ${t.note ? `<p>${e(t.note)}</p>` : ""}`,
-    canReceive ? "Selesaikan penerimaan" : "Tutup",
+    canReceive ? "Selesai" : "Tutup",
   );
   d.classList.add("supply-modal", "shipment-detail");
   if (receiving) d.classList.add("incoming-shipment");
@@ -879,11 +879,11 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
       !(s.outboundOrders || []).some((o) => o.id === t.id)
     )
       actions.push(
-        '<button type="button" data-transfer-payment>Catat pembayaran</button>',
+        '<button type="button" data-transfer-payment title="Catat pembayaran">Bayar</button>',
       );
     if (t.status === "in_transit" && t.paid === 0 && matched() === 0)
       actions.push(
-        '<button type="button" class="danger" data-transfer-cancel>Batalkan kiriman</button>',
+        '<button type="button" class="danger" data-transfer-cancel title="Batalkan kiriman">Batalkan</button>',
       );
   }
   footer.insertAdjacentHTML("afterbegin", actions.join(""));
@@ -906,7 +906,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
   let scanQueue;
   const updateReceiveControls = ({ pending = false } = scanQueue?.status() || {}) => {
     submit.disabled = pending || (canReceive && !allScanned());
-    submit.textContent = canReceive ? "Selesaikan penerimaan" : "Tutup";
+    submit.textContent = canReceive ? "Selesai" : "Tutup";
     if (receiving) {
       submit.toggleAttribute("data-record-dismiss", !canReceive);
       d.toggleAttribute("data-receive-finished", !canReceive);
@@ -1109,7 +1109,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
         '<textarea name="reason" minlength="5" maxlength="500" required></textarea>',
       ) +
         '<label class="supply-check"><input type="checkbox" name="returned" required> Seluruh barang telah kembali secara fisik ke lokasi asal.</label>',
-      "Batalkan & kembalikan stok",
+      "Batalkan",
     );
     const eid = id();
     savingForm(m, async (f) => {
@@ -1183,7 +1183,7 @@ function noteDialog(s, ctx) {
   }
   const d = ctx.modal(
     branch ? "Buka nota supplier untuk cabang" : "Nota supplier ke gudang",
-    `${branch ? field("Cabang penerima", `<select name="receivingBranch" required><option value="">Pilih cabang penerima</option>${opts(branches)}</select>`) : `<p><b>${e(location(s, wh)?.name)}</b></p>`}<div class="form-grid">${field("Supplier", `<select name="supplierId" required>${opts(s.suppliers)}</select>`)}${field("Nomor nota supplier", autoNumber ? '<input value="Otomatis saat disimpan" readonly>' : '<input name="invoiceNo" maxlength="100" required>')}${field("Tanggal penerimaan", `<input name="date" type="date" value="${today()}" max="${today()}" required>`)}${field("Ongkir bersama (Rp.)", '<input name="shippingCost" type="number" min="0" step="any" value="0" required>')}</div>${autoNumber ? noteProofField : ""}<div data-note-lines></div><button type="button" data-note-add>+ Tambah produk</button><p class="muted">Modal batch dihitung dari nilai barang dan bagian ongkir, dibagi jumlah aktual yang diterima.</p>`,
+    `${branch ? field("Cabang penerima", `<select name="receivingBranch" required><option value="">Pilih cabang penerima</option>${opts(branches)}</select>`) : `<p><b>${e(location(s, wh)?.name)}</b></p>`}<div class="form-grid">${field("Supplier", `<select name="supplierId" required>${opts(s.suppliers)}</select>`)}${field("Nomor nota supplier", autoNumber ? '<input value="Otomatis saat disimpan" readonly>' : '<input name="invoiceNo" maxlength="100" required>')}${field("Tanggal penerimaan", `<input name="date" type="date" value="${today()}" max="${today()}" required>`)}${field("Ongkir bersama (Rp.)", '<input name="shippingCost" type="number" min="0" step="any" value="0" required>')}</div>${autoNumber ? noteProofField : ""}<div data-note-lines></div><button type="button" data-note-add title="Tambah produk">Tambah</button><p class="muted">Modal batch dihitung dari nilai barang dan bagian ongkir, dibagi jumlah aktual yang diterima.</p>`,
   );
   d.classList.add("supply-modal");
   const getProof = autoNumber ? bindNoteProofField(d) : null;
@@ -1277,7 +1277,7 @@ export function servicePage(s, store) {
 }
 export function cuttingPage(s, store) {
   const checks = (s.cutChecks || []).filter((c) => c.storeId === store);
-  return `<section class="supply-workspace"><div class="supply-hero"><div><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste">Reject & Waste</button></div><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
+  return `<section class="supply-workspace"><div class="supply-hero"><div><p>Scan buah yang dipilih pelanggan. Buah yang tidak layak dicatat melalui Reject & Waste.</p></div><button type="button" data-view="waste" title="Reject & Waste">Reject</button></div><section class="panel" data-preview-table="Pemeriksaan buah"><h3>Pemeriksaan 7 hari terakhir</h3>${table(
     ["Barcode", "Meja", "Catatan", "Petugas"],
     checks.map(
       (c) =>

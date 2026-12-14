@@ -646,7 +646,7 @@ function showResetRetryArchive() {
   if (!records.length) return;
   const d = modal(
     "Catatan sebelum reset",
-    `<p>Pengiriman di bawah ini berasal dari data operasional sebelum reset. Data aslinya tetap tersimpan di perangkat dan tidak dikirim kembali. Status pembayaran sebelumnya perlu diperiksa oleh Back Office.</p><div class="table-wrap"><table><thead><tr><th>Waktu pencatatan</th><th>Referensi</th></tr></thead><tbody>${records.map((record) => `<tr><td>${e(record.createdAt ? new Date(record.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "—")}</td><td>${e(record.id)}</td></tr>`).join("")}</tbody></table></div><button type="button" data-download-reset-archive>Unduh catatan</button>`,
+    `<p>Pengiriman di bawah ini berasal dari data operasional sebelum reset. Data aslinya tetap tersimpan di perangkat dan tidak dikirim kembali. Status pembayaran sebelumnya perlu diperiksa oleh Back Office.</p><div class="table-wrap"><table><thead><tr><th>Waktu pencatatan</th><th>Referensi</th></tr></thead><tbody>${records.map((record) => `<tr><td>${e(record.createdAt ? new Date(record.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "—")}</td><td>${e(record.id)}</td></tr>`).join("")}</tbody></table></div><button type="button" data-download-reset-archive title="Unduh catatan">Unduh</button>`,
     "Tutup",
   );
   d.querySelector("form").onsubmit = (event) => {
@@ -687,7 +687,7 @@ async function checkPendingAfterRefresh(before, packingNoteId, isCurrent) {
   const prompt = note
     ? `${note.number} · ${payload.barcodes.length} barcode. Kirim ulang ${action === "branch_note_draft" ? "penyimpanan draf" : "pengajuan ke Back Office"} yang tertunda? Perubahan setelah upaya itu tidak ikut dikirim.`
     : "Transaksi belum terkonfirmasi. Kirim ulang data tersimpan dengan nomor transaksi yang sama?";
-  if (!(await confirmAction(prompt, "Kirim ulang")))
+  if (!(await confirmAction(prompt, "Ulangi")))
     return "Belum dikirim ulang. Data tertunda tetap tersimpan di perangkat.";
   const latest = retryStatus();
   if (
@@ -1142,14 +1142,14 @@ function setLoginProgress(form, text, working) {
   const button = form.querySelector('button[type="submit"]');
   if (button) {
     button.disabled = working;
-    button.textContent = working ? "Sedang masuk…" : "Masuk";
+    button.textContent = working ? "Masuk…" : "Masuk";
   }
   form.querySelectorAll?.("input").forEach((input) => (input.readOnly = working));
 }
 function loadingPage(text, error = "", retry = restoreSession) {
   workspace = "";
   sidebar.reset();
-  app.innerHTML = `<div class="auth auth-workspace auth-startup">${themeButton("auth-theme")}<section class="auth-form"><div><img class="auth-logo" src="/assets/logo.png" alt="Maniac Duren"><h1>${error ? "Koneksi belum siap" : "Menyiapkan POS"}</h1><p class="muted auth-intro">${e(text)}</p>${sessionProgress(text, !!error)}<p class="auth-session-error" role="alert">${e(error)}</p><div class="auth-actions" ${error ? "" : "hidden"}><button type="button" id="auth-retry" class="primary">Coba lagi</button><button type="button" id="auth-switch">Gunakan akun lain</button></div></div></section></div>`;
+  app.innerHTML = `<div class="auth auth-workspace auth-startup">${themeButton("auth-theme")}<section class="auth-form"><div><img class="auth-logo" src="/assets/logo.png" alt="Maniac Duren"><h1>${error ? "Koneksi belum siap" : "Menyiapkan POS"}</h1><p class="muted auth-intro">${e(text)}</p>${sessionProgress(text, !!error)}<p class="auth-session-error" role="alert">${e(error)}</p><div class="auth-actions" ${error ? "" : "hidden"}><button type="button" id="auth-retry" class="primary">Ulangi</button><button type="button" id="auth-switch" title="Gunakan akun lain">Ganti</button></div></div></section></div>`;
   syncThemeControls();
   const again = document.querySelector("#auth-retry");
   if (again) again.onclick = () => retry();
@@ -1667,10 +1667,10 @@ function shell(body, access, dockOptions) {
         ${workspaceSwitch()}${central ? "" : `<div class="sidebar-store"><label for="active-store">Lokasi aktif</label><div class="store-select-wrap">${icon(activeIcon)}<select id="active-store" data-native-select>${options(selectableLocations, store)}</select></div></div>`}
       </div>
       <nav class="nav" id="pos-navigation" data-workspace-nav="${e(access.workspace || "")}" aria-label="Navigasi POS">${navigation(pageTitles, view, icon, access, sidebar.closedGroups)}</nav>
-      <div class="sidebar-account">${accountProfile(state)}<button id="logout" class="sidebar-logout" type="button" aria-label="Logout" title="Logout">${uiIcon("logout")}<span>Logout</span></button></div>
+      <div class="sidebar-account">${accountProfile(state)}<button id="logout" class="sidebar-logout" type="button" aria-label="Logout" title="Logout">${uiIcon("logout")}<span>Keluar</span></button></div>
     </aside>
     <button type="button" class="sidebar-backdrop" data-sidebar-close tabindex="-1" aria-label="Tutup sidebar"></button>
-    <main id="pos-main"><header class="topbar"><div class="workspace-heading"><button id="sidebar-toggle" type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Buka sidebar">${sidebarIcon}</button><div class="workspace-title"><span class="workspace-breadcrumb">Maniac Duren</span><h1>${view === "orders" ? `Selamat datang, <span>${e((state.me?.name || "Kasir").trim().split(/\s+/)[0])}</span>` : e(pageTitles[view] || "Maniac Duren")}</h1></div></div><div class="workspace-tools">${installButton()}<span class="workspace-outlet" title="${e(scopeLabel)}">${icon(central ? "backoffice" : activeIcon)}<span>${e(scopeLabel)}</span></span><button type="button" id="stock-demo-toggle" class="stock-demo-toggle" role="switch" aria-label="Mode demo" aria-checked="${mode === "stock-demo"}"><span class="stock-demo-track" aria-hidden="true"></span>Mode demo</button><button type="button" id="pos-refresh" class="small workspace-refresh" aria-label="Perbarui data POS" title="Perbarui data POS">${uiIcon("reset")}</button>${themeButton()}</div></header><div class="workspace-content">${mode === "stock-demo" ? '<aside class="stock-demo-banner" role="status"><div><b>MODE DEMO · Stok awal 100</b><p>Data uji hanya di tab ini. Semua penyimpanan demo terpisah dari database asli. Harga jual demo Rp. 150.000,00 per satuan; resep mengikuti master.</p><small>Buah: 100 kg + 100 butir. Bahan / produk stok: 100 sesuai satuannya. ${e(itemTypes.recipe)} mengikuti bahan.</small></div><button type="button" id="stock-demo-reset">Reset demo</button></aside>' : ""}${body}<p class="page-foot">Maniac Duren · ${e(scopeLabel)}</p></div>${systemDock(view, access, dockOptions)}</main>
+    <main id="pos-main"><header class="topbar"><div class="workspace-heading"><button id="sidebar-toggle" type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="pos-sidebar" aria-label="Buka sidebar">${sidebarIcon}</button><div class="workspace-title"><span class="workspace-breadcrumb">Maniac Duren</span><h1>${view === "orders" ? `Selamat datang, <span>${e((state.me?.name || "Kasir").trim().split(/\s+/)[0])}</span>` : e(pageTitles[view] || "Maniac Duren")}</h1></div></div><div class="workspace-tools">${installButton()}<span class="workspace-outlet" title="${e(scopeLabel)}">${icon(central ? "backoffice" : activeIcon)}<span>${e(scopeLabel)}</span></span><button type="button" id="stock-demo-toggle" class="stock-demo-toggle" role="switch" aria-label="Mode demo" aria-checked="${mode === "stock-demo"}"><span class="stock-demo-track" aria-hidden="true"></span>Demo</button><button type="button" id="pos-refresh" class="small workspace-refresh" aria-label="Perbarui data POS" title="Perbarui data POS">${uiIcon("reset")}</button>${themeButton()}</div></header><div class="workspace-content">${mode === "stock-demo" ? '<aside class="stock-demo-banner" role="status"><div><b>MODE DEMO · Stok awal 100</b><p>Data uji hanya di tab ini. Semua penyimpanan demo terpisah dari database asli. Harga jual demo Rp. 150.000,00 per satuan; resep mengikuti master.</p><small>Buah: 100 kg + 100 butir. Bahan / produk stok: 100 sesuai satuannya. ${e(itemTypes.recipe)} mengikuti bahan.</small></div><button type="button" id="stock-demo-reset">Reset</button></aside>' : ""}${body}<p class="page-foot">Maniac Duren · ${e(scopeLabel)}</p></div>${systemDock(view, access, dockOptions)}</main>
   </div>`;
 }
 
@@ -1702,7 +1702,7 @@ function openStockHistory() {
   const lots = state.lots.filter((l) => l.storeId === store);
   const d = modal(
     "Rincian stok cabang",
-    `<div data-stock-report><details name="stock-report" open><summary>Asal barang</summary><div class="table-wrap"><table><thead><tr><th>ID / TANGGAL MASUK</th><th>PRODUK</th><th>SUPPLIER</th><th class="numeric">AWAL KG / BUTIR</th><th class="numeric">SISA KG / BUTIR</th><th>CATATAN</th></tr></thead><tbody>${lots.map((l) => `<tr><td><b>${short(l.id)}</b><small>${l.date}${l.sourceLotId ? " · transfer" : ""}</small></td><td>${e(name("products", l.productId))}</td><td>${e(name("suppliers", l.supplierId))}</td><td class="numeric">${num(l.receivedKg)} kg / ${l.receivedPieces}</td><td class="numeric"><b>${num(l.kg)} kg</b><small>${l.pieces} butir</small></td><td>${e(l.note || "—")}${l.weighings?.length ? `<br><button type="button" data-weigh-history="${e(l.id)}">Riwayat timbang</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Belum ada barang masuk.</td></tr>'}</tbody></table></div></details>
+    `<div data-stock-report><details name="stock-report" open><summary>Asal barang</summary><div class="table-wrap"><table><thead><tr><th>ID / TANGGAL MASUK</th><th>PRODUK</th><th>SUPPLIER</th><th class="numeric">AWAL KG / BUTIR</th><th class="numeric">SISA KG / BUTIR</th><th>CATATAN</th></tr></thead><tbody>${lots.map((l) => `<tr><td><b>${short(l.id)}</b><small>${l.date}${l.sourceLotId ? " · transfer" : ""}</small></td><td>${e(name("products", l.productId))}</td><td>${e(name("suppliers", l.supplierId))}</td><td class="numeric">${num(l.receivedKg)} kg / ${l.receivedPieces}</td><td class="numeric"><b>${num(l.kg)} kg</b><small>${l.pieces} butir</small></td><td>${e(l.note || "—")}${l.weighings?.length ? `<br><button type="button" data-weigh-history="${e(l.id)}" title="Riwayat timbang">Riwayat</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Belum ada barang masuk.</td></tr>'}</tbody></table></div></details>
     <details name="stock-report"><summary>Stok buah</summary>${inventoryTable(lots)}</details>
     ${unitStockPanel(state, store)}
     <details name="stock-report"><summary>Riwayat waste, pemakaian dapur & transfer</summary><div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>JENIS</th><th>PRODUK / SUPPLIER</th><th class="numeric">KG / BUTIR</th><th>CATATAN</th></tr></thead><tbody>${
@@ -1734,7 +1734,7 @@ function directoryPage(kind) {
     (supplier) =>
       `<li><div><strong>${e(supplier.name)}</strong><small>${e([supplier.phone, supplier.address].filter(Boolean).join(" · ") || "Kontak belum diisi")}</small></div><button type="button" class="small" data-edit-kind="suppliers" data-edit-id="${e(supplier.id)}" aria-label="Edit ${e(supplier.name)}">${icon("edit")} Edit</button></li>`,
   );
-  return `<section class="panel" aria-label="Daftar supplier">${rows.length ? `<ul class="directory-rows">${rows.join("")}</ul>` : '<p class="empty">Belum ada supplier.</p>'}<footer class="page-action-row"><button class="primary" data-master="suppliers">+ Tambah supplier</button></footer></section>`;
+  return `<section class="panel" aria-label="Daftar supplier">${rows.length ? `<ul class="directory-rows">${rows.join("")}</ul>` : '<p class="empty">Belum ada supplier.</p>'}<footer class="page-action-row"><button class="primary" data-master="suppliers" title="Tambah supplier">Tambah</button></footer></section>`;
 }
 async function changeStore(next) {
   if (
@@ -1985,7 +1985,7 @@ function render() {
     chooseBranch
       ? officeBranchPanel(state, view, officeBranch) + (officeBranch ? pages[view]() : "")
       : (homeTarget && ["retailFunds", "service", "kitchen"].includes(view)
-          ? `<div class="header-row"><span>${view === "retailFunds" ? "Pengajuan menunggu" : view === "service" ? "Pesanan siap diantar" : "Pesanan dapur aktif"}${central && homeTarget.store ? " · " + e(state.stores.find((st) => st.id === homeTarget.store)?.name || "") : ""}</span><button type="button" data-view="${e(view)}">Tampilkan semua</button></div>`
+          ? `<div class="header-row"><span>${view === "retailFunds" ? "Pengajuan menunggu" : view === "service" ? "Pesanan siap diantar" : "Pesanan dapur aktif"}${central && homeTarget.store ? " · " + e(state.stores.find((st) => st.id === homeTarget.store)?.name || "") : ""}</span><button type="button" data-view="${e(view)}" title="Tampilkan semua">Semua</button></div>`
           : "") + pages[view](),
     access,
     dockOptions,
@@ -2390,7 +2390,7 @@ function render() {
           return addReceipt();
         const d = modal(
           "Barang masuk",
-          '<p>Pilih jenis barang yang diterima.</p><button type="button" id="receive-durian">Durian utuh (kg + butir)</button> <button type="button" id="receive-unit">Bahan / produk satuan</button>',
+          '<p>Pilih jenis barang yang diterima.</p><button type="button" id="receive-durian" title="Durian utuh (kg + butir)">Buah</button> <button type="button" id="receive-unit" title="Bahan / produk satuan">Satuan</button>',
         );
         d.querySelector("button[type=submit]").hidden = true;
         d.querySelector("#receive-durian").onclick = () => {
@@ -2477,13 +2477,13 @@ function render() {
 function modal(title, body, submitLabel = "Simpan", { centered = false } = {}) {
   const d = document.createElement("dialog");
   d.className = submitLabel === "Tutup" ? "modal detail-dialog" : "modal";
-  d.innerHTML = `<div class="modal-head"><h2>${mode === "stock-demo" ? "DEMO · " : ""}${title}</h2><button type="button" class="close" aria-label="Tutup">${uiIcon("close")}</button></div><form>${body}<p class="error" id="form-error"></p><div class="modal-actions"><button type="button" class="close">Batal</button><button class="primary" type="submit" ${submitLabel === "Tutup" ? "data-record-dismiss" : ""}>${submitLabel}</button></div></form>`;
+  d.innerHTML = `<div class="modal-head"><h2>${mode === "stock-demo" ? "DEMO · " : ""}${title}</h2><button type="button" class="close" aria-label="Tutup">${uiIcon("close")}</button></div><form>${body}<p class="error" id="form-error"></p><div class="modal-actions"><button type="button" class="close">${submitLabel === "Batalkan" ? "Kembali" : "Batal"}</button><button class="primary" type="submit" ${submitLabel === "Tutup" ? "data-record-dismiss" : ""}>${submitLabel}</button></div></form>`;
   document.body.append(d);
   const requestClose = async (leavePage = false) => {
     if (busy) return;
     if (d.dataset.scanQueuePending === "true") {
       toast(
-        "Antrean scan belum selesai. Gunakan Tutup, simpan antrean untuk melanjutkan nanti.",
+        "Antrean scan belum selesai. Pilih Jeda untuk menyimpan antrean dan melanjutkan nanti.",
       );
       return;
     }
@@ -2528,7 +2528,7 @@ function addItem(productId) {
   const d = modal(
     "Tambah " + e(product.name),
     `${field("Asal barang / supplier", `<select name="lotId" required>${lots.map((l) => `<option value="${e(l.id)}">${e(name("suppliers", l.supplierId))} · ${l.date} · ${short(l.id)} · ${num(l.kg)} kg / ${l.pieces} butir</option>`).join("")}</select>`)}<div class="form-grid">${field("Cara jual", '<select name="unit"><option value="KG">Per kilogram</option><option value="BUTIR">Per butir</option></select>')}${field("Harga per satuan (Rp.)", `<input name="price" type="number" min="0.01" step="any" value="${product.priceKg}" ${state.branchPricingVersion >= 123 ? "readonly" : ""} required>`)}${field("Berat ditimbang (kg)", '<input name="kg" type="number" min="0.000001" step="any" required placeholder="Contoh: 2,5">')}${field("Jumlah butir", '<input name="pieces" type="number" min="1" step="1" value="1" required>')}</div><div class="callout">Penjualan per butir tetap wajib ditimbang. Pilih asal barang yang sesuai dengan durian fisiknya.</div><div class="total"><span>Subtotal</span><span id="subtotal">${money(0)}</span></div>`,
-    "Tambah ke pesanan",
+    "Tambah",
   );
   const f = d.querySelector("form");
   const update = () => {
@@ -2664,7 +2664,7 @@ function receipt(saleId) {
       receiptAmount: line.total,
     })),
   });
-  d.innerHTML = `<div class="modal-head"><h2>Struk transaksi</h2><button id="close-receipt" aria-label="Tutup">${uiIcon("close")}</button></div><div class="receipt-print">${receiptHeader(state.stores.find((x) => x.id === s.storeId))}<p class="receipt-meta">#${e(receiptCode(s.id))} · ${e(s.date)}<br>Kasir: ${e(cashierName(s))}</p>${memberReceipt(s)}${bill}${s.voided ? `<p>DIBATALKAN: ${e(s.voidReason)}</p>` : ""}</div><div class="modal-actions">${!s.voided ? '<button class="danger" id="void-sale">Batalkan transaksi</button>' : ""}<button class="primary" id="print">Cetak</button></div>`;
+  d.innerHTML = `<div class="modal-head"><h2>Struk transaksi</h2><button id="close-receipt" aria-label="Tutup">${uiIcon("close")}</button></div><div class="receipt-print">${receiptHeader(state.stores.find((x) => x.id === s.storeId))}<p class="receipt-meta">#${e(receiptCode(s.id))} · ${e(s.date)}<br>Kasir: ${e(cashierName(s))}</p>${memberReceipt(s)}${bill}${s.voided ? `<p>DIBATALKAN: ${e(s.voidReason)}</p>` : ""}</div><div class="modal-actions">${!s.voided ? '<button class="danger" id="void-sale" title="Batalkan transaksi">Batalkan</button>' : ""}<button class="primary" id="print">Cetak</button></div>`;
   document.body.append(d);
   d.oncancel = (ev) => {
     ev.preventDefault();
@@ -2901,7 +2901,7 @@ function beepKitchen() {
 function bindKitchenSound() {
   const button = document.querySelector("#kitchen-sound");
   if (!button) return;
-  button.textContent = soundEnabled ? "Suara aktif" : "Aktifkan suara";
+  button.textContent = soundEnabled ? "Aktif" : "Suara";
   button.setAttribute("aria-pressed", String(soundEnabled));
   button.onclick = async () => {
     try {

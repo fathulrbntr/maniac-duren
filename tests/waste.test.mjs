@@ -117,12 +117,16 @@ function history(state, store) {
       render() {},
     });
     root.querySelector("[data-reject-detail]")?.onclick();
-    return { text: root.textContent, detail: m.latest?.textContent || "" };
+    return {
+      text: root.textContent,
+      detail: m.latest?.textContent || "",
+      proof: m.latest?.querySelector("[data-reject-proof]")?.textContent,
+    };
   } finally {
     globalThis.document = before;
   }
 }
-assert(history(withEvidence, "a").detail.includes("Lihat foto bukti"));
+assert.equal(history(withEvidence, "a").proof, "Foto");
 assert.throws(
   () =>
     applyAction(before, "waste_process", {

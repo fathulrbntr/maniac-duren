@@ -138,7 +138,8 @@
 }
 @media screen {
   .panel:has(> .table-wrap > .record-table),
-  .supply-modal {
+  .supply-modal,
+  .supply-modal .note-detail {
     container: record-panel / inline-size;
   }
 }

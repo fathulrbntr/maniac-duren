@@ -43,7 +43,7 @@ function fruitTable(s, lot) {
     ["Barcode", "Berat label", "Status", "Outlet saat ini", "Riwayat"],
     units.map(
       (u) =>
-        `<tr><td><code>${e(u.barcode)}</code></td><td>${num(u.grams / 1000)} kg</td><td>${e(fruitStatus[u.status] || u.status)}</td><td>${e(name(s, "stores", u.storeId))}</td><td><button type="button" data-fruit-history="${e(u.barcode)}">Telusuri buah</button></td></tr>`,
+        `<tr><td><code>${e(u.barcode)}</code></td><td>${num(u.grams / 1000)} kg</td><td>${e(fruitStatus[u.status] || u.status)}</td><td>${e(name(s, "stores", u.storeId))}</td><td><button type="button" data-fruit-history="${e(u.barcode)}" title="Telusuri buah">Telusuri</button></td></tr>`,
     ),
   )}`;
 }

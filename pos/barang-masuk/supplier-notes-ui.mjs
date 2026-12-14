@@ -29,7 +29,7 @@ export function notePaymentCell(p, component, b = noteBalance(p, component)) {
 function paymentCard(s, p, component) {
   const b = noteBalance(p, component);
   const stage = paymentStage(b.status);
-  return `<section class="note-payment-card" data-progress="${stage}"><h3>${componentName(component)}</h3>${notePaymentCell(p, component, b)}<dl><div><dt>Sudah dibayar</dt><dd>${money(b.paid)}</dd></div><div><dt>${b.remaining < 0 ? "Kelebihan bayar" : "Sisa tagihan"}</dt><dd>${money(Math.abs(b.remaining))}</dd></div></dl>${noteCanPay(s) && b.remaining > 0 ? `${progressButton(stage, "note-pay", component, `pembayaran ${componentName(component)}`)}${b.status === "unknown" ? `<button type="button" data-note-unpaid="${component}">Tandai belum dibayar</button>` : ""}` : ""}</section>`;
+  return `<section class="note-payment-card" data-progress="${stage}"><h3>${componentName(component)}</h3>${notePaymentCell(p, component, b)}<dl><div><dt>Sudah dibayar</dt><dd>${money(b.paid)}</dd></div><div><dt>${b.remaining < 0 ? "Kelebihan bayar" : "Sisa tagihan"}</dt><dd>${money(Math.abs(b.remaining))}</dd></div></dl>${noteCanPay(s) && b.remaining > 0 ? `${progressButton(stage, "note-pay", component, `pembayaran ${componentName(component)}`)}${b.status === "unknown" ? `<button type="button" data-note-unpaid="${component}" title="Tandai belum dibayar">Terutang</button>` : ""}` : ""}</section>`;
 }
 function saveForm(d, action, p, ctx, payload) {
   const f = d.querySelector("form"),
@@ -120,7 +120,7 @@ function cancelDialog(p, ctx) {
     "Batalkan nota supplier",
     `<p>Batalkan nota <b>${e(p.invoiceNo)}</b>? Nota akan keluar dari daftar penerimaan dan tagihan aktif.</p>${scans || quantities ? `<p class="notice">Draf penerimaan berisi ${num(scans)} scan buah dan ${num(quantities)} jenis barang satuan. Draf disimpan di riwayat dan barcode dapat dipakai kembali.</p>` : ""}
     ${field("Alasan pembatalan", '<textarea name="reason" minlength="5" maxlength="500" required></textarea>')}`,
-    "Batalkan nota",
+    "Batalkan",
   );
   d.classList.add("supply-modal");
   saveForm(d, "supplier_note_cancel", p, ctx, (f) => ({
@@ -143,7 +143,7 @@ export function openSupplierNote(s, p, ctx) {
   const history = (p.payments || [])
     .map(
       (x) =>
-        `<article class="note-history-item"><b>${componentName(x.component)} · ${money(x.amount)}${x.voided ? " · Dibatalkan" : ""}</b><span>${e(x.date)} · ${e({ transfer: "Transfer bank", cash: "Tunai", other: "Lainnya" }[x.method])}</span><span>${e(x.reference || "—")}</span><small>Dicatat ${e(x.actor)} · ${e(stamp(x.at))}</small>${x.voided ? `<small>Alasan: ${e(x.voidReason)} · ${e(x.voidBy)} · ${e(stamp(x.voidAt))}</small>` : noteOwner(s) ? `<button type="button" data-note-void="${e(x.id)}">Batalkan catatan pembayaran</button>` : ""}</article>`,
+        `<article class="note-history-item"><b>${componentName(x.component)} · ${money(x.amount)}${x.voided ? " · Dibatalkan" : ""}</b><span>${e(x.date)} · ${e({ transfer: "Transfer bank", cash: "Tunai", other: "Lainnya" }[x.method])}</span><span>${e(x.reference || "—")}</span><small>Dicatat ${e(x.actor)} · ${e(stamp(x.at))}</small>${x.voided ? `<small>Alasan: ${e(x.voidReason)} · ${e(x.voidBy)} · ${e(stamp(x.voidAt))}</small>` : noteOwner(s) ? `<button type="button" data-note-void="${e(x.id)}" title="Batalkan catatan pembayaran">Batalkan</button>` : ""}</article>`,
     )
     .join("");
   const corrections = (p.corrections || [])
@@ -197,7 +197,7 @@ export function openSupplierNote(s, p, ctx) {
   };
   const d = ctx.modal(
     "Detail nota supplier",
-    `<div class="note-detail"><header><h3>${e(p.invoiceNo)}</h3><p>${e(name(s, "suppliers", p.supplierId))} · ${e(p.date)}</p><p>${e(name(s, "stores", p.storeId))} · <b>${progressBadge(stage, arrival[stage])}</b></p></header>${p.hasProof && s.access?.backoffice && ctx.workspace === "backoffice" ? '<div><button type="button" data-view-note-proof>Lihat foto nota</button><span role="status" data-view-proof-status></span><img class="deposit-proof-full" data-note-proof-image alt="Bukti foto nota supplier" hidden></div>' : ""}${cancelled ? `<section class="notice"><b>Nota dibatalkan</b><p>${e(stamp(cancelled.at))} · ${e(cancelled.actor || "—")}</p><p>Alasan · ${e(cancelled.reason)}</p></section>${archivedDraft(s, p)}` : canCancel && blocked ? `<p class="muted">Pembatalan nota terkunci. ${e(blocked)}</p>` : ""}${s.stockDemo ? '<p class="notice">Mode demo aktif. Pembayaran dan koreksi nota hanya tersedia pada data nyata.</p>' : !noteReady(s) ? '<p class="notice">Pasang pembaruan nota supplier 112 untuk mencatat pembayaran dan koreksi owner.</p>' : ""}<div class="note-payment-grid">${paymentCard(s, p, "invoice")}${paymentCard(s, p, "shipping")}</div><h3>Rincian produk</h3>${table(costHeads, costRows, true)}<p class="muted">Modal termasuk alokasi ongkir, dibagi berat atau jumlah aktual saat penerimaan. Modal/butir merupakan rata-rata per buah.${cancelled ? "" : p.receivedId ? " Nilai — berarti data modal atau penerimaan belum tersedia untuk akun ini." : " Perhitungan tersedia setelah penerimaan selesai."}</p>${cancelled ? "" : noteOwner(s) ? '<button type="button" data-note-correct>Koreksi harga & ongkir · Owner</button>' : '<p class="muted">Koreksi harga dan ongkir hanya dapat disetujui melalui akun owner.</p>'}<h3>Riwayat pembayaran</h3>${history || '<p class="muted">Belum ada pembayaran yang dicatat.</p>'}<h3>Riwayat koreksi nota</h3>${corrections || '<p class="muted">Belum ada koreksi.</p>'}</div>`,
+    `<div class="note-detail"><header><h3>${e(p.invoiceNo)}</h3><p>${e(name(s, "suppliers", p.supplierId))} · ${e(p.date)}</p><p>${e(name(s, "stores", p.storeId))} · <b>${progressBadge(stage, arrival[stage])}</b></p></header>${p.hasProof && s.access?.backoffice && ctx.workspace === "backoffice" ? '<div><button type="button" data-view-note-proof title="Lihat foto nota">Foto</button><span role="status" data-view-proof-status></span><img class="deposit-proof-full" data-note-proof-image alt="Bukti foto nota supplier" hidden></div>' : ""}${cancelled ? `<section class="notice"><b>Nota dibatalkan</b><p>${e(stamp(cancelled.at))} · ${e(cancelled.actor || "—")}</p><p>Alasan · ${e(cancelled.reason)}</p></section>${archivedDraft(s, p)}` : canCancel && blocked ? `<p class="muted">Pembatalan nota terkunci. ${e(blocked)}</p>` : ""}${s.stockDemo ? '<p class="notice">Mode demo aktif. Pembayaran dan koreksi nota hanya tersedia pada data nyata.</p>' : !noteReady(s) ? '<p class="notice">Pasang pembaruan nota supplier 112 untuk mencatat pembayaran dan koreksi owner.</p>' : ""}<div class="note-payment-grid">${paymentCard(s, p, "invoice")}${paymentCard(s, p, "shipping")}</div><h3>Rincian produk</h3>${table(costHeads, costRows, true)}<p class="muted">Modal termasuk alokasi ongkir, dibagi berat atau jumlah aktual saat penerimaan. Modal/butir merupakan rata-rata per buah.${cancelled ? "" : p.receivedId ? " Nilai — berarti data modal atau penerimaan belum tersedia untuk akun ini." : " Perhitungan tersedia setelah penerimaan selesai."}</p>${cancelled ? "" : noteOwner(s) ? '<button type="button" data-note-correct title="Koreksi harga & ongkir · Owner">Harga</button>' : '<p class="muted">Koreksi harga dan ongkir hanya dapat disetujui melalui akun owner.</p>'}<h3>Riwayat pembayaran</h3>${history || '<p class="muted">Belum ada pembayaran yang dicatat.</p>'}<h3>Riwayat koreksi nota</h3>${corrections || '<p class="muted">Belum ada koreksi.</p>'}</div>`,
     "Tutup",
   );
   bindNoteProofViewer(d, p.id, ctx.readSupplierNoteProof);
@@ -224,8 +224,8 @@ export function openSupplierNote(s, p, ctx) {
         const c = b.dataset.noteUnpaid;
         const confirm = ctx.modal(
           "Konfirmasi belum dibayar",
-          `<p>Pastikan ${e(componentName(c).toLowerCase())} untuk <b>${e(p.invoiceNo)}</b> memang belum pernah dibayar. Jika sudah, gunakan Catat pembayaran.</p>`,
-          "Tandai belum dibayar",
+          `<p>Pastikan ${e(componentName(c).toLowerCase())} untuk <b>${e(p.invoiceNo)}</b> memang belum pernah dibayar. Jika sudah, buka formulir pembayaran untuk mencatatnya.</p>`,
+          "Konfirmasi",
         );
         saveForm(confirm, "supplier_note_confirm_unpaid", p, ctx, () => ({
           component: c,
@@ -239,7 +239,7 @@ export function openSupplierNote(s, p, ctx) {
         const confirm = ctx.modal(
           "Batalkan catatan pembayaran · Owner",
           `${field("Alasan pembatalan", '<textarea name="reason" minlength="5" maxlength="500" required></textarea>')}<p>Gunakan untuk membetulkan pencatatan yang salah. Tindakan ini tidak mengembalikan uang melalui bank.</p>`,
-          "Batalkan catatan",
+          "Batalkan",
         );
         saveForm(confirm, "supplier_note_payment_void", p, ctx, (f) => ({
           paymentId: b.dataset.noteVoid,
@@ -250,7 +250,7 @@ export function openSupplierNote(s, p, ctx) {
   const footerClose = d.querySelector(".modal-actions .close");
   if (canCancel && !blocked) {
     footerClose.setAttribute("class", "danger");
-    footerClose.textContent = "Batalkan nota";
+    footerClose.textContent = "Batalkan";
     footerClose.setAttribute("data-note-cancel", "");
     footerClose.onclick = () => {
       d.close();

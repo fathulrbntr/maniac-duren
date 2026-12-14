@@ -51,11 +51,11 @@ export function bindScanQueue(
     const first = status.rows[0];
     box.innerHTML = status.error
       ? `<p class="error">${e(status.error)}</p>`
-      : `${status.pending ? `<p>${status.rows.length + status.writing} scan menunggu konfirmasi server</p>` : ""}${first?.error ? `<p class="error"><code>${e(first.code)}</code> · ${e(first.error)}</p><button type="button" data-scan-queue-retry>Kirim ulang scan</button>${first.discardable ? '<button type="button" data-scan-queue-discard>Lewati scan yang ditolak</button>' : ""}` : ""}`;
+      : `${status.pending ? `<p>${status.rows.length + status.writing} scan menunggu konfirmasi server</p>` : ""}${first?.error ? `<p class="error"><code>${e(first.code)}</code> · ${e(first.error)}</p><button type="button" data-scan-queue-retry title="Kirim ulang scan">Ulangi</button>${first.discardable ? '<button type="button" data-scan-queue-discard title="Lewati scan yang ditolak">Lewati</button>' : ""}` : ""}`;
     if (automatic && first && !first.error && !status.sending && !status.error) {
       const resume = document.createElement("button");
       resume.type = "button";
-      resume.textContent = "Lanjutkan antrean scan";
+      resume.textContent = "Lanjutkan";
       resume.onclick = () => {
         automatic = false;
         resume.remove();
@@ -66,7 +66,7 @@ export function bindScanQueue(
     if (status.error || first?.error || (status.pending && (automatic || !session)))
       box.insertAdjacentHTML(
         "beforeend",
-        '<button type="button" data-scan-queue-close>Tutup, simpan antrean</button>',
+        '<button type="button" data-scan-queue-close title="Tutup dan simpan antrean di perangkat ini">Jeda</button>',
       );
     box
       .querySelector("[data-scan-queue-retry]")

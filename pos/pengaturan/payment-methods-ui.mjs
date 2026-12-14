@@ -48,7 +48,7 @@ export function paymentsPage(s, store) {
                         .replace(/^Debit /, "")
                         .slice(0, 2)
                         .toUpperCase(),
-              )}</span><span class="payment-method-text"><b>${e(m.label)}</b><small data-method-info="${m.id}">${e(info(config.methods[m.id]) || (m.group === "qris" ? "Rekening penerima QRIS dapat diisi melalui Ubah" : m.group === "bank" ? "Detail rekening belum diisi" : g.hint))}</small></span><input type="checkbox" data-method="${m.id}" aria-label="Pilih ${e(m.label)}" ${config.methods[m.id].enabled ? "checked" : ""}></label>${details(m) ? `<button type="button" class="small payment-edit" data-payment-edit="${m.id}">Ubah</button>` : ""}</div>`,
+              )}</span><span class="payment-method-text"><b>${e(m.label)}</b><small data-method-info="${m.id}">${e(info(config.methods[m.id]) || (m.group === "qris" ? "Rekening penerima QRIS dapat diisi melalui Ubah" : m.group === "bank" ? "Detail rekening belum diisi" : g.hint))}</small></span><input type="checkbox" data-method="${m.id}" aria-label="Pilih ${e(m.label)}" ${config.methods[m.id].enabled ? "checked" : ""}></label>${details(m) ? `<button type="button" class="small payment-edit" data-payment-edit="${m.id}">Edit</button>` : ""}</div>`,
           )
           .join("")}</div></section>`,
     )
@@ -99,7 +99,7 @@ export function bindPayments(ctx, store) {
         const d = ctx.modal(
           "Detail " + m.label,
           `<p class="muted">Detail ini membantu kasir memeriksa tujuan pembayaran. Semua kolom opsional.</p>${field(m.group === "qris" ? "Bank pencairan QRIS" : "Bank / penyedia", text("bank", 60, "Contoh: BCA"))}${field("Nama pemilik / akun", text("accountName", 100, "Nama pemilik rekening / toko"))}${field("Nomor rekening / akun", text("accountNumber", 50, "Isi nomor rekening atau akun"))}${field("Catatan untuk kasir", text("note", 200, "Contoh: periksa notifikasi merchant"))}`,
-          "Gunakan detail",
+          "Gunakan",
         );
         d.classList.add("payment-detail-dialog");
         d.querySelector("form").onsubmit = (ev) => {

@@ -33,5 +33,5 @@ export function recordFacts(entries, { metrics = false } = {}) {
 }
 
 export function uploadField(label, attributes) {
-  return `<span class="upload-field"><span aria-hidden="true">${e(label)}</span><input type="file" aria-label="${e(label)}" ${attributes}></span>`;
+  return `<span class="upload-field"><span aria-hidden="true" title="${e(label)}">Unggah</span><input type="file" aria-label="${e(label)}" ${attributes}></span>`;
 }

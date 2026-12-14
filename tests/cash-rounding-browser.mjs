@@ -102,7 +102,7 @@ try {
     return page.locator("dialog[open]");
   };
   const confirm = async (count) => {
-    await page.getByRole("button", { name: "Lanjut konfirmasi", exact: true }).click();
+    await page.getByRole("button", { name: "Lanjut", exact: true }).click();
     await page
       .getByRole("heading", { name: "Konfirmasi pembayaran", exact: true })
       .waitFor();

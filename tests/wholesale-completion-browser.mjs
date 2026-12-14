@@ -251,7 +251,7 @@ try {
     .waitFor({ timeout: 5000 });
   assert.equal(draftAttempts.length, 1);
   await refresh.click();
-  await page.getByRole("button", { name: "Kirim ulang", exact: true }).click();
+  await page.getByRole("button", { name: "Ulangi", exact: true }).click();
   await page
     .locator("[data-pack-status]")
     .filter({ hasText: "sudah terkonfirmasi" })
@@ -609,11 +609,18 @@ try {
   );
   assert.match(await detail.innerText(), /146\.000/);
   assert.equal(await page.locator("[data-outbound-edit]").count(), 0);
-  assert.match(
-    await page.locator("[data-outbound-issue]").innerText(),
-    /Setujui & keluarkan barang/,
+  const actions = page.locator("dialog[open] .modal-actions button");
+  assert.deepEqual(await actions.allTextContents(), ["Batalkan", "Edit", "Setujui"]);
+  assert(
+    await actions.evaluateAll((buttons) =>
+      buttons.every((el) => el.scrollWidth <= el.clientWidth + 1),
+    ),
   );
   await page.locator("[data-outbound-issue]").click();
+  assert.equal(
+    await page.locator('dialog[open] button[type="submit"]').innerText(),
+    "Setujui",
+  );
   await page.locator("[data-wholesale-payment-mode]").selectOption("pending");
   assert.equal(
     await page.locator("[data-wholesale-recipient] b").innerText(),

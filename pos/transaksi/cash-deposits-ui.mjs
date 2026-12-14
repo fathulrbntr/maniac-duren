@@ -30,7 +30,7 @@ const bankNames = [
 ];
 export function depositButtons(s, store = "") {
   if (!ready(s) || !canReadDeposits(s)) return "";
-  return `<div class="cash-deposit-actions">${store && s.stores.some((x) => x.id === store && x.locationType !== "warehouse") && canRecordDeposit(s) ? `<button type="button" data-cash-deposit="${e(store)}">Setor omzet</button>` : ""}<button type="button" data-deposit-history="${e(store)}">Riwayat setoran</button></div>`;
+  return `<div class="cash-deposit-actions">${store && s.stores.some((x) => x.id === store && x.locationType !== "warehouse") && canRecordDeposit(s) ? `<button type="button" data-cash-deposit="${e(store)}" title="Setor omzet">Setor</button>` : ""}<button type="button" data-deposit-history="${e(store)}" title="Riwayat setoran">Riwayat</button></div>`;
 }
 export function depositPanel(s, store = "") {
   if (!canReadDeposits(s)) return "";
@@ -212,7 +212,7 @@ export async function showDepositHistory(ctx, store = "") {
           .slice(0, 20)
           .map(
             (r) =>
-              `<tr><td>${e(r.date)}<small>${e(r.cashierName)}</small></td><td>${e(s.stores.find((x) => x.id === r.storeId)?.name || "Outlet")}<small>${e(r.bank)}</small></td><td>${money(r.amount)}</td><td>${r.voidedAt ? `<span>Dibatalkan</span><small>${e(r.voidReason)}</small>` : "<span>Tercatat</span>"}<button type="button" data-deposit-proof="${e(r.id)}">Lihat bukti</button>${!r.voidedAt && canVoidDeposit(ctx.getState()) ? `<button type="button" class="danger" data-deposit-void="${e(r.id)}">Batalkan</button>` : ""}</td></tr>`,
+              `<tr><td>${e(r.date)}<small>${e(r.cashierName)}</small></td><td>${e(s.stores.find((x) => x.id === r.storeId)?.name || "Outlet")}<small>${e(r.bank)}</small></td><td>${money(r.amount)}</td><td>${r.voidedAt ? `<span>Dibatalkan</span><small>${e(r.voidReason)}</small>` : "<span>Tercatat</span>"}<button type="button" data-deposit-proof="${e(r.id)}" title="Lihat bukti">Bukti</button>${!r.voidedAt && canVoidDeposit(ctx.getState()) ? `<button type="button" class="danger" data-deposit-void="${e(r.id)}">Batalkan</button>` : ""}</td></tr>`,
           )
           .join("") || '<tr><td colspan="4">Belum ada setoran pada periode ini.</td></tr>'
       }</tbody></table></div>`;
@@ -296,7 +296,7 @@ function voidDepositDialog(ctx, key, reload) {
   const d = ctx.modal(
     "Batalkan pencatatan setoran",
     `${field("Alasan pembatalan", '<textarea name="reason" required minlength="3" maxlength="300"></textarea>')}<p class="muted">Hanya membatalkan catatan yang keliru. Tindakan ini tidak menarik uang dari bank. Bukti dan riwayat tetap disimpan.</p>`,
-    "Batalkan pencatatan",
+    "Batalkan",
   );
   let saving = false;
   const requestId = id();

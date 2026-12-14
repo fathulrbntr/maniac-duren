@@ -157,20 +157,20 @@ export function reportsPage(s, workspace) {
       </div>
       <span id="report-filter-caption" ${tab === "batches" ? "hidden" : ""}></span>
     </div>
-    <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { all: { value: "all", label: "Sejak awal" }, calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset filter</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
+    <div id="report-controls"><div class="report-filter-grid filter-fields">${field("Periode", `<select id="report-period">${periodOptions(filters.period, { all: { value: "all", label: "Sejak awal" }, calendar: true, dayKey: "day" })}</select>`)}${field("Toko", `<select id="report-store">${options({ stores })}</select>`)}${field("Dari tanggal", '<input id="report-from" type="date" required>')}${field("Sampai tanggal", '<input id="report-to" type="date" required>')}</div>${deliveryFields}<div class="toolbar report-filter-actions filter-actions"><button type="button" id="report-filter-reset">Reset</button><button type="button" class="primary" id="report-filter-apply">Terapkan</button></div><p id="report-error" class="error" role="alert"></p></div>
     <div class="report-panes" aria-label="Tampilan laporan" role="group" hidden>
-      <button type="button" data-report-pane="results" aria-pressed="true" aria-controls="report-result">Hasil laporan</button>
-      <button type="button" data-report-pane="sources" aria-pressed="false" aria-controls="report-result">Dokumen sumber</button>
+      <button type="button" data-report-pane="results" aria-pressed="true" aria-controls="report-result" title="Hasil laporan">Hasil</button>
+      <button type="button" data-report-pane="sources" aria-pressed="false" aria-controls="report-result" title="Dokumen sumber">Sumber</button>
     </div>
   </header>`;
   return `<div class="flat-report">
     <nav class="panel report-menu" aria-label="Jenis laporan">
-      <button type="button" class="report-menu-toggle" aria-expanded="false" aria-controls="report-menu-groups">${uiIcon("list")}Pilih laporan</button>
+      <button type="button" class="report-menu-toggle" aria-expanded="false" aria-controls="report-menu-groups">${uiIcon("list")}Laporan</button>
       <div id="report-menu-groups">${nav}</div></nav>
     <section class="panel report-detail" id="report-detail" aria-labelledby="report-detail-title">
       ${filtersPanel}
       <div id="report-result" data-report-kind="${tab}" aria-label="${tabs[tab]}"></div>
-      <div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak / PDF</button></div>
+      <div class="flat-report-export"><button type="button" id="report-excel"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M12 10v7"/></svg>Excel</button><button type="button" id="report-pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Cetak</button></div>
     </section></div>`;
 }
 const table = (headers, rows) =>
@@ -359,7 +359,7 @@ export function bindReports(s, store, ctx) {
     ctx.workspace === "backoffice" &&
     s.access?.backoffice &&
     s.access?.finance
-      ? `<button type="button" data-view="retailFunds">Buka Keuangan ${companyName}</button>`
+      ? `<button type="button" data-view="retailFunds">Keuangan</button>`
       : "";
   const drawFlow = async (selected, ticket, background) => {
     if (!background || !flowSheets)
@@ -425,7 +425,8 @@ export function bindReports(s, store, ctx) {
         (review
           ? '<p class="notice">Saldo hanya mencakup transaksi yang dapat dialokasikan. Lengkapi sumber dana melalui Laporan → Pengeluaran dan periksa tanggal refund yang belum tersedia.</p>'
           : "") +
-        (retailLink || '<button type="button" id="flow-expense">+ Pengeluaran</button>');
+        (retailLink ||
+          '<button type="button" id="flow-expense" title="Pengeluaran">Tambah</button>');
       if (!Array.isArray(report.sources))
         result.insertAdjacentHTML(
           "beforeend",
@@ -670,7 +671,7 @@ export function bindReports(s, store, ctx) {
         r.kind === "expense"
           ? s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice"
             ? ""
-            : `${s.cashFlowVersion >= 127 && !s.stockDemo && !r.funding ? `<button type="button" data-expense-funding="${e(r.id)}">Tentukan sumber dana</button>` : ""}<button data-expense-void="${e(r.id)}" class="small danger">Batalkan</button>`
+            : `${s.cashFlowVersion >= 127 && !s.stockDemo && !r.funding ? `<button type="button" data-expense-funding="${e(r.id)}" title="Tentukan sumber dana">Pendanaan</button>` : ""}<button data-expense-void="${e(r.id)}" class="small danger">Batalkan</button>`
           : "Dari penerimaan",
       ]);
       intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || ``}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
@@ -744,7 +745,7 @@ export function bindReports(s, store, ctx) {
     const max = Math.max(0, Math.ceil(rows.length / 50) - 1);
     page = Math.min(page, max);
     const renderTable = table;
-    result.innerHTML = `${intro}<section class="flat-report-records" data-columns="${headers.length}"><h3>${recordTitles[tab]}</h3>${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${calculationNote}${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"}>+ Pengeluaran</button></footer>` : ""}`;
+    result.innerHTML = `${intro}<section class="flat-report-records" data-columns="${headers.length}"><h3>${recordTitles[tab]}</h3>${renderTable(headers, rows.slice(page * 50, page * 50 + 50))}<div class="report-pages" ${max === 0 ? "hidden" : ""}><button id="r-prev" ${page === 0 ? "disabled" : ""}>Sebelumnya</button><span>${rows.length} baris · ${page + 1}/${max + 1}</span><button id="r-next" ${page >= max ? "disabled" : ""}>Berikutnya</button></div></section>${calculationNote}${tab === "expenses" && !(s.pettyCashVersion >= 130 && ctx.workspace !== "backoffice") ? `<footer class="page-action-row"><button id="add-expense" class="primary" ${s.reportsAdminVersion >= 71 && !s.stockDemo ? "" : "disabled"} title="Pengeluaran">Tambah</button></footer>` : ""}`;
     for (const button of result.querySelectorAll("[data-expense-group]")) {
       button.onclick = () => {
         const sheet = sheetNamed("Bukti pengeluaran");
@@ -822,7 +823,7 @@ export function bindReports(s, store, ctx) {
                 "Alasan",
                 '<textarea name="reason" required minlength="3" maxlength="500"></textarea>',
               ),
-              "Batalkan pengeluaran",
+              "Batalkan",
             );
           d.querySelector("form").onsubmit = async (ev) => {
             ev.preventDefault();

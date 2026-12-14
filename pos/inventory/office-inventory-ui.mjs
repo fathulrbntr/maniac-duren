@@ -208,12 +208,12 @@ export function officeInventoryPage(s, workspace) {
       <form role="search" aria-label="Filter inventory" id="office-inventory-filter" class="filter-fields">
         <label class="inv-filter-section filter-field"><span class="inv-label">Lokasi stok</span><select name="place" data-inv-place></select></label>
         <label class="inv-filter-section filter-field"><span class="inv-label">Kategori</span><select name="category" data-inv-category></select></label>
-        <div class="filter-actions"><button type="button" data-inv-reset>Reset filter</button></div>
+        <div class="filter-actions"><button type="button" data-inv-reset>Reset</button></div>
       </form>
     </div><div class="inv-content">
       <div class="inv-context"><span data-inv-scope></span><span data-inv-count aria-live="polite"></span></div>
       <div data-inv-asset-summary></div><div class="inv-results" data-inv-rows></div>
-    </div></div>${canOpeningStock(s, workspace) ? `<footer class="page-action-row opening-stock-entry"><button type="button" data-opening-stocks>${icon("add")}Stok awal</button></footer>` : ""}</section>`;
+    </div></div>${canOpeningStock(s, workspace) ? `<footer class="page-action-row opening-stock-entry"><button type="button" data-opening-stocks title="Stok awal">${icon("add")}Pembukaan</button></footer>` : ""}</section>`;
 }
 
 export function bindOfficeInventory(s, ctx, initialPlace = "") {
@@ -359,7 +359,7 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
       "Rincian stok",
       `<section><h3>Ringkasan stok</h3><p class="muted" data-inv-detail-place></p><div data-inv-totals></div>
         </section>
-       <section class="inv-barcode-filter">${field("Jejak per buah", barcodeField('<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>'))}<button type="submit" data-inv-trace-submit>Telusuri barcode</button></section>`,
+       <section class="inv-barcode-filter">${field("Jejak per buah", barcodeField('<input type="text" data-inv-barcode autocomplete="off" placeholder="Scan atau ketik barcode buah" required>'))}<button type="submit" data-inv-trace-submit title="Telusuri barcode">Telusuri</button></section>`,
     );
     detail.classList.add("office-stock-details");
     detail.querySelector(".modal-actions")?.remove();

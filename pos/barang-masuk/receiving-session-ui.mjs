@@ -63,7 +63,7 @@ function quantityInput(attr, unit, value) {
 function quantityEntry(productId, productName, actual, unit) {
   const saved = actual != null;
   const label = saved ? "Ubah jumlah" : "Isi jumlah diterima";
-  return `<div class="receipt-quantity-entry">${saved ? `<strong>${num(actual)} ${e(unit)}</strong>` : ""}<button type="button" class="receipt-quantity-button${saved ? "" : " primary"}" data-session-quantity="${e(productId)}" aria-label="${e(label + " untuk " + productName)}" aria-haspopup="dialog">${pageIcon("edit")}${label}</button></div>`;
+  return `<div class="receipt-quantity-entry">${saved ? `<strong>${num(actual)} ${e(unit)}</strong>` : ""}<button type="button" class="receipt-quantity-button${saved ? "" : " primary"}" data-session-quantity="${e(productId)}" aria-label="${e(label + " untuk " + productName)}" aria-haspopup="dialog">${pageIcon("edit")}${saved ? "Edit" : "Isi"}</button></div>`;
 }
 export function varianceTable(s, p, { enterQuantities = false } = {}) {
   const rows = recordTable(
@@ -159,7 +159,7 @@ function noteFilterPanel(s, filters) {
     ${field("Dari tanggal", `<input type="date" name="from" value="${e(filters.from)}">`)}
     ${field("Sampai tanggal", `<input type="date" name="to" value="${e(filters.to)}">`)}
     ${field("Cabang", `<select name="branch"><option value="">Semua cabang</option>${options(locations, filters.branch)}</select>`)}
-    <div class="filter-actions"><button type="button" data-note-reset>Reset filter</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
+    <div class="filter-actions"><button type="button" data-note-reset>Reset</button><button type="submit" class="primary">Terapkan</button></div></form></details>`;
 }
 function scopedNotes(plans, filters) {
   const { from, to } =
@@ -227,7 +227,7 @@ function supplierNoteSummaryPanel(plans, selectedBalance, filter) {
   return `<section class="note-summary" id="supplier-note-summary" aria-label="Ringkasan nota">
     <div class="note-toolbar document-toolbar">
       <div class="note-document-tabs view-tabs segmented-control" role="group" aria-label="Daftar dokumen supplier">
-        <button type="button" data-supplier-tab="notes" aria-pressed="true">Daftar nota</button>
+        <button type="button" data-supplier-tab="notes" aria-pressed="true" title="Daftar nota">Nota</button>
         <button type="button" data-supplier-tab="cancelled" aria-pressed="false">Dibatalkan</button>
       </div>${filter}
     </div>
@@ -283,7 +283,7 @@ export function receivingPage(s, store, space) {
   if (backOffice(s, space)) {
     return `<section class="supply-workspace note-office supplier-note-office">
       ${officeNoteOverview(s, s.receiptPlans || [], store, space)}
-      <footer class="page-action-row"><button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat nota</button></footer>
+      <footer class="page-action-row"><button type="button" class="primary" data-note-new><span aria-hidden="true">+</span> Buat</button></footer>
     </section>`;
   }
   return `<section class="supply-workspace"><section class="panel receipt-list-panel">
@@ -371,7 +371,7 @@ export function receiptOfficeControls(s, p, d, ctx) {
   if (!backOffice(s, ctx.workspace)) return;
   const section = document.createElement("section");
   section.className = "receipt-comparison";
-  section.innerHTML = `<h3>Nota supplier & hasil penerimaan</h3><p>${receiptBadge(p)}</p>${varianceTable(s, p)}<p class="muted">Penyusutan = (kg nota − kg aktual) ÷ kg nota × 100%. Selisih positif berarti kekurangan; negatif berarti kelebihan. Hasil final setelah penerimaan selesai.</p><div class="toolbar"><button type="button" data-expected-edit>Koreksi jumlah pada nota</button>${p.receiving?.status === "completed" ? '<button type="button" data-receipt-reopen>Buka ulang penerimaan</button>' : ""}<button type="button" data-receiving-view>Lihat detail penerimaan</button></div>`;
+  section.innerHTML = `<h3>Nota supplier & hasil penerimaan</h3><p>${receiptBadge(p)}</p>${varianceTable(s, p)}<p class="muted">Penyusutan = (kg nota − kg aktual) ÷ kg nota × 100%. Selisih positif berarti kekurangan; negatif berarti kelebihan. Hasil final setelah penerimaan selesai.</p><div class="toolbar"><button type="button" data-expected-edit title="Koreksi jumlah pada nota">Koreksi</button>${p.receiving?.status === "completed" ? '<button type="button" data-receipt-reopen title="Buka ulang penerimaan">Buka</button>' : ""}<button type="button" data-receiving-view title="Lihat detail penerimaan">Detail</button></div>`;
   d.querySelector(".note-detail").prepend(section);
   const change = (action, title, body, payload) => {
     d.close();
@@ -652,7 +652,7 @@ export function openReceivingSession(
             !queue.status().rows.some((row) => row.id === pending.payload.id)
           )
             throw Error(
-              "Selesaikan Kirim ulang penyimpanan sebelumnya sebelum menambah scan baru.",
+              "Pilih Ulangi untuk menyelesaikan penyimpanan sebelumnya sebelum scan baru.",
             );
           if (current?.receiving.scans.some((row) => row.barcode === code))
             throw Error(`Barcode ${code} sudah tersimpan.`);
@@ -684,7 +684,7 @@ export function openReceivingSession(
       if (!actions.parentNode) d.querySelector("form").append(actions);
       if (!actions.querySelector("[data-session-finish]"))
         actions.innerHTML =
-          '<button type="button" data-session-pause>Jeda</button><button type="button" class="primary" data-session-finish>Selesaikan penerimaan</button>';
+          '<button type="button" data-session-pause>Jeda</button><button type="button" class="primary" data-session-finish title="Selesaikan penerimaan">Selesai</button>';
       actions.querySelector("[data-session-pause]").onclick = () =>
         perform("receipt_pause");
       const finish = actions.querySelector("[data-session-finish]");
@@ -730,7 +730,7 @@ export function openReceivingSession(
             `${num(x.grams / 1000)} kg`,
             ...(editable
               ? [
-                  `<button type="button" data-session-remove="${e(x.barcode)}">Hapus scan</button>`,
+                  `<button type="button" data-session-remove="${e(x.barcode)}" title="Hapus scan">Hapus</button>`,
                 ]
               : []),
           ]),

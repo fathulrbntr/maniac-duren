@@ -121,7 +121,7 @@ try {
   assert.equal(await page.locator(".receipt-print kasir").count(), 0);
   const receipt = page.locator("dialog.receipt-dialog[open]");
   assert.deepEqual(await receipt.locator(".modal-actions button").allTextContents(), [
-    "Cetak struk",
+    "Cetak",
   ]);
   assert.equal(await receipt.locator("button.close").count(), 1);
   await receipt.locator(".modal-actions #print-order").click();

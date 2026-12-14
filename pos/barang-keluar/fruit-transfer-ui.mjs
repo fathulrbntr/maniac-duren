@@ -13,7 +13,7 @@ export function openFruitTransfer(s, store, ctx) {
   const d = ctx.modal(
     "Transfer buah",
     `${formSection(1, "Identitas transfer", "Satu pencatatan untuk satu batch asal.")}<p class="muted">Outlet asal: ${e(name("stores", store))}</p><div class="form-grid">${field("Tanggal", `<input name="date" type="date" value="${today()}" required>`)}${field("Outlet tujuan", `<select name="toStoreId" required>${destinations.map((x) => `<option value="${e(x.id)}">${e(x.name)}</option>`).join("")}</select>`)}</div>${field("Catatan pengiriman", '<input name="note" maxlength="300" required placeholder="Keterangan pengiriman">')}${formSection(2, "Catat buah yang dikirim", "Pilih batch, lalu catat barcode setiap buah seperti pencatatan Barang masuk.")}${field("Batch asal", `<select name="lotId" required>${lots.map((l) => `<option value="${e(l.id)}">${e(name("products", l.productId))} · ${e(name("suppliers", l.supplierId))} · ${e(l.date)} · ${e(l.id.slice(0, 8))}</option>`).join("")}</select>`)}${formSection(3, "Periksa dan selesaikan", "Berat dan jumlah mengikuti label yang sudah terdaftar pada batch asal.")}<div class="form-grid">${field("Total berat (kg)", '<input name="kg" type="number" step="0.001" readonly>')}${field("Total buah (butir)", '<input name="pieces" type="number" readonly>')}</div><p class="form-help">Saat transfer diselesaikan, stok asal berkurang dan stok tujuan bertambah. Barcode, supplier, modal, dan jejak penerimaan tetap tersambung.</p>`,
-    "Selesaikan transfer",
+    "Selesai",
   );
   d.classList.add("receipt-shipment-dialog", "fruit-transfer-modal");
   const f = d.querySelector("form"),

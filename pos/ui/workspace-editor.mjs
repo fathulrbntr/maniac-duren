@@ -225,7 +225,8 @@ export function bindPageEditors(root, modal, render) {
     const opener = document.createElement("button");
     opener.type = "button";
     opener.className = "primary";
-    opener.textContent = title;
+    opener.title = title;
+    opener.textContent = title.split(" ")[0];
     opener.dataset.openPageEditor = form.id || title;
     form.before(opener);
     form.hidden = true;

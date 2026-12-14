@@ -127,7 +127,7 @@ export function branchPricingPage(state, activeStore, workspace = "backoffice") 
           .map(([value, label]) => `<option value="${e(value)}">${e(label)}</option>`)
           .join("")}</select>`,
       )}
-      <div class="inv-filter-actions filter-actions"><button type="button" data-price-reset>Reset filter</button></div>
+      <div class="inv-filter-actions filter-actions"><button type="button" data-price-reset>Reset</button></div>
     </form></div>
     <div class="inv-context"><span data-price-location>${e(shops.find((shop) => shop.id === selected)?.name || "Semua cabang")}</span><span data-price-count aria-live="polite">${num(result.count)} barang</span></div>
     <div class="inv-results" data-retail-rows>${result.html}</div>
@@ -218,13 +218,13 @@ function openPriceDetail(productId, location, ctx, draw) {
           <div class="branch-rate-values">${priceFields(product)
             .map(([key, unit]) => `<span>${displayPrice(effective[key], unit)}</span>`)
             .join("")}</div>
-          <button type="button" data-edit-retail="${e(product.id)}" data-price-branch="${e(shop.id)}" ${s.branchPricingVersion >= 123 ? "" : "disabled"}>Atur harga</button></li>`,
+          <button type="button" data-edit-retail="${e(product.id)}" data-price-branch="${e(shop.id)}" ${s.branchPricingVersion >= 123 ? "" : "disabled"} title="Atur harga">Harga</button></li>`,
           )
           .join("")}</ul>`;
   const dialog = sessionDialog(
     ctx,
     "Harga · " + product.name,
-    `<p>${e(product.sku || "—")} · ${e(selected?.name || "Semua cabang")}</p><section class="sku-price-detail"><h3>Harga jual</h3>${sale}</section><section class="sku-price-detail"><h3>Harga modal</h3><div class="sku-price-values">${cost.price}<small>${cost.source}</small></div><button type="button" data-cost-detail="${e(product.id)}" ${row.batches.length ? "" : "disabled"}>Lihat batch</button><p class="muted">Modal dihitung dari batch penerimaan. Koreksi mengikuti kewenangan pada nota supplier.</p></section>`,
+    `<p>${e(product.sku || "—")} · ${e(selected?.name || "Semua cabang")}</p><section class="sku-price-detail"><h3>Harga jual</h3>${sale}</section><section class="sku-price-detail"><h3>Harga modal</h3><div class="sku-price-values">${cost.price}<small>${cost.source}</small></div><button type="button" data-cost-detail="${e(product.id)}" ${row.batches.length ? "" : "disabled"} title="Lihat batch">Batch</button><p class="muted">Modal dihitung dari batch penerimaan. Koreksi mengikuti kewenangan pada nota supplier.</p></section>`,
   );
   dialog.addEventListener("click", (event) => {
     const current = ctx.getState();

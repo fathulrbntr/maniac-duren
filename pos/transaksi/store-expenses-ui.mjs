@@ -56,7 +56,7 @@ export function storeExpensesPage(s, store) {
       )
     : '<p class="empty">Belum ada pengeluaran yang Anda catat di cabang ini.</p>';
   return `<div class="supply-workspace">${navigation}
-    <section class="panel receipt-list-panel" ${panel("expenses", "Detail pengeluaran", "Pilih Catat pengeluaran untuk menambahkan biaya toko.")}>
+    <section class="panel receipt-list-panel" ${panel("expenses", "Detail pengeluaran", "Pilih Catat untuk menambahkan biaya toko.")}>
       <header class="note-heading"><h2>Pengeluaran saya</h2></header>${list}
       <footer class="page-action-row">
       <form id="store-expense-form" data-page-editor="Catat pengeluaran"><p class="muted">${e(branch.name)} · ${e(s.me?.name)} · ${e(today())} WIB</p>${expenseFields("", true, petty)}

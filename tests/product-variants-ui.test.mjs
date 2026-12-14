@@ -145,7 +145,7 @@ try {
   c("name").value = "Durpas Ganti";
   await f.fire("submit");
   assert.equal(posted.length, 0);
-  assert.match(d.querySelector("#form-error").textContent, /Susun daftar/);
+  assert.match(d.querySelector("#form-error").textContent, /Klik Susun .*daftar varian/);
   c("name").value = common.name;
   await f.fire("submit");
   assert.equal(posted.length, 1);

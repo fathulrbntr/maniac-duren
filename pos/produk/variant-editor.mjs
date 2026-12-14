@@ -13,7 +13,7 @@ export const variantEditorMarkup =
   () => `<section class="variant-editor" aria-label="Pilihan varian">
  <div class="variant-heading"><b>1. Tentukan pilihan varian</b><small>Satu pilihan per kolom. Pisahkan nilainya dengan koma.</small></div>
  <div data-variant-axes></div><datalist id="variant-axis-names"><option value="Ukuran"><option value="Rasa"><option value="Kondisi"><option value="Warna"><option value="Kemasan"></datalist>
- <div class="variant-tools"><button type="button" data-add-axis>+ Tambah pilihan</button><button type="button" data-build-variants>Susun daftar varian</button></div>
+ <div class="variant-tools"><button type="button" data-add-axis title="Tambah pilihan">Tambah</button><button type="button" data-build-variants title="Susun daftar varian">Susun</button></div>
  <p class="muted">Contoh: Kondisi → Fresh, Nitrogen. Ukuran → 500 gr, 1 kg. Keduanya menghasilkan 4 varian.</p>
  <p data-variant-status role="status" aria-live="polite"></p><div data-variant-results></div>
 </section>`;
@@ -82,8 +82,7 @@ export function bindVariantEditor(
       .forEach((input) => input.addEventListener("input", markDirty));
   }
   function markDirty() {
-    status.textContent =
-      "Klik “Susun daftar varian” untuk memperbarui daftar sebelum menyimpan.";
+    status.textContent = "Klik Susun untuk memperbarui daftar varian sebelum menyimpan.";
   }
   function capture() {
     results.querySelectorAll("[data-variant-row]").forEach((card) => {
@@ -121,7 +120,7 @@ export function bindVariantEditor(
               : []),
             ...prices,
           ];
-    results.innerHTML = `<div class="variant-heading"><b>2. Periksa ${rows.length} varian</b><small>${existing.length ? `${existing.length} sudah tersimpan · ` : ""}${count} varian baru. SKU dibuat otomatis dan boleh diganti.</small></div>${count && allPrices.length ? `<div class="variant-bulk"><span>Isi harga yang sama untuk varian baru</span><div class="form-grid">${allPrices.map((k) => field(priceLabel(k), `<input data-bulk="${k}" type="number" min="${k.startsWith("buyPrice") ? 0 : 0.01}" step="any" placeholder="Opsional">`)).join("")}</div><button type="button" data-apply-prices>Terapkan ke varian baru</button></div>` : ""}<div class="variant-cards">${rows.map((p) => `<article class="variant-row" data-variant-row="${e(p.id)}"><div class="variant-row-title"><b>${e(p.name)}</b><span class="variant-tag">${p.existing ? "Sudah tersimpan" : "Baru"}</span></div>${p.existing ? `<small>${e(p.sku)} · Ubah harga dan foto melalui Edit pada varian ini.</small>` : `<div class="form-grid">${field("SKU", `<input data-value="sku" value="${e(p.sku)}" required maxlength="40">`)}${field("Barcode (opsional)", barcodeField(`<input data-value="barcode" value="${e(p.barcode)}" maxlength="80" placeholder="Ketik atau scan barcode">`))}${allPrices.map((k) => field(priceLabel(k), `<input data-value="${k}" type="number" min="${k.startsWith("buyPrice") ? 0 : 0.01}" max="1000000000000" step="any" value="${e(p[k] ?? "")}" ${k.startsWith("buyPrice") || common.itemType === "finished" ? 'placeholder="Opsional"' : "required"}>`)).join("")}</div>`}</article>`).join("")}</div><p class="muted">Stok tiap varian dicatat melalui Barang masuk. Foto dapat ditambahkan lewat Edit pada masing-masing varian.</p>`;
+    results.innerHTML = `<div class="variant-heading"><b>2. Periksa ${rows.length} varian</b><small>${existing.length ? `${existing.length} sudah tersimpan · ` : ""}${count} varian baru. SKU dibuat otomatis dan boleh diganti.</small></div>${count && allPrices.length ? `<div class="variant-bulk"><span>Isi harga yang sama untuk varian baru</span><div class="form-grid">${allPrices.map((k) => field(priceLabel(k), `<input data-bulk="${k}" type="number" min="${k.startsWith("buyPrice") ? 0 : 0.01}" step="any" placeholder="Opsional">`)).join("")}</div><button type="button" data-apply-prices title="Terapkan ke varian baru">Terapkan</button></div>` : ""}<div class="variant-cards">${rows.map((p) => `<article class="variant-row" data-variant-row="${e(p.id)}"><div class="variant-row-title"><b>${e(p.name)}</b><span class="variant-tag">${p.existing ? "Sudah tersimpan" : "Baru"}</span></div>${p.existing ? `<small>${e(p.sku)} · Ubah harga dan foto melalui Edit pada varian ini.</small>` : `<div class="form-grid">${field("SKU", `<input data-value="sku" value="${e(p.sku)}" required maxlength="40">`)}${field("Barcode (opsional)", barcodeField(`<input data-value="barcode" value="${e(p.barcode)}" maxlength="80" placeholder="Ketik atau scan barcode">`))}${allPrices.map((k) => field(priceLabel(k), `<input data-value="${k}" type="number" min="${k.startsWith("buyPrice") ? 0 : 0.01}" max="1000000000000" step="any" value="${e(p[k] ?? "")}" ${k.startsWith("buyPrice") || common.itemType === "finished" ? 'placeholder="Opsional"' : "required"}>`)).join("")}</div>`}</article>`).join("")}</div><p class="muted">Stok tiap varian dicatat melalui Barang masuk. Foto dapat ditambahkan lewat Edit pada masing-masing varian.</p>`;
     results.querySelectorAll('[data-value="barcode"]').forEach((input) => {
       prepareBarcodeInput(input);
       input.addEventListener("keydown", (event) => {
@@ -178,7 +177,7 @@ export function bindVariantEditor(
     payload() {
       if (!rows.length || builtSignature !== signature())
         throw Error(
-          "Klik “Susun daftar varian” setelah mengubah nama, jenis, satuan, atau pilihan varian.",
+          "Klik Susun untuk memperbarui daftar varian setelah mengubah nama, jenis, satuan, atau pilihan.",
         );
       capture();
       const payload = variantPayload({

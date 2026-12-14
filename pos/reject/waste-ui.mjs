@@ -45,7 +45,7 @@ const options = (rows) =>
     .join("");
 const can = (s, p) => !s.access || s.access[p];
 const action = (op, label, lot = "", disabled = false) =>
-  `<button type="button" data-reject-op="${op}" data-lot="${e(lot)}" ${disabled ? "disabled" : ""}>${label}</button>`;
+  `<button type="button" data-reject-op="${op}" data-lot="${e(lot)}" ${disabled ? "disabled" : ""} title="${e(label)}">${op === "loss" ? "Buang" : op === "coral" ? "Coral" : "Olah"}</button>`;
 const rows = (s) =>
   [
     ...(s.rejectRecords || []),
@@ -106,7 +106,7 @@ export function wastePage(s, store) {
     <div class="reject-side">
     ${waiting.length ? `<details class="panel reject-waiting"><summary>Batch menunggu diolah (${num(waiting.length)})</summary>${waitingList(s, waiting, ready)}</details>` : ""}
     <section class="panel reject-register" aria-label="Riwayat reject">
-      <div class="reject-heading"><h2>Riwayat reject</h2>${canOpenReport ? '<button type="button" class="link" data-view="reports" data-open-report="batches">Laporan batch supplier</button>' : ""}</div>
+      <div class="reject-heading"><h2>Riwayat reject</h2>${canOpenReport ? '<button type="button" class="link" data-view="reports" data-open-report="batches" title="Laporan batch supplier">Laporan</button>' : ""}</div>
       <div ${count ? "" : "hidden"}>${listFilter(listSearch('<input id="reject-history-search" type="search" placeholder="Cari produk, supplier, atau pengolah…" aria-label="Cari riwayat reject">'), `<label class="filter-field">Jenis pencatatan<select id="reject-history-kind"><option value="">Semua proses</option>${options(Object.entries({ ...rejectKinds, legacy: "Olahan lama" }))}</select></label><label class="filter-field">Status pencatatan<select id="reject-history-state"><option value="">Semua status</option><option value="active">Aktif</option><option value="void">Dibatalkan</option></select></label>`)}</div>
       <div id="reject-history" data-list-rows="reject-history"></div><div class="reject-pagination" hidden><button id="reject-history-prev" type="button">Sebelumnya</button><span id="reject-history-count"></span><button id="reject-history-next" type="button">Berikutnya</button></div>
     </section></div></div></section>`;
@@ -142,7 +142,7 @@ function processingPanel(s, store) {
       </fieldset>
     </fieldset>
     <p class="error" role="alert" data-reject-error></p>
-    <div class="reject-save"><button class="primary" type="submit" disabled>Simpan hasil</button></div>
+    <div class="reject-save"><button class="primary" type="submit" disabled title="Simpan hasil">Simpan</button></div>
     </form>
   </section>`;
 }
@@ -413,7 +413,7 @@ function bindProcessing(d, s, store, ctx) {
         selection.lock(!!pendingPayload);
         clear.disabled = !!pendingPayload;
         submit.disabled = !selectedFruit.pieces;
-        submit.textContent = pendingPayload ? "Periksa / kirim ulang" : "Simpan hasil";
+        submit.textContent = pendingPayload ? "Ulangi" : "Simpan";
       }
     }
   };
@@ -689,7 +689,7 @@ export function bindWaste(view, s, store, ctx) {
         ],
         ["Alasan pembatalan", r.voided ? r.voidReason : null],
       ])}
-      <button type="button" data-reject-proof>Lihat foto bukti</button><div data-reject-photos class="reject-photos"></div>${!r.voided && can(s, "cancel") ? '<button type="button" class="danger" data-reject-void>Batalkan pencatatan</button>' : ""}`,
+      <button type="button" data-reject-proof title="Lihat foto bukti">Foto</button><div data-reject-photos class="reject-photos"></div>${!r.voided && can(s, "cancel") ? '<button type="button" class="danger" data-reject-void title="Batalkan pencatatan">Batalkan</button>' : ""}`,
       "Tutup",
     );
     d.classList.add("reject-modal");
@@ -727,7 +727,7 @@ export function bindWaste(view, s, store, ctx) {
         const form = ctx.modal(
           "Batalkan pencatatan",
           `<p>Stok akan dikembalikan. Hasil harus masih utuh; batalkan proses turunannya lebih dahulu jika sudah dipakai.</p>${field("Alasan pembatalan", '<input name="reason" minlength="3" maxlength="300" required>')}`,
-          "Batalkan pencatatan",
+          "Batalkan",
         );
         let saving = false,
           done = false;

@@ -227,7 +227,7 @@ try {
     await submit(dialog);
     assert(dialog.open, `${kind}: an active error stays reviewable`);
     assert.match(error(dialog), /Permintaan akun terlalu lama/);
-    assert.equal(button(dialog).textContent, "Coba lagi");
+    assert.equal(button(dialog).textContent, "Ulangi");
     assert.equal(button(dialog).disabled, false);
     h.results.account = async () => ({});
     await submit(dialog);
@@ -245,7 +245,7 @@ try {
     };
     await submit(dialog);
     assert(dialog.open);
-    assert.equal(button(dialog).textContent, "Coba lagi");
+    assert.equal(button(dialog).textContent, "Ulangi");
     h.results.refresh = async () => {};
     await submit(dialog);
     assert(!dialog.open);

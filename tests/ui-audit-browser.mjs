@@ -636,7 +636,7 @@ async function assertAlignedActions(group, { shift = false, minimum = 2 } = {}) 
     assert.equal(buttons.length, 4);
     const recap = group.locator("[data-settlement-store]");
     assert(await recap.isVisible(), "Missing daily cashier recap action");
-    assert.equal(await recap.textContent(), "Rekap hari ini");
+    assert.equal(await recap.textContent(), "Rekap");
     assert(first.height <= 48, "Oversized shift actions");
   }
 }
@@ -1025,7 +1025,7 @@ try {
         if (view === "home" && width === 390) {
           const home = page.locator(".home-page");
           const card = home.locator(".home-shortcuts");
-          const more = card.getByRole("button", { name: "Semua menu" });
+          const more = card.getByRole("button", { name: "Menu", exact: true });
           const tiles = card.locator(".home-tile:visible");
           assert.equal(await tiles.count(), 8);
           await more.focus();
@@ -1342,7 +1342,12 @@ try {
     await page.locator("#pos-main").waitFor();
     await page.setViewportSize({ width: 1600, height: 1000 });
     await nav("orders");
-    assert.equal(await page.locator('.order-page-tabs [role="tab"]').count(), 2);
+    assert.deepEqual(
+      await page
+        .locator('.order-page-tabs [role="tab"]')
+        .evaluateAll((tabs) => tabs.map((tab) => tab.dataset.orderTab)),
+      ["cashier", "transactions", "void"],
+    );
     assert(await page.locator("#order-panel-cashier").isVisible());
     assert(await page.locator("#order-panel-transactions").isHidden());
     step = { ...step, phase: "Sticky POS tabs and cart", width: 950 };
@@ -1355,19 +1360,22 @@ try {
     await page.locator(".shell").evaluate(async (shell) => {
       await Promise.all(shell.getAnimations().map((animation) => animation.finished));
     });
-    await page.evaluate(() => window.scrollTo({ top: 320, behavior: "instant" }));
+    const catalog = page.locator("#order-products");
+    const tabsBefore = await page.locator(".order-page-tabs").boundingBox();
+    await catalog.evaluate((el) => el.scrollTo({ top: 320, behavior: "instant" }));
     assert(
-      await page.evaluate(() => scrollY >= 200),
-      "The narrow POS fixture must scroll",
+      await catalog.evaluate((el) => el.scrollTop >= 200),
+      "The narrow POS catalog must scroll",
     );
     const stickyTabs = await page.locator(".order-page-tabs").boundingBox(),
       cartHeading = await page.locator(".order-summary-head").boundingBox();
+    assert.equal(stickyTabs.y, tabsBefore.y);
     assert(stickyTabs.y >= 0 && stickyTabs.y + stickyTabs.height < 720);
     assert(
       cartHeading.y >= stickyTabs.y + stickyTabs.height && cartHeading.y < 720,
       "Sticky POS tabs must remain above the cart heading with the desktop sidebar open",
     );
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await catalog.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
     await page.setViewportSize({ width: 1600, height: 1000 });
     step = { ...step, phase: "POS tabs and preserved draft", width: 1600 };
     await page.locator(`[data-menu-key="product:${f.water.id}"]`).click();
@@ -1495,6 +1503,12 @@ try {
           path: path.join(output, `kitchen-populated-${theme}-${width}.png`),
           fullPage: true,
         });
+        // Close the auto-selected desktop ticket before it becomes a mobile dialog.
+        const ticket = page.locator("dialog[open][data-record-detail]");
+        if (await ticket.isVisible()) {
+          await ticket.locator(".modal-head .close").click();
+          await ticket.waitFor({ state: "hidden" });
+        }
       }
     }
     state = previousState;
@@ -1551,6 +1565,26 @@ try {
     branchNoteVersion: 135,
     pettyCashVersion: 130,
     retailBalance: 775000,
+    // The sales-day action is rendered only for days with transactions.
+    sales: [
+      {
+        id: id(),
+        storeId: origin.id,
+        date: today(),
+        payment: "Tunai",
+        total: 250000,
+        lines: [
+          {
+            kind: "unit",
+            productId: item.id,
+            unit: "pcs",
+            qty: 1,
+            price: 250000,
+            total: 250000,
+          },
+        ],
+      },
+    ],
     cashDepositVersion: 92,
     cashDepositSummary: state.stores.map((st) => ({
       storeId: st.id,
@@ -1650,7 +1684,7 @@ try {
     .locator('#pos-navigation [data-view="retailFunds"]')
     .waitFor({ state: "attached" });
   step.phase = "operational report handoffs";
-  await nav("home");
+  await page.locator('.shell[data-page="home"] .home-page').waitFor();
   assert.match(await page.locator(".home-value").innerText(), /775\.000/);
   const shortcuts = page.locator(".home-body > .home-shortcuts:first-child");
   const depositCard = page.locator(".home-body");
@@ -1668,7 +1702,7 @@ try {
   await queue.locator('[data-branch-note="note"]').click();
   await page.locator('dialog[open] [data-note-action="approve"]').waitFor();
   await page.locator("dialog[open] .modal-head .close").click();
-  await depositCard.getByRole("button", { name: "Riwayat setoran" }).click();
+  await depositCard.getByRole("button", { name: "Riwayat", exact: true }).click();
   const history = page.locator("dialog.cash-deposit-history[open]");
   await history.getByText("Belum ada setoran pada periode ini.").waitFor();
   await assertFilterGeometry(history, "Deposit history dialog");
@@ -1749,7 +1783,7 @@ try {
       .innerText(),
     displayed,
   );
-  await page.locator("[data-sales-day]").first().click();
+  await page.locator(`[data-sales-day="${today()}"]`).click();
   const salesDetail = page.locator("dialog[open]").filter({ hasText: "Transaksi" });
   await salesDetail.waitFor();
   await salesDetail.locator(".modal-head .close").click();
@@ -1813,7 +1847,10 @@ try {
   assert.doesNotMatch(await page.locator("#report-result").innerText(), /SJ-CBG/);
   await nav("home");
   await nav("reports");
-  await page.getByRole("button", { name: "Pilih laporan" }).click();
+  await page
+    .locator(".report-menu")
+    .getByRole("button", { name: "Laporan", exact: true })
+    .click();
   await page.locator('[data-report-tab="batches"]').click();
   assert.equal(
     await page.locator('[data-report-tab="batches"]').getAttribute("aria-pressed"),
@@ -1825,7 +1862,10 @@ try {
   await page.locator("#batch-from").fill("2026-11-29");
   await page.locator("#batch-to").fill("2026-11-28");
   assert(await page.locator("#report-pdf").isDisabled());
-  await page.getByRole("button", { name: "Pilih laporan" }).click();
+  await page
+    .locator(".report-menu")
+    .getByRole("button", { name: "Laporan", exact: true })
+    .click();
   await page.locator('[data-report-tab="expenses"]').click();
   await page.locator('#report-result [data-view="retailFunds"]').click();
   await page.locator('.shell[data-page="retailFunds"]').waitFor();
@@ -1905,7 +1945,7 @@ try {
       },
     }),
   );
-  await lookup.getByRole("button", { name: "Pindai lagi" }).click();
+  await lookup.getByRole("button", { name: "Pindai", exact: true }).click();
   await lookup.getByText(/Akses kamera belum diizinkan/).waitFor();
   const codeInput = lookup.getByLabel("Barcode atau SKU");
   await codeInput.fill("barang-tidak-dikenal");
@@ -1984,7 +2024,7 @@ try {
     await page.locator(".home-hero .home-financials").innerText(),
     /Omzet hari ini/,
   );
-  await depositCard.getByRole("button", { name: "Setor omzet", exact: true }).click();
+  await depositCard.getByRole("button", { name: "Setor", exact: true }).click();
   const depositDialog = page.locator("dialog.cash-deposit-dialog[open]");
   await depositDialog.waitFor();
   assert.match(await depositDialog.locator(".deposit-balance").innerText(), /250\.000/);
@@ -2000,6 +2040,10 @@ try {
     await nav("supplierNotes");
     const row = page.locator('[data-supplier-receipts] [data-session-open="receipt"]');
     await row.waitFor();
+    if (width === 390) {
+      assert.equal(await receiptPreview.count(), 0);
+      await row.click();
+    }
     await receiptPreview.waitFor();
     if (width === 390) {
       await receiptPreview.getByRole("button", { name: "Lihat daftar" }).click();
@@ -2015,6 +2059,8 @@ try {
     await receiptPreview.getByRole("button", { name: "Tutup", exact: true }).click();
     await receiptPreview.waitFor({ state: "detached" });
     await page.locator('.shell[data-page="supplierNotes"]').waitFor();
+    // A manually dismissed receipt stays closed until a new visit.
+    await nav("home");
   }
   await nav("cutting");
   await page.locator('[data-open-page-editor="Periksa buah"]').click();
@@ -2357,7 +2403,7 @@ try {
             buffer: Buffer.from("nota"),
           });
           await dialog.getByText("Pilih foto JPG, PNG, atau WebP").waitFor();
-          await dialog.getByRole("button", { name: "Hapus foto" }).click();
+          await dialog.getByRole("button", { name: "Hapus", exact: true }).click();
           const receiver = dialog.getByRole("combobox", {
             name: "Cabang penerima",
             exact: true,
@@ -2373,7 +2419,7 @@ try {
           await dialog.locator("[data-note-kg]").fill("2");
           await dialog.locator("[data-note-pieces]").fill("1");
           const file = page.waitForEvent("filechooser");
-          await dialog.getByRole("button", { name: "Pilih foto" }).click();
+          await dialog.getByRole("button", { name: "Galeri", exact: true }).click();
           await (
             await file
           ).setFiles({
@@ -2385,7 +2431,7 @@ try {
           await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
           const createdRow = page.locator("tr").filter({ hasText: "NS-202611-000042" });
           await createdRow.locator("[data-note-open]").click();
-          await dialog.getByRole("button", { name: "Lihat foto nota" }).click();
+          await dialog.getByRole("button", { name: "Foto", exact: true }).click();
           const proof = dialog.getByAltText("Bukti foto nota supplier");
           await proof.waitFor();
           assert.equal(await proof.getAttribute("src"), png);
@@ -2499,7 +2545,7 @@ try {
         );
         assert.deepEqual(
           await toolbar.locator("[data-note-section-tab]").allTextContents(),
-          ["Daftar nota", "Surat jalan", "Dibatalkan"],
+          ["Nota", "Surat", "Dibatalkan"],
         );
         await chooseStatus("done");
         assert.equal(await page.locator('[data-branch-note="note"]').count(), 0);
@@ -2637,14 +2683,15 @@ try {
           await search.fill(item.barcode);
           assert.equal(await catalog.locator(".inv-catalog-card").count(), 1);
           const summary = catalog.locator(".inv-variant-group > summary");
+          await assertInventoryNumbers(
+            catalog,
+            `Master Barang ${theme} ${width}px filtered list`,
+          );
           await summary.focus();
           await summary.press("Enter");
           const skuDetail = page.locator("dialog[open] .catalog-detail");
           await skuDetail.waitFor();
-          await assertInventoryNumbers(
-            catalog,
-            `Master Barang ${theme} ${width}px expanded list`,
-          );
+          await assertDialogFits("Detail Master Barang", width);
           await skuDetail.locator(`[data-edit-product="${item.id}"]`).click();
           const edit = page.locator("dialog.product-entry-modal[open]");
           await edit.waitFor();
@@ -2835,14 +2882,15 @@ try {
         if (exerciseInventory) {
           const grouped = catalog.locator(".has-variants > .inv-variant-group > summary");
           assert.equal(await grouped.count(), 1, "Expected one grouped product fixture");
+          await assertInventoryNumbers(
+            catalog,
+            `Master Barang ${theme} ${width}px variants list`,
+          );
           await grouped.focus();
           await grouped.press("Enter");
           const groupDetail = page.locator("dialog[open] .catalog-detail");
           await groupDetail.waitFor();
-          await assertInventoryNumbers(
-            catalog,
-            `Master Barang ${theme} ${width}px expanded list`,
-          );
+          await assertDialogFits("Detail Master Barang", width);
           const addVariant = groupDetail.locator(
             ".variant-group-actions [data-add-variant]",
           );
@@ -2976,10 +3024,13 @@ try {
           await dialog
             .getByRole("heading", { name: `Harga jual · ${fruit.name}`, exact: true })
             .waitFor();
-          assert.equal(await dialog.locator('[name="priceKg"]').inputValue(), "150.000");
+          assert.equal(
+            await dialog.locator('[name="priceKg"]').inputValue(),
+            "150.000,00",
+          );
           assert.equal(
             await dialog.locator('[name="pricePiece"]').inputValue(),
-            "300.000",
+            "300.000,00",
           );
           await assertSaveFooter(dialog);
           await assertDialogFits("Branch sale-price editor", width);

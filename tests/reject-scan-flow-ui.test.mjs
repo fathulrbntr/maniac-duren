@@ -139,7 +139,7 @@ try {
     desk.textContent,
     /Unggah foto bukti|Ambil atau pilih|Catatan proses/,
   );
-  assert.equal(desk.querySelector('[type="submit"]').textContent, "Simpan hasil");
+  assert.equal(desk.querySelector('[type="submit"]').textContent, "Simpan");
   assert(desk.querySelector("[data-reject-outputs]").disabled);
   await submit(desk);
   assert.match(error(desk), /Scan minimal/);
@@ -241,10 +241,7 @@ try {
   assert.equal(renders, 1);
   assert(desk.querySelector("[data-reject-fields]").disabled);
   assert(desk.querySelector("[data-fruit-scan]").disabled);
-  assert.equal(
-    desk.querySelector('[type="submit"]').textContent,
-    "Periksa / kirim ulang",
-  );
+  assert.equal(desk.querySelector('[type="submit"]').textContent, "Ulangi");
   field(desk, "durpas500_qty").value = "99";
   await submit(desk);
   assert.equal(renders, 2);
@@ -268,7 +265,7 @@ try {
   await submit(desk);
   assert.equal(desk.querySelector("[data-reject-fields]").disabled, false);
   assert.equal(desk.querySelector("[data-fruit-scan]").disabled, false);
-  assert.equal(desk.querySelector('[type="submit"]').textContent, "Simpan hasil");
+  assert.equal(desk.querySelector('[type="submit"]').textContent, "Simpan");
   desk = open();
   await prepare(desk);
   mutate = async () => {

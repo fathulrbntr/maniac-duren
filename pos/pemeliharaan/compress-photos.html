@@ -40,7 +40,7 @@
             required
             maxlength="128"
         /></label>
-        <button class="primary" type="submit">Masuk sebagai owner</button>
+        <button class="primary" type="submit" title="Masuk sebagai owner">Masuk</button>
       </form>
       <section id="controls" hidden>
         <p>
@@ -49,8 +49,11 @@
         </p>
         <small>Cadangan dapat berisi foto KTP. Simpan di folder pribadi owner.</small
         ><br />
-        <button class="primary" id="start">Pilih folder &amp; kompres semua</button>
-        <button id="stop" disabled>Hentikan</button><button id="logout">Logout</button>
+        <button class="primary" id="start" title="Pilih folder &amp; kompres semua">
+          Kompres
+        </button>
+        <button id="stop" disabled>Hentikan</button
+        ><button id="logout" title="Logout">Keluar</button>
       </section>
       <p id="status" role="status" aria-live="polite">
         Masuk untuk memulai. Halaman ini tidak memuat seluruh data POS.

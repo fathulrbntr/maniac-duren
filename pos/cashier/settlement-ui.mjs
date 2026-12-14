@@ -56,7 +56,7 @@ export function showDailySettlement(ctx, storeId) {
   }
   const d = ctx.modal(
     "Rekap penjualan kasir hari ini",
-    `<p class="muted">Cetak rekap produk dan pembayaran kasir untuk ${e(report.store.name)}. Shift tetap terbuka.</p><p data-settlement-status role="status"></p><div data-settlement-preview>${settlementReceiptHTML(report)}</div><div class="toolbar"><button type="button" data-settlement-print>Cetak settlement</button></div>`,
+    `<p class="muted">Cetak rekap produk dan pembayaran kasir untuk ${e(report.store.name)}. Shift tetap terbuka.</p><p data-settlement-status role="status"></p><div data-settlement-preview>${settlementReceiptHTML(report)}</div><div class="toolbar"><button type="button" data-settlement-print title="Cetak settlement">Cetak</button></div>`,
     "Tutup",
   );
   d.classList.add("receipt-dialog", "cashier-receipt-dialog", "settlement-dialog");

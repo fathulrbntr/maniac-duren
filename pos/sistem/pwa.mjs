@@ -13,7 +13,7 @@ function isInstalled() {
 }
 
 export function installButton() {
-  return `<div class="pos-install" data-pos-install-control hidden><button type="button" class="pos-install-button" data-pos-install aria-label="Install aplikasi Maniac Duren POS" title="Install aplikasi">${uiIcon("download")}<span>Install aplikasi</span></button><span class="pos-install-status" data-pos-install-status role="status" hidden></span></div>`;
+  return `<div class="pos-install" data-pos-install-control hidden><button type="button" class="pos-install-button" data-pos-install aria-label="Pasang aplikasi Maniac Duren POS" title="Install aplikasi">${uiIcon("download")}<span>Pasang</span></button><span class="pos-install-status" data-pos-install-status role="status" hidden></span></div>`;
 }
 
 export function bindInstall() {

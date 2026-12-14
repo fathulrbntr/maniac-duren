@@ -27,7 +27,7 @@ const submit = (d) => d.querySelector("[type=submit]");
 const field = (label, html) => `<label class="field">${label}${html}</label>`;
 const settlementButton = (s, store) =>
   canReadSettlement(s, store)
-    ? `<button type="button" data-settlement-store="${e(store)}">Rekap hari ini</button>`
+    ? `<button type="button" data-settlement-store="${e(store)}" title="Rekap hari ini">Rekap</button>`
     : "";
 const cashInput = (name, value = "") =>
   `<input name="${name}" type="number" min="0" max="9000000000000000" step="any" value="${e(value)}" required inputmode="decimal">`;
@@ -49,7 +49,7 @@ export function shiftBanner(s, store, { compact = false } = {}) {
   const sh = activeShift(s),
     here = sh?.storeId === store;
   const secondary = settlementButton(s, store) + depositButtons(s, store);
-  const shiftAction = `<button type="button" ${sh ? `data-shift-close="${e(sh.id)}"` : "data-shift-open"} class="${sh ? "" : "primary"}">${sh ? "Tutup kasir" : "Buka kasir"}</button>`;
+  const shiftAction = `<button type="button" ${sh ? `data-shift-close="${e(sh.id)}"` : "data-shift-open"} class="${sh ? "" : "primary"}" title="${sh ? "Tutup kasir" : "Buka kasir"}">${sh ? "Tutup" : "Buka"}</button>`;
   const actions =
     compact && secondary
       ? shiftAction +
@@ -100,7 +100,7 @@ export function openShiftDialog(ctx, store) {
   const d = ctx.modal(
     "Buka kasir",
     `<p><b>${e(s.me?.name)}</b><br>${e(outlet(s, store))}</p>${field("Uang awal di laci (Rp.)", cashInput("openingCash", 0))}${field("Catatan (opsional)", noteInput())}<p class="muted">Hitung uang tunai yang tersedia sebelum mulai melayani. Satu akun memiliki satu shift terbuka.</p>`,
-    "Buka kasir",
+    "Buka",
   );
   d.classList.add("shift-dialog");
   let saving = false;
@@ -144,8 +144,8 @@ export async function closeShiftDialog(ctx, key) {
   }
   const d = ctx.modal(
     "Tutup kasir",
-    `<p><b>${e(sh.cashierName)}</b><br>${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-close-summary>${summary(sh)}</div><p class="muted">Kas seharusnya = uang awal + penjualan tunai − refund tunai. Pembayaran non-tunai dan petty cash terpisah dari laci kasir.</p><button type="button" data-recount>Hitung ulang kas</button>${field("Uang tunai yang dihitung (Rp.)", cashInput("closingCash"))}<p data-cash-difference role="status">Hitung uang tunai di laci, lalu isi jumlah aktual.</p>${field("Catatan / alasan selisih", noteInput())}<p class="muted">Catatan wajib jika ada selisih atau menutup shift kasir lain. Setelah ditutup, buka shift baru untuk pembayaran berikutnya.</p>`,
-    "Konfirmasi tutup kasir",
+    `<p><b>${e(sh.cashierName)}</b><br>${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-close-summary>${summary(sh)}</div><p class="muted">Kas seharusnya = uang awal + penjualan tunai − refund tunai. Pembayaran non-tunai dan petty cash terpisah dari laci kasir.</p><button type="button" data-recount title="Hitung ulang kas">Ulangi</button>${field("Uang tunai yang dihitung (Rp.)", cashInput("closingCash"))}<p data-cash-difference role="status">Hitung uang tunai di laci, lalu isi jumlah aktual.</p>${field("Catatan / alasan selisih", noteInput())}<p class="muted">Catatan wajib jika ada selisih atau menutup shift kasir lain. Setelah ditutup, buka shift baru untuk pembayaran berikutnya.</p>`,
+    "Konfirmasi",
   );
   d.classList.add("shift-dialog");
   const f = d.querySelector("form"),
@@ -521,7 +521,7 @@ async function showShiftDetail(ctx, key, current) {
     if (!sh.closedAt && canClose(ctx.getState(), sh)) {
       const actions = d.querySelector(".modal-actions");
       actions.innerHTML =
-        '<button type="button" data-close-selected-shift>Tutup kasir</button>';
+        '<button type="button" data-close-selected-shift title="Tutup kasir">Tutup</button>';
       actions.querySelector("button").onclick = () => closeShiftDialog(ctx, sh.id);
     }
     d.querySelector("form").onsubmit = (ev) => {
