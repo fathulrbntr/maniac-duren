@@ -1,4 +1,4 @@
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { bindBarcodeCamera } from "../perangkat/barcode-camera.mjs";
 import { bindBarcodeInput, normalizeBarcode } from "../perangkat/barcode-scanner.mjs";
 import { num } from "../sistem/core.mjs";
@@ -22,10 +22,7 @@ export function bindWholesaleScanner(d, getState, getOrder, enqueue) {
   const result = root.querySelector("[data-scan-result]");
   const status = root.querySelector(".lookup-status");
   const counts = new Map();
-  const onError = (message) => {
-    result.className = "error";
-    result.textContent = message;
-  };
+  const onError = (message) => scanFeedback(result, message, "error");
   const accept = async (code) => {
     const s = getState(),
       o = getOrder();
@@ -66,16 +63,19 @@ export function bindWholesaleScanner(d, getState, getOrder, enqueue) {
         return true;
       }
     } else if (qty) counts.set(lot.id, qty);
-    result.className = scan ? "muted" : "positive";
-    result.textContent = [
-      product.name,
-      scan
-        ? num(scan.grams / 1000) + " kg · Menunggu konfirmasi"
-        : qty
-          ? num(qty) + " " + lot.unit + " · Konfirmasi saat selesai"
-          : "Periksa jumlah fisik saat selesai",
-      "Batch " + (lot.invoiceNo || lot.id.slice(0, 8)),
-    ].join(" · ");
+    scanFeedback(
+      result,
+      [
+        product.name,
+        scan
+          ? num(scan.grams / 1000) + " kg · Menunggu konfirmasi"
+          : qty
+            ? num(qty) + " " + lot.unit + " · Konfirmasi saat selesai"
+            : "Periksa jumlah fisik saat selesai",
+        "Batch " + (lot.invoiceNo || lot.id.slice(0, 8)),
+      ].join(" · "),
+      scan ? "neutral" : "success",
+    );
     return true;
   };
   const camera = bindBarcodeCamera(d, {
@@ -83,7 +83,7 @@ export function bindWholesaleScanner(d, getState, getOrder, enqueue) {
     preview: root.querySelector(".lookup-preview"),
     status,
     onStart() {
-      result.textContent = "";
+      scanFeedback(result, "");
     },
     onCode(code) {
       accept(code).catch((err) => onError(err.message));
@@ -92,6 +92,7 @@ export function bindWholesaleScanner(d, getState, getOrder, enqueue) {
   const scan = bindBarcodeInput(input, {
     onScan(raw, settings) {
       camera.stop();
+      scanFeedback(status, "");
       return accept(normalizeBarcode(raw, settings));
     },
     onError,
@@ -111,11 +112,10 @@ export function bindWholesaleScanner(d, getState, getOrder, enqueue) {
     input,
     stop: camera.stop,
     saved(code) {
-      result.className = "positive";
-      result.textContent = code + " · Tersimpan";
+      scanFeedback(result, code + " · Tersimpan", "success");
     },
     clear() {
-      result.textContent = "";
+      scanFeedback(result, "");
     },
   };
 }

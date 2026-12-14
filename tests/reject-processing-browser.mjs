@@ -1,3 +1,4 @@
+import { assertScanColor } from "./helpers/browser-scan-feedback.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -215,6 +216,7 @@ try {
     .locator("[data-fruit-scan-status]")
     .filter({ hasText: /barcode|label/i })
     .waitFor();
+  await assertScanColor(desk.locator("[data-fruit-scan-status]"), "danger");
   assert.equal(await page.locator("dialog.reject-modal[open]").count(), 0);
   await scan.fill(fixture.barcodes[0]);
   await scan.press("Enter");
@@ -254,6 +256,7 @@ try {
   assert.equal(await scan.evaluate((node) => node === document.activeElement), true);
   await scanBarcode(fixture.barcodes[0]);
   await desk.locator("[data-fruit-scan-status]").filter({ hasText: /sudah/ }).waitFor();
+  await assertScanColor(desk.locator("[data-fruit-scan-status]"), "danger");
   assert.match(
     await desk.locator("[data-fruit-scan-total]").innerText(),
     /1 butir.*2 kg/,
@@ -269,6 +272,7 @@ try {
     .locator("[data-fruit-scan-total]")
     .filter({ hasText: /2 butir.*5 kg/ })
     .waitFor();
+  await assertScanColor(desk.locator("[data-fruit-scan-status]"), "success");
   assert.equal(await desk.locator("[data-fruit-scan-list]").isVisible(), false);
   await desk.locator(".reject-scan-summary > summary").click();
   const list = await desk.locator("[data-fruit-scan-list]").innerText();

@@ -1,5 +1,5 @@
 import { uploadField } from "../ui/workflow-ui.mjs";
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { validatePaymentQR, createQRSession, attachQR, activeQR } from "./payment-qr.mjs";
 import { readQRPhoto } from "../perangkat/qr-image.mjs";
 import { openCustomerDisplay } from "../perangkat/customer-display-channel.mjs";
@@ -35,13 +35,15 @@ export function bindPaymentQR(
     confirmed.checked = false;
     try {
       const qr = validatePaymentQR(field.value, total);
-      info.textContent = `${qr.merchant} · ${qr.city} · ${money(qr.amount)}`;
-      status.textContent = "Periksa merchant, lalu pilih Tampilkan.";
+      scanFeedback(info, `${qr.merchant} · ${qr.city} · ${money(qr.amount)}`, "success");
+      scanFeedback(status, "Periksa merchant, lalu pilih Tampilkan.");
     } catch (error) {
-      info.textContent = field.value
-        ? error.message
-        : "Foto dibaca di perangkat ini dan tidak diunggah.";
-      status.textContent = "";
+      scanFeedback(
+        info,
+        field.value ? error.message : "Foto dibaca di perangkat ini dan tidak diunggah.",
+        field.value ? "error" : "neutral",
+      );
+      scanFeedback(status, "");
     }
   };
   field.addEventListener("input", validate);
@@ -64,7 +66,8 @@ export function bindPaymentQR(
       field.value = payload;
       validate();
     } catch (error) {
-      if (!disposed && attempt === generation) status.textContent = error.message;
+      if (!disposed && attempt === generation)
+        scanFeedback(status, error.message, "error");
     } finally {
       file.value = "";
     }
@@ -74,21 +77,26 @@ export function bindPaymentQR(
       if (demo || !qris || disposed) throw Error("QR pembayaran tidak tersedia.");
       session = attachQR(session, field.value, confirmed.checked);
       onQR(activeQR(session, transactionId, total));
-      status.textContent =
-        "QR tampil maksimal 3 menit. Status berhasil tetap diperiksa pada EDC.";
+      scanFeedback(
+        status,
+        "QR tampil maksimal 3 menit. Status berhasil tetap diperiksa pada EDC.",
+      );
       clearTimeout(expiry);
       expiry = setTimeout(() => {
         clear();
-        status.textContent = "QR disembunyikan. Periksa EDC sebelum menampilkan QR baru.";
+        scanFeedback(
+          status,
+          "QR disembunyikan. Periksa EDC sebelum menampilkan QR baru.",
+        );
       }, 180000);
     } catch (error) {
       clear();
-      status.textContent = error.message;
+      scanFeedback(status, error.message, "error");
     }
   };
   box.querySelector("[data-qr-clear]").onclick = () => {
     clear();
-    status.textContent = "QR disembunyikan.";
+    scanFeedback(status, "QR disembunyikan.");
   };
   box.querySelector("[data-customer-open]").onclick = () => {
     try {
@@ -105,9 +113,13 @@ export function bindPaymentQR(
       clear();
       field.value = "";
       confirmed.checked = false;
-      info.textContent = demo
-        ? "Mode demo: QR pembayaran nyata dinonaktifkan."
-        : "Foto dibaca di perangkat ini dan tidak diunggah.";
+      scanFeedback(
+        info,
+        demo
+          ? "Mode demo: QR pembayaran nyata dinonaktifkan."
+          : "Foto dibaca di perangkat ini dan tidak diunggah.",
+      );
+      scanFeedback(status, "QR opsional. Pelanggan juga dapat scan langsung pada EDC.");
     },
     dispose() {
       if (disposed) return;

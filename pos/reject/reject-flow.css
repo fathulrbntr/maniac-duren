@@ -241,11 +241,10 @@
   margin: 8px 0 0;
   min-height: 1.5em;
   font-size: var(--text-xs);
-  color: var(--muted);
   line-height: 1.5;
 }
-.reject-intake [data-fruit-scan-status][data-error="true"] {
-  color: var(--danger);
+.reject-intake [data-fruit-scan-status]:not([data-scan-feedback]) {
+  color: var(--muted);
 }
 .reject-scan-summary {
   margin: 14px 0 0;

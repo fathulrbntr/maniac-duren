@@ -1,4 +1,4 @@
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import {
@@ -171,9 +171,13 @@ export function bindDevices(state, store, ctx) {
         raw,
         settings,
       );
-      scanStatus.textContent = `Terbaca: ${code} · ${product.name}${scale ? ` · kode ${scale.itemCode} · ${scale.kg.toFixed(3)} kg` : ""}. Produk ditemukan; keranjang dan stok tidak berubah.`;
+      scanFeedback(
+        scanStatus,
+        `Terbaca: ${code} · ${product.name}${scale ? ` · kode ${scale.itemCode} · ${scale.kg.toFixed(3)} kg` : ""}. Produk ditemukan; keranjang dan stok tidak berubah.`,
+        "success",
+      );
     },
-    onError: (message) => (scanStatus.textContent = message),
+    onError: (message) => scanFeedback(scanStatus, message, "error"),
   });
   document.querySelector("#device-scan-test").onclick = scan;
 }

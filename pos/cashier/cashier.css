@@ -136,8 +136,10 @@
   grid-column: 1 / -1;
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--muted);
   overflow-wrap: anywhere;
+}
+#order-scan-status:not([data-scan-feedback]) {
+  color: var(--muted);
 }
 #order-scan-status:empty {
   display: none;

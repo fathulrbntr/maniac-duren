@@ -659,7 +659,7 @@ export function openReceivingSession(
           const captured = await queue.enqueue(code);
           if (input.value.trim() === code) input.value = "";
           if (!input.value) readyBarcodeInput(input);
-          feedback.className = "muted";
+          feedback.className = captured.duplicate ? "error" : "muted";
           feedback.textContent = captured.duplicate
             ? `Barcode ${code} sudah ada dalam antrean.`
             : `Barcode ${code} masuk antrean.`;

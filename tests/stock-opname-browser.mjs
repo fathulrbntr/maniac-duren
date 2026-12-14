@@ -1,3 +1,4 @@
+import { assertScanColor } from "./helpers/browser-scan-feedback.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -129,12 +130,14 @@ try {
   await input.fill(fixture.barcodes[0]);
   await input.press("Enter");
   await page.locator("[data-opname-physical]").filter({ hasText: "2 kg" }).waitFor();
+  await assertScanColor(page.locator("[data-opname-scan-message]"), "success");
   await input.fill(fixture.barcodes[0]);
   await input.press("Enter");
   await page
     .locator("[data-opname-scan-message]")
     .filter({ hasText: "sudah dihitung" })
     .waitFor();
+  await assertScanColor(page.locator("[data-opname-scan-message]"), "danger");
   await input.fill("000099999");
   await input.press("Enter");
   await page

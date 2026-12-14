@@ -1,3 +1,4 @@
+import { scanFeedback } from "../ui/barcode-field.mjs";
 import { id } from "../sistem/core.mjs";
 import { readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
 
@@ -23,7 +24,7 @@ export function scanSession(dialog, ctx, { kind, documentId, active, onReady, re
     form.inert = !!message;
     form.style.display = message ? "none" : "";
     notice.hidden = !message;
-    notice.textContent = message;
+    scanFeedback(notice, message, retry ? "error" : "neutral");
     // An inaccessible queue can still be resumed later by its owner.
     if (message) dialog.dataset.scanQueuePending = "false";
     if (retry) {

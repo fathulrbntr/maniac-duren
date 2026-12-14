@@ -1,5 +1,5 @@
 import { bindDialogRefresh } from "../ui/workspace-editor.mjs";
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { listSearch, filterControlContent } from "../ui/workflow-ui.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
@@ -498,13 +498,15 @@ function openPacking(s, n, ctx) {
         codes.set(code, item);
         d.dataset.dirty = "true";
         scan.value = "";
-        feedback.className = "positive";
-        feedback.textContent = `Tercatat · ${code} · ${num(item.grams / 1000)} kg`;
+        scanFeedback(
+          feedback,
+          `Tercatat · ${code} · ${num(item.grams / 1000)} kg`,
+          "success",
+        );
         updateCodes();
       },
       onError(message) {
-        feedback.className = "error";
-        feedback.textContent = message;
+        scanFeedback(feedback, message, "error");
       },
     });
     form.querySelector("[data-add-code]").onclick = add;
@@ -557,13 +559,13 @@ function openPacking(s, n, ctx) {
     form.querySelector("#form-error").textContent = "";
     try {
       syncRevision();
-      status.textContent = event.detail || "Data nota sudah diperbarui.";
+      scanFeedback(status, event.detail || "Data nota sudah diperbarui.", "success");
     } catch (error) {
-      status.textContent = error.message;
+      scanFeedback(status, error.message, "error");
     }
   });
   d.addEventListener("packing-refresh-error", (event) => {
-    status.textContent = event.detail;
+    scanFeedback(status, event.detail, "error");
   });
   bindSubmit(d, ctx, async (ev) => {
     const refresh = document.getElementById("pos-refresh");

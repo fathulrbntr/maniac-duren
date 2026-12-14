@@ -1,4 +1,4 @@
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { parseTrackingBarcode, checkReceiptLabels } from "../perangkat/scale-label.mjs";
@@ -263,9 +263,11 @@ function openLineWeighing(line, state, lines, d, update) {
         (b.onclick = () => {
           const row = rows.find((r) => r.id === b.dataset.edit);
           if (parseTrackingBarcode(row.barcode || "")) {
-            scanStatus.dataset.error = "true";
-            scanStatus.textContent =
-              "Berat mengikuti label. Hapus catatan yang salah, lalu scan label buah yang benar.";
+            scanFeedback(
+              scanStatus,
+              "Berat mengikuti label. Hapus catatan yang salah, lalu scan label buah yang benar.",
+              "error",
+            );
             return;
           }
           editing = row.id;
@@ -324,13 +326,15 @@ function openLineWeighing(line, state, lines, d, update) {
       d.dataset.dirty = "true";
       draw();
       update();
-      scanStatus.dataset.error = "false";
-      scanStatus.textContent = `Tercatat ${num(result.kg)} kg · 1 butir. Siap scan durian berikutnya.`;
+      scanFeedback(
+        scanStatus,
+        `Tercatat ${num(result.kg)} kg · 1 butir. Siap scan durian berikutnya.`,
+        "success",
+      );
       scanInput.focus();
     },
     onError: (message) => {
-      scanStatus.dataset.error = "true";
-      scanStatus.textContent = message;
+      scanFeedback(scanStatus, message, "error");
     },
   });
   w.querySelector(".weigh-scan").onsubmit = (ev) => {
