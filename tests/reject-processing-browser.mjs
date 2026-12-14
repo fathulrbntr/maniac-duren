@@ -439,10 +439,38 @@ try {
     .locator("dialog[open]")
     .filter({ has: page.locator("[data-reject-proof]") });
   await recordDetail.waitFor();
+  const processing = desk.locator(".reject-processing");
+  assert.equal(
+    await processing.isVisible(),
+    false,
+    "History must not move the processing form into the list",
+  );
+  assert(await scan.isVisible());
+  assert(await savedRecord.isVisible());
+  await page.screenshot({ path: `${screenshots}/history-desktop.png` });
   assert.match(await recordDetail.innerText(), /Pengolah/);
   assert((await recordDetail.innerText()).includes(record.processedBy));
   await recordDetail.locator("button.close[aria-label]").click();
   await recordDetail.waitFor({ state: "hidden" });
+  await processing.waitFor();
+  // Viewing a record must preserve unsaved scans, quantities and notes.
+  await scanBarcode(otherBarcode);
+  await desk.locator('[name="durpas500_qty"]').fill("1");
+  await reason.fill("Draf buah berikutnya");
+  await savedRecord.click();
+  await recordDetail.waitFor();
+  assert.equal(await processing.isVisible(), false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("dialog.reject-modal[open]:modal").waitFor();
+  assert.equal(await processing.isVisible(), false);
+  await recordDetail.locator("button.close[aria-label]").click();
+  await processing.waitFor();
+  assert.equal(await reason.inputValue(), "Draf buah berikutnya");
+  assert.equal(await desk.locator('[name="durpas500_qty"]').inputValue(), "1");
+  assert.match(await desk.locator("[data-fruit-scan-total]").innerText(), /1 butir/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await desk.locator("[data-clear-reject]").click();
+  await savedRecord.waitFor();
   const search = page.locator("#reject-history-search");
   await search.fill("bukan nama pengolah");
   await savedRecord.waitFor({ state: "hidden" });
