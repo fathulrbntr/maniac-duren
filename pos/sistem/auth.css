@@ -110,7 +110,7 @@
 }
 .auth-storage-note {
   margin: 10px 0;
-  color: var(--warning);
+  color: var(--danger);
   font-size: var(--text-xs);
 }
 .shell .workspace-heading {

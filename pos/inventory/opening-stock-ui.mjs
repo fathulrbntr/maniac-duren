@@ -170,7 +170,7 @@ export function openOpeningStockDetail(s, openingId, ctx) {
     <p class="muted">Dicatat oleh ${e(row.createdByName || "Back Office")} · ${e(createdAt(row.createdAt))}</p>
     ${row.note ? `<p>${e(row.note)}</p>` : ""}
     ${row.barcodes?.length ? `<details class="opening-stock-labels"><summary>Barcode buah (${row.barcodes.length})</summary><div>${row.barcodes.map((code) => `<p><code>${e(code)}</code><span>${num(parseTrackingBarcode(code)?.kg || 0)} kg</span></p>`).join("")}</div></details>` : ""}
-    ${row.status === "voided" ? `<p class="notice">Dibatalkan pada ${e(createdAt(row.voidedAt))}. ${e(row.voidReason)}</p>` : '<p class="muted">Stok dan modal sudah tercatat. Nilai ini tetap mengikuti batch saat barang dijual atau dipindahkan.</p>'}
+    ${row.status === "voided" ? `<p class="notice" data-feedback="error">Dibatalkan pada ${e(createdAt(row.voidedAt))}. ${e(row.voidReason)}</p>` : '<p class="muted">Stok dan modal sudah tercatat. Nilai ini tetap mengikuti batch saat barang dijual atau dipindahkan.</p>'}
     ${
       row.supplierEdits?.length
         ? `<details><summary>Riwayat perubahan supplier (${row.supplierEdits.length})</summary>${row.supplierEdits
@@ -223,7 +223,7 @@ export function openOpeningStockDetail(s, openingId, ctx) {
         dialog.dataset.dirty = "false";
         dialog.close();
         ctx.render();
-        ctx.toast?.("Stok awal dibatalkan.");
+        ctx.toast?.("Stok awal dibatalkan.", "success");
         openOpeningStockDetail(ctx.getState(), openingId, ctx);
       } catch (error) {
         dialog.querySelector("#form-error").textContent = error.message;
@@ -274,7 +274,7 @@ function editOpeningSupplier(row, ctx, detail) {
       editor.close();
       detail.close();
       ctx.render();
-      ctx.toast?.("Supplier batch diperbarui.");
+      ctx.toast?.("Supplier batch diperbarui.", "success");
       openOpeningStockDetail(ctx.getState(), row.id, ctx);
     } catch (err) {
       editor.querySelector("#form-error").textContent = err.message;
@@ -295,7 +295,7 @@ export function openNewOpeningStock(s, storeId, ctx) {
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name, "id"));
   if (!products.length || !s.stores?.length) {
-    ctx.toast?.("Lengkapi lokasi dan SKU barang sebelum mencatat stok awal.");
+    ctx.toast?.("Lengkapi lokasi dan SKU barang sebelum mencatat stok awal.", "neutral");
     return;
   }
   const request = id(),
@@ -431,10 +431,10 @@ export function openNewOpeningStock(s, storeId, ctx) {
       dialog.close();
       ctx.render();
       if (action === "opening_stock_create_many") {
-        ctx.toast?.(`${pending.lines.length} batch stok awal disimpan.`);
+        ctx.toast?.(`${pending.lines.length} batch stok awal disimpan.`, "success");
         openOpeningStocks(ctx.getState(), pending.storeId, ctx);
       } else {
-        ctx.toast?.("Stok awal dan harga modal disimpan.");
+        ctx.toast?.("Stok awal dan harga modal disimpan.", "success");
         openOpeningStockDetail(ctx.getState(), pending.id, ctx);
       }
     } catch (err) {

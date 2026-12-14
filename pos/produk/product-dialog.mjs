@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { bindSupplierSelect } from "../barang-masuk/supplier-ui.mjs";
 import { dummyProductPhoto } from "./product-photos.mjs";
@@ -305,19 +306,25 @@ export function productDialog({
     photoBusy = true;
     error("");
     d.querySelector("#photo-status").hidden = false;
-    d.querySelector("#photo-status").textContent = "Memproses foto…";
+    setFeedback(d.querySelector("#photo-status"), "Memproses foto…", "neutral");
     try {
       const result = await preparePhoto(file);
       if (seq !== photoSequence) return;
       photo = result.photo;
       preview();
-      d.querySelector("#photo-status").textContent =
-        `Siap disimpan · ${(result.bytes / 1024).toFixed(0)} KB`;
+      setFeedback(
+        d.querySelector("#photo-status"),
+        `Siap disimpan · ${(result.bytes / 1024).toFixed(0)} KB`,
+        "success",
+      );
     } catch (err) {
       if (seq === photoSequence) {
         error(err.message);
-        d.querySelector("#photo-status").textContent =
-          "Foto baru gagal diproses; foto sebelumnya tetap digunakan.";
+        setFeedback(
+          d.querySelector("#photo-status"),
+          "Foto baru gagal diproses; foto sebelumnya tetap digunakan.",
+          "error",
+        );
       }
     } finally {
       if (seq === photoSequence) photoBusy = false;
@@ -329,8 +336,11 @@ export function productDialog({
     photo = "";
     d.querySelector("#photo-file").value = "";
     d.querySelector("#photo-status").hidden = false;
-    d.querySelector("#photo-status").textContent =
-      "Foto asli akan dihapus saat Simpan. Foto dummy tampil jika tersedia.";
+    setFeedback(
+      d.querySelector("#photo-status"),
+      "Foto asli akan dihapus saat Simpan. Foto dummy tampil jika tersedia.",
+      "neutral",
+    );
     preview();
   };
   d.querySelector("#delete-product")?.addEventListener("click", () => {
@@ -352,14 +362,14 @@ export function productDialog({
         confirm.close();
         d.close();
         render();
-        toast("Produk dihapus");
+        toast("Produk dihapus", "success");
       }
     };
   });
   const finish = (message) => {
     d.close();
     render();
-    toast(message);
+    toast(message, "success");
   };
   async function finishCategory() {
     try {

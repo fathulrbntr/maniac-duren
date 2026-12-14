@@ -77,7 +77,7 @@ if (!scenario) {
       "#logout": {},
       "#auth-retry": {},
       "#auth-switch": {},
-      "#toast": { textContent: "", style: {} },
+      "#toast": { textContent: "", style: {}, dataset: {} },
     };
   globalThis.HTMLInputElement = class {
     get value() {

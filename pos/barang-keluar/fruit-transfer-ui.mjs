@@ -6,9 +6,9 @@ const field = (label, html) => `<label class="field">${label}${html}</label>`;
 export function openFruitTransfer(s, store, ctx) {
   const lots = s.lots.filter((l) => l.storeId === store && l.kg > 0 && l.pieces > 0),
     destinations = s.stores.filter((x) => x.id !== store);
-  if (!lots.length) return ctx.toast("Tidak ada stok buah tersedia.");
+  if (!lots.length) return ctx.toast("Tidak ada stok buah tersedia.", "error");
   if (!destinations.length)
-    return ctx.toast("Belum ada outlet tujuan yang dapat dipilih.");
+    return ctx.toast("Belum ada outlet tujuan yang dapat dipilih.", "error");
   const name = (key, id) => s[key]?.find((x) => x.id === id)?.name || "—";
   const d = ctx.modal(
     "Transfer buah",
@@ -53,6 +53,7 @@ export function openFruitTransfer(s, store, ctx) {
         ctx.render();
         ctx.toast(
           `${p.pieces} buah (${num(p.kg)} kg) ditransfer; jejak batch tersimpan.`,
+          "success",
         );
       }
     } catch (err) {

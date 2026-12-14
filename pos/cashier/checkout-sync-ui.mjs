@@ -61,7 +61,9 @@ export function updateCheckoutStatus({
           : status.claiming
             ? "Menyiapkan kasir cepat…"
             : active
-              ? "Semua tersinkron"
+              ? online
+                ? "Semua tersinkron"
+                : "Koneksi terputus"
               : terminal
                 ? "Perangkat kasir lain aktif"
                 : "Kasir cepat belum aktif";
@@ -84,15 +86,17 @@ export function updateCheckoutStatus({
             : terminal
               ? "Gunakan perangkat kasir utama cabang ini untuk menerima pembayaran."
               : "Buka shift kasir dan sambungkan internet untuk menyiapkan perangkat ini.");
-  box.dataset.checkoutStatus = status.error
-    ? "error"
-    : status.review
-      ? "review"
-      : status.pending
-        ? "pending"
-        : active
-          ? "ready"
-          : "setup";
+  box.dataset.checkoutStatus =
+    status.error ||
+    (!online && !status.pending && !status.review && (active || shiftOpen))
+      ? "error"
+      : status.review
+        ? "review"
+        : status.pending
+          ? "pending"
+          : active && !status.claiming
+            ? "ready"
+            : "setup";
   box.querySelector("[data-checkout-title]").textContent = inline ? "" : title;
   box.querySelector("[data-checkout-message]").textContent = inline ? "" : message;
   const claim = box.querySelector("#checkout-activate");
@@ -144,9 +148,9 @@ export function showCheckoutQueue(controller, ctx, storeId) {
       try {
         await controller.retry(button.dataset.checkoutRetry);
         d.close();
-        ctx.toast("Data transaksi yang sama masuk antrean pengiriman.");
+        ctx.toast("Data transaksi yang sama masuk antrean pengiriman.", "neutral");
       } catch (error) {
-        ctx.toast(error.message);
+        ctx.toast(error.message, "error");
       } finally {
         button.disabled = false;
       }
@@ -166,7 +170,7 @@ export function showCheckoutQueue(controller, ctx, storeId) {
         await ctx.release();
         d.close();
       } catch (error) {
-        ctx.toast(error.message);
+        ctx.toast(error.message, "error");
       } finally {
         release.disabled = false;
       }

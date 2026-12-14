@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 // The service worker caches static application files only. Financial records are
 // owned by the durable checkout outbox and are never deleted by worker updates.
@@ -25,7 +26,7 @@ export function bindInstall() {
     button.hidden = !ready;
     button.disabled = prompting;
     const status = control.querySelector("[data-pos-install-status]");
-    status.textContent = errorMessage;
+    setFeedback(status, errorMessage, "error");
     status.hidden = !errorMessage;
   });
 }

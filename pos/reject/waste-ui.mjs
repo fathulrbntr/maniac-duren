@@ -100,7 +100,7 @@ export function wastePage(s, store) {
     <section class="panel reject-intake">
       <div class="reject-heading"><h2><span>1</span> Scan buah reject</h2>${more ? pageActions(more, "Tindakan stok lainnya") : ""}</div>
       <div data-reject-scan>${rejectScanFields(ready && hasFruit)}</div>
-      ${!(s.rejectFlowVersion >= 63) ? '<p class="notice">Pembaruan database Reject & Waste 063 belum terpasang. Riwayat tetap dapat dibaca.</p>' : !ready ? '<p class="muted">Akun ini hanya dapat melihat riwayat.</p>' : !store ? '<p class="muted">Pilih cabang untuk mulai mengolah buah.</p>' : !hasFruit ? '<p class="muted">Belum ada stok buah untuk diolah di cabang ini.</p>' : ""}
+      ${!(s.rejectFlowVersion >= 63) ? '<p class="notice" data-feedback="error">Pembaruan database Reject & Waste 063 belum terpasang. Riwayat tetap dapat dibaca.</p>' : !ready ? '<p class="muted">Akun ini hanya dapat melihat riwayat.</p>' : !store ? '<p class="muted">Pilih cabang untuk mulai mengolah buah.</p>' : !hasFruit ? '<p class="muted">Belum ada stok buah untuk diolah di cabang ini.</p>' : ""}
     </section>
     ${ready && store ? processingPanel(s, store) : ""}
     <div class="reject-side">
@@ -267,7 +267,10 @@ function bindProcessing(d, s, store, ctx) {
   d.querySelectorAll('[data-reject-op="process"]').forEach((button) => {
     button.onclick = () => {
       if (selectedFruit.pieces)
-        return ctx.toast("Selesaikan atau batalkan proses yang sedang berjalan.");
+        return ctx.toast(
+          "Selesaikan atau batalkan proses yang sedang berjalan.",
+          "neutral",
+        );
       selection.selectBatch(button.dataset.lot);
     };
   });
@@ -284,7 +287,10 @@ function bindProcessing(d, s, store, ctx) {
     stopWatching();
     if (form.isConnected === false) return;
     ctx.render();
-    ctx.toast("Proses reject selesai. Stok buah dan hasil olahan sudah diperbarui.");
+    ctx.toast(
+      "Proses reject selesai. Stok buah dan hasil olahan sudah diperbarui.",
+      "success",
+    );
   };
   const confirmed = (event) => {
     if (
@@ -423,7 +429,7 @@ function bindProcessing(d, s, store, ctx) {
 export function openRejectDialog(kind, s, store, ctx, selected = "") {
   if (!["coral", "loss"].includes(kind)) return;
   if (!can(s, "waste") || !(s.rejectFlowVersion >= 63)) {
-    ctx.toast("Hak akses atau pembaruan database belum tersedia");
+    ctx.toast("Hak akses atau pembaruan database belum tersedia", "error");
     return;
   }
   const available = rejectLots(s, store, kind);
@@ -432,6 +438,7 @@ export function openRejectDialog(kind, s, store, ctx, selected = "") {
       kind === "coral"
         ? "Belum ada Coral layak pakai."
         : "Tidak ada stok untuk tindakan ini.",
+      "error",
     );
     return;
   }
@@ -553,7 +560,7 @@ export function openRejectDialog(kind, s, store, ctx, selected = "") {
         completed = true;
         d.close();
         ctx.render();
-        ctx.toast("Pencatatan tersimpan; stok dan jejak batch diperbarui.");
+        ctx.toast("Pencatatan tersimpan; stok dan jejak batch diperbarui.", "success");
       }
     } catch (err) {
       error.textContent = err.message;
@@ -715,7 +722,7 @@ export function bindWaste(view, s, store, ctx) {
             )
             .join("") || "<p>Tidak ada foto.</p>";
       } catch (err) {
-        ctx.toast(err.message);
+        ctx.toast(err.message, "error");
         b.disabled = false;
       }
     };

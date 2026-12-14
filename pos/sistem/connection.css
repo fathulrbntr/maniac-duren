@@ -27,7 +27,7 @@
   flex: 0 0 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--warning, #bd8540);
+  background: currentColor;
 }
 .connection-status p {
   margin: 5px 0 0;
@@ -75,16 +75,21 @@
   height: 7px;
   margin-right: 8px;
   border-radius: 50%;
-  background: var(--success, #458771);
+  background: currentColor;
 }
-.checkout-sync-status[data-checkout-status="pending"] strong::before,
-.checkout-sync-status[data-checkout-status="setup"] strong::before,
-.checkout-sync-status.checkout-sync-warning strong::before {
-  background: var(--warning, #bd8540);
+.connection-status strong,
+.checkout-sync-status strong {
+  color: var(--muted);
 }
-.checkout-sync-status[data-checkout-status="review"] strong::before,
-.checkout-sync-status[data-checkout-status="error"] strong::before {
-  background: var(--danger, #b14f49);
+[data-connection-status="online"] strong,
+[data-checkout-status="ready"] strong {
+  color: var(--success);
+}
+[data-connection-status="storage-error"] strong,
+[data-connection-status="offline"] strong,
+[data-checkout-status="review"] strong,
+[data-checkout-status="error"] strong {
+  color: var(--danger);
 }
 .checkout-sync-status p,
 .checkout-sync-list small {

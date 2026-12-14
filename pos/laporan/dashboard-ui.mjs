@@ -95,7 +95,12 @@ function metric(label, value, items = [], note = "") {
   return `<article class="dash-metric" ${value.length > 9 ? "data-wide-value" : ""}><div class="dash-metric-heading"><span class="dash-metric-icon">${uiIcon(metricIcons[label] || "report")}</span><h2>${e(label)}</h2></div><strong class="dash-metric-value" ${value.length > 9 ? `style="--dash-value-size:${150 / value.length}cqi"` : ""} title="${e(value)}">${e(value)}</strong>${items.length ? `<dl class="dash-breakdown">${items.map(([name, value]) => `<div><dt>${e(name)}</dt><dd>${e(value)}</dd></div>`).join("")}</dl>` : ""}${note ? `<p class="dash-metric-note">${e(note)}</p>` : ""}</article>`;
 }
 export function salesChart(a) {
-  const { bins, unknown, hourly, step } = a.timeline,
+  const { hourly, step } = a.timeline;
+  return `<section class="dash-panel dash-traffic" aria-labelledby="dash-chart-title"><div class="dash-section-head"><div><h2 id="dash-chart-title">Tren penjualan</h2><p>${hourly ? "Omzet per 4 jam · WIB" : step === 1 ? "Omzet per hari" : `Omzet per ${step} hari`}</p></div><span class="dash-chart-legend"><i></i>Omzet</span></div>${salesPlot(a)}</section>`;
+}
+
+export function salesPlot(a) {
+  const { bins, unknown } = a.timeline,
     max = Math.max(0, ...bins.map((b) => b.total)),
     ceiling = max || 1;
   const points = bins.map((b, i) => [
@@ -105,7 +110,7 @@ export function salesChart(a) {
   const line = points
     .map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)},${y.toFixed(2)}`)
     .join(" ");
-  return `<section class="dash-panel dash-traffic" aria-labelledby="dash-chart-title"><div class="dash-section-head"><div><h2 id="dash-chart-title">Tren penjualan</h2><p>${hourly ? "Omzet per 4 jam · WIB" : step === 1 ? "Omzet per hari" : `Omzet per ${step} hari`}</p></div><span class="dash-chart-legend"><i></i>Omzet</span></div><div class="dash-chart"><div class="dash-y-axis" aria-hidden="true"><span>${money(max)}</span><span>${money(max / 2)}</span><span>${money(0)}</span></div><div class="dash-chart-plot"><svg class="dash-line-chart" viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dash-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-1)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--chart-1)" stop-opacity="0"/></linearGradient></defs><path class="dash-grid-line" d="M0 20H600 M0 90H600 M0 160H600"/><path d="${line} L600,180 L0,180 Z" fill="url(#dash-area)"/><path d="${line}" fill="none" stroke="var(--chart-1)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="dash-bars" style="--bar-count:${bins.length}">${bins.map((b, i) => `<button type="button" class="dash-bar" style="--point-x:${bins.length === 1 ? 50 : (i / (bins.length - 1)) * 100}%" data-dash-bar="${i}" data-total="${b.total}" aria-label="${e(b.detail + ": " + money(b.total) + ", " + num(b.count) + " transaksi")}" aria-pressed="false" title="${e(b.detail + ": " + money(b.total))}"><span class="dash-bar-dot" style="--point-y:${(points[i][1] / 180) * 100}%"></span><span class="dash-bar-label">${e(b.label)}</span></button>`).join("")}</div>${!a.tx.length ? '<span class="dash-chart-empty">Belum ada penjualan pada periode ini</span>' : ""}</div></div><p class="dash-chart-detail" id="dash-chart-detail" role="status">Pilih titik grafik untuk melihat omzet dan jumlah transaksi.</p>${unknown.count ? `<p class="dash-note">${num(unknown.count)} transaksi (${money(unknown.total)}) tanpa jam yang sesuai tanggal penjualan tetap dihitung pada total omzet.</p>` : ""}</section>`;
+  return `<div class="dash-chart"><div class="dash-y-axis" aria-hidden="true"><span>${money(max)}</span><span>${money(max / 2)}</span><span>${money(0)}</span></div><div class="dash-chart-plot"><svg class="dash-line-chart" viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dash-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-1)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--chart-1)" stop-opacity="0"/></linearGradient></defs><path class="dash-grid-line" d="M0 20H600 M0 90H600 M0 160H600"/><path d="${line} L600,160 L0,160 Z" fill="url(#dash-area)"/><path d="${line}" fill="none" stroke="var(--chart-1)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="dash-bars" style="--bar-count:${bins.length}">${bins.map((b, i) => `<button type="button" class="dash-bar" style="--point-x:${bins.length === 1 ? 50 : (i / (bins.length - 1)) * 100}%" data-dash-bar="${i}" data-total="${b.total}" aria-label="${e(b.detail + ": " + money(b.total) + ", " + num(b.count) + " transaksi")}" aria-pressed="false" title="${e(b.detail + ": " + money(b.total))}"><span class="dash-bar-dot" style="--point-y:${(points[i][1] / 180) * 100}%"></span><span class="dash-bar-label">${e(b.label)}</span></button>`).join("")}</div>${!a.tx.length ? '<span class="dash-chart-empty">Belum ada penjualan pada periode ini</span>' : ""}</div></div><p class="dash-chart-detail" id="dash-chart-detail" role="status">Pilih titik grafik untuk melihat omzet dan jumlah transaksi.</p>${unknown.count ? `<p class="dash-note">${num(unknown.count)} transaksi (${money(unknown.total)}) tanpa jam yang sesuai tanggal penjualan tetap dihitung pada total omzet.</p>` : ""}`;
 }
 function topProducts(a, s) {
   return `<section class="dash-panel dash-top-products">${heading("5 produk terlaris", "Berdasarkan omzet setelah diskon", allowed(s, "reports") ? link("Laporan per produk", "reports", "products") : "")}${
@@ -403,7 +408,7 @@ export function bindDashboard(s, activeStore, ctx) {
       tab !== "stock" &&
       !validDashboardDates($("#dash-from")?.value, $("#dash-to")?.value)
     ) {
-      ctx.toast("Perbaiki tanggal sebelum mencetak laporan.");
+      ctx.toast("Perbaiki tanggal sebelum mencetak laporan.", "error");
       return;
     }
     const b = ev.currentTarget;
@@ -434,21 +439,21 @@ export function bindDashboard(s, activeStore, ctx) {
       printButton.disabled = false;
     } catch (error) {
       if (w && !w.closed) w.close();
-      ctx.toast(error.message);
+      ctx.toast(error.message, "error");
     } finally {
       b.disabled = false;
     }
   });
   bindSalesChart(document);
 }
-export function bindSalesChart(root) {
+export function bindSalesChart(root, selectedIndex) {
   const bars = root.querySelectorAll("[data-dash-bar]");
-  bars.forEach(
-    (b) =>
-      (b.onclick = () => {
-        bars.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-        root.querySelector("#dash-chart-detail").textContent =
-          b.getAttribute("aria-label");
-      }),
-  );
+  const select = (bar) => {
+    bars.forEach((item) => item.setAttribute("aria-pressed", String(item === bar)));
+    root.querySelector("#dash-chart-detail").textContent = bar.getAttribute("aria-label");
+  };
+  bars.forEach((bar) => {
+    bar.onclick = () => select(bar);
+    if (selectedIndex != null && bar.dataset.dashBar === selectedIndex) select(bar);
+  });
 }

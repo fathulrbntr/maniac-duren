@@ -195,9 +195,17 @@ try {
     .locator("#send-state")
     .getByText(/belum dikonfirmasi/)
     .waitFor();
+  assert.equal(await a.locator("#send-state").getAttribute("data-feedback"), "error");
   await a.click("#send");
-  await a.waitForFunction(() => !document.querySelector("#body").value);
-  assert.equal(await a.locator("#messages").getByText("Tes kirim ulang").count(), 1);
+  // The draft clears on acknowledgement, before the history request completes.
+  await a.waitForFunction(
+    () =>
+      !document.querySelector("#body").value && !document.querySelector("#body").disabled,
+  );
+  const replayed = a.locator("#messages").getByText("Tes kirim ulang", { exact: true });
+  await replayed.waitFor();
+  assert.equal(await replayed.count(), 1);
+  assert.equal(await a.locator("#send-state").getAttribute("data-feedback"), "neutral");
   await a.click("#info");
   await a.click("#add");
   await a.locator("#modal .contact").filter({ hasText: "Dimas" }).click();

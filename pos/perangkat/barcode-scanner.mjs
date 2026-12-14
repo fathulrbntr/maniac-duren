@@ -129,15 +129,42 @@ export function readyBarcodeInput(input) {
   input.focus();
   input.select?.();
 }
+// A scanner can submit the next label while the previous local write still
+// holds a Web Lock. Only the latest attempt may restore a rejected input.
+const latestCapture = new WeakMap();
+export async function captureQueuedBarcode(input, accept) {
+  const raw = input.value;
+  const attempt = Symbol();
+  latestCapture.set(input, attempt);
+  input.value = "";
+  readyBarcodeInput(input);
+  try {
+    return await accept(raw);
+  } catch (error) {
+    if (latestCapture.get(input) === attempt && !input.value) {
+      input.value = raw;
+      readyBarcodeInput(input);
+    }
+    throw error;
+  }
+}
 // Listen only on the scan field. Typing notes, prices or passwords elsewhere
 // must never add a product or trigger a payment.
 export function bindBarcodeInput(
   input,
-  { getSettings = readDeviceSettings, onScan, onError },
+  { getSettings = readDeviceSettings, onScan, onError, queued = false },
 ) {
   prepareBarcodeInput(input);
   let busy = false;
   const scan = async () => {
+    if (queued) {
+      if (!input.value.trim()) return;
+      return captureQueuedBarcode(input, (raw) => {
+        const settings = getSettings();
+        normalizeBarcode(raw, settings);
+        return onScan(raw, settings);
+      }).catch((error) => onError(error.message));
+    }
     if (busy) return;
     busy = true;
     const scanned = input.value;

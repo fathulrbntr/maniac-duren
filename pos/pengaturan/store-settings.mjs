@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { uploadField } from "../ui/workflow-ui.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { escape as e, id } from "../sistem/core.mjs";
@@ -43,15 +44,15 @@ export function storesPage(state) {
 }
 export function storeDialog(state, ctx, record) {
   if (!state.access?.master) {
-    ctx.toast("Hak akses master diperlukan.");
+    ctx.toast("Hak akses master diperlukan.", "error");
     return;
   }
   if (!state.stockDemo && Number(state.storeProfileVersion || 0) < 64) {
-    ctx.toast("Jalankan SQL store-receipt-064 terlebih dahulu.");
+    ctx.toast("Jalankan SQL store-receipt-064 terlebih dahulu.", "error");
     return;
   }
   if (!record && state.me?.role !== "owner") {
-    ctx.toast("Hanya owner yang dapat menambah toko.");
+    ctx.toast("Hanya owner yang dapat menambah toko.", "error");
     return;
   }
   const initial = record || {},
@@ -97,17 +98,24 @@ export function storeDialog(state, ctx, record) {
       .then((value) => {
         if (ticket !== version) return;
         logo = value;
-        status.textContent = value
-          ? "Logo tersimpan."
-          : state.stockDemo
-            ? "Unggah logo untuk mencoba pada mode demo."
-            : "";
+        setFeedback(
+          status,
+          value
+            ? "Logo tersimpan."
+            : state.stockDemo
+              ? "Unggah logo untuk mencoba pada mode demo."
+              : "",
+          value ? "success" : "neutral",
+        );
         draw();
       })
       .catch(() => {
         if (ticket === version)
-          status.textContent =
-            "Pratinjau logo belum termuat. Logo lama tetap dipertahankan saat menyimpan.";
+          setFeedback(
+            status,
+            "Pratinjau logo belum termuat. Logo lama tetap dipertahankan saat menyimpan.",
+            "error",
+          );
       });
   }
   file.onchange = async () => {
@@ -115,17 +123,21 @@ export function storeDialog(state, ctx, record) {
     if (!upload) return;
     const ticket = ++version;
     pending = true;
-    status.textContent = "Memproses logo…";
+    setFeedback(status, "Memproses logo…", "neutral");
     try {
       const result = await compressPhoto(upload, "profile");
       if (ticket !== version) return;
       logo = result.photo;
       changed = true;
-      status.textContent = `Logo siap disimpan · ${Math.ceil(result.bytes / 1024)} KB`;
+      setFeedback(
+        status,
+        `Logo siap disimpan · ${Math.ceil(result.bytes / 1024)} KB`,
+        "success",
+      );
       draw();
     } catch (error) {
       if (ticket === version)
-        status.textContent = error.message + " Logo sebelumnya tetap digunakan.";
+        setFeedback(status, error.message + " Logo sebelumnya tetap digunakan.", "error");
     } finally {
       if (ticket === version) {
         pending = false;
@@ -139,7 +151,7 @@ export function storeDialog(state, ctx, record) {
     logo = "";
     changed = true;
     file.value = "";
-    status.textContent = "Logo akan dihapus setelah disimpan.";
+    setFeedback(status, "Logo akan dihapus setelah disimpan.", "neutral");
     draw();
   };
   form.onsubmit = async (ev) => {
@@ -171,6 +183,7 @@ export function storeDialog(state, ctx, record) {
           warehouse
             ? "Profil gudang tersimpan."
             : "Data cabang dan header struk tersimpan.",
+          "success",
         );
       }
     } catch (err) {

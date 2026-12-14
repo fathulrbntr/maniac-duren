@@ -189,7 +189,7 @@ function editRetailPrice(ctx, productId, shopId, draw) {
       dialog.dataset.dirty = "false";
       dialog.close();
       draw();
-      ctx.toast("Harga jual tersimpan untuk " + shop.name + ".");
+      ctx.toast("Harga jual tersimpan untuk " + shop.name + ".", "success");
     } catch (error) {
       dialog.querySelector("#form-error").textContent = error.message;
     } finally {

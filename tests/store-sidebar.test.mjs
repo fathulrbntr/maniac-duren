@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { Node } from "./variant-dom.mjs";
+import { emptyState, today } from "../pos/sistem/core.mjs";
+import { homePage } from "../pos/ui/home-ui.mjs";
 import { navigation, visibleSections } from "../pos/sistem/navigation.mjs";
 import { storePageTitles } from "../pos/sistem/workspaces.mjs";
 import { cashierTransactions } from "../pos/laporan/reports.mjs";
@@ -119,6 +121,38 @@ assert.deepEqual(supervisorRows.map((row) => row.id).sort(), [
   "own-order",
   "own-sale",
 ]);
+
+// The chart and today's summary follow the same cashier and location restrictions.
+function storeHome(permissions) {
+  const branch = { id: "A", name: "Cabang A", locationType: "store" };
+  const data = {
+    ...emptyState(),
+    ...state,
+    access: permissions,
+    stores: [branch],
+    orders: state.orders.map((item) => ({ ...item, business_date: today() })),
+    sales: state.sales.map((item) => ({ ...item, date: today() })),
+  };
+  const root = new Node("div");
+  root.innerHTML = homePage(
+    data,
+    "A",
+    { ...permissions, workspace: "store" },
+    storePageTitles,
+    data.stores,
+    false,
+  );
+  return root;
+}
+const personal = storeHome({ sell: true });
+assert.match(personal.querySelector(".home-trend").textContent, /Penjualan saya/);
+assert.match(personal.querySelector(".home-trend-figures").textContent, /2 transaksi/);
+assert.equal(personal.querySelector('[data-dash-bar="6"]').dataset.total, "200");
+const supervisor = storeHome({ sell: true, reports: true });
+assert.match(supervisor.querySelector(".home-trend-figures").textContent, /4 transaksi/);
+assert.equal(supervisor.querySelector('[data-dash-bar="6"]').dataset.total, "400");
+assert.equal(storeHome({ stock: true }).querySelector(".home-trend"), null);
+
 console.log(
   "PASS store sidebar, role visibility and branch-scoped cashier transactions.",
 );

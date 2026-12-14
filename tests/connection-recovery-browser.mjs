@@ -135,6 +135,7 @@ try {
   const beforeOfflineCalls = fixture.calls.filter((call) => call.action).length;
   await context.setOffline(true);
   await page.locator('#connection-status[data-connection-status="offline"]').waitFor();
+  await assertScanColor(page.locator("#connection-status strong"), "danger");
   if (await page.locator('dialog[open] button[type="submit"]').isEnabled()) {
     await confirm();
     await page
@@ -260,6 +261,8 @@ try {
   fixture.control.failReads = false;
   await page.locator("#pos-refresh").click();
   await waitJournal(false);
+  await page.locator('#toast[data-feedback="success"]').waitFor();
+  await assertScanColor(page.locator("#toast"), "success");
   await assertBalances(2);
   assert.equal(
     fixture.calls.filter((call) => call.action === "order_create").length,

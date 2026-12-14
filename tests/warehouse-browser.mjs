@@ -235,7 +235,10 @@ try {
   assert.equal(await page.locator('#pos-navigation [data-view="storehome"]').count(), 0);
   await nav("receiving");
   await page.locator('summary[aria-label="Filter kiriman"]').click();
+  const filters = page.locator("[data-transfer-controls][data-filter-popup]");
+  await filters.waitFor();
   await page.locator("[data-transfer-search]").fill(dispatchNumber.trim());
+  await filters.waitFor({ state: "hidden" });
   await page.keyboard.press("Escape");
   await page.locator("[data-transfer]").click();
   await page.locator("[data-receive-code]").fill(code(3));
@@ -253,6 +256,7 @@ try {
   await page.locator("[name=confirmed]").check();
   assert(await page.locator("dialog[open] [type=submit]").isDisabled());
   await page.reload();
+  await page.locator("#pos-main").waitFor();
   await nav("receiving");
   await page.locator("[data-transfer]").click();
   const barcodeList = page.locator("[data-receive-list] details");

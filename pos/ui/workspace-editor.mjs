@@ -56,6 +56,8 @@ export function showWorkspaceEditor(dialog, requestClose) {
   }
   const media = workspaceEditorMedia();
   const app = document.getElementById("app");
+  // Native close can arrive after the next page has already bound its previews.
+  dialog.dataset.editorPage = app.querySelector(".shell").dataset.page;
   const opener = document.activeElement;
   // A report row drills into the active report. Closing it restores that report.
   const fromRecord =

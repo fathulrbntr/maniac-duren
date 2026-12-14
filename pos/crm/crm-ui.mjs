@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { filterDisclosure, listSearch, recordFacts } from "../ui/workflow-ui.mjs";
 import { progressBadge } from "../ui/progress-ui.mjs";
@@ -74,7 +75,7 @@ export function memberDialog(ctx, member, onSaved) {
       );
       d.close();
       onSaved?.({ ...m, ...p, id: memberId, revision: m.revision + 1 });
-      ctx.toast("Member tersimpan.");
+      ctx.toast("Member tersimpan.", "success");
     } catch (error) {
       d.querySelector("#form-error").textContent = error.message;
     } finally {
@@ -97,11 +98,14 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
     timer;
   const refresh = () => {
     try {
-      box.querySelector("[data-member-points]").textContent = member
-        ? `Perkiraan +${num(pointsFor(ctx.getState(), getLines()).points)} poin · dihitung saat pembayaran tersimpan.`
-        : "Transaksi dapat dilanjutkan tanpa member.";
+      setFeedback(
+        box.querySelector("[data-member-points]"),
+        member
+          ? `Perkiraan +${num(pointsFor(ctx.getState(), getLines()).points)} poin · dihitung saat pembayaran tersimpan.`
+          : "Transaksi dapat dilanjutkan tanpa member.",
+      );
     } catch (error) {
-      box.querySelector("[data-member-points]").textContent = error.message;
+      setFeedback(box.querySelector("[data-member-points]"), error.message, "error");
     }
   };
   const choose = (m) => {
@@ -156,7 +160,7 @@ export function bindMemberPicker(ctx, root = document, getLines = () => []) {
         );
     } catch (error) {
       if (ticket === seq && box.isConnected)
-        results.textContent = "Pencarian gagal: " + error.message;
+        results.innerHTML = `<span data-feedback="error">Pencarian gagal: ${e(error.message)}</span>`;
     }
   };
   search.addEventListener("input", () => {
@@ -199,7 +203,7 @@ export function crmPage(s) {
   if (!crmAdmin(s))
     return '<section class="panel">CRM tersedia di Back Office.</section>';
   const ready = s.crmVersion >= 85;
-  return `<section class="crm-page">${ready ? "" : '<p class="notice">Pasang database/crm-loyalty-085.sql lalu muat ulang.</p>'}<div class="view-tabs segmented-control" role="group" aria-label="Tampilan CRM"><button data-crm-tab="members" aria-pressed="true">Member</button>${s.me.role === "owner" || (s.pettyCashVersion >= 130 && s.me.role === "admin") ? '<button data-crm-tab="rules" aria-pressed="false" title="Aturan poin">Poin</button>' : ""}<button data-crm-tab="whatsapp" aria-pressed="false" title="Promosi WhatsApp">WhatsApp</button></div><section data-crm-panel="members"><div class="list-filter-bar">${listSearch('<input id="crm-query" type="search" aria-label="Cari member" placeholder="Cari nama atau nomor telepon…" autocomplete="off">', { action: `<button id="crm-search" type="button" aria-label="Cari member" title="Cari member" ${ready ? "" : "disabled"}>${uiIcon("search")}</button>` })}<div data-crm-member-filter>${filterDisclosure('<div class="filter-fields"><label class="crm-consent"><input type="checkbox" id="crm-optin"><span>Setuju promosi saja</span></label></div>')}</div></div><div class="panel"><div id="crm-members" aria-live="polite"></div><div class="crm-pagination"><button id="crm-prev" type="button">Sebelumnya</button><span id="crm-page-label"></span><button id="crm-next" type="button">Berikutnya</button></div></div></section><section data-crm-panel="rules" hidden>${rulesBody(s)}</section><section data-crm-panel="whatsapp" hidden><article class="panel"><span class="pill">Belum terhubung ke WhatsApp</span><h3>Kontak promosi dengan persetujuan</h3><p>Ekspor member aktif yang setuju menerima promosi. Nomor tersimpan dalam format internasional, misalnya 62812…</p><p>Untuk broadcast otomatis, hubungkan WhatsApp Business Platform / penyedia API resmi, template promosi yang disetujui, dan webhook status serta berhenti berlangganan.</p><p class="muted">Ekspor ini tidak mengirim pesan. Perbarui persetujuan sebelum kampanye; daftar lama mungkin memuat pelanggan yang sudah berhenti.</p><button type="button" id="crm-export" ${ready ? "" : "disabled"} title="Ekspor kontak promosi CSV">Ekspor</button><p data-export-status role="status"></p></article></section><p id="crm-error" class="error" role="alert"></p><footer class="page-action-row"><button type="button" id="crm-new" class="primary" ${ready ? "" : "disabled"} title="Member baru">Tambah</button></footer></section>`;
+  return `<section class="crm-page">${ready ? "" : '<p class="notice" data-feedback="error">Pasang database/crm-loyalty-085.sql lalu muat ulang.</p>'}<div class="view-tabs segmented-control" role="group" aria-label="Tampilan CRM"><button data-crm-tab="members" aria-pressed="true">Member</button>${s.me.role === "owner" || (s.pettyCashVersion >= 130 && s.me.role === "admin") ? '<button data-crm-tab="rules" aria-pressed="false" title="Aturan poin">Poin</button>' : ""}<button data-crm-tab="whatsapp" aria-pressed="false" title="Promosi WhatsApp">WhatsApp</button></div><section data-crm-panel="members"><div class="list-filter-bar">${listSearch('<input id="crm-query" type="search" aria-label="Cari member" placeholder="Cari nama atau nomor telepon…" autocomplete="off">', { action: `<button id="crm-search" type="button" aria-label="Cari member" title="Cari member" ${ready ? "" : "disabled"}>${uiIcon("search")}</button>` })}<div data-crm-member-filter>${filterDisclosure('<div class="filter-fields"><label class="crm-consent"><input type="checkbox" id="crm-optin"><span>Setuju promosi saja</span></label></div>')}</div></div><div class="panel"><div id="crm-members" aria-live="polite"></div><div class="crm-pagination"><button id="crm-prev" type="button">Sebelumnya</button><span id="crm-page-label"></span><button id="crm-next" type="button">Berikutnya</button></div></div></section><section data-crm-panel="rules" hidden>${rulesBody(s)}</section><section data-crm-panel="whatsapp" hidden><article class="panel"><span class="pill">Belum terhubung ke WhatsApp</span><h3>Kontak promosi dengan persetujuan</h3><p>Ekspor member aktif yang setuju menerima promosi. Nomor tersimpan dalam format internasional, misalnya 62812…</p><p>Untuk broadcast otomatis, hubungkan WhatsApp Business Platform / penyedia API resmi, template promosi yang disetujui, dan webhook status serta berhenti berlangganan.</p><p class="muted">Ekspor ini tidak mengirim pesan. Perbarui persetujuan sebelum kampanye; daftar lama mungkin memuat pelanggan yang sudah berhenti.</p><button type="button" id="crm-export" ${ready ? "" : "disabled"} title="Ekspor kontak promosi CSV">Ekspor</button><p data-export-status role="status"></p></article></section><p id="crm-error" class="error" role="alert"></p><footer class="page-action-row"><button type="button" id="crm-new" class="primary" ${ready ? "" : "disabled"} title="Member baru">Tambah</button></footer></section>`;
 }
 const ruleProducts = (s) =>
   s.products.filter((p) => !["raw", "prep"].includes(p.itemType));
@@ -251,7 +255,7 @@ function ruleDialog(ctx, productId) {
       d.close();
       ctx.render();
       document.querySelector("[data-crm-tab=rules]")?.click();
-      ctx.toast("Aturan poin disimpan.");
+      ctx.toast("Aturan poin disimpan.", "success");
     } catch (error) {
       d.querySelector("#form-error").textContent = error.message;
     } finally {
@@ -309,7 +313,7 @@ async function memberDetail(ctx, m) {
         offset + data.limit >= data.ledgerTotal;
       d.querySelector("[data-history-page]").textContent = `${data.ledgerTotal} catatan`;
     } catch (error) {
-      box.textContent = error.message;
+      box.innerHTML = `<span data-feedback="error">${e(error.message)}</span>`;
     } finally {
       busy = false;
     }
@@ -349,7 +353,7 @@ export function bindCrm(ctx) {
   const load = async () => {
     const ticket = ++seq,
       box = root.querySelector("#crm-members");
-    box.textContent = "Memuat member…";
+    box.innerHTML = '<span data-feedback="neutral">Memuat member…</span>';
     try {
       const data = await read(ctx, {
         query: root.querySelector("#crm-query").value,
@@ -371,7 +375,8 @@ export function bindCrm(ctx) {
             )),
       );
     } catch (error) {
-      if (ticket === seq) box.textContent = error.message;
+      if (ticket === seq)
+        box.innerHTML = `<span data-feedback="error">${e(error.message)}</span>`;
       return false;
     }
   };
@@ -431,9 +436,13 @@ export function bindCrm(ctx) {
       a.download = "kontak-promosi-member.csv";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      status.textContent = `${unique.length} kontak diekspor. Belum ada pesan yang dikirim.`;
+      setFeedback(
+        status,
+        `${unique.length} kontak diekspor. Belum ada pesan yang dikirim.`,
+        "success",
+      );
     } catch (error) {
-      status.textContent = error.message;
+      setFeedback(status, error.message, "error");
     } finally {
       btn.disabled = false;
     }

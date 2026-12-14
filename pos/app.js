@@ -1,3 +1,4 @@
+import { setFeedback } from "./ui/feedback.mjs";
 import { installFilterPopups } from "./ui/filter-popup.mjs";
 import {
   bindPageEditors,
@@ -179,6 +180,7 @@ let workspace = "";
 let homeTarget = null;
 let homeOfficeBranch = "";
 let hideHomeTotal = false;
+let homeSalesPeriod = "last7";
 let officePage = "",
   officeBranch = "";
 function workspaceAccess() {
@@ -321,9 +323,9 @@ const name = (kind, k) => state[kind].find((x) => x.id === k)?.name || "—";
 const short = (k) =>
   k.startsWith("demo") ? k.toUpperCase() : k.slice(0, 8).toUpperCase();
 const field = (label, html) => `<div class="field"><label>${label}</label>${html}</div>`;
-function toast(text, duration = 5000) {
+function toast(text, tone = "neutral", duration = 5000) {
   const t = document.querySelector("#toast");
-  t.textContent = (mode === "stock-demo" ? "Demo · " : "") + text;
+  setFeedback(t, (mode === "stock-demo" ? "Demo · " : "") + text, tone);
   t.style.display = "block";
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.style.display = "none"), duration);
@@ -532,7 +534,7 @@ async function activateCheckoutTerminal(automatic = false) {
     await mutate("checkout_terminal_claim", { storeId: store }, { throwOnError: true });
     refreshVisibleData();
   } catch (error) {
-    if (!automatic) toast(error.message);
+    if (!automatic) toast(error.message, "error");
   }
 }
 async function reconcilePendingOperation() {
@@ -559,6 +561,7 @@ async function reconcilePendingOperation() {
         if (pending.action === "order_create") clearOrderDraft();
         toast(
           "Data operasional direset. Pengiriman lama diarsipkan di perangkat; tidak dikirim kembali.",
+          "neutral",
         );
         updateConnectionBanner();
         return true;
@@ -575,6 +578,7 @@ async function reconcilePendingOperation() {
         pending.action.startsWith("branch_note_")
           ? "Nota transfer sudah tercatat di server."
           : "Transaksi sebelumnya sudah tersimpan. Tidak perlu mengulang pembayaran.",
+        "success",
       );
       updateConnectionBanner();
       return true;
@@ -769,7 +773,7 @@ function rememberBackPage() {
   if (backTrail.length > 80) backTrail.shift();
 }
 async function returnToPreviousPage() {
-  if (busy || authBusy || startupBusy) return toast("Tunggu proses selesai.");
+  if (busy || authBusy || startupBusy) return toast("Tunggu proses selesai.", "neutral");
   if (!activeSessionId) return;
   const sessionId = activeSessionId;
   if (sessions?.read()?.sessionId !== sessionId)
@@ -820,6 +824,7 @@ const backNavigation = createBackNavigation({
     toast(
       (cart.length || hasOrderDraft() ? "Ada pesanan belum dibayar. " : "") +
         "Tekan Kembali sekali lagi untuk keluar.",
+      "neutral",
       duration,
     );
     const warningTimer = toast.timer;
@@ -865,20 +870,26 @@ async function switchStockDemo(reset = false, checkoutTransition = false) {
   if (busy || !["live", "stock-demo"].includes(mode)) return;
   if (reset && mode !== "stock-demo") return;
   if (mode === "live" && state.checkoutVersion >= 149 && checkoutInitError)
-    return toast(checkoutInitError.message);
+    return toast(checkoutInitError.message, "error");
   if (mode === "live" && checkoutSync?.enabled() && !checkoutTransition) {
     try {
       return await checkoutSync.withDrained(() => switchStockDemo(reset, true));
     } catch (error) {
-      return toast(error.message);
+      return toast(error.message, "error");
     }
   }
   if (document.querySelector("dialog[open]"))
-    return toast("Tutup pop-up sebelum mengganti mode.");
+    return toast("Tutup pop-up sebelum mengganti mode.", "neutral");
   if (pendingRetry())
-    return toast("Periksa pengiriman yang belum terkonfirmasi sebelum mengganti mode.");
+    return toast(
+      "Periksa pengiriman yang belum terkonfirmasi sebelum mengganti mode.",
+      "neutral",
+    );
   if (checkoutSync?.hasUnresolved())
-    return toast("Selesaikan sinkronisasi transaksi kasir sebelum mengganti mode.");
+    return toast(
+      "Selesaikan sinkronisasi transaksi kasir sebelum mengganti mode.",
+      "neutral",
+    );
   busy = true;
   const switchingControls = [
     ...document.querySelectorAll("button,input,select,textarea"),
@@ -933,9 +944,10 @@ async function switchStockDemo(reset = false, checkoutTransition = false) {
       mode === "stock-demo"
         ? "Stok uji 100 sudah siap di setiap outlet yang dapat diakses."
         : "Mode demo dimatikan. Data asli sudah dimuat kembali.",
+      "success",
     );
   } catch (err) {
-    toast(err.message);
+    toast(err.message, "error");
   } finally {
     busy = false;
     switchingControls.forEach(({ node, disabled }) => {
@@ -1122,6 +1134,7 @@ function resetWorkspace(forget = false) {
   stateRevision++;
   seenKitchen.clear();
   hideHomeTotal = false;
+  homeSalesPeriod = "last7";
   cart = [];
   state = emptyState();
   view = "home";
@@ -1355,7 +1368,7 @@ async function mutate(
       if (action === "sale" && !legacyReplay && checkoutSync?.status().terminalId)
         payload = { ...payload, checkoutTerminalId: checkoutSync.status().terminalId };
     } catch (error) {
-      toast(error.message);
+      toast(error.message, "error");
       if (throwOnError) throw error;
       return false;
     }
@@ -1379,7 +1392,7 @@ async function mutate(
     if (mode === "live" && navigator.onLine === false) throw disconnected();
   } catch (error) {
     error.definitive = !originalRetry.pending && !originalRetry.error;
-    toast(error.message);
+    toast(error.message, "error");
     updateConnectionBanner();
     if (throwOnError) throw error;
     return false;
@@ -1459,7 +1472,7 @@ async function mutate(
           } catch (error) {
             // The server already confirmed this mutation. Storage failure is
             // reported by the checkout controller without replaying the action.
-            toast(error.message);
+            toast(error.message, "error");
           }
         }
       }
@@ -1504,7 +1517,7 @@ async function mutate(
         .at(-1)
         ?.querySelector("#form-error");
       if (formError) formError.textContent = error.message;
-      toast(error.message);
+      toast(error.message, "error");
     }
     if (throwOnError) throw error;
     return false;
@@ -1520,7 +1533,7 @@ async function mutate(
 }
 function login(message = "") {
   sidebar.reset();
-  app.innerHTML = `<div class="auth auth-workspace">${themeButton("auth-theme")}<section class="auth-form"><div><img class="auth-logo" src="/assets/logo.png" alt="Maniac Duren"><h1>Selamat datang kembali</h1><p class="muted auth-intro">Masuk untuk mengelola outlet Maniac Duren.</p>${config.configured ? "" : `<div class="notice">Akses POS belum tersedia. Hubungi pengelola.</div>`}<form id="login-form"><div class="field"><label for="login-identifier">Email, username, atau nomor telepon</label><input id="login-identifier" name="identifier" required autocomplete="username" placeholder="Masukkan akun Anda"></div>
+  app.innerHTML = `<div class="auth auth-workspace">${themeButton("auth-theme")}<section class="auth-form"><div><img class="auth-logo" src="/assets/logo.png" alt="Maniac Duren"><h1>Selamat datang kembali</h1><p class="muted auth-intro">Masuk untuk mengelola outlet Maniac Duren.</p>${config.configured ? "" : `<div class="notice" data-feedback="error">Akses POS belum tersedia. Hubungi pengelola.</div>`}<form id="login-form"><div class="field"><label for="login-identifier">Email, username, atau nomor telepon</label><input id="login-identifier" name="identifier" required autocomplete="username" placeholder="Masukkan akun Anda"></div>
       <div class="field"><label for="login-password">Kata sandi</label><div class="auth-password"><input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi"><button type="button" id="login-password-toggle" aria-controls="login-password" aria-label="Tampilkan kata sandi">Tampilkan</button></div></div><p class="error" id="login-error" role="alert">${e(message)}</p><button class="primary full" type="submit" ${config.configured ? "" : "disabled"}>Masuk</button>${sessionProgress("Memeriksa akun…", true)}</form>${installButton()}<a class="auth-back" href="/">Kembali ke website</a></div></section></div>`;
   backNavigation.sync();
   syncThemeControls();
@@ -1572,6 +1585,7 @@ function login(message = "") {
       if (!sessions.persistent)
         toast(
           "Browser membatasi penyimpanan sesi. Login dapat diminta kembali setelah refresh.",
+          "error",
         );
     } catch (error) {
       if (attempt !== loginAttempt) return;
@@ -1831,7 +1845,7 @@ function bindPageNavigation(root) {
   root.querySelector("[data-dock-scan]")?.addEventListener("click", async () => {
     if (busy || (state.access && !state.access.stock)) return;
     if (document.querySelector("dialog[open]")) {
-      toast("Tutup pop-up sebelum scan barcode.");
+      toast("Tutup pop-up sebelum scan barcode.", "neutral");
       return;
     }
     if (hasUnsavedForm() && !(await confirmLeave())) return;
@@ -1922,7 +1936,15 @@ function render() {
     homeTarget = null;
   const pages = {
     home: () =>
-      homePage(state, pageStore, access, titles, workspaceLocations(), hideHomeTotal) +
+      homePage(
+        state,
+        pageStore,
+        access,
+        titles,
+        workspaceLocations(),
+        hideHomeTotal,
+        homeSalesPeriod,
+      ) +
       (workspace === "warehouse" && !(state.pettyCashVersion >= 130)
         ? supplyHome(state, pageStore, workspace)
         : access.workspace
@@ -2036,7 +2058,7 @@ function render() {
   const refreshButton = document.querySelector("#pos-refresh");
   refreshButton.onclick = async () => {
     if (manualRefreshPending) return;
-    if (busy) return toast("Tunggu proses simpan selesai.");
+    if (busy) return toast("Tunggu proses simpan selesai.", "neutral");
     const packing = document.querySelector("dialog[open][data-packing-note]");
     const session = activeSessionId;
     const isCurrent = () =>
@@ -2087,7 +2109,10 @@ function render() {
       ) {
         render();
       }
-      toast(message || "Data POS sudah diperbarui.");
+      toast(
+        message || "Data POS sudah diperbarui.",
+        before && retryStatus().pending ? "neutral" : "success",
+      );
     } catch (error) {
       if (!isCurrent()) return;
       packing?.dispatchEvent(
@@ -2096,7 +2121,7 @@ function render() {
       document
         .querySelector("#report-result")
         ?.dispatchEvent(new CustomEvent("report-sync", { detail: { error: true } }));
-      toast(error.message);
+      toast(error.message, "error");
     } finally {
       manualRefreshPending = false;
       refreshButton.disabled = false;
@@ -2217,7 +2242,11 @@ function render() {
           titles,
           workspaceLocations(),
           hideHomeTotal,
+          homeSalesPeriod,
         ),
+      setPeriod: (period) => {
+        homeSalesPeriod = period;
+      },
       bindActions: (fresh) => {
         bindPageNavigation(home.querySelector(".home-work"));
         bindSupply(fresh, pageStore, view, supplyContext);
@@ -2227,10 +2256,11 @@ function render() {
 
   document.querySelector("#logout").onclick = async () => {
     if (mode === "live" && state.checkoutVersion >= 149 && checkoutInitError)
-      return toast(checkoutInitError.message);
+      return toast(checkoutInitError.message, "error");
     if (checkoutSync?.hasUnresolved())
       return toast(
         "Masih ada transaksi tersimpan di kasir. Sambungkan dan selesaikan sinkronisasi sebelum logout.",
+        "neutral",
       );
     if (busy || (hasUnsavedForm() && !(await confirmLeave()))) return;
     if (cart.length && !(await confirmAction("Keluar dan kosongkan pesanan?"))) return;
@@ -2249,7 +2279,7 @@ function render() {
       if (checkoutSync?.enabled()) await checkoutSync.withDrained(leave);
       else leave();
     } catch (error) {
-      toast(error.message);
+      toast(error.message, "error");
     }
   };
   document
@@ -2358,14 +2388,14 @@ function render() {
           cart.reduce((a, l) => a + l.total, 0),
         );
       } catch (error) {
-        toast(error.message);
+        toast(error.message, "error");
         return;
       }
       if (await mutate("sale", payload)) {
         lastSale = payload.id;
         cart = [];
         render();
-        toast("Transaksi tersimpan. Stok kg dan butir berkurang.");
+        toast("Transaksi tersimpan. Stok kg dan butir berkurang.", "success");
         receipt(lastSale);
       }
     };
@@ -2484,6 +2514,7 @@ function modal(title, body, submitLabel = "Simpan", { centered = false } = {}) {
     if (d.dataset.scanQueuePending === "true") {
       toast(
         "Antrean scan belum selesai. Pilih Jeda untuk menyimpan antrean dan melanjutkan nanti.",
+        "neutral",
       );
       return;
     }
@@ -2644,7 +2675,7 @@ function addMaster(kind) {
       store = store || state.stores[0]?.id || "";
       d.close();
       render();
-      toast("Master tersimpan");
+      toast("Master tersimpan", "success");
     }
   };
 }
@@ -2675,7 +2706,9 @@ function receipt(saleId) {
     if (!busy) d.close("exit-record");
   };
   const outlet = state.stores.find((x) => x.id === s.storeId);
-  fillReceiptLogo(d, outlet, storeContext()).catch((error) => toast(error.message));
+  fillReceiptLogo(d, outlet, storeContext()).catch((error) =>
+    toast(error.message, "error"),
+  );
   d.querySelector("#print").onclick = async () => {
     const button = d.querySelector("#print");
     if (button.disabled) return;
@@ -2684,7 +2717,7 @@ function receipt(saleId) {
       await fillReceiptLogo(d, outlet, storeContext());
       if (d.hasAttribute("open")) await printReceipt(d.querySelector(".receipt-print"));
     } catch (error) {
-      toast(error.message);
+      toast(error.message, "error");
     } finally {
       button.disabled = false;
     }
@@ -2695,7 +2728,7 @@ function receipt(saleId) {
     if (await mutate("void", { id: id(), saleId, reason })) {
       d.close();
       render();
-      toast("Transaksi dibatalkan dan stok dikembalikan");
+      toast("Transaksi dibatalkan dan stok dikembalikan", "success");
     }
   });
   showWorkspaceEditor(d, (leavePage = false) => {
@@ -2879,7 +2912,7 @@ function editMasterDetails(kind, recordId) {
     ) {
       d.close();
       render();
-      toast("Detail tersimpan");
+      toast("Detail tersimpan", "success");
     }
   };
 }
@@ -2913,7 +2946,10 @@ function bindKitchenSound() {
       bindKitchenSound();
       beepKitchen();
     } catch {
-      toast("Suara tidak tersedia di browser ini. Notifikasi layar tetap aktif.");
+      toast(
+        "Suara tidak tersedia di browser ini. Notifikasi layar tetap aktif.",
+        "error",
+      );
     }
   };
 }
@@ -2931,7 +2967,7 @@ function observeKitchen() {
     : [];
   seenKitchen.set(store, new Set(orders.map((o) => o.id)));
   if (incoming.length) {
-    toast(`${incoming.length} pesanan baru masuk ke kitchen`);
+    toast(`${incoming.length} pesanan baru masuk ke kitchen`, "success");
     beepKitchen();
   }
 }
@@ -2997,8 +3033,11 @@ setInterval(async () => {
     else refreshVisibleData();
     const status = document.querySelector("#kitchen-sync");
     if (status)
-      status.textContent =
-        "Terhubung · diperbarui " + new Date().toLocaleTimeString("id-ID");
+      setFeedback(
+        status,
+        "Terhubung · diperbarui " + new Date().toLocaleTimeString("id-ID"),
+        "success",
+      );
     updateConnectionBanner();
   } catch (err) {
     if (
@@ -3016,8 +3055,11 @@ setInterval(async () => {
     updateConnectionBanner();
     const status = document.querySelector("#kitchen-sync");
     if (status)
-      status.textContent =
-        "Koneksi terputus. Mencoba lagi otomatis; tekan Perbarui untuk mencoba sekarang.";
+      setFeedback(
+        status,
+        "Koneksi terputus. Mencoba lagi otomatis; tekan Perbarui untuk mencoba sekarang.",
+        "error",
+      );
   } finally {
     if (polling === poll) polling = null;
   }

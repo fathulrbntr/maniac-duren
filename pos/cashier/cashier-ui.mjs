@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import {
   grossSubtotal,
   netSubtotal,
@@ -118,7 +119,8 @@ function voidRequestSummary(order, request) {
 export function showVoidRecord(ctx, store, orderId) {
   const s = ctx.getState(),
     entry = orderVoidHistory(s, store).find((row) => row.orderId === orderId);
-  if (!entry) return ctx.toast("Data void sudah berubah. Pilih kembali transaksi.");
+  if (!entry)
+    return ctx.toast("Data void sudah berubah. Pilih kembali transaksi.", "error");
   if (entry.order)
     return showReceipt(ctx, orderId, false, {
       transaction: true,
@@ -138,7 +140,7 @@ export function showVoidRecord(ctx, store, orderId) {
 export function showReceipt(ctx, orderId, autoPrint = false, result) {
   const s = ctx.getState(),
     o = s.orders.find((x) => x.id === orderId) || ctx.getLocalReceipt?.(orderId);
-  if (!o) return ctx.toast("Pesanan tidak ditemukan");
+  if (!o) return ctx.toast("Pesanan tidak ditemukan", "error");
   const fastReceipt = s.checkoutVersion >= 149 && !s.stockDemo;
   const profile = s.stores.find((x) => x.id === o.store_id);
   const outlet = fastReceipt ? { ...profile, logo: cachedStoreLogo(profile) } : profile,
@@ -168,7 +170,9 @@ export function showReceipt(ctx, orderId, autoPrint = false, result) {
     };
   d.querySelector("form").onsubmit = (ev) => ev.preventDefault();
   if (!fastReceipt)
-    fillReceiptLogo(d, outlet, logoContext).catch((error) => ctx.toast(error.message));
+    fillReceiptLogo(d, outlet, logoContext).catch((error) =>
+      ctx.toast(error.message, "error"),
+    );
   const button = d.querySelector("#print-order");
   const print = async () => {
     if (button.disabled || !d.hasAttribute("open")) return;
@@ -177,7 +181,7 @@ export function showReceipt(ctx, orderId, autoPrint = false, result) {
       if (!fastReceipt) await fillReceiptLogo(d, outlet, logoContext);
       if (d.hasAttribute("open")) await printReceipt(d.querySelector(".receipt-print"));
     } catch (error) {
-      ctx.toast("Pesanan tetap tersimpan. " + error.message);
+      ctx.toast("Pesanan tetap tersimpan. " + error.message, "error");
     } finally {
       button.disabled = false;
     }
@@ -203,7 +207,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
     try {
       showWirelessDisplay(ctx, store);
     } catch (error) {
-      ctx.toast(error.message);
+      ctx.toast(error.message, "error");
     }
   });
   const checkout = () => ({
@@ -247,7 +251,15 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
       invalid = true;
       a = null;
     }
-    status.textContent = lastError || reason;
+    setFeedback(
+      status,
+      lastError || reason,
+      lastError || invalid || a?.status === "rejected"
+        ? "error"
+        : selected && a?.status === "approved"
+          ? "success"
+          : "neutral",
+    );
     requestButton.hidden = !selected || !getDraft().length || a?.status === "approved";
     requestButton.disabled = requesting || a?.status === "pending";
     const stock = checkOrder(s, store, getDraft(), today());
@@ -258,14 +270,17 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
       !!(selected && a?.status !== "approved");
     if (!(s.cashierVersion >= 54)) {
       save.disabled = true;
-      status.textContent = "Jalankan SQL kasir 054 terlebih dahulu.";
+      setFeedback(status, "Jalankan SQL kasir 054 terlebih dahulu.", "error");
     }
     if (!(s.cashierShiftVersion >= 83) || !activeShift(s, store)) {
       save.disabled = true;
-      status.textContent =
+      setFeedback(
+        status,
         s.cashierShiftVersion >= 83
           ? "Buka kasir sebelum menerima pembayaran."
-          : "Pasang SQL cashier-shifts-083 terlebih dahulu.";
+          : "Pasang SQL cashier-shifts-083 terlebih dahulu.",
+        "error",
+      );
     }
     const subtotal = grossSubtotal(getDraft());
     publishCustomerCart(
@@ -285,7 +300,11 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
       discountNode.textContent = total < subtotal ? money(total - subtotal) : money(0);
     if (blockReason) {
       blockReason.hidden = !save.disabled || !getDraft().length;
-      blockReason.textContent = !stock.ok ? stock.reason : status.textContent;
+      setFeedback(
+        blockReason,
+        !stock.ok ? stock.reason : status.textContent,
+        !stock.ok ? "error" : status.dataset.feedback,
+      );
     }
     document.querySelector("#order-total").textContent = money(total);
   };
@@ -347,7 +366,7 @@ export function bindCheckout(ctx, store, getDraft, clearDraft) {
         clearDraft();
       });
     } catch (error) {
-      ctx.toast(error.message);
+      ctx.toast(error.message, "error");
     }
   };
   document.querySelector("#order-products")?.addEventListener("stock-refresh", () => {
@@ -366,12 +385,12 @@ export function payExistingOrder(ctx, store, orderId) {
     ctx.assertCheckoutReady?.();
     requireShift(ctx.getState(), store);
   } catch (error) {
-    return ctx.toast(error.message);
+    return ctx.toast(error.message, "error");
   }
   const s = ctx.getState(),
     o = s.orders.find((o) => o.id === orderId && o.store_id === store);
   if (!o || o.payment_status !== "unpaid" || o.status === "cancelled")
-    return ctx.toast("Pesanan sudah dibayar atau dibatalkan");
+    return ctx.toast("Pesanan sudah dibayar atau dibatalkan", "error");
   paymentDialog(
     ctx,
     {
@@ -413,7 +432,7 @@ function paymentDialog(ctx, p, t, onSaved) {
   const s = ctx.getState(),
     roundCash = cashRoundingAvailable(s);
   if (!availablePayments(s, p.storeId).length)
-    return ctx.toast("Tidak ada metode pembayaran aktif. Hubungi owner.");
+    return ctx.toast("Tidak ada metode pembayaran aktif. Hubungi owner.", "error");
   const d = ctx.modal(
     "Pembayaran pesanan",
     `<h3 data-payment-total>${money(t.total)}</h3><p data-cash-rounding hidden></p><p>${e(tableLabel(p.tableNo))}</p>${p.orderId ? memberFields(s) : `<p>${p.memberId ? "Member: " + e(p.memberName) : "Tanpa member"}</p>`}<label class="field">Metode pembayaran<select name="payment" required>${paymentOptions(s, p.storeId)}</select></label><label class="field">Uang diterima<input type="number" name="paid" min="${t.total}" step="any" value="${t.total}" required></label><p id="payment-change"></p><p class="payment-account-info" data-payment-info></p>${paymentQRFields(!!s.stockDemo)}<label class="payment-receive-confirm" data-receive-label hidden><input type="checkbox" name="paymentConfirmed"><span>Saya sudah memeriksa dan memastikan pembayaran berhasil di aplikasi / mesin EDC.</span></label><p class="muted">${s.stockDemo ? "Simulasi pembayaran demo." : "Pembayaran non-tunai dicatat manual setelah diverifikasi kasir."}</p>`,
@@ -747,12 +766,12 @@ function activeVoidApproval(s, orderId) {
 }
 export function voidStockCorrectionDialog(ctx, orderId) {
   const s = ctx.getState();
-  if (!isOwner(s)) return ctx.toast("Koreksi stok void hanya untuk owner");
+  if (!isOwner(s)) return ctx.toast("Koreksi stok void hanya untuk owner", "error");
   if (s.stockDemo || !(s.voidStockVersion >= 152))
-    return ctx.toast("Koreksi stok void belum tersedia pada data ini");
+    return ctx.toast("Koreksi stok void belum tersedia pada data ini", "error");
   const order = s.orders.find((row) => row.id === orderId);
   if (!order?.void_meta || order.status !== "cancelled")
-    return ctx.toast("Pilih transaksi yang sudah selesai void");
+    return ctx.toast("Pilih transaksi yang sudah selesai void", "neutral");
   const d = ctx.modal(
     "Koreksi stok void",
     `<p><b>#${e(receiptCode(orderId))}</b><br>Kondisi tercatat: ${e(dispositionLabel(order.void_meta.returnStock))}</p>${dispositionField()}<label class="field">Alasan koreksi<input name="reason" minlength="3" maxlength="300" required placeholder="Contoh: salah memilih waste, barang masih utuh"></label><label class="cashier-void-refund"><input name="physicalConfirmed" type="checkbox" required><span>Saya sudah memastikan kondisi dan keberadaan barang.</span></label><p class="muted">Koreksi berlaku untuk barang siap jual pada transaksi ini. Bahan menu yang sudah dipakai tetap waste. Refund dan pembayaran pelanggan tidak diulang.</p><p data-void-send-status role="status"></p>`,
@@ -845,11 +864,11 @@ export function voidDialog(ctx, store, orderId) {
   try {
     voidReady(s);
   } catch (error) {
-    return ctx.toast(error.message);
+    return ctx.toast(error.message, "error");
   }
   const o = s.orders.find((o) => o.id === orderId && o.store_id === store);
   if (!o || o.status === "cancelled")
-    return ctx.toast("Pesanan sudah void atau tidak ditemukan");
+    return ctx.toast("Pesanan sudah void atau tidak ditemukan", "error");
   const approval = activeVoidApproval(s, orderId);
   if (approval && isOwner(s)) return approvalDialog(ctx, approval);
   if (approval) {
@@ -944,15 +963,15 @@ export function voidDialog(ctx, store, orderId) {
 }
 function approvalDialog(ctx, approval) {
   const s = ctx.getState();
-  if (!isOwner(s)) return ctx.toast("Persetujuan hanya untuk owner");
+  if (!isOwner(s)) return ctx.toast("Persetujuan hanya untuk owner", "error");
   const a = (s.cashierApprovals || []).find((row) => row.id === approval.id);
-  if (!a) return ctx.toast("Permintaan tidak ditemukan. Perbarui data.");
+  if (!a) return ctx.toast("Permintaan tidak ditemukan. Perbarui data.", "error");
   const voidRequest = a.kind === "void";
   if (voidRequest) {
     try {
       voidReady(s);
     } catch (error) {
-      return ctx.toast(error.message);
+      return ctx.toast(error.message, "error");
     }
   }
   const ownerDisposition = voidRequest && (s.stockDemo || s.voidStockVersion >= 152);
@@ -1081,7 +1100,7 @@ export function bindDiscounts(ctx) {
     try {
       ready(s);
     } catch (error) {
-      return ctx.toast(error.message);
+      return ctx.toast(error.message, "error");
     }
     const old = (s.discounts || []).find((d) => d.id === key),
       d = ctx.modal(

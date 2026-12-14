@@ -344,7 +344,7 @@
   position: absolute;
   inset: 0 22px;
 }
-.dash-workspace .dash-bar {
+:is(.dash-workspace, .home-trend) .dash-bar {
   position: absolute;
   left: var(--point-x);
   top: 0;

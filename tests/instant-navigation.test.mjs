@@ -30,7 +30,7 @@ globalThis.document = {
   addEventListener() {},
   createElement: (tag) => new Node(tag),
   querySelector: (q) =>
-    q === "#toast" ? { textContent: "", style: {} } : root.querySelector(q),
+    q === "#toast" ? { textContent: "", style: {}, dataset: {} } : root.querySelector(q),
   querySelectorAll: (q) => root.querySelectorAll(q),
 };
 let scrolled = 0;

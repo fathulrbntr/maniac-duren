@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { escape as e, money, num } from "../sistem/core.mjs";
 import { dailySettlement } from "./settlement.mjs";
 import { readDeviceSettings } from "../perangkat/device-settings.mjs";
@@ -51,7 +52,7 @@ export function showDailySettlement(ctx, storeId) {
   try {
     report = dailySettlement(original, storeId);
   } catch (error) {
-    ctx.toast(error.message);
+    ctx.toast(error.message, "error");
     return;
   }
   const d = ctx.modal(
@@ -72,7 +73,7 @@ export function showDailySettlement(ctx, storeId) {
     if (loading || printing || !d.open || !current()) return;
     loading = true;
     printButton.disabled = true;
-    status.textContent = "Memuat rekap terbaru…";
+    setFeedback(status, "Memuat rekap terbaru…", "neutral");
     let refreshed = !!original.stockDemo,
       warning = "";
     try {
@@ -94,10 +95,14 @@ export function showDailySettlement(ctx, storeId) {
       report = dailySettlement(ctx.getState(), storeId, { refreshed });
       d.querySelector("[data-settlement-preview]").innerHTML =
         settlementReceiptHTML(report);
-      status.textContent = warning || `Rekap sampai ${stamp(report.asOf)}.`;
+      setFeedback(
+        status,
+        warning || `Rekap sampai ${stamp(report.asOf)}.`,
+        warning ? "error" : "success",
+      );
     } catch (error) {
       report = null;
-      status.textContent = error.message;
+      setFeedback(status, error.message, "error");
       printButton.disabled = true;
       return;
     } finally {
@@ -117,9 +122,10 @@ export function showDailySettlement(ctx, storeId) {
         ...settings,
         printer: { ...settings.printer, copies: 1, footer: "" },
       });
-      if (d.open && current()) status.textContent = "Settlement dikirim ke proses cetak.";
+      if (d.open && current())
+        setFeedback(status, "Settlement dikirim ke proses cetak.", "success");
     } catch (error) {
-      if (d.open && current()) status.textContent = error.message;
+      if (d.open && current()) setFeedback(status, error.message, "error");
     } finally {
       printing = false;
       if (d.open && current()) printButton.disabled = false;

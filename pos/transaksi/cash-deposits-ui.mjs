@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { uploadField, filterDisclosure } from "../ui/workflow-ui.mjs";
 import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
 import { id, today, money, escape as e } from "../sistem/core.mjs";
@@ -58,7 +59,7 @@ export function bindDeposits(ctx, root = document) {
         try {
           await openDepositDialog(ctx, b.dataset.cashDeposit);
         } catch (x) {
-          ctx.toast(x.message);
+          ctx.toast(x.message, "error");
         } finally {
           b.disabled = false;
         }
@@ -70,7 +71,7 @@ export function bindDeposits(ctx, root = document) {
       (b) =>
         (b.onclick = () =>
           showDepositHistory(ctx, b.dataset.depositHistory).catch((x) =>
-            ctx.toast(x.message),
+            ctx.toast(x.message, "error"),
           )),
     );
 }
@@ -115,7 +116,7 @@ export async function openDepositDialog(ctx, store) {
     proof = "";
     preview.hidden = true;
     preview.removeAttribute("src");
-    status.textContent = "";
+    setFeedback(status, "", "neutral");
     if (!input) {
       uploading = false;
       button.disabled = false;
@@ -130,7 +131,7 @@ export async function openDepositDialog(ctx, store) {
         !input.size
       )
         throw Error("Pilih gambar JPG, PNG, atau WebP maksimal 2 MB.");
-      status.textContent = "Menyiapkan bukti setoran…";
+      setFeedback(status, "Menyiapkan bukti setoran…", "neutral");
       const result = await (
         ctx.compressDepositProof || ((f) => compressPhoto(f, "bankReceipt"))
       )(input);
@@ -138,15 +139,18 @@ export async function openDepositDialog(ctx, store) {
       proof = result.photo;
       preview.src = proof;
       preview.hidden = false;
-      status.textContent =
+      setFeedback(
+        status,
         "Bukti siap · " +
-        Math.ceil(result.bytes / 1024) +
-        " KB. Periksa keterbacaan sebelum menyimpan.";
+          Math.ceil(result.bytes / 1024) +
+          " KB. Periksa keterbacaan sebelum menyimpan.",
+        "success",
+      );
     } catch (x) {
       if (ticket === version) {
         proof = "";
         file.value = "";
-        status.textContent = x.message;
+        setFeedback(status, x.message, "error");
       }
     } finally {
       if (ticket === version) {
@@ -172,7 +176,7 @@ export async function openDepositDialog(ctx, store) {
       await ctx.mutate("cash_deposit_save", payload, { throwOnError: true });
       d.close();
       ctx.render();
-      ctx.toast("Setoran omzet tersimpan. Saldo cabang diperbarui.");
+      ctx.toast("Setoran omzet tersimpan. Saldo cabang diperbarui.", "success");
     } catch (x) {
       fail(d, x);
     } finally {
@@ -216,10 +220,13 @@ export async function showDepositHistory(ctx, store = "") {
           )
           .join("") || '<tr><td colspan="4">Belum ada setoran pada periode ini.</td></tr>'
       }</tbody></table></div>`;
-      status.textContent =
+      setFeedback(
+        status,
         "Setoran aktif pada periode ini: " +
-        money(data.periodDeposited) +
-        ". Saldo dashboard tetap akumulatif.";
+          money(data.periodDeposited) +
+          ". Saldo dashboard tetap akumulatif.",
+        "success",
+      );
       d.querySelector("[data-deposit-page]").textContent = "Halaman " + (offset / 20 + 1);
       d.querySelector("[data-deposit-prev]").disabled = offset === 0;
       d.querySelector("[data-deposit-next]").disabled = data.rows.length <= 20;
@@ -237,7 +244,7 @@ export async function showDepositHistory(ctx, store = "") {
         );
     } catch (x) {
       fail(d, x);
-      status.textContent = "Riwayat belum berhasil dimuat.";
+      setFeedback(status, "Riwayat belum berhasil dimuat.", "error");
     } finally {
       loading = false;
     }

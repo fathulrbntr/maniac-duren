@@ -176,7 +176,7 @@
   font-size: var(--text-sm);
   margin-bottom: 0;
 }
-.weigh-scan-status:not([data-scan-feedback]) {
+.weigh-scan-status:not([data-feedback]) {
   color: var(--muted);
 }
 .weigh-manual {

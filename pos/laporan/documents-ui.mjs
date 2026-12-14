@@ -38,7 +38,7 @@ let kind = "",
 const can = (s, k) => !s.access || (k === "DO" ? s.access.stock : s.access.finance);
 export function documentsPage(s, store = "") {
   if (s.pettyCashVersion >= 130 && !s.stockDemo) return "";
-  const introduction = `${s.warehouseVersion && !s.stockDemo ? '<p class="notice">Distribusi stok memakai <button type="button" data-view="transfers" title="Pengiriman & Tagihan">Pengiriman</button>. Nota masuk durian dibuat di <button type="button" data-view="supplierNotes" title="Nota Supplier">Supplier</button>. Dokumen di bawah untuk administrasi dan cetak referensi.</p>' : ""}<div class="intro"><div><p class="muted">PO → pembelian · transaksi POS → invoice / surat jalan · transfer → surat jalan.</p></div><div class="doc-toolbar">${s.me?.role === "owner" ? `<button id="letterhead" ${s.reportsAdminVersion >= 71 ? "" : "disabled"} title="Kop surat">Kop</button>` : ""}${s.stockDemo && (!s.access || (s.access.finance && s.access.stock && s.access.sell)) ? `<button type="button" id="documents-examples" ${s.stockDemo.documentExamples?.[store || s.stores[0]?.id] || !activeShift(s, store || s.stores[0]?.id) ? "disabled" : ""} title="Buat contoh dokumen">Contoh</button>` : ""}</div></div>${s.reportsAdminVersion >= 71 ? "" : '<p class="notice">Jalankan database/reports-admin-071.sql untuk mengaktifkan penyimpanan dokumen.</p>'}${s.stockDemo ? '<p class="notice">Latihan dokumen: simpan draft, terbitkan, cetak/PDF, dan batalkan. Semua hasil diberi label DEMO. Pembelian dan transfer hanya mengubah stok demo di tab ini.</p>' + (!activeShift(s, store || s.stores[0]?.id) ? '<p class="notice">Untuk membuat contoh dokumen, <button type="button" data-view="orders" title="buka kasir demo">Kasir</button> di outlet aktif terlebih dahulu.</p>' : "") : ""}`;
+  const introduction = `${s.warehouseVersion && !s.stockDemo ? '<p class="notice">Distribusi stok memakai <button type="button" data-view="transfers" title="Pengiriman & Tagihan">Pengiriman</button>. Nota masuk durian dibuat di <button type="button" data-view="supplierNotes" title="Nota Supplier">Supplier</button>. Dokumen di bawah untuk administrasi dan cetak referensi.</p>' : ""}<div class="intro"><div><p class="muted">PO → pembelian · transaksi POS → invoice / surat jalan · transfer → surat jalan.</p></div><div class="doc-toolbar">${s.me?.role === "owner" ? `<button id="letterhead" ${s.reportsAdminVersion >= 71 ? "" : "disabled"} title="Kop surat">Kop</button>` : ""}${s.stockDemo && (!s.access || (s.access.finance && s.access.stock && s.access.sell)) ? `<button type="button" id="documents-examples" ${s.stockDemo.documentExamples?.[store || s.stores[0]?.id] || !activeShift(s, store || s.stores[0]?.id) ? "disabled" : ""} title="Buat contoh dokumen">Contoh</button>` : ""}</div></div>${s.reportsAdminVersion >= 71 ? "" : '<p class="notice" data-feedback="error">Jalankan database/reports-admin-071.sql untuk mengaktifkan penyimpanan dokumen.</p>'}${s.stockDemo ? '<p class="notice">Latihan dokumen: simpan draft, terbitkan, cetak/PDF, dan batalkan. Semua hasil diberi label DEMO. Pembelian dan transfer hanya mengubah stok demo di tab ini.</p>' + (!activeShift(s, store || s.stores[0]?.id) ? '<p class="notice">Untuk membuat contoh dokumen, <button type="button" data-view="orders" title="buka kasir demo">Kasir</button> di outlet aktif terlebih dahulu.</p>' : "") : ""}`;
   return `${introduction}<section class="panel" style="margin-top:18px">${listFilter(
     field(
       "Cari nomor / referensi",
@@ -181,7 +181,7 @@ export function bindDocuments(s, store, ctx) {
     try {
       await fn();
     } catch (err) {
-      ctx.toast(err.message);
+      ctx.toast(err.message, "error");
     }
   };
   const draw = () => {
@@ -255,7 +255,10 @@ export function bindDocuments(s, store, ctx) {
         })
       ) {
         ctx.render();
-        ctx.toast("Empat contoh dokumen siap. Buka Detail untuk melihat atau mencetak.");
+        ctx.toast(
+          "Empat contoh dokumen siap. Buka Detail untuk melihat atau mencetak.",
+          "success",
+        );
       }
     }),
   );
@@ -371,7 +374,7 @@ export function bindDocuments(s, store, ctx) {
         }
         lines = lines.filter((l) => l.qty > 0);
         if (!lines.length) {
-          ctx.toast("PO sudah dipenuhi seluruhnya.");
+          ctx.toast("PO sudah dipenuhi seluruhnya.", "neutral");
           return;
         }
         dialog.close();
@@ -605,7 +608,7 @@ export function bindDocuments(s, store, ctx) {
           el("shipping").value = 0;
           drawLines();
         } catch (err) {
-          ctx.toast(err.message);
+          ctx.toast(err.message, "error");
         }
       }
     };
@@ -661,7 +664,7 @@ export function bindDocuments(s, store, ctx) {
         try {
           await detail(target);
         } catch (err) {
-          ctx.toast(err.message);
+          ctx.toast(err.message, "error");
         }
       }
     };
@@ -704,7 +707,7 @@ export function bindDocuments(s, store, ctx) {
         h = await ctx.rpc("pos_letterhead_get", { store_id: st });
         fill();
       } catch (err) {
-        ctx.toast(err.message);
+        ctx.toast(err.message, "error");
       }
     };
     let uploading = false;
@@ -727,7 +730,7 @@ export function bindDocuments(s, store, ctx) {
         d.querySelector("#head-preview").hidden = false;
       } catch (err) {
         logo = h.logo || "";
-        ctx.toast(err.message);
+        ctx.toast(err.message, "error");
       } finally {
         uploading = false;
       }
@@ -739,7 +742,7 @@ export function bindDocuments(s, store, ctx) {
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       if (uploading) {
-        ctx.toast("Tunggu logo selesai diproses.");
+        ctx.toast("Tunggu logo selesai diproses.", "neutral");
         return;
       }
       const header = { ...Object.fromEntries(new FormData(form)), logo };

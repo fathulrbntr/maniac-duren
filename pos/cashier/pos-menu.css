@@ -244,7 +244,7 @@
   color: var(--success);
 }
 .is-unavailable .pos-sale-variant-status {
-  color: var(--warning);
+  color: var(--danger);
 }
 .pos-sale-variant-price {
   font-size: var(--text-xs);

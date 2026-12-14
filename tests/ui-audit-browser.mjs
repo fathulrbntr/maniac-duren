@@ -1070,6 +1070,7 @@ try {
           const eye = home.getByRole("button", { name: "Sembunyikan saldo" });
           await eye.click();
           assert(await home.locator(".home-mask").isVisible());
+          assert(!(await home.locator(".home-trend").isVisible()));
           assert(!(await home.locator(".home-value").isVisible()));
           await home.getByRole("button", { name: "Tampilkan saldo" }).click();
           assert.equal(
@@ -1091,7 +1092,18 @@ try {
         }
         if (view === "home" && width === 390) {
           assert.equal(await page.locator("[data-dash-tab]").count(), 0);
-          assert.equal(await page.locator(".home-page .dash-chart").count(), 0);
+          const trend = page.locator(".home-trend");
+          assert(await trend.locator(".dash-chart").isVisible());
+          for (const [period, points] of [
+            ["day", 6],
+            ["last30", 10],
+            ["last7", 7],
+          ]) {
+            const filter = trend.locator(`[data-home-period="${period}"]`);
+            await filter.click();
+            assert.equal(await filter.getAttribute("aria-pressed"), "true");
+            assert.equal(await trend.locator("[data-dash-bar]").count(), points);
+          }
           assert(await page.locator("[data-home-sales]").isVisible());
         }
         if (view === "shifts") {
@@ -2180,6 +2192,12 @@ try {
         : []),
     ]) {
       step = { ...step, phase: "back office", theme, width, view };
+      if (view === "products" && width === 1280 && exerciseInventory) {
+        // Navigate directly from an open pricing preview. A delayed close on the
+        // prior page must not suppress the automatic catalog detail.
+        await nav("pricing");
+        await page.locator('dialog[open][data-editor-layout="panel"]').waitFor();
+      }
       await nav(view);
       await page.evaluate(() => document.fonts.ready);
       const inspectFilters = () =>

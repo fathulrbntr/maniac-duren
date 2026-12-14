@@ -321,7 +321,7 @@ export function opsPage(view, s, store) {
   if (view === "devices") return devicesPage(s);
   if (["employees", "attendance"].includes(view)) return employeesPage(view, s, store);
   const note = !s.opsVersion
-    ? '<div class="notice">Fitur operasional baru memerlukan SQL versi 009 dan login. Demo lama hanya menampilkan struktur; tombol simpan baru tidak mengubah data demo.</div>'
+    ? '<div class="notice" data-feedback="error">Fitur operasional baru memerlukan SQL versi 009 dan login. Demo lama hanya menampilkan struktur; tombol simpan baru tidak mengubah data demo.</div>'
     : "";
   let html = "";
   if (view === "guide")
@@ -372,7 +372,7 @@ export function bindOps(view, s, store, ctx) {
   }
   const save = async (action, p) => {
     if (!s.opsVersion) {
-      ctx.toast("Hubungkan database versi 009 untuk fitur ini.");
+      ctx.toast("Hubungkan database versi 009 untuk fitur ini.", "error");
       return false;
     }
     return ctx.mutate(action, {
@@ -573,7 +573,7 @@ export function bindOps(view, s, store, ctx) {
     const selectProduct = (p) => {
       const status = posProductStatus(s, store, p, draft, today());
       if (!status.ok) {
-        ctx.toast(status.reason);
+        ctx.toast(status.reason, "error");
         return false;
       }
       if (p.stockUnit === "kg_butir") return openFruit(p.name, [p]);
@@ -582,7 +582,7 @@ export function bindOps(view, s, store, ctx) {
         qty: 1,
         price: Number(p.salePrice),
       });
-      if (!result.ok) ctx.toast(result.reason);
+      if (!result.ok) ctx.toast(result.reason, "error");
       return result.ok;
     };
     if (scanInput) {
@@ -729,7 +729,7 @@ export function bindOps(view, s, store, ctx) {
         );
         const stock = checkOrder(s, store, candidate, today());
         if (Number(change.dataset.delta) > 0 && !stock.ok) {
-          ctx.toast(stock.reason);
+          ctx.toast(stock.reason, "error");
           return;
         }
         draft = candidate;
@@ -747,7 +747,7 @@ export function bindOps(view, s, store, ctx) {
     const checkout = saveButton.onclick;
     saveButton.onclick = (ev) => {
       if (fruitDialog?.hasAttribute("open")) {
-        ctx.toast("Selesaikan atau tutup pop-up buah sebelum pembayaran.");
+        ctx.toast("Selesaikan atau tutup pop-up buah sebelum pembayaran.", "neutral");
         return;
       }
       return checkout?.(ev);
@@ -857,7 +857,7 @@ export function bindOps(view, s, store, ctx) {
             ),
         );
       document.querySelector("#finance-result").innerHTML =
-        `${unknown ? `<div class="notice">${unknown} transaksi memiliki biaya belum diketahui. Laba belum dapat dinyatakan lengkap; biaya lama tidak diasumsikan nol.</div>` : ""}<div class="stats"><div class="stat"><small>Omzet tercatat sejak upgrade</small><strong>${money(rev)}</strong></div><div class="stat"><small>Biaya barang terjual</small><strong>${money(cogs)}</strong></div><div class="stat"><small>Waste / penyusutan</small><strong>${money(loss)}</strong></div><div class="stat"><small>Laba kotor setelah waste</small><strong>${unknown ? "Belum lengkap" : money(rev - cogs - loss)}</strong></div></div><h3>Penjualan buah per supplier</h3>${table(
+        `${unknown ? `<div class="notice" data-feedback="error">${unknown} transaksi memiliki biaya belum diketahui. Laba belum dapat dinyatakan lengkap; biaya lama tidak diasumsikan nol.</div>` : ""}<div class="stats"><div class="stat"><small>Omzet tercatat sejak upgrade</small><strong>${money(rev)}</strong></div><div class="stat"><small>Biaya barang terjual</small><strong>${money(cogs)}</strong></div><div class="stat"><small>Waste / penyusutan</small><strong>${money(loss)}</strong></div><div class="stat"><small>Laba kotor setelah waste</small><strong>${unknown ? "Belum lengkap" : money(rev - cogs - loss)}</strong></div></div><h3>Penjualan buah per supplier</h3>${table(
           ["Supplier", "Kg / butir", "Omzet"],
           s.suppliers
             .filter((x) => !supplier || x.id === supplier)

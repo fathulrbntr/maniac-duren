@@ -396,6 +396,7 @@ export function bindRecordPreviews(root, { view, scope, modal }) {
       const dialog = event.target;
       if (
         dialog.matches?.("dialog[data-editor-layout]") &&
+        dialog.dataset.editorPage === view &&
         !dialog.open &&
         (dialog.returnValue !== "exit-record" ||
           !dialog.hasAttribute("data-record-detail"))

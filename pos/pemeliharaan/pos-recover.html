@@ -79,19 +79,20 @@
         document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
       };
       check.onclick=async()=>{
-        check.disabled=button.disabled=true;status.textContent='Memeriksa transaksi lokal…';
+        check.disabled=button.disabled=true;status.dataset.feedback='neutral';status.textContent='Memeriksa transaksi lokal…';
         try{
           const result=await inspectPending({indexedDB:globalThis.indexedDB,sessionStorage:globalThis.sessionStorage});
           showPending(result);
+          status.dataset.feedback=!result.checked || result.protectedAccounts ? 'error' : result.pending || result.retry.count ? 'neutral' : 'success';
           status.textContent=result.checked?
             `Ditemukan ${result.pending} antrean offline dan ${result.retry.count} catatan kirim ulang pada tab ini.`+
               (result.protectedAccounts?' Sebagian data belum dapat dikenali.':''):
             'Penyimpanan offline tidak dapat diperiksa di browser ini.';
-        }catch(error){status.textContent='Pemeriksaan belum berhasil: '+error.message;}
+        }catch(error){status.dataset.feedback='error';status.textContent='Pemeriksaan belum berhasil: '+error.message;}
         finally{check.disabled=button.disabled=false;}
       };
       button.onclick=async()=>{
-        check.disabled=button.disabled=true;status.textContent='Memeriksa transaksi dan membersihkan cache…';
+        check.disabled=button.disabled=true;status.dataset.feedback='neutral';status.textContent='Memeriksa transaksi dan membersihkan cache…';
         document.getElementById('done').hidden=true;
         try{
           const retry=inspectRetries(globalThis.sessionStorage);
@@ -103,11 +104,12 @@
               headers:{'X-POS-Cache-Reset':'1'},signal:AbortSignal.timeout(10000)});
             httpRequested=response.ok&&(await response.json()).ok===true;
           }catch{}
+          status.dataset.feedback=httpRequested?'success':'neutral';
           status.textContent=`Selesai: ${result.assets} cache aplikasi dan ${result.snapshots} salinan data outlet dibersihkan.`+
             (httpRequested?' Buka POS untuk mengambil data terbaru.':' Pembersihan cache jaringan belum terkonfirmasi. Sambungkan internet, lalu coba lagi.');
           document.getElementById('open-pos').href='/pos/?fresh='+Date.now();
           document.getElementById('done').hidden=false;
-        }catch(error){status.textContent=error.message||'Belum berhasil. Coba sekali lagi.';}
+        }catch(error){status.dataset.feedback='error';status.textContent=error.message||'Belum berhasil. Coba sekali lagi.';}
         finally{check.disabled=button.disabled=false;}
       };
     </script>

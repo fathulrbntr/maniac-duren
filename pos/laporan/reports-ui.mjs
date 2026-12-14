@@ -365,10 +365,12 @@ export function bindReports(s, store, ctx) {
     if (!background || !flowSheets)
       $("#report-excel").disabled = $("#report-pdf").disabled = true;
     if (!(s.cashFlowVersion >= 127)) {
-      result.textContent = "Pasang SQL arus kas 127 lalu muat ulang POS.";
+      result.innerHTML =
+        '<p data-feedback="error">Pasang SQL arus kas 127 lalu muat ulang POS.</p>';
       return;
     }
-    if (!background || !flowSheets) result.textContent = "Memuat arus kas…";
+    if (!background || !flowSheets)
+      result.innerHTML = '<p data-feedback="neutral">Memuat arus kas…</p>';
     try {
       const report = await ctx.rpc("pos_cash_flow_read", {
         filters: { ...selected, sources: true },
@@ -423,7 +425,7 @@ export function bindReports(s, store, ctx) {
           ? '<p class="muted">Filter cabang menampilkan dana terkait toko terpilih. Pilih semua toko untuk melihat wholesale dan pembayaran supplier.</p>'
           : "") +
         (review
-          ? '<p class="notice">Saldo hanya mencakup transaksi yang dapat dialokasikan. Lengkapi sumber dana melalui Laporan → Pengeluaran dan periksa tanggal refund yang belum tersedia.</p>'
+          ? '<p class="notice" data-feedback="error">Saldo hanya mencakup transaksi yang dapat dialokasikan. Lengkapi sumber dana melalui Laporan → Pengeluaran dan periksa tanggal refund yang belum tersedia.</p>'
           : "") +
         (retailLink ||
           '<button type="button" id="flow-expense" title="Pengeluaran">Tambah</button>');
@@ -442,7 +444,7 @@ export function bindReports(s, store, ctx) {
     } catch (error) {
       if (result.isConnected && ticket === requestNumber && tab === "cashflow") {
         flowSheets = null;
-        result.textContent = "Arus kas belum dapat dimuat. " + error.message;
+        result.innerHTML = `<p data-feedback="error">Arus kas belum dapat dimuat. ${e(error.message)}</p>`;
         showPane("results");
       }
       return false;
@@ -621,7 +623,7 @@ export function bindReports(s, store, ctx) {
           r.rejectCurrent,
         ].map(num),
       ]);
-      intro = `${reportInfo("* Stok awal/akhir dihitung mundur dari stok sekarang dan jurnal. ** Reject ditandai dihitung sekali, dikurangi pembatalan pada periode ini. Pemakaian reject untuk olahan tidak dihitung ulang. Reject dapat berasal dari stok awal; nilai negatif menunjukkan pembatalan dari periode sebelumnya. Terjual/bahan mengikuti tanggal barang dipakai.")}${st.rejectUnclassified ? `<p class="notice">${st.rejectUnclassified} baris reject belum terpetakan. Angka reject belum lengkap; periksa jejak stok.</p>` : ""}${st.incomplete ? '<p class="notice">Ada stok dengan riwayat sebelum jurnal. Cocokkan saldo awal dengan stock opname; riwayat lama tidak dianggap lengkap.</p>' : ""}`;
+      intro = `${reportInfo("* Stok awal/akhir dihitung mundur dari stok sekarang dan jurnal. ** Reject ditandai dihitung sekali, dikurangi pembatalan pada periode ini. Pemakaian reject untuk olahan tidak dihitung ulang. Reject dapat berasal dari stok awal; nilai negatif menunjukkan pembatalan dari periode sebelumnya. Terjual/bahan mengikuti tanggal barang dipakai.")}${st.rejectUnclassified ? `<p class="notice" data-feedback="error">${st.rejectUnclassified} baris reject belum terpetakan. Angka reject belum lengkap; periksa jejak stok.</p>` : ""}${st.incomplete ? '<p class="notice" data-feedback="error">Ada stok dengan riwayat sebelum jurnal. Cocokkan saldo awal dengan stock opname; riwayat lama tidak dianggap lengkap.</p>' : ""}`;
     }
     if (tab === "deliveries") {
       const { sheet, counts } = shipment;
@@ -674,7 +676,7 @@ export function bindReports(s, store, ctx) {
             : `${s.cashFlowVersion >= 127 && !s.stockDemo && !r.funding ? `<button type="button" data-expense-funding="${e(r.id)}" title="Tentukan sumber dana">Pendanaan</button>` : ""}<button data-expense-void="${e(r.id)}" class="small danger">Batalkan</button>`
           : "Dari penerimaan",
       ]);
-      intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || ``}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
+      intro = `<div class="header-row">${reportInfo("Biaya pembelian termasuk ongkir + pengeluaran operasional. HPP, waste, PO, invoice, dan transfer tidak dihitung ulang. Laporan mengikuti tanggal biaya dicatat.")}${retailLink || ``}</div><div class="flat-metrics">${stat("Total pengeluaran", x.unknown ? "Belum lengkap" : money(x.total))}${stat("Pembelian tercatat", money(x.purchases))}${stat("Operasional", money(x.operating))}</div>${x.unknown ? `<p class="notice" data-feedback="error">${x.unknown} penerimaan belum memiliki modal.</p>` : ""}`;
     }
     if (a?.rounding && tab !== "summary")
       intro += `<div class="flat-metrics">${stat("Pembulatan tunai", money(a.rounding))}</div>${reportInfo("Pembulatan tersimpan sudah termasuk dalam penjualan bersih dan alokasi produk. Terpisah dari diskon promosi dan selisih kas.")}`;
@@ -1020,7 +1022,7 @@ export function bindReports(s, store, ctx) {
           tab !== "summary",
         );
       } catch (err) {
-        ctx.toast(err.message);
+        ctx.toast(err.message, "error");
       }
     }
   };
@@ -1041,7 +1043,8 @@ export function expenseDialog(s, store, ctx, retailOnly = false) {
     retailOnly || s.branchStockVersion >= 132
       ? s.stores.filter((t) => t.locationType === "store")
       : s.stores;
-  if (!locations.length) return ctx.toast("Belum ada toko untuk biaya operasional.");
+  if (!locations.length)
+    return ctx.toast("Belum ada toko untuk biaya operasional.", "error");
   if (!locations.some((t) => t.id === store))
     store = ctx.workspace === "backoffice" ? "" : locations[0].id;
   const funding = (key) => {

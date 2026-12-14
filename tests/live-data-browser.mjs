@@ -48,6 +48,18 @@ try {
     homeNames.first = fresh.stores.find((store) => store.id === fixture.store).name;
     homeNames.second = otherBranch.name;
     fresh.retailBalance = 1000 + homePhase;
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const sale = {
+      id: "home-paid",
+      store_id: fixture.store,
+      paid_date: today,
+      created_at: today + "T06:15:00Z",
+      status: "paid",
+      payment_status: "paid",
+      total: 5000 + homePhase * 1000,
+      lines: [],
+    };
+    fresh.orders = [sale, { ...sale, id: "home-cancelled", status: "cancelled" }];
     fresh.cashDepositSummary = fresh.stores.map((store) => {
       const pending =
         store.id === fixture.store
@@ -116,6 +128,12 @@ try {
   await page.locator('#login-form [type="submit"]').click();
   await page.locator("#pos-main").waitFor({ state: "visible" });
   assert.equal(await page.locator(".home-work").isVisible(), false);
+  const chart = page.locator(".home-trend");
+  await chart.locator('[data-home-period="day"]').click();
+  const bar = chart.locator('[data-dash-bar="3"]');
+  await bar.click();
+  const detail = chart.locator(".dash-chart-detail");
+  assert.match(await detail.textContent(), /12:00.*5\.000.*1 transaksi/);
   await page.locator("[data-home-more]").click();
   const outletSearch = page.locator(".home-scope .dash-store input[data-select-search]");
   await outletSearch.fill("Cabang Uji");
@@ -128,6 +146,8 @@ try {
   homePhase = 1;
   const newVoid = page.locator('.home-work [data-home-task-group="discounts"]');
   await newVoid.waitFor({ state: "visible" });
+  assert.equal(await bar.getAttribute("aria-pressed"), "true");
+  assert.match(await detail.textContent(), /12:00.*6\.000.*1 transaksi/);
   assert.deepEqual(
     await page.evaluate(() => ({
       picker:

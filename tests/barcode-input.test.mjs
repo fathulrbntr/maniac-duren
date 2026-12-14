@@ -55,6 +55,39 @@ assert.equal(
 );
 await scan();
 assert.equal(scanned.at(-1), "000016");
+const rapid = new Node("input");
+const captures = [];
+const pendingWrites = [];
+const capture = bindBarcodeInput(rapid, {
+  queued: true,
+  getSettings: () => settings,
+  onScan: (code) =>
+    new Promise((resolve, reject) => {
+      captures.push(code);
+      pendingWrites.push({ resolve, reject });
+    }),
+  onError: (error) => errors.push(error),
+});
+rapid.value = "000017";
+const firstWrite = capture();
+assert.equal(rapid.value, "");
+rapid.value = "000018";
+const secondWrite = capture();
+assert.deepEqual(captures, ["000017", "000018"]);
+rapid.value = "000018";
+pendingWrites[0].reject(Error("Label pertama gagal"));
+pendingWrites[1].resolve(true);
+await Promise.all([firstWrite, secondWrite]);
+assert.equal(
+  rapid.value,
+  "000018",
+  "Never erase the next scan, even if its code is identical",
+);
+const lastWrite = capture();
+pendingWrites[2].reject(Error("Gagal menulis"));
+await lastWrite;
+assert.equal(rapid.value, "000018");
+assert.equal(errors.at(-1), "Gagal menulis");
 const count = input.listeners.keydown.length;
 prepareBarcodeInput(input);
 assert.equal(input.listeners.keydown.length, count, "binding is idempotent");

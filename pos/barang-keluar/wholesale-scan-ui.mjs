@@ -90,6 +90,7 @@ export function bindWholesaleScanner(d, getState, getOrder, enqueue) {
     },
   });
   const scan = bindBarcodeInput(input, {
+    queued: true,
     onScan(raw, settings) {
       camera.stop();
       scanFeedback(status, "");

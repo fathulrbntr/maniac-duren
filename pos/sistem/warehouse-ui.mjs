@@ -22,6 +22,7 @@ import { dashboardPage } from "../laporan/dashboard-ui.mjs";
 import { branchPricingPage, bindBranchPricing } from "../produk/branch-prices-ui.mjs";
 import { locationFruitStock } from "../laporan/dashboard-data.mjs";
 import {
+  captureQueuedBarcode,
   normalizeBarcode,
   prepareBarcodeInput,
   readyBarcodeInput,
@@ -93,9 +94,9 @@ function transferBadge(t, incoming, stage = transferStage(t, incoming)) {
 }
 export const warehouseNotice = (s) =>
   s.stockDemo
-    ? '<div class="notice">Mode demo POS belum mendukung pengiriman gudang. Keluar dari demo untuk operasional gudang.</div>'
+    ? '<div class="notice" data-feedback="error">Mode demo POS belum mendukung pengiriman gudang. Keluar dari demo untuk operasional gudang.</div>'
     : s.warehouseVersion < 107
-      ? '<div class="notice">Pembaruan gudang belum terpasang. Admin perlu memasang SQL 107 sebelum fitur ini digunakan.</div>'
+      ? '<div class="notice" data-feedback="error">Pembaruan gudang belum terpasang. Admin perlu memasang SQL 107 sebelum fitur ini digunakan.</div>'
       : "";
 function locationStockTable(s, store) {
   const weight = (kg, pieces) =>
@@ -594,6 +595,7 @@ function safeContext(s, ctx) {
       s.stockDemo
         ? "Keluar dari mode demo untuk operasional gudang."
         : "Pembaruan database gudang 107 belum terpasang.",
+      "error",
     );
     return false;
   }
@@ -604,7 +606,7 @@ export function openDispatch(s, store, ctx) {
   const branch = s.branchStockVersion >= 132;
   if (branch) {
     if (ctx.workspace !== "backoffice" || !s.access?.backoffice) {
-      ctx.toast("Transfer stok hanya dapat dibuat di Back Office.");
+      ctx.toast("Transfer stok hanya dapat dibuat di Back Office.", "error");
       return;
     }
     return s.branchNoteVersion >= 135
@@ -613,7 +615,7 @@ export function openDispatch(s, store, ctx) {
   }
   const source = location(s, store);
   if (source?.locationType !== "warehouse") {
-    ctx.toast("Pilih gudang pusat sebagai lokasi aktif.");
+    ctx.toast("Pilih gudang pusat sebagai lokasi aktif.", "neutral");
     return;
   }
   const targets = (s.locations || s.stores).filter(
@@ -748,7 +750,10 @@ export function openDispatch(s, store, ctx) {
     );
     d.close();
     ctx.render();
-    ctx.toast("Kiriman diterbitkan. Buka detail untuk cetak invoice dan surat jalan.");
+    ctx.toast(
+      "Kiriman diterbitkan. Buka detail untuk cetak invoice dan surat jalan.",
+      "success",
+    );
   });
   draw();
   input.focus();
@@ -766,6 +771,7 @@ export function openWarehouseReceipt(s, store, ctx) {
   if (!plans.length) {
     ctx.toast(
       "Belum ada nota supplier untuk lokasi ini. Back Office dapat membuka nota terlebih dahulu.",
+      "neutral",
     );
     return;
   }
@@ -891,7 +897,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
   const print = (type) => {
     const win = window.open("", "_blank");
     if (!win) {
-      ctx.toast("Izinkan pop-up untuk mencetak.");
+      ctx.toast("Izinkan pop-up untuk mencetak.", "error");
       return;
     }
     win.opener = null;
@@ -1007,9 +1013,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
       try {
         const current = ctx.getState().transfers.find((row) => row.id === tid) || t;
         const code = scanForReceipt(current, normalizeBarcode(raw));
-        const captured = await scanQueue.enqueue(code);
-        if (input.value === raw) input.value = "";
-        if (!input.value) readyBarcodeInput(input);
+        const captured = await captureQueuedBarcode(input, () => scanQueue.enqueue(code));
         scanFeedback(
           msg,
           captured.duplicate
@@ -1020,7 +1024,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
         await scanQueue.flush();
       } catch (error) {
         scanFeedback(msg, error.message, "error");
-        readyBarcodeInput(input);
+        if (input.value === raw) readyBarcodeInput(input);
       }
     };
     input.addEventListener("keydown", (event) => {
@@ -1072,7 +1076,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
     );
     d.close();
     ctx.render();
-    ctx.toast("Penerimaan lengkap. Seluruh barang masuk stok toko.");
+    ctx.toast("Penerimaan lengkap. Seluruh barang masuk stok toko.", "success");
   });
   d.querySelector("[data-transfer-payment]")?.addEventListener("click", () => {
     const m = ctx.modal(
@@ -1180,6 +1184,7 @@ function noteDialog(s, ctx) {
       branch
         ? "Tambahkan cabang dan produk terlebih dahulu."
         : "Lengkapi gudang dan produk terlebih dahulu.",
+      "neutral",
     );
     return;
   }
@@ -1261,7 +1266,7 @@ function noteDialog(s, ctx) {
     ctx.render();
     const saved =
       autoNumber && ctx.getState?.().receiptPlans?.find((p) => p.id === request);
-    if (saved) ctx.toast(`Nota ${saved.invoiceNo} tersimpan.`);
+    if (saved) ctx.toast(`Nota ${saved.invoiceNo} tersimpan.`, "success");
   });
   draw();
   return d;
@@ -1299,7 +1304,7 @@ export function bindSupply(s, store, view, ctx) {
     printOutbound: (o, type) => {
       if (type === "invoice" && !backOffice(s, ctx.workspace)) return;
       const win = window.open("", "_blank");
-      if (!win) return ctx.toast("Izinkan pop-up untuk mencetak.");
+      if (!win) return ctx.toast("Izinkan pop-up untuk mencetak.", "error");
       win.opener = null;
       win.document.write(transferDocument(o, type));
       win.document.close();
@@ -1518,7 +1523,7 @@ export function bindSupply(s, store, view, ctx) {
         );
         ctx.render();
       } catch (err) {
-        ctx.toast(err.message);
+        ctx.toast(err.message, "error");
         b.disabled = false;
       }
     };

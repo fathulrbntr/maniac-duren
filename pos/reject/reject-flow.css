@@ -243,7 +243,7 @@
   font-size: var(--text-xs);
   line-height: 1.5;
 }
-.reject-intake [data-fruit-scan-status]:not([data-scan-feedback]) {
+.reject-intake [data-fruit-scan-status]:not([data-feedback]) {
   color: var(--muted);
 }
 .reject-scan-summary {

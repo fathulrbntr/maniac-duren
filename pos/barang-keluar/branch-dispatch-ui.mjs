@@ -282,7 +282,7 @@ export function openBranchDispatch(s, ctx) {
       );
       dialog.close();
       ctx.render();
-      ctx.toast("Mutasi tercatat. Surat jalan siap dicetak.");
+      ctx.toast("Mutasi tercatat. Surat jalan siap dicetak.", "success");
     } catch (err) {
       errorBox.textContent = err.message;
     } finally {

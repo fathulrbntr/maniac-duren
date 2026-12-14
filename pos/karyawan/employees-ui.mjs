@@ -63,7 +63,7 @@ const detailGroups = [
 function employeeDetailsForm(x, ready) {
   const notice = ready
     ? ""
-    : '<div class="notice">Input kontak darurat dan rekening belum aktif. Jalankan database/employee-details-070.sql di Supabase, lalu klik Perbarui.</div>';
+    : '<div class="notice" data-feedback="error">Input kontak darurat dan rekening belum aktif. Jalankan database/employee-details-070.sql di Supabase, lalu klik Perbarui.</div>';
   return (
     notice +
     detailGroups
@@ -158,7 +158,7 @@ export function employeesPage(view, s, store) {
   const warning =
     s.employeeVersion >= 16
       ? ""
-      : '<div class="notice">Jalankan SQL update 016 sebelum menyimpan perubahan karyawan atau absensi.</div>';
+      : '<div class="notice" data-feedback="error">Jalankan SQL update 016 sebelum menyimpan perubahan karyawan atau absensi.</div>';
   if (view === "attendance")
     return `<div class="team-workspace">${warning}<div class="team-heading"><div><p>Satu catatan per hari · waktu server WIB</p></div></div><div class="attendance-layout"><section class="team-panel" data-list-options="Absensi"><span class="team-eyebrow">ABSENSI HARI INI · ${today()}</span><h3>${e(s.me?.name || "Karyawan")}</h3><div class="attendance-times"><div><small>Check-in pertama</small><strong>${time(mine?.clock_in)}</strong></div><div><small>Check-out terakhir</small><strong>${time(mine?.clock_out)}</strong></div></div>${badge(mine)}<div class="team-actions"><button class="primary" data-attend="attendance_in" ${mine ? "disabled" : ""}>${mine ? "Tercatat" : "Masuk"}</button><button data-attend="attendance_out" ${mine ? "" : "disabled"}>${mine?.clock_out ? "Edit" : "Pulang"}</button></div><p>Check-in pertama dipertahankan. Check-out berikutnya memperbarui waktu terakhir pada catatan yang sama.</p></section><section class="team-panel" data-list-options="Jadwal"><span class="team-eyebrow">JAM KERJA CABANG</span><h3>${e(s.stores.find((x) => x.id === store)?.name)}</h3>${s.me?.role === "owner" ? `<form id="work-hours" data-page-editor="Atur jam kerja"><div class="form-grid">${field("Jam masuk (WIB)", `<input type="time" name="startTime" value="${hours?.start_time?.slice(0, 5) || ""}" required>`)}${field("Jam pulang (WIB)", `<input type="time" name="endTime" value="${hours?.end_time?.slice(0, 5) || ""}" required>`)}</div><button class="primary" type="submit">Simpan</button></form>` : `<h3>${hours ? `${hours.start_time.slice(0, 5)} – ${hours.end_time.slice(0, 5)} WIB` : "Belum diatur owner"}</h3>`}<p>Perubahan berlaku pada check-in berikutnya. Jadwal yang sudah tercatat tetap tersimpan.</p></section></div><section class="team-panel"><div class="team-heading"><h3>Rekap absensi saya</h3></div>${period()}<div data-recap data-preview-table="Rekap absensi">${recap(s, s.me?.id, "month")}</div></section></div>`;
   return `<div class="team-workspace">${warning}<div class="team-stats">${[
@@ -196,7 +196,7 @@ async function photoData(file, kind) {
 export function bindEmployees(view, s, store, ctx) {
   const save = async (action, p) => {
     if (!(s.employeeVersion >= 16)) {
-      ctx.toast("Jalankan SQL update 016 lalu perbarui halaman.");
+      ctx.toast("Jalankan SQL update 016 lalu perbarui halaman.", "error");
       return false;
     }
     return ctx.mutate(action, { storeId: store, ...p });
@@ -243,7 +243,7 @@ export function bindEmployees(view, s, store, ctx) {
         if (!d.open || err.sessionChanged) return;
         const message = (saved ? "Data karyawan sudah tersimpan. " : "") + err.message;
         if (error) error.textContent = message;
-        ctx.toast(message);
+        ctx.toast(message, "error");
         if (saved && afterSave) button.textContent = "Ulangi";
       } finally {
         busy = false;
@@ -357,7 +357,7 @@ export function bindEmployees(view, s, store, ctx) {
         profilePreview.hidden = false;
       } catch (err) {
         ev.target.value = "";
-        ctx.toast(err.message);
+        ctx.toast(err.message, "error");
       } finally {
         profilePending = false;
       }
@@ -372,7 +372,7 @@ export function bindEmployees(view, s, store, ctx) {
         preview.hidden = false;
       } catch (err) {
         ev.target.value = "";
-        ctx.toast(err.message);
+        ctx.toast(err.message, "error");
       } finally {
         photoPending = false;
       }
@@ -413,7 +413,7 @@ export function bindEmployees(view, s, store, ctx) {
       async (f) => {
         const password = f.elements.initialPassword?.value;
         if (!password) {
-          ctx.toast("Data karyawan berhasil disimpan.");
+          ctx.toast("Data karyawan berhasil disimpan.", "success");
           return;
         }
         if (!accountCreated) {
@@ -423,7 +423,7 @@ export function bindEmployees(view, s, store, ctx) {
         if (!d.open) return;
         await ctx.refresh();
         if (!d.open) return;
-        ctx.toast("Data karyawan dan akun login berhasil dibuat.");
+        ctx.toast("Data karyawan dan akun login berhasil dibuat.", "success");
       },
     );
   }
@@ -470,7 +470,7 @@ export function bindEmployees(view, s, store, ctx) {
               ? `<img class="ktp-preview" src="${e(doc.ktpPhoto)}" alt="Foto KTP ${e(x.name)}">`
               : "Belum diunggah";
           } catch (err) {
-            ctx.toast(err.message);
+            ctx.toast(err.message, "error");
             ev.target.disabled = false;
           }
         });
@@ -504,11 +504,11 @@ export function bindEmployees(view, s, store, ctx) {
             if (!d.open) return;
             d.dataset.dirty = "false";
             d.close();
-            ctx.toast("Password berhasil diubah");
+            ctx.toast("Password berhasil diubah", "success");
           } catch (err) {
             if (!d.open || err.sessionChanged) return;
             if (error) error.textContent = err.message;
-            ctx.toast(err.message);
+            ctx.toast(err.message, "error");
             q.textContent = "Ulangi";
           } finally {
             if (d.open) q.disabled = false;
@@ -546,7 +546,7 @@ export function bindEmployees(view, s, store, ctx) {
           } catch (err) {
             if (!d.open || err.sessionChanged) return;
             if (error) error.textContent = err.message;
-            ctx.toast(err.message);
+            ctx.toast(err.message, "error");
             button.textContent = "Ulangi";
           } finally {
             if (d.open) button.disabled = false;
@@ -611,14 +611,17 @@ export function bindEmployees(view, s, store, ctx) {
         ev.preventDefault();
         const values = Object.fromEntries(new FormData(f));
         if (values.endTime <= values.startTime)
-          return ctx.toast("Jam pulang harus setelah jam masuk pada hari yang sama.");
+          return ctx.toast(
+            "Jam pulang harus setelah jam masuk pada hari yang sama.",
+            "error",
+          );
         const button = f.querySelector("button");
         button.disabled = true;
         try {
           if (await save("work_hours_save", { id: requestId, ...values })) {
             requestId = id();
             ctx.render();
-            ctx.toast("Jam kerja tersimpan.");
+            ctx.toast("Jam kerja tersimpan.", "success");
           }
         } finally {
           if (button.isConnected) button.disabled = false;

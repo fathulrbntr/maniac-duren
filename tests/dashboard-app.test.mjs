@@ -38,7 +38,7 @@ globalThis.document = {
   addEventListener: (key, fn) => (listeners[key] ??= []).push(fn),
   createElement: (tag) => new Node(tag),
   querySelector: (q) =>
-    q === "#toast" ? { textContent: "", style: {} } : root.querySelector(q),
+    q === "#toast" ? { textContent: "", style: {}, dataset: {} } : root.querySelector(q),
   querySelectorAll: (q) => root.querySelectorAll(q),
 };
 globalThis.window = {
@@ -121,6 +121,12 @@ assert(root.querySelector(".dashboard-shell"));
 assert(root.querySelector(".system-dock"));
 assert.equal(reads, 1);
 assert(root.querySelector(".home-financials").textContent.includes("5.000"));
+const trendAmount = () => root.querySelector(".home-trend-figures").textContent;
+assert.match(trendAmount(), /5\.000/);
+assert.equal(root.querySelectorAll(".home-trend [data-dash-bar]").length, 7);
+await root.querySelector('[data-home-period="last30"]').fire("click");
+assert.equal(root.querySelectorAll(".home-trend [data-dash-bar]").length, 10);
+assert.match(trendAmount(), /1 transaksi/);
 const select = async (selector, value) => {
   const el = root.querySelector(selector);
   el.value = value;
@@ -129,11 +135,15 @@ const select = async (selector, value) => {
 await select("#dash-store", "b");
 assert.equal(root.querySelector("#active-store").value, "b");
 assert.equal(manager.read().store, "b");
+assert.match(trendAmount(), /0 transaksi/);
+assert.doesNotMatch(trendAmount(), /5\.000/);
+assert.equal(root.querySelectorAll(".home-trend [data-dash-bar]").length, 10);
 assert.equal(reads, 1);
 await select("#dash-store", "");
 assert(root.querySelector(".home-financials").textContent.includes("5.000"));
 assert.equal(root.querySelector("#active-store").value, "b");
 await select("#active-store", "a");
+assert.match(trendAmount(), /5\.000/);
 assert.equal(root.querySelector("#dash-store").value, "a");
 assert.equal(reads, 1);
 assert.equal(root.querySelector(".dash-tabs"), null);

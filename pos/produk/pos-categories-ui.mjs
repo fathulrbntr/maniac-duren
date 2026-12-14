@@ -161,7 +161,7 @@ export function posCategoryManager(ctx) {
         ctx.render(state);
         d.dataset.dirty = "false";
         showList();
-        ctx.toast("Kategori dihapus. Produk tetap tersedia di Semua.");
+        ctx.toast("Kategori dihapus. Produk tetap tersedia di Semua.", "success");
       } else
         error(
           "Penghapusan kategori belum terkonfirmasi. Coba lagi dengan pilihan yang sama.",
@@ -410,6 +410,7 @@ export function posCategoryDialog(ctx) {
             : mode === "remove"
               ? "Produk dikeluarkan dari kategori ini"
               : "Nama kategori tersimpan",
+          "success",
         );
       } else
         error(

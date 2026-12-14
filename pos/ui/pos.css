@@ -463,7 +463,7 @@ tr:last-child td {
 }
 .pill.butir {
   background: var(--surface-soft);
-  color: var(--warning);
+  color: var(--muted);
 }
 .empty {
   padding: 30px;
@@ -1887,8 +1887,8 @@ tbody tr:hover {
 }
 .notice,
 .callout {
-  background: var(--warning-bg);
-  color: var(--warning);
+  background: var(--surface-soft);
+  color: var(--muted);
 }
 .error,
 .danger,
@@ -1965,8 +1965,12 @@ tbody tr:hover {
   display: none;
 }
 #toast {
-  background: var(--ink);
-  color: var(--bg);
+  width: max-content;
+  max-width: min(90vw, 40rem);
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  color: var(--feedback-color, var(--muted));
+  box-shadow: var(--glass-shadow);
   border: 1px solid var(--line);
 }
 @media (max-width: 700px) {
