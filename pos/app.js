@@ -132,7 +132,7 @@ import {
 } from "./pengaturan/store-profile.mjs";
 import {
   navigation,
-  updatePreparationBadges,
+  updateNavigationBadges,
   pageTitles as title,
   canonicalPageId,
   pageIcon as icon,
@@ -293,7 +293,7 @@ const catalogFilter = { query: "", category: "", itemType: "" };
 let stateRevision = 0,
   polling = null,
   verifiedPoll = null,
-  nextPreparationPoll = 0,
+  nextBadgePoll = 0,
   soundEnabled = false,
   audioContext;
 let manualRefreshPending = false,
@@ -606,7 +606,7 @@ function refreshVisibleData() {
     .querySelector("#order-products")
     ?.dispatchEvent(new CustomEvent("stock-refresh", { detail: state }));
   dispatchLiveData(state);
-  updatePreparationBadges(document.querySelector("#pos-navigation"), state, store);
+  updateNavigationBadges(document.querySelector("#pos-navigation"), state, store);
   updateConnectionBanner();
 }
 async function checkConnection() {
@@ -1990,7 +1990,7 @@ function render() {
     access,
     dockOptions,
   );
-  updatePreparationBadges(document.querySelector("#pos-navigation"), state, store);
+  updateNavigationBadges(document.querySelector("#pos-navigation"), state, store);
   const changeOfficeBranch = async (next) => {
     if (
       busy ||
@@ -2961,13 +2961,13 @@ setInterval(async () => {
     return;
   if (manualRefreshPending) return;
   if (!liveDataViews.has(view) && !liveBatch) {
-    // Keep store notifications current on quieter pages using the same coordinated read.
+    // Keep sidebar notifications current on quieter pages using the same coordinated read.
     if (
-      performance.now() < nextPreparationPoll ||
-      !document.querySelector('#pos-navigation [data-preparation-count="total"]')
+      performance.now() < nextBadgePoll ||
+      !document.querySelector("#pos-navigation .nav-count")
     )
       return;
-    nextPreparationPoll = performance.now() + 30000;
+    nextBadgePoll = performance.now() + 30000;
   }
   const revision = stateRevision,
     sessionId = activeSessionId,

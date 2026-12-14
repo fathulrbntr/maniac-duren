@@ -1,7 +1,7 @@
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { companyName } from "../transaksi/cash-flow.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
-import { storePreparationCounts } from "./warehouse-workflow.mjs";
+import { officeApprovalCounts, storePreparationCounts } from "./warehouse-workflow.mjs";
 import { workspaceGroups } from "./workspaces.mjs";
 export const homePageId = (id) =>
   ["dashboard", "backoffice", "storehome", "warehouse"].includes(id) ? "home" : id;
@@ -175,41 +175,58 @@ export function visibleSections(access) {
     }))
     .filter((section) => section.pages.length);
 }
-const preparationBadge = (key) =>
-  `<b class="nav-count" data-preparation-count="${key}" aria-hidden="true" hidden></b>`;
+const notificationPages = {
+  store: ["transferPrep", "wholesale"],
+  backoffice: ["transfers", "wholesale", "retailFunds", "stockOpname"],
+};
 
-export function updatePreparationBadges(nav, state, store) {
-  if (nav?.dataset.workspaceNav !== "store") return;
-  const badges = nav.querySelectorAll("[data-preparation-count]");
-  if (!badges.length) return;
-  const { transferPrep, wholesale } = storePreparationCounts(state, store);
-  const counts = { transferPrep, wholesale, total: transferPrep + wholesale };
-  for (const badge of badges) {
-    const count = counts[badge.dataset.preparationCount];
-    const control = badge.parentNode;
-    const label = control.querySelector("span").textContent;
-    const value = count > 99 ? "99+" : String(count);
-    if (badge.textContent !== value) badge.textContent = value;
-    badge.hidden = count === 0;
-    const description = count ? `${label}, ${count} nota perlu disiapkan` : label;
-    if (control.getAttribute("aria-label") !== description)
-      control.setAttribute("aria-label", description);
+function paintBadge(badge, count, action) {
+  const control = badge.parentNode;
+  const label = control.querySelector("span").textContent;
+  const value = count > 99 ? "99+" : String(count);
+  if (badge.textContent !== value) badge.textContent = value;
+  badge.hidden = count === 0;
+  const description = count ? `${label}, ${count} ${action}` : label;
+  if (control.getAttribute("aria-label") !== description)
+    control.setAttribute("aria-label", description);
+}
+
+export function updateNavigationBadges(nav, state, store) {
+  if (!nav?.querySelector(".nav-count")) return;
+  const office = nav.dataset.workspaceNav === "backoffice";
+  const counts = office
+    ? officeApprovalCounts(state)
+    : storePreparationCounts(state, store);
+  const action = office ? "pengajuan menunggu persetujuan" : "nota perlu disiapkan";
+  for (const group of nav.querySelectorAll("[data-nav-group]")) {
+    const summary = group.querySelector(".nav-heading .nav-count");
+    if (!summary) continue;
+    let total = 0;
+    for (const badge of group.querySelectorAll(".nav-item .nav-count")) {
+      const count = counts[badge.parentNode.dataset.view] || 0;
+      total += count;
+      paintBadge(badge, count, action);
+    }
+    paintBadge(summary, total, action);
   }
 }
 
 export function navigation(title, view, icon, access, closedGroups = {}) {
-  const storeMenu = access?.workspace === "store";
+  const pages = notificationPages[access?.workspace] || [];
+  const kind = access?.workspace === "backoffice" ? "approval" : "preparation";
+  const badge = (key) =>
+    `<b class="nav-count" data-${kind}-count="${key}" aria-hidden="true" hidden></b>`;
   return visibleSections(access)
     .map((section) => {
       const items = section.pages
         .map(
           (key) =>
-            `<button type="button" data-view="${key}" title="${title[key]}" aria-label="${title[key]}" class="nav-item ${view === key ? "active" : ""}" ${view === key ? 'aria-current="page"' : ""}>${icon(key)}<span>${title[key]}</span>${storeMenu && (key === "transferPrep" || key === "wholesale") ? preparationBadge(key) : ""}</button>`,
+            `<button type="button" data-view="${key}" title="${title[key]}" aria-label="${title[key]}" class="nav-item ${view === key ? "active" : ""}" ${view === key ? 'aria-current="page"' : ""}>${icon(key)}<span>${title[key]}</span>${pages.includes(key) ? badge(key) : ""}</button>`,
         )
         .join("");
       if (section.standalone) return `<div class="nav-section">${items}</div>`;
       const open = section.pages.includes(view) || !closedGroups[section.id];
-      return `<details class="nav-section" data-nav-group="${section.id}" ${open ? "open" : ""}><summary class="nav-heading"><span>${section.label}</span>${storeMenu && section.pages.includes("transferPrep") ? preparationBadge("total") : ""}${uiIcon("next")}</summary><div class="nav-items">${items}</div></details>`;
+      return `<details class="nav-section" data-nav-group="${section.id}" ${open ? "open" : ""}><summary class="nav-heading"><span>${section.label}</span>${section.pages.some((key) => pages.includes(key)) ? badge("total") : ""}${uiIcon("next")}</summary><div class="nav-items">${items}</div></details>`;
     })
     .join("");
 }

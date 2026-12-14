@@ -1,3 +1,4 @@
+import { canApproveStockOpname } from "../inventory/stock-opname.mjs";
 import { filterDateRange, quickPeriods } from "./filter-dates.mjs";
 export const workflowActions = [
   "receipt_expected_edit",
@@ -104,6 +105,23 @@ export function pendingWorkItems(s, store, space) {
     tasks.push(["retailFunds", "Pengajuan petty cash", pending.length]);
   }
   return tasks;
+}
+
+// Sidebar notifications span all accessible branches, independent of the
+// current page filter or the last selected branch in Toko.
+export function officeApprovalCounts(s) {
+  if (!backOffice(s) || s.stockDemo) return {};
+  const counts = {};
+  for (const [view, , count] of pendingWorkItems(s, null, "backoffice")) {
+    if (["transfers", "wholesale", "retailFunds"].includes(view)) counts[view] = count;
+  }
+  if (canApproveStockOpname(s, "backoffice")) {
+    const stores = new Set((s.stores || []).map((row) => row.id));
+    counts.stockOpname = (s.stockOpnames || []).filter(
+      (entry) => entry.status === "submitted" && stores.has(entry.storeId),
+    ).length;
+  }
+  return counts;
 }
 
 export function receiptProgress(plan) {
