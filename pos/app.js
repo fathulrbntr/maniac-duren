@@ -19,6 +19,7 @@ import { stockOpnamePage, bindStockOpname } from "./inventory/stock-opname-ui.mj
 import { outboundPage } from "./barang-keluar/outbound-ui.mjs";
 import { confirmAction, requestReason } from "../shared/confirmation.mjs";
 import { pricesForBranch } from "./produk/branch-prices.mjs";
+import { scanAfterReload, reopenScan } from "./barang-masuk/scan-session.mjs";
 import { prepareBarcodeInput } from "./perangkat/barcode-scanner.mjs";
 import { createBackNavigation } from "./sistem/back-navigation.mjs";
 import { homePage, bindHome, bindHomeLiveData } from "./ui/home-ui.mjs";
@@ -1197,6 +1198,8 @@ async function restoreSession() {
       sessionStorage.removeItem("pos-release-view");
     } catch {}
     if (resume?.sessionId !== activeSessionId) resume = null;
+    const scan = !resume && scanAfterReload(state, activeSessionId);
+    if (scan) resume = scan;
     const space = resume?.workspace || saved.workspace;
     workspace = spacesFor(state).includes(space) ? space : defaultSpace(state);
     view = resume?.view || "home";
@@ -1206,6 +1209,13 @@ async function restoreSession() {
       officeBranch = resume.officeBranch;
     }
     render();
+    if (
+      scan &&
+      view === scan.view &&
+      workspace === scan.workspace &&
+      store === scan.store
+    )
+      reopenScan(scan);
     if (restored) {
       if (navigator.onLine !== false)
         void refresh()
@@ -2152,6 +2162,7 @@ function render() {
   };
   const supplyContext = {
     retryStatus,
+    scanLocation: { sessionId: activeSessionId, store: pageStore, workspace },
     scanSession: (payload) =>
       adminRpc("pos_warehouse_mutate", { action: "scan_session", payload }),
     readSupplierNoteProof: (planId) =>
