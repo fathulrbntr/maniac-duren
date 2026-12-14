@@ -1326,6 +1326,8 @@ async function mutate(
   payload,
   { throwOnError = false, checkoutTransition = false, scanToken } = {},
 ) {
+  // Scan dialogs show the result and recovery action next to the label.
+  const inlineScan = !!scanToken && throwOnError;
   if (mode === "live" && state.checkoutVersion >= 149) {
     try {
       const legacy = retryStatus();
@@ -1378,7 +1380,7 @@ async function mutate(
       if (action === "sale" && !legacyReplay && checkoutSync?.status().terminalId)
         payload = { ...payload, checkoutTerminalId: checkoutSync.status().terminalId };
     } catch (error) {
-      toast(error.message, "error");
+      if (!inlineScan) toast(error.message, "error");
       if (throwOnError) throw error;
       return false;
     }
@@ -1402,7 +1404,7 @@ async function mutate(
     if (mode === "live" && navigator.onLine === false) throw disconnected();
   } catch (error) {
     error.definitive = !originalRetry.pending && !originalRetry.error;
-    toast(error.message, "error");
+    if (!inlineScan) toast(error.message, "error");
     updateConnectionBanner();
     if (throwOnError) throw error;
     return false;
@@ -1516,13 +1518,13 @@ async function mutate(
     return await (mutationMode === "live" ? withRetryLock(commit) : commit());
   } catch (error) {
     if (!prepared) error.definitive = !originalRetry.pending && !originalRetry.error;
-    if (mutationMode === "live" && prepared && !error.definitive)
+    if (!inlineScan && mutationMode === "live" && prepared && !error.definitive)
       error.message +=
         " · Status simpan belum terkonfirmasi. Data tersimpan di perangkat; " +
         (action.startsWith("receipt_")
           ? "periksa penerimaan atau kirim ulang proses yang sama."
           : "periksa transaksi sebelum membayar lagi.");
-    if (sessionId === activeSessionId) {
+    if (!inlineScan && sessionId === activeSessionId) {
       const formError = [...document.querySelectorAll("dialog[open]")]
         .at(-1)
         ?.querySelector("#form-error");

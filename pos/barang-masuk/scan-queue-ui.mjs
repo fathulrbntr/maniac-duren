@@ -1,7 +1,39 @@
+import { readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import { scanSession } from "./scan-session.mjs";
 import { createScanQueue } from "./scan-queue.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
+
+// A rejected label blocks the head of the queue. Only the rows behind it
+// are waiting. A missing acknowledgment never allows skipping a scan.
+function scanIssue(first, behind, kind) {
+  const reused =
+    kind === "supplier" &&
+    first.discardable &&
+    first.error === "Barcode atau nomor label sudah digunakan pada penerimaan lain";
+  const reason = reused
+    ? "Nomor label sudah dipakai."
+    : first.error.startsWith("Failed to fetch")
+      ? "Periksa koneksi lalu coba lagi."
+      : first.error;
+  const title = first.discardable ? "Ditolak" : "Belum terkonfirmasi";
+  return `<p class="error"><strong>${title}</strong> · ${e(reason)}<code>${e(first.code)}</code>${behind ? `<span>${behind} scan berikutnya tertahan</span>` : ""}</p>
+    ${reused ? "" : '<button type="button" data-scan-queue-retry title="Kirim ulang scan">Ulangi</button>'}
+    ${first.discardable ? '<button type="button" data-scan-queue-discard title="Lewati scan yang ditolak">Lewati</button>' : ""}`;
+}
+
+export async function pauseScanQueue(dialog, queue) {
+  if (
+    !(await confirmAction("Jeda scan? Antrean tetap tersimpan di perangkat ini.", "Jeda"))
+  )
+    return;
+  const status = queue.status();
+  if (!dialog.open || !status.pending || status.writing || status.sending) return;
+  queue.close();
+  dialog.dataset.dirty = "false";
+  dialog.dataset.scanQueuePending = "false";
+  dialog.close("exit-record");
+}
 
 export function bindScanQueue(
   dialog,
@@ -31,71 +63,67 @@ export function bindScanQueue(
     feedback.className = "error";
     feedback.textContent = err.message;
   };
+  const resumeScan = () => {
+    automatic = false;
+    readyBarcodeInput(dialog.querySelector("[data-scan-queue-input]"));
+  };
   const update = (status) => {
     if (!active() || (session && !session.usable())) return;
-    if (
-      status.pending &&
-      !status.error &&
-      !status.rows[0]?.error &&
-      (status.rows.length || status.writing) &&
-      !automatic &&
-      session
-    ) {
-      // Stable single-line progress, updated in place during a burst.
-      box.hidden = false;
-      dialog.dataset.scanQueuePending = "true";
-      box.textContent =
-        status.rows.length + status.writing + " scan menunggu konfirmasi server";
-      changed?.(status);
-      return;
-    }
+    const first = status.rows[0];
+    const count = status.rows.length + status.writing;
     dialog.dataset.scanQueuePending = String(status.pending);
     box.hidden = !status.pending && !status.error;
-    const first = status.rows[0];
-    box.innerHTML = status.error
-      ? `<p class="error">${e(status.error)}</p>`
-      : `${status.pending ? `<p>${status.rows.length + status.writing} scan menunggu konfirmasi server</p>` : ""}${first?.error ? `<p class="error"><code>${e(first.code)}</code> · ${e(first.error)}</p><button type="button" data-scan-queue-retry title="Kirim ulang scan">Ulangi</button>${first.discardable ? '<button type="button" data-scan-queue-discard title="Lewati scan yang ditolak">Lewati</button>' : ""}` : ""}`;
+    if (status.error) box.innerHTML = `<p class="error">${e(status.error)}</p>`;
+    else if (first?.error) box.innerHTML = scanIssue(first, status.rows.length - 1, kind);
+    else {
+      box.textContent = count
+        ? count +
+          (automatic ? " scan belum dikonfirmasi" : " scan menunggu konfirmasi server")
+        : "";
+      if (!automatic && session) {
+        changed?.(status);
+        return;
+      }
+    }
     if (automatic && first && !first.error && !status.sending && !status.error) {
       const resume = document.createElement("button");
       resume.type = "button";
       resume.textContent = "Lanjutkan";
       resume.onclick = () => {
-        automatic = false;
+        resumeScan();
         resume.remove();
         void queue.flush();
       };
       box.append(resume);
     }
-    if (status.error || first?.error || (status.pending && (automatic || !session)))
+    if (
+      !dialog.querySelector("[data-session-pause]") &&
+      (status.error || first?.error || (status.pending && (automatic || !session)))
+    )
       box.insertAdjacentHTML(
         "beforeend",
         '<button type="button" data-scan-queue-close title="Tutup dan simpan antrean di perangkat ini">Jeda</button>',
       );
-    box
-      .querySelector("[data-scan-queue-retry]")
-      ?.addEventListener("click", () => queue.retry(first.id).catch(error));
+    box.querySelector("[data-scan-queue-retry]")?.addEventListener("click", () => {
+      resumeScan();
+      void queue.retry(first.id).catch(error);
+    });
     box
       .querySelector("[data-scan-queue-discard]")
       ?.addEventListener("click", async () => {
         if (
           await confirmAction(
-            `Barcode ${first.code} belum tersimpan. Lewati barcode ini dari antrean?`,
+            `Lewati label ${first.code}? Barang yang sudah tercatat tetap tersimpan.`,
+            "Lewati",
           )
-        )
+        ) {
+          resumeScan();
           await queue.discardRejected(first.id).catch(error);
+        }
       });
-    box.querySelector("[data-scan-queue-close]")?.addEventListener("click", async () => {
-      if (
-        !(await confirmAction(
-          "Antrean scan tetap tersimpan di perangkat ini. Tutup dan lanjutkan dari dokumen yang sama nanti?",
-        ))
-      )
-        return;
-      queue.close();
-      dialog.dataset.dirty = "false";
-      dialog.dataset.scanQueuePending = "false";
-      dialog.close("exit-record");
-    });
+    box
+      .querySelector("[data-scan-queue-close]")
+      ?.addEventListener("click", () => pauseScanQueue(dialog, queue));
     changed?.(status);
   };
   try {
@@ -118,7 +146,6 @@ export function bindScanQueue(
       onSaved: saved,
     });
   } catch (err) {
-    error(err);
     queue = {
       enqueue: async () => {
         throw err;

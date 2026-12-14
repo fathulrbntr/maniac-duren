@@ -38,7 +38,7 @@ import {
   noteFigures,
 } from "../sistem/supply-session-ui.mjs";
 import { paymentStage, progressBadge, progressButton } from "../ui/progress-ui.mjs";
-import { bindScanQueue } from "./scan-queue-ui.mjs";
+import { bindScanQueue, pauseScanQueue } from "./scan-queue-ui.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 
 function receiptBadge(p) {
@@ -474,7 +474,8 @@ export function openReceivingSession(
   const queuePending = () => queue?.status().pending;
   const reopen = () => openReceivingSession(ctx.getState(), pid, ctx, readOnly);
   const recovery = bindRecovery(d, ctx, pid, reopen);
-  const updateControls = ({ pending = false } = queue?.status() || {}) => {
+  const updateControls = (status = queue?.status() || {}) => {
+    const { pending = false } = status;
     const blocked = working || pending,
       editable = !readOnly && ["open", "reopened"].includes(p.receiving.status);
     body
@@ -498,7 +499,13 @@ export function openReceivingSession(
         );
     }
     const pause = actions.querySelector("[data-session-pause]");
-    if (pause) pause.disabled = blocked || !editable;
+    if (pause) {
+      // Keep one Jeda in the footer. With a blocked queue it retains the
+      // device journal instead of submitting an incomplete receipt_pause.
+      const retain = pending && !status.sending && !status.writing;
+      pause.toggleAttribute("data-scan-queue-close", retain);
+      pause.disabled = working || !editable || (pending && !retain);
+    }
     const resume = actions.querySelector("[data-session-resume]");
     if (resume) resume.disabled = blocked || readOnly || p.receiving.status !== "paused";
   };
@@ -586,7 +593,7 @@ export function openReceivingSession(
     queue?.syncSession?.(editable && fruit);
     const barcodesOpen = detail.querySelector(".shipment-barcodes")?.open;
     const barcodePage = detail.querySelector("[data-receive-rows]")?.dataset.page;
-    detail.innerHTML = `${editable && fruit ? '<p class="muted">Scan berikutnya dapat langsung dilanjutkan. Barcode menunggu di antrean sampai dikonfirmasi server; satu label untuk satu buah.</p>' : ""}${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="record-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section><div data-receiving-barcodes ${fruit ? "" : "hidden"}>${shipmentBarcodes(
+    detail.innerHTML = `${!readOnly && status === "completed" ? "<p>Penerimaan terkunci. Koreksi harus dibuka dari Back Office.</p>" : ""}<section class="record-section" aria-label="Jumlah barang"><h3>Jumlah barang</h3>${varianceTable(ctx.getState(), p, { enterQuantities: editable && unitLines.length > 0 })}</section><div data-receiving-barcodes ${fruit ? "" : "hidden"}>${shipmentBarcodes(
       totals.pieces,
       "",
       barcodesOpen,
@@ -661,10 +668,13 @@ export function openReceivingSession(
           if (current?.receiving.scans.some((row) => row.barcode === code))
             throw Error(`Barcode ${code} sudah tersimpan.`);
           const captured = await captureQueuedBarcode(input, () => queue.enqueue(code));
-          feedback.className = captured.duplicate ? "error" : "muted";
-          feedback.textContent = captured.duplicate
-            ? `Barcode ${code} sudah ada dalam antrean.`
-            : `Barcode ${code} masuk antrean.`;
+          // The queue already shows its progress or the blocking label.
+          // Rescanning that label must not replace its rejection with "queued".
+          feedback.className = "error";
+          feedback.textContent =
+            captured.duplicate && !queue.status().rows[0]?.error
+              ? `Barcode ${code} sudah ada dalam antrean.`
+              : "";
           await queue.flush();
         } catch (err) {
           feedback.className = "error";
@@ -687,8 +697,11 @@ export function openReceivingSession(
       if (!actions.querySelector("[data-session-finish]"))
         actions.innerHTML =
           '<button type="button" data-session-pause>Jeda</button><button type="button" class="primary" data-session-finish title="Selesaikan penerimaan">Selesai</button>';
-      actions.querySelector("[data-session-pause]").onclick = () =>
-        perform("receipt_pause");
+      actions.querySelector("[data-session-pause]").onclick = () => {
+        if (working) return;
+        if (queuePending()) return pauseScanQueue(d, queue);
+        return perform("receipt_pause");
+      };
       const finish = actions.querySelector("[data-session-finish]");
       const scannedProducts = new Set(p.receiving.scans.map((scan) => scan.productId));
       finish.disabled = p.lines.some(({ productId }) =>
@@ -843,7 +856,10 @@ export function openReceivingSession(
         feedback.textContent = `Barcode ${code} sudah tersimpan.`;
         d.dataset.dirty = String(!!body.querySelector("[data-session-code]")?.value);
       },
-      changed: updateControls,
+      changed: (status) => {
+        if (status.error || status.rows[0]?.error) feedback.textContent = "";
+        updateControls(status);
+      },
     });
     const queueBox = d.querySelector("[data-scan-queue]");
     body.insertBefore(queueBox, detail);
