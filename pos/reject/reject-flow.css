@@ -87,6 +87,13 @@
     grid-column: 1;
   }
 }
+/* The history detail takes the place of the editor. Keep its draft mounted. */
+body:has(dialog.reject-modal[open] [data-reject-proof]) .reject-desk {
+  grid-template-columns: minmax(0, 1fr);
+}
+body:has(dialog.reject-modal[open] [data-reject-proof]) .reject-processing {
+  display: none;
+}
 .reject-heading {
   display: flex;
   align-items: center;
