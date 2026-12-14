@@ -51,10 +51,6 @@
 .opening-stock-dialog [data-opening-scan-status] {
   min-height: 1.4em;
   font-size: 0.875rem;
-  color: var(--success);
-}
-.opening-stock-dialog [data-opening-scan-status][data-error="true"] {
-  color: var(--danger);
 }
 .opening-stock-count,
 .opening-stock-total {

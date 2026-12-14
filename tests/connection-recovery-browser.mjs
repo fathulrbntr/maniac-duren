@@ -1,3 +1,4 @@
+import { assertScanColor } from "./helpers/browser-scan-feedback.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { acceptConfirmations } from "./helpers/browser-confirmation.mjs";
@@ -362,6 +363,19 @@ try {
     () => document.querySelector("#order-item-count")?.textContent === "0 item",
   );
   assert.equal((await fixture.snapshot()).revenue, 454000);
+  await closeDialogs();
+  const feedback = page.locator("#order-scan-status");
+  await page.locator("#order-scan").fill(fixture.weightBarcode);
+  await page.locator("#order-scan").press("Enter");
+  await feedback.filter({ hasText: "Buah sudah berstatus Terjual." }).waitFor();
+  await assertScanColor(feedback, "danger");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await assertScanColor(feedback, "danger");
+  assert.equal(await page.locator("#order-item-count").textContent(), "0 item");
+  await scan();
+  await assertScanColor(feedback, "success");
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(errors, []);
   console.log(

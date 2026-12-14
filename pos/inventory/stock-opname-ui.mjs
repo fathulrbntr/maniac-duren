@@ -1,5 +1,5 @@
 import { listFilter } from "../ui/workflow-ui.mjs";
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { confirmAction, requestReason } from "../../shared/confirmation.mjs";
 import {
   bindBarcodeInput,
@@ -382,13 +382,15 @@ export function openStockOpnameLine(s, sessionId, index, ctx, onSaved) {
         const barcode = normalizeBarcode(raw, settings);
         scanned = addOpnameBarcode(line, scanned, barcode);
         dialog.dataset.dirty = "true";
-        message.textContent = `Barcode dihitung · ${scanned.length} butir. Simpan setelah selesai.`;
-        message.dataset.error = "false";
+        scanFeedback(
+          message,
+          `Barcode dihitung · ${scanned.length} butir. Simpan setelah selesai.`,
+          "success",
+        );
         draw();
       },
       onError(error) {
-        message.textContent = error;
-        message.dataset.error = "true";
+        scanFeedback(message, error, "error");
       },
     });
     dialog.querySelector("[data-opname-scan]").onclick = scan;

@@ -1,6 +1,6 @@
 import { filterDisclosure } from "../ui/workflow-ui.mjs";
 import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import {
   grossSubtotal,
@@ -335,7 +335,7 @@ export function opsPage(view, s, store) {
     const itemCount = countCartItems(s);
     const scannerEnabled = readDeviceSettings().scanner.enabled;
     const cashier = allowed(s, "sell")
-      ? `<div class="order-screen"><section class="panel order-catalog" aria-label="Katalog produk"><div class="order-catalog-tools"><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari produk atau SKU</span><input id="order-search" type="search" placeholder="Cari produk atau SKU" autocomplete="off"></label><div class="order-barcode-entry">${barcodeField(`<input aria-label="Scan barcode produk" id="order-scan" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan barcode produk" ${scannerEnabled ? "" : "disabled"}>`)}<button type="button" id="order-scan-add" ${scannerEnabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${scannerEnabled ? "" : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category" title="Tambah kategori">Kategori</button><button type="button" id="manage-pos-categories" title="Kelola kategori & produk">Kelola</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid" role="region" aria-label="Daftar produk" tabindex="0">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section>${orderSummary(s, itemCount, draftTotal)}</div>`
+      ? `<div class="order-screen"><section class="panel order-catalog" aria-label="Katalog produk"><div class="order-catalog-tools"><label class="order-search">${uiIcon("search")}<span class="sr-only">Cari produk atau SKU</span><input id="order-search" type="search" placeholder="Cari produk atau SKU" autocomplete="off"></label><div class="order-barcode-entry">${barcodeField(`<input aria-label="Scan barcode produk" id="order-scan" aria-describedby="order-scan-status" type="text" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Scan barcode produk" ${scannerEnabled ? "" : "disabled"}>`)}<button type="button" id="order-scan-add" ${scannerEnabled ? "" : "disabled"}>Tambah</button></div><p id="order-scan-status" role="status">${scannerEnabled ? "" : "Scanner nonaktif. Aktifkan melalui Printer & Scanner."}</p></div><div class="order-menu-toolbar"><div class="order-categories segmented-control" role="group" aria-label="Kategori menu">${posCategoryTabs(s)}</div>${allowed(s, "master") ? `<details class="order-menu-settings"><summary aria-label="Pengaturan kategori" title="Pengaturan kategori">${uiIcon("settings")}</summary><div class="order-category-actions"><button type="button" id="add-pos-category" title="Tambah kategori">Kategori</button><button type="button" id="manage-pos-categories" title="Kelola kategori & produk">Kelola</button></div></details>` : ""}</div><div id="order-products" class="order-product-grid" role="region" aria-label="Daftar produk" tabindex="0">${posProductCards(s, store, draft)}</div><p id="order-no-results" class="empty" hidden>Menu tidak ditemukan. Coba kata kunci lain.</p></section>${orderSummary(s, itemCount, draftTotal)}</div>`
       : "";
     html = orderWorkspace(s, store, cashier);
   }
@@ -549,7 +549,11 @@ export function bindOps(view, s, store, ctx) {
       const line = fruitSaleLine(s, store, scan);
       const stock = addDraftLine(line);
       if (!stock.ok) throw Error(stock.reason);
-      scanStatus.textContent = `Ditambahkan: ${scan.product.name} · ${num(line.kg)} kg · 1 butir · ${fruitSupplier(s, line.supplierId)}.`;
+      scanFeedback(
+        scanStatus,
+        `Ditambahkan: ${scan.product.name} · ${num(line.kg)} kg · 1 butir · ${fruitSupplier(s, line.supplierId)}.`,
+        "success",
+      );
     };
     const openFruit = (name, products) => {
       if (fruitDialog?.hasAttribute("open")) return false;
@@ -560,7 +564,7 @@ export function bindOps(view, s, store, ctx) {
         modal: ctx.modal,
         onScan: addScannedFruit,
         onClose: (added) => {
-          if (!added) scanStatus.textContent = "Penambahan buah dibatalkan.";
+          if (!added) scanFeedback(scanStatus, "Penambahan buah dibatalkan.");
           if (scanInput && !scanInput.disabled) scanInput.focus();
         },
       });
@@ -592,18 +596,25 @@ export function bindOps(view, s, store, ctx) {
             addScannedFruit(scanned);
           } else if (product.stockUnit === "kg_butir") {
             openFruit(product.name, [product]);
-            scanStatus.textContent = `Scan label pada ${product.name}.`;
+            scanFeedback(scanStatus, `Scan label pada ${product.name}.`);
           } else {
             if (!selectProduct(product)) {
-              scanStatus.textContent =
-                "Belum ditambahkan. Periksa ketersediaan stok dan harga produk.";
+              scanFeedback(
+                scanStatus,
+                "Belum ditambahkan. Periksa ketersediaan stok dan harga produk.",
+                "error",
+              );
               return false;
             }
-            scanStatus.textContent = `Ditambahkan: ${product.name} × 1 ${product.stockUnit || "pcs"}.`;
+            scanFeedback(
+              scanStatus,
+              `Ditambahkan: ${product.name} × 1 ${product.stockUnit || "pcs"}.`,
+              "success",
+            );
             scanInput.focus();
           }
         },
-        onError: (message) => (scanStatus.textContent = message),
+        onError: (message) => scanFeedback(scanStatus, message, "error"),
       });
       document.querySelector("#order-scan-add").onclick = scan;
     }

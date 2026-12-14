@@ -1,3 +1,4 @@
+import { assertScanColor } from "./helpers/browser-scan-feedback.mjs";
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
 import fs from "node:fs";
@@ -155,6 +156,7 @@ try {
   await wholesale(owner);
   const locked = owner.locator("[data-scan-session]").filter({ hasText: "diproses" });
   await locked.waitFor();
+  await assertScanColor(locked, "danger");
   assert(await owner.locator("[data-wholesale-scan]").isHidden());
   const field = await input.elementHandle();
   await type(input, f.barcodes[0]);
@@ -181,8 +183,10 @@ try {
     .locator("[data-scan-queue]")
     .filter({ hasText: "2 scan menunggu" })
     .waitFor();
+  await assertScanColor(worker.locator("[data-scan-result]"), "muted");
   await type(input, f.barcodes[1]);
   await worker.locator("[data-scan-result]").filter({ hasText: "sudah ada" }).waitFor();
+  await assertScanColor(worker.locator("[data-scan-result]"), "danger");
   assert(await worker.locator("[data-outbound-ready]").isDisabled());
   await input.fill("9201");
   resume.resolve();
@@ -190,6 +194,7 @@ try {
     .locator("[data-outbound-total]")
     .filter({ hasText: "2 butir / 5 kg" })
     .waitFor();
+  await assertScanColor(worker.locator("[data-scan-result]"), "success");
   assert(
     await field.evaluate((el) => el === document.activeElement && el.value === "9201"),
   );
@@ -210,9 +215,15 @@ try {
   await scan.waitFor();
   await type(scan, label(1));
   await worker.locator("[data-scan-queue-retry]").waitFor();
+  await assertScanColor(worker.locator("[data-scan-queue] .error"), "danger");
   assert(await worker.locator("[data-session-finish]").isDisabled());
   await worker.locator("[data-scan-queue-retry]").click();
   await worker.locator("[data-session-count]").filter({ hasText: "1 butir" }).waitFor();
+  const supplierStatus = worker.locator("dialog[open] #form-error");
+  await assertScanColor(supplierStatus, "success");
+  await type(scan, label(1));
+  await supplierStatus.filter({ hasText: "sudah tersimpan" }).waitFor();
+  await assertScanColor(supplierStatus, "danger");
   const attempts = calls.filter((row) => row.action === "receipt_scan");
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[0], attempts[1]);
@@ -265,8 +276,11 @@ try {
   const { transferId } = (await f.read()).branchNotes.find((n) => n.id === noteId);
   const receiver = await client(f.owner, target);
   await open(receiver, "receiving", "transfer", transferId);
+  await type(receiver.locator("[data-receive-code]"), f.barcodes[0]);
+  await assertScanColor(receiver.locator("[data-receive-message]"), "danger");
   await type(receiver.locator("[data-receive-code]"), f.barcodes[1]);
   await receiver.locator("[data-receive-message]").filter({ hasText: "cocok" }).waitFor();
+  await assertScanColor(receiver.locator("[data-receive-message]"), "success");
   assert.equal(
     (
       await f.one(

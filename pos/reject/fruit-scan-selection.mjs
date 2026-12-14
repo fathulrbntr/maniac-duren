@@ -1,4 +1,4 @@
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { rejectLots } from "./reject-flow.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
@@ -47,10 +47,6 @@ export function attachRejectFruitScanSelection(box, { getState, store, onChange 
     pieces: units.length,
     barcodes: units.map((unit) => unit.barcode),
   });
-  const message = (text, error = false) => {
-    status.textContent = text;
-    status.dataset.error = String(error);
-  };
   function draw() {
     const current = snapshot(),
       lot = fruitLot(state, chosen);
@@ -79,7 +75,7 @@ export function attachRejectFruitScanSelection(box, { getState, store, onChange 
             sequence = 0;
           }
           draw();
-          message("Barcode dihapus. Siap scan berikutnya.");
+          scanFeedback(status, "Barcode dihapus. Siap scan berikutnya.");
           input.focus();
         }),
     );
@@ -106,9 +102,9 @@ export function attachRejectFruitScanSelection(box, { getState, store, onChange 
       chosen = unit.lotId;
       units.push({ ...unit, scanNo: ++sequence });
       draw();
-      message(`Buah ${sequence} tercatat. Siap scan berikutnya.`);
+      scanFeedback(status, `Buah ${sequence} tercatat. Siap scan berikutnya.`, "success");
     },
-    onError: (text) => message(text, true),
+    onError: (text) => scanFeedback(status, text, "error"),
   });
   add.onclick = scan;
   draw();
@@ -119,7 +115,7 @@ export function attachRejectFruitScanSelection(box, { getState, store, onChange 
       state = getState();
       chosen = lotId;
       draw();
-      message("Scan buah dari batch yang dipilih.");
+      scanFeedback(status, "Scan buah dari batch yang dipilih.");
       input.focus();
     },
     lock: (value) => {
@@ -246,11 +242,7 @@ export function attachFruitScanSelection(
     child.innerHTML = `<div class="modal-head"><h2>Catat barcode buah</h2><button type="button" data-fruit-scan-close aria-label="Tutup pencatatan barcode">${uiIcon("close")}</button></div><p class="fruit-scan-batch">${e(batchText(lot))}</p><form class="weigh-scan"><label>Scan barcode buah<div class="weigh-scan-controls">${barcodeField('<input data-fruit-scan type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan label tracking 26 digit">')}<button type="submit" data-fruit-scan-add title="Catat barcode">Scan</button></div></label><p data-fruit-scan-status role="status" aria-live="polite">Scan buah satu per satu dari batch ini.</p></form><div data-fruit-scan-list class="table-wrap"></div><p data-fruit-scan-total class="fruit-scan-total" aria-live="polite"></p><p class="form-help">Catatan terbaru tampil paling atas. Selesai mencatat menyimpan daftar sementara; stok belum berubah.</p><div class="modal-actions"><button type="button" data-fruit-scan-close class="primary" title="Selesai mencatat">Selesai</button></div>`;
     document.body.append(child);
     scanInput = child.querySelector("[data-fruit-scan]");
-    const status = child.querySelector("[data-fruit-scan-status]"),
-      message = (text, error = false) => {
-        status.textContent = text;
-        status.dataset.error = String(error);
-      };
+    const status = child.querySelector("[data-fruit-scan-status]");
     const scan = bindBarcodeInput(scanInput, {
       onScan: (raw, settings) => {
         if (source.value !== chosen)
@@ -262,10 +254,14 @@ export function attachFruitScanSelection(
         checkFruitStockSelection(state, chosen, [...units, unit]);
         units.push({ ...unit, scanNo: ++sequence, scannedAt: new Date().toISOString() });
         draw();
-        message(`Buah ${sequence} tercatat. Siap scan berikutnya.`);
+        scanFeedback(
+          status,
+          `Buah ${sequence} tercatat. Siap scan berikutnya.`,
+          "success",
+        );
         scanInput.focus();
       },
-      onError: (msg) => message(msg, true),
+      onError: (msg) => scanFeedback(status, msg, "error"),
     });
     child.querySelector("form").onsubmit = (ev) => {
       ev.preventDefault();

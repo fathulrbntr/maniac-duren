@@ -1,4 +1,4 @@
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { escape as e } from "../sistem/core.mjs";
 import { lookupItem } from "./product-lookup.mjs";
@@ -34,7 +34,7 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
   const lookup = (code, fromCamera = false) => {
     stop();
     camera.textContent = "Pindai";
-    status.textContent = "";
+    scanFeedback(status, "");
     try {
       const item = lookupItem(getState(), code, storeId, workspace, {
         camera: fromCamera,
@@ -48,7 +48,7 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
       d.scrollTop = 0;
     } catch (error) {
       clearResult();
-      status.textContent = error.message;
+      scanFeedback(status, error.message, "error");
     }
     if (!fromCamera && document.activeElement === input) input.select();
   };
@@ -61,7 +61,7 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
         return lookup(normalizeBarcode(raw, settings));
       } catch (error) {
         clearResult();
-        status.textContent = error.message;
+        scanFeedback(status, error.message, "error");
         return;
       }
     }
@@ -102,7 +102,11 @@ export function openItemLookup({ modal, getState, storeId, workspace }) {
   if (navigator.mediaDevices?.getUserMedia) start();
   else {
     camera.hidden = true;
-    status.textContent = "Kamera tidak tersedia. Gunakan scanner atau masukkan kode.";
+    scanFeedback(
+      status,
+      "Kamera tidak tersedia. Gunakan scanner atau masukkan kode.",
+      "error",
+    );
   }
   if (window.matchMedia("(pointer: fine)").matches) input.focus();
   return d;

@@ -1,4 +1,4 @@
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { bindProductFilter, productLabel } from "../ui/searchable-product-select.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import {
@@ -186,14 +186,16 @@ export function openBranchDispatch(s, ctx) {
           refresh();
         };
         row.scan.value = "";
-        result.className = "positive";
-        result.textContent = `Barcode tercatat · ${num(fruit.grams / 1000)} kg`;
+        scanFeedback(
+          result,
+          `Barcode tercatat · ${num(fruit.grams / 1000)} kg`,
+          "success",
+        );
         drawCodes(row);
         refresh();
       },
       onError(message) {
-        result.className = "error";
-        result.textContent = message;
+        scanFeedback(result, message, "error");
         refresh();
       },
     });

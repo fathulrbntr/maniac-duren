@@ -26,7 +26,10 @@ export function bindScanQueue(
     );
   };
   const error = (err) => {
-    if (active()) dialog.querySelector("#form-error").textContent = err.message;
+    if (!active()) return;
+    const feedback = dialog.querySelector("#form-error");
+    feedback.className = "error";
+    feedback.textContent = err.message;
   };
   const update = (status) => {
     if (!active() || (session && !session.usable())) return;

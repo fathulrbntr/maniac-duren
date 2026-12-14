@@ -174,11 +174,10 @@
 }
 .weigh-scan-status {
   font-size: var(--text-sm);
-  color: var(--action-bg);
   margin-bottom: 0;
 }
-.weigh-scan-status[data-error="true"] {
-  color: var(--danger);
+.weigh-scan-status:not([data-scan-feedback]) {
+  color: var(--muted);
 }
 .weigh-manual {
   margin: 16px 0;
@@ -267,9 +266,6 @@
 .fruit-stock-scan-dialog [data-fruit-scan-status] {
   font-size: 13px;
   line-height: 1.5;
-}
-.fruit-stock-scan-dialog [data-fruit-scan-status][data-error="true"] {
-  color: var(--danger, #ba2828);
 }
 .fruit-scan-batch {
   font-size: 13px;

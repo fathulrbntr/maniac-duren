@@ -365,6 +365,8 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
     detail.querySelector(".modal-actions")?.remove();
     const scanForm = detail.querySelector("form");
     scanForm.dataset.invBarcodeForm = "";
+    const scanError = scanForm.querySelector("#form-error");
+    scanError.setAttribute("role", "alert");
     for (const event of ["input", "change"])
       detail.addEventListener(event, (ev) => delete ev.currentTarget.dataset.dirty);
     drawSummary();
@@ -375,10 +377,11 @@ export function bindOfficeInventory(s, ctx, initialPlace = "") {
         code = form.querySelector("[data-inv-barcode]").value.trim();
       if (!code || button.disabled || !allowed(ctx.getState(), ctx.workspace)) return;
       button.disabled = true;
+      scanError.textContent = "";
       try {
         await openFruitHistory(s, code, ctx);
       } catch (err) {
-        ctx.toast(err.message);
+        scanError.textContent = err.message;
       } finally {
         button.disabled = false;
       }

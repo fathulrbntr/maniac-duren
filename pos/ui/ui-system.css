@@ -721,6 +721,15 @@ input[type="radio"] {
   min-width: 0;
   padding: 10px 12px;
 }
+[data-scan-feedback="neutral"] {
+  color: var(--muted);
+}
+[data-scan-feedback="success"] {
+  color: var(--success);
+}
+[data-scan-feedback="error"] {
+  color: var(--danger);
+}
 .barcode-field {
   position: relative;
   display: block;

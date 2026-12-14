@@ -1,4 +1,4 @@
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { hasWarehouseDocuments } from "./workspaces.mjs";
 import { listSearch, filterControlContent, recordFacts } from "../ui/workflow-ui.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
@@ -684,12 +684,10 @@ export function openDispatch(s, store, ctx) {
       scanForDispatch(s, store, code, codes);
       codes.push(code);
       input.value = "";
-      message.textContent = `${codes.length} buah tercatat`;
-      message.className = "positive";
+      scanFeedback(message, `${codes.length} buah tercatat`, "success");
       draw();
     } catch (err) {
-      message.textContent = err.message;
-      message.className = "error";
+      scanFeedback(message, err.message, "error");
     }
     readyBarcodeInput(input);
   };
@@ -718,10 +716,13 @@ export function openDispatch(s, store, ctx) {
       if (prior) prior.qty = qty;
       else units.push({ lotId, qty });
       draw();
-      message.textContent =
-        "Jumlah bahan disimpan. Tambahkan lot yang sama untuk mengganti jumlah.";
+      scanFeedback(
+        message,
+        "Jumlah bahan disimpan. Tambahkan lot yang sama untuk mengganti jumlah.",
+        "success",
+      );
     } catch (err) {
-      message.textContent = err.message;
+      scanFeedback(message, err.message, "error");
     }
   };
   savingForm(d, async (f) => {
@@ -987,8 +988,7 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
       },
       saved: () => {
         updateReceipt(ctx.getState());
-        msg.textContent = progress() + " barcode cocok";
-        msg.className = "positive";
+        scanFeedback(msg, progress() + " barcode cocok", "success");
         d.dataset.dirty = String(
           [...d.querySelectorAll("[data-receive-unit]")].some(
             (node) => node.value !== "",
@@ -1010,14 +1010,16 @@ function openTransfer(s, t, ctx, receiving, automatic = false) {
         const captured = await scanQueue.enqueue(code);
         if (input.value === raw) input.value = "";
         if (!input.value) readyBarcodeInput(input);
-        msg.className = "muted";
-        msg.textContent = captured.duplicate
-          ? `Barcode ${code} sudah ada dalam antrean.`
-          : `Barcode ${code} masuk antrean.`;
+        scanFeedback(
+          msg,
+          captured.duplicate
+            ? `Barcode ${code} sudah ada dalam antrean.`
+            : `Barcode ${code} masuk antrean.`,
+          captured.duplicate ? "error" : "neutral",
+        );
         await scanQueue.flush();
       } catch (error) {
-        msg.textContent = error.message;
-        msg.className = "error";
+        scanFeedback(msg, error.message, "error");
         readyBarcodeInput(input);
       }
     };

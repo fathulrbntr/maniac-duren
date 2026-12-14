@@ -1,3 +1,4 @@
+import { scanFeedback } from "../ui/barcode-field.mjs";
 // Read the middle of each frame locally; a lookup never sends images to the server.
 export async function cameraDecoder() {
   const {
@@ -79,7 +80,7 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
     stop();
     const token = generation;
     onStart?.();
-    status.textContent = "Menyiapkan kamera…";
+    scanFeedback(status, "Menyiapkan kamera…");
     camera.disabled = true;
     try {
       const media = await navigator.mediaDevices.getUserMedia({
@@ -104,7 +105,7 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
       camera.disabled = false;
       camera.textContent = "Matikan";
       camera.title = "Matikan kamera";
-      status.textContent = "Sejajarkan barcode dengan garis di tengah.";
+      scanFeedback(status, "Sejajarkan barcode dengan garis di tengah.");
       const next = () => {
         if (token !== generation || !d.open) return;
         try {
@@ -112,14 +113,17 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
           if (code) {
             stop();
             camera.textContent = "Pindai";
-            status.textContent = "";
+            scanFeedback(status, "");
             onCode(code);
           } else timer = setTimeout(next, 200);
         } catch {
           stop();
           camera.textContent = "Ulangi";
-          status.textContent =
-            "Kamera tidak dapat membaca gambar. Coba lagi atau masukkan kode.";
+          scanFeedback(
+            status,
+            "Kamera tidak dapat membaca gambar. Coba lagi atau masukkan kode.",
+            "error",
+          );
         }
       };
       next();
@@ -127,22 +131,25 @@ export function bindBarcodeCamera(d, { camera, preview, status, onCode, onStart 
       if (token !== generation) return;
       stop();
       camera.textContent = "Ulangi";
-      status.textContent =
+      scanFeedback(
+        status,
         error.name === "NotAllowedError"
           ? "Akses kamera belum diizinkan. Izinkan kamera atau masukkan kode."
-          : "Kamera tidak tersedia. Gunakan scanner atau masukkan kode.";
+          : "Kamera tidak tersedia. Gunakan scanner atau masukkan kode.",
+        "error",
+      );
     }
   };
   camera.onclick = () => {
     if (!stream) return start();
     stop();
     camera.textContent = "Kamera";
-    status.textContent = "";
+    scanFeedback(status, "");
   };
   const suspend = () => {
     stop();
     camera.textContent = "Kamera";
-    status.textContent = "";
+    scanFeedback(status, "");
   };
   const onVisibility = () => {
     if (document.hidden) suspend();

@@ -90,11 +90,7 @@
 .opname-scan-message {
   min-height: 1.4em;
   margin-block: 0.4rem 0.8rem;
-  color: var(--success);
   font-size: 0.875rem;
-}
-.opname-scan-message[data-error="true"] {
-  color: var(--danger);
 }
 .opname-barcode-list {
   max-height: 20rem;

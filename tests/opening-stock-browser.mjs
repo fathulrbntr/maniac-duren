@@ -1,3 +1,4 @@
+import { assertScanColor } from "./helpers/browser-scan-feedback.mjs";
 import { pickSku } from "./helpers/browser-sku-picker.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -211,12 +212,14 @@ try {
     .locator("[data-opening-physical]")
     .filter({ hasText: "5 kg · 2 butir" })
     .waitFor();
+  await assertScanColor(entry().locator("[data-opening-scan-status]"), "success");
   await codeInput.fill(fixture.barcodes[0]);
   await codeInput.press("Enter");
   await entry()
     .locator("[data-opening-scan-status]")
     .filter({ hasText: "sudah ditambahkan" })
     .waitFor();
+  await assertScanColor(entry().locator("[data-opening-scan-status]"), "danger");
   await codeInput.fill("000123456");
   await codeInput.press("Enter");
   await entry()

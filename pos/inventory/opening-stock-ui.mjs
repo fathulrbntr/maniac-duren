@@ -1,5 +1,5 @@
 import { listFilter } from "../ui/workflow-ui.mjs";
-import { barcodeField } from "../ui/barcode-field.mjs";
+import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { matchesSearchWords } from "../produk/product-search.mjs";
 import { bindProductFilter } from "../ui/searchable-product-select.mjs";
 import { confirmAction, requestReason } from "../../shared/confirmation.mjs";
@@ -555,13 +555,15 @@ function openingProductEditor({
             throw Error("Barcode buah sudah ditambahkan pada baris produk lain.");
           scanned = addOpeningStockBarcode(ctx.getState(), chosen, scanned, code);
           dialog.dataset.dirty = "true";
-          status.textContent = `Barcode ditambahkan · ${scanned.length} butir. Simpan stok awal setelah selesai.`;
-          status.dataset.error = "false";
+          scanFeedback(
+            status,
+            `Barcode ditambahkan · ${scanned.length} butir. Simpan stok awal setelah selesai.`,
+            "success",
+          );
           barcodeRows();
         },
         onError(message) {
-          status.textContent = message;
-          status.dataset.error = "true";
+          scanFeedback(status, message, "error");
         },
       });
       row.querySelector("[data-opening-scan]").onclick = scan;
