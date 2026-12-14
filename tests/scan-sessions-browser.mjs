@@ -23,7 +23,8 @@ let browser,
   dropOpen = false,
   lost = false;
 const calls = [],
-  errors = [];
+  errors = [],
+  rejections = [];
 const action = (name, payload) =>
   f.mutate(name, { id: id(), dataEpoch: epoch, ...payload });
 const label = (i) => "9201031226" + String(200 + i).padStart(6, "0") + "0013002000";
@@ -84,7 +85,12 @@ async function client(actor, store = f.store) {
         }
         return json(result);
       } catch (e) {
-        errors.push(e.message);
+        if (
+          args.action === "receipt_scan" &&
+          e.message === "Barcode atau nomor label sudah digunakan pada penerimaan lain"
+        )
+          rejections.push(args.payload.barcode);
+        else errors.push(e.message);
         return route.fulfill({
           status: 400,
           json: { message: e.message, code: e.code || "P0001" },
@@ -239,6 +245,11 @@ try {
   await type(scan, label(1));
   await worker.locator("[data-scan-queue-retry]").waitFor();
   await assertScanColor(worker.locator("[data-scan-queue] .error"), "danger");
+  assert(await worker.locator("[data-scan-queue-discard]").isHidden());
+  assert.equal(
+    await worker.getByRole("button", { name: "Jeda", exact: true }).count(),
+    1,
+  );
   assert(await worker.locator("[data-session-finish]").isDisabled());
   await worker.reload();
   await scan.waitFor();
@@ -264,6 +275,66 @@ try {
     planId,
   );
   await worker.locator("[data-session-count]").filter({ hasText: "1 butir" }).waitFor();
+  // A different weight with the same label number is still a duplicate.
+  const reused = label(1).slice(0, 16) + "0013002100";
+  const queueBox = worker.locator("[data-scan-queue]");
+  const skip = queueBox.locator("[data-scan-queue-discard]");
+  await type(scan, reused);
+  await skip.waitFor();
+  await type(scan, reused);
+  await worker.locator("[data-session-pause]:enabled").waitFor();
+  assert(
+    await worker.locator("#toast").isHidden(),
+    "The inline error must not also appear as a toast",
+  );
+  assert.deepEqual(rejections, [reused]);
+  assert(
+    await supplierStatus.isHidden(),
+    "A rejected label must not also appear as queued",
+  );
+  assert.equal(await queueBox.locator(".error").count(), 1);
+  await assertScanColor(queueBox.locator(".error"), "danger");
+  assert.match(await queueBox.innerText(), /Nomor label sudah dipakai/);
+  assert((await queueBox.innerText()).includes(reused));
+  assert.doesNotMatch(await queueBox.innerText(), /menunggu|konfirmasi|antrean/i);
+  assert(await worker.locator("[data-scan-queue-retry]").isHidden());
+  assert.equal(
+    await worker.getByRole("button", { name: "Jeda", exact: true }).count(),
+    1,
+  );
+  assert(await worker.locator("[data-session-finish]").isDisabled());
+  assert(await worker.locator("[data-session-pause]").isEnabled());
+  const releasedQueue = worker.waitForResponse((r) =>
+    r.request().postData()?.includes('"command":"close"'),
+  );
+  await worker.locator("[data-session-pause]").click();
+  await releasedQueue;
+  await worker.locator(`[data-session-open="${planId}"]:visible`).click();
+  await skip.waitFor();
+  await worker.reload();
+  await skip.waitFor();
+  for (const width of [390, 1440]) {
+    await worker.setViewportSize({ width, height: 1000 });
+    assert(await queueBox.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    assert(await skip.isVisible());
+  }
+  assert(await worker.locator("[data-scan-queue-retry]").isHidden());
+  await skip.click();
+  await queueBox.waitFor({ state: "hidden" });
+  assert(await scan.evaluate((el) => el === document.activeElement));
+  assert(await worker.locator("[data-session-finish]").isEnabled());
+  assert.equal(
+    (
+      await f.one(
+        "select count(*)::int n from md_supply.receipt_scans where plan_id=$1",
+        [planId],
+      )
+    ).n,
+    1,
+  );
+  console.log(
+    "PASS one label conflict, repeat scan, reload and skip without changing saved stock",
+  );
   await open(owner, "supplierNotes", "session-open", planId);
   await locked.waitFor();
   assert(await owner.locator("[data-session-code]").isHidden());
@@ -322,7 +393,19 @@ try {
   assert.deepEqual(secondLabel()[0], secondLabel()[1]);
   await worker.locator("[data-session-count]").filter({ hasText: "2 butir" }).waitFor();
   console.log("PASS in-flight reload, lost session confirmation and manual queue resume");
-  for (let i = 3; i <= 52; i++) await type(scan, label(i));
+  await type(scan, reused);
+  await skip.waitFor();
+  await type(scan, label(3));
+  await queueBox.filter({ hasText: "1 scan berikutnya tertahan" }).waitFor();
+  assert(await worker.locator("[data-session-finish]").isDisabled());
+  await skip.click();
+  await worker.locator("[data-session-count]").filter({ hasText: "3 butir" }).waitFor();
+  assert.equal(
+    calls.filter((x) => x.action === "receipt_scan" && x.payload.barcode === label(3))
+      .length,
+    1,
+  );
+  for (let i = 4; i <= 52; i++) await type(scan, label(i));
   await worker
     .locator("[data-session-count]")
     .filter({ hasText: "52 butir" })

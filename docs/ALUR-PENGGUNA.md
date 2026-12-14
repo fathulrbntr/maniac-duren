@@ -72,6 +72,9 @@ gudang. Nota wholesale dari cabang tetap berada di tab **Wholesale**.
    berurutan. Kolom scan tetap aktif selama menunggu jawaban. Jumlah dan
    berat terkonfirmasi hanya menghitung barang yang sudah tersimpan di server.
    Daftar barcode menampilkan 50 baris per halaman.
+   Jika nomor label sudah dipakai, periksa label buah lalu tekan **Lewati**.
+   Hanya scan yang ditolak yang dikeluarkan dari antrean. Scan berikutnya
+   diproses otomatis. Jika penyimpanan belum terkonfirmasi, pilih **Ulangi**.
 3. Jika halaman dimuat ulang di tab yang sama, POS membuka kembali nota dan
    memeriksa sesi ke server. Barcode yang sudah tersimpan tidak perlu dipindai
    lagi. Jika masih ada antrean, periksa jumlahnya lalu tekan **Lanjutkan**

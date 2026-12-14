@@ -236,9 +236,9 @@ try {
   await feedback.filter({ hasText: "Gunakan barcode tracking 26 digit" }).waitFor();
   const scanBox = await scanner.boundingBox();
   const messageBox = await feedback.boundingBox();
-  const helpBox = await page.locator("[data-session-detail] .muted").boundingBox();
+  const detailBox = await page.locator("[data-session-detail]").boundingBox();
   assert(messageBox.y >= scanBox.y + scanBox.height);
-  assert(messageBox.y + messageBox.height <= helpBox.y + 1);
+  assert(messageBox.y + messageBox.height <= detailBox.y + 1);
   assert.equal(await savedCodes.count(), 0);
   // The server has committed the first scan, but its acknowledgement is held.
   // Capture another label and a duplicate without disabling or replacing input.
