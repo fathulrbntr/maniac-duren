@@ -428,6 +428,8 @@ export function createCheckoutSync({
       schedule(nextAttempt - now());
       return;
     }
+    const previousSnapshot = snapshotWrittenAt,
+      previousRecords = records;
     const operation = outbox.withLock("sync", async () => {
       let sent = false;
       while (current() && canSend()) {
@@ -561,8 +563,23 @@ export function createCheckoutSync({
         } catch (error) {
           failure = error;
         }
-        notify();
-        announce();
+        // An idle sync shares the live-read timer. Publishing an unchanged
+        // snapshot would advance the UI revision and discard the server reply.
+        const changed =
+          previousSnapshot !== snapshotWrittenAt ||
+          previousRecords.length !== records.length ||
+          records.some((row, i) => {
+            const old = previousRecords[i];
+            return (
+              old.id !== row.id ||
+              old.status !== row.status ||
+              old.updatedAt !== row.updatedAt ||
+              old.attempts !== row.attempts ||
+              old.incorporatedAt !== row.incorporatedAt
+            );
+          });
+        notify(changed);
+        if (changed) announce();
         if (unresolved().some((r) => r.status === "pending") && !failure)
           schedule(Math.max(2000, nextAttempt - now()));
       }

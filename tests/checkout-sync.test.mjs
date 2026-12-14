@@ -160,6 +160,40 @@ async function environment(overrides = {}, { initialize = true } = {}) {
   };
 }
 
+test("idle checkout polling preserves live reads and still publishes work from other tabs", async () => {
+  const broadcasts = [];
+  const env = await environment({
+    channelFactory: () => ({ postMessage: (msg) => broadcasts.push(msg), close() {} }),
+  });
+  try {
+    env.online(true);
+    const token = await env.controller.captureServerRead();
+    const before = env.changes.length;
+    await env.controller.flush();
+    assert.equal(env.changes.length, before);
+    assert.equal(broadcasts.length, 0);
+    assert.equal(env.statuses.at(-1).syncing, false);
+    const updated = { ...env.initial, branchNotes: [{ status: "ready" }] };
+    assert(await env.controller.acceptServer(updated, { token }));
+    assert.deepEqual(env.changes.at(-1).branchNotes, updated.branchNotes);
+    const other = await env.open({ channelFactory: () => null });
+    await other.controller.acceptServer({ ...updated, branchNotes: [] });
+    await env.controller.flush();
+    assert.deepEqual(env.changes.at(-1).branchNotes, []);
+    await other.controller.submit("order_create", payload("other-tab"));
+    await env.controller.flush();
+    assert.equal(env.calls.length, 1);
+    assert.equal(env.calls[0].payload.id, "other-tab");
+    assert.equal(env.controller.status().records[0].status, "synced");
+    const sent = env.changes.length;
+    await env.controller.flush();
+    assert.equal(env.changes.length, sent);
+    assert.equal(env.calls.length, 1);
+  } finally {
+    env.close();
+  }
+});
+
 test("another account cannot release a device while its previous cashier has pending sales", async () => {
   const env = await environment();
   try {

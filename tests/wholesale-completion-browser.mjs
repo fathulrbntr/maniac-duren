@@ -25,7 +25,13 @@ try {
   const day = (
     await f.one("select (now() at time zone 'Asia/Jakarta')::date::text today")
   ).today;
-  const users = { owner: f.owner, worker: f.worker, cashier: f.cashier, other: f.other };
+  const users = {
+    admin: f.admin,
+    owner: f.owner,
+    worker: f.worker,
+    cashier: f.cashier,
+    other: f.other,
+  };
   const mutations = [],
     errors = [],
     rpcErrors = [];
@@ -46,7 +52,7 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/*", async (route) => {
+  const handleRequest = async (route) => {
     const request = route.request(),
       url = new URL(request.url()),
       json = (value) => route.fulfill({ json: value });
@@ -131,19 +137,21 @@ try {
             ? "text/html"
             : "image/png",
     });
-  });
-  const login = async (role) => {
-    await page.goto("https://test.invalid/pos/");
-    await page.locator("#login-form, #pos-main").waitFor({ state: "visible" });
-    if (await page.locator("#pos-main").count()) {
-      await openSidebar(page);
-      await page.locator("#logout").click();
-    }
-    await page.locator("[name=identifier]").fill(role);
-    await page.locator("[name=password]").fill("fixture");
-    await page.locator("#login-form [type=submit]").click();
-    await openSidebar(page);
   };
+  await page.route("**/*", handleRequest);
+  const signIn = async (targetPage, role) => {
+    await targetPage.goto("https://test.invalid/pos/");
+    await targetPage.locator("#login-form, #pos-main").waitFor({ state: "visible" });
+    if (await targetPage.locator("#pos-main").count()) {
+      await openSidebar(targetPage);
+      await targetPage.locator("#logout").click();
+    }
+    await targetPage.locator("[name=identifier]").fill(role);
+    await targetPage.locator("[name=password]").fill("fixture");
+    await targetPage.locator("#login-form [type=submit]").click();
+    await openSidebar(targetPage);
+  };
+  const login = (role) => signIn(page, role);
   const nav = async (name) => {
     await openSidebar(page);
     const button = page.locator(`#pos-navigation [data-view="${name}"]`),
@@ -438,14 +446,18 @@ try {
   );
   await page.locator("dialog[open] .modal-head .close").click();
 
+  const wholesaleBadge = (targetPage) =>
+    targetPage.locator('#pos-navigation [data-approval-count="wholesale"]');
   // Reopen for correction in Back Office, then resume from the store dashboard.
   await openSidebar(page);
   await page.locator("[data-workspace=backoffice]").click();
   await nav("wholesale");
   await page.locator(`[data-outbound-open="${orderId}"]:visible`).click();
+  assert.equal(await wholesaleBadge(page).textContent(), "1");
   await page.locator("[data-outbound-repack]").click();
   await page.locator("[data-outbound-edit]").waitFor({ timeout: 5000 });
   assert.equal(completed("outbound_repack").payload.packingStoreId, undefined);
+  await wholesaleBadge(page).waitFor({ state: "hidden", timeout: 3000 });
   await page.locator("dialog[open] .modal-head .close").click();
   await selectSourceStore();
   await nav("home");
@@ -560,6 +572,17 @@ try {
   assert.equal(completed("outbound_scan_remove").actor, f.worker);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("[data-outbound-ready]").click();
+  // Keep the admin session open while the worker submits and the owner approves.
+  const admin = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  admin.on("pageerror", (error) => errors.push(error.message));
+  await admin.route("**/*", handleRequest);
+  await signIn(admin, "admin");
+  await admin.locator("[data-workspace=backoffice]").click();
+  await openSidebar(admin);
+  const pending = wholesaleBadge(admin);
+  await pending.waitFor({ state: "attached", timeout: 5000 });
+  assert(await pending.isHidden());
+  const adminNav = await admin.locator("#pos-navigation").elementHandle();
   const actual = page.locator(`[data-actual-product="${f.unit}"]`);
   assert.equal(await actual.inputValue(), "");
   await actual.fill("4");
@@ -570,6 +593,9 @@ try {
     0,
   );
   assert.equal(completed("outbound_ready").actor, f.worker);
+  await pending.waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await pending.innerText(), "1");
+  assert(await adminNav.evaluate((el) => el.isConnected));
   await page.locator("dialog[open] .modal-head .close").click();
 
   await login("owner");
@@ -595,6 +621,11 @@ try {
   );
   await submit();
   await page.locator("[data-outbound-pay]").waitFor();
+  await pending.waitFor({ state: "hidden", timeout: 15000 });
+  assert.equal(await pending.textContent(), "0");
+  assert(await adminNav.evaluate((el) => el.isConnected));
+  await admin.close();
+  console.log("PASS admin badge: worker submitted, owner approved, no page reload");
   assert.match(await detail.innerText(), /146\.000/);
   assert.equal(
     (await summary()).pending,

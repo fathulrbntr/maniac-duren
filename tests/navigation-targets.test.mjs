@@ -5,8 +5,9 @@ import { parse } from "espree";
 import { Node } from "./variant-dom.mjs";
 import {
   navigation,
+  pageTitles,
   sections,
-  updatePreparationBadges,
+  updateNavigationBadges,
 } from "../pos/sistem/navigation.mjs";
 import { systemDock } from "../pos/ui/system-dock.mjs";
 
@@ -73,7 +74,7 @@ test("store menu counts pending preparation by source branch and clears complete
     ],
   };
   const badge = (key) => nav.querySelector(`[data-preparation-count="${key}"]`);
-  updatePreparationBadges(nav, state, "a");
+  updateNavigationBadges(nav, state, "a");
   assert.equal(badge("transferPrep").textContent, "1");
   assert.equal(badge("wholesale").textContent, "2");
   assert.equal(badge("total").textContent, "3");
@@ -82,17 +83,17 @@ test("store menu counts pending preparation by source branch and clears complete
     /2 nota perlu disiapkan/,
   );
   const privileged = { ...state, access: { ...access, backoffice: true } };
-  updatePreparationBadges(nav, { ...privileged, me: { role: "admin" } }, "a");
+  updateNavigationBadges(nav, { ...privileged, me: { role: "admin" } }, "a");
   assert.equal(badge("wholesale").hidden, true);
   assert.equal(badge("total").textContent, "1");
-  updatePreparationBadges(nav, { ...privileged, me: { role: "owner" } }, "a");
+  updateNavigationBadges(nav, { ...privileged, me: { role: "owner" } }, "a");
   assert.equal(badge("wholesale").hidden, false);
   assert.equal(badge("wholesale").textContent, "2");
-  updatePreparationBadges(nav, state, "b");
+  updateNavigationBadges(nav, state, "b");
   assert.equal(badge("wholesale").hidden, true);
   assert.equal(badge("total").textContent, "1");
   state.branchNotes[1].status = "ready";
-  updatePreparationBadges(nav, state, "b");
+  updateNavigationBadges(nav, state, "b");
   assert.equal(badge("total").hidden, true);
   assert.equal(badge("transferPrep").hidden, true);
   assert.equal(
@@ -107,6 +108,102 @@ test("store menu counts pending preparation by source branch and clears complete
       navigation(titles, "home", () => "", other),
       /data-preparation-count/,
     );
+});
+
+test("Back Office counts only actionable approvals across accessible branches in each group", () => {
+  const access = {
+    workspace: "backoffice",
+    backoffice: true,
+    branchStock: true,
+    branchNotes: true,
+    stockOpname: true,
+    finance: true,
+    pettyCash: true,
+  };
+  const nav = new Node("nav", { "data-workspace-nav": "backoffice" });
+  nav.innerHTML = navigation(pageTitles, "history", () => "", access, {
+    central: true,
+    masters: true,
+  });
+  const state = {
+    access,
+    me: { role: "admin" },
+    stores: [
+      { id: "a", locationType: "store" },
+      { id: "b", locationType: "store" },
+      { id: "w", locationType: "warehouse" },
+    ],
+    warehouseWorkflowVersion: 114,
+    branchNoteVersion: 135,
+    wholesaleApprovalVersion: 164,
+    pettyCashVersion: 130,
+    stockOpnameVersion: 141,
+    receiptPlans: [{ storeId: "a" }],
+    branchNotes: [
+      { sourceId: "a", targetId: "b", status: "ready" },
+      { sourceId: "b", targetId: "a", status: "approved" },
+      { sourceId: "b", targetId: "a", status: "packing" },
+    ],
+    outboundOrders: [
+      { sourceId: "b", kind: "wholesale", status: "ready" },
+      { sourceId: "a", kind: "wholesale", status: "ready" },
+      { sourceId: "w", kind: "wholesale", status: "ready" },
+      { sourceId: "outside", kind: "wholesale", status: "ready" },
+      { sourceId: "a", kind: "transfer", status: "ready" },
+      { sourceId: "a", kind: "wholesale", status: "packing" },
+      { sourceId: "a", kind: "wholesale", status: "cancelled" },
+    ],
+    pettyRequests: [
+      { store_id: "b", status: "pending" },
+      { store_id: "a", status: "paid" },
+    ],
+    stockOpnames: [
+      { storeId: "b", status: "submitted" },
+      { storeId: "a", status: "draft" },
+      { storeId: "outside", status: "submitted" },
+    ],
+  };
+  const badge = (key) => nav.querySelector(`[data-approval-count="${key}"]`);
+  const total = (group) =>
+    nav.querySelector(`[data-nav-group="${group}"] [data-approval-count="total"]`);
+  updateNavigationBadges(nav, state, "a");
+  assert.equal(badge("supplierNotes"), null);
+  assert.equal(badge("transfers").textContent, "1");
+  assert.equal(badge("wholesale").textContent, "2");
+  assert.equal(
+    badge("wholesale").parentNode.getAttribute("aria-label"),
+    "Wholesale, 2 pengajuan menunggu persetujuan",
+  );
+  assert.equal(badge("retailFunds").textContent, "1");
+  assert.equal(total("central").textContent, "4");
+  assert.equal(badge("stockOpname").textContent, "1");
+  assert.equal(total("masters").textContent, "1");
+  state.branchNotes[0].status = "approved";
+  state.outboundOrders[0].status = "packing";
+  state.outboundOrders[1].status = "dispatched";
+  state.pettyRequests[0].status = "rejected";
+  state.stockOpnames[0].status = "completed";
+  updateNavigationBadges(nav, state, "b");
+  assert(nav.querySelectorAll("[data-approval-count]").every((el) => el.hidden));
+  assert.equal(badge("wholesale").parentNode.getAttribute("aria-label"), "Wholesale");
+  state.branchNotes = Array(101).fill({ sourceId: "a", targetId: "b", status: "ready" });
+  updateNavigationBadges(nav, state, "b");
+  assert.equal(total("central").textContent, "99+");
+  assert.match(badge("transfers").parentNode.getAttribute("aria-label"), /101 pengajuan/);
+  updateNavigationBadges(nav, { ...state, access: { backoffice: false } }, "a");
+  assert(total("central").hidden);
+  const limited = { ...access, finance: false, stockOpname: false, branchNotes: false };
+  nav.innerHTML = navigation(pageTitles, "home", () => "", limited);
+  state.pettyRequests[0].status = "pending";
+  state.stockOpnames[0].status = "submitted";
+  state.outboundOrders[0].status = "ready";
+  state.branchNotes = [];
+  updateNavigationBadges(nav, state, "a");
+  assert.equal(badge("retailFunds"), null);
+  assert.equal(badge("stockOpname"), null);
+  assert.equal(badge("wholesale"), null);
+  assert(total("central").hidden);
+  assert.equal(total("masters"), null);
 });
 
 test("fixed dock preserves order and role access despite legacy account preferences", (t) => {

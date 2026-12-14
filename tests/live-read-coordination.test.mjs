@@ -37,7 +37,7 @@ const build = new Function(
        ? {dispatchEvent:(event)=>reportEvents.push(event.detail)}
        : selector==='#batch-results' ? {} : null},checkoutSync=null,
      liveDataViews=new Set(['home','reports']),observeKitchen=()=>{},render=()=>{},pendingRetry=()=>null;
-   let polling=null,verifiedPoll=null,manualRefreshPending=false,manualRefreshRevision=0,nextPreparationPoll=0,view='home',poll;
+   let polling=null,verifiedPoll=null,manualRefreshPending=false,manualRefreshRevision=0,nextBadgePoll=0,view='home',poll;
    const setInterval=(fn)=>{poll=fn;};
    async function acceptServerState(fresh,read) {
      await accept(fresh,read); state=fresh; stateRevision++; return true;
