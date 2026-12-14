@@ -2,6 +2,21 @@
 
 Pilih toko aktif dan pastikan akun memiliki hak akses yang sesuai. Menu yang terlihat mengikuti hak akses. Mode demo dipakai untuk latihan; keluar dari demo sebelum mencatat kegiatan sebenarnya.
 
+## Chatroom karyawan
+
+Buka [Chatroom](https://maniacduren.com/chatroom) dan masuk dengan akun POS sendiri.
+Pilih **Chat baru** untuk mencari rekan kerja atau **Buat grup** untuk memberi
+nama grup dan mencentang anggotanya. Semua karyawan aktif dapat berkomunikasi
+lintas cabang. Pembuatan grup menjadikan pembuatnya admin. Melalui judul grup,
+admin dapat menambah dan mengeluarkan anggota. Anggota baru dapat membaca
+riwayat grup. Anggota yang keluar kehilangan akses ke riwayat dan lampiran.
+
+Tekan ikon klip untuk memilih satu foto (JPG, PNG, WebP) atau video (MP4, WebM,
+MOV) hingga 25 MB. Tambahkan keterangan jika perlu, lalu tekan ikon kirim.
+Ketuk foto untuk memperbesar atau **Putar video** untuk memuat video.
+Jika konfirmasi terputus, kirim ulang pesan yang sama tanpa mengubah isinya.
+Gunakan tombol keluar di samping nama Anda sebelum menyerahkan perangkat.
+
 ## Urutan kerja harian
 
 1. **Persiapan:** periksa toko, produk/varian, supplier, resep, akun karyawan, metode pembayaran, serta printer/timbangan bila dipakai.

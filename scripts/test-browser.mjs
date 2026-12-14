@@ -36,6 +36,7 @@ const groups = [
   "warehouse-workflow-browser.mjs",
   "outbound-invoices-browser.mjs",
   "wholesale-completion-browser.mjs",
+  "chatroom-browser.mjs",
 ];
 const shard = process.env.POS_BROWSER_SHARD;
 if (shard && !["1", "2"].includes(shard)) throw Error("POS_BROWSER_SHARD must be 1 or 2");

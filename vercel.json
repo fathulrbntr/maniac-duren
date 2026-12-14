@@ -56,6 +56,33 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/chatroom/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/chatroom",
+      "destination": "/chatroom/index.html"
     }
   ]
 }
