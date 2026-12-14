@@ -138,7 +138,7 @@
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
-#order-scan-status:not([data-scan-feedback]) {
+#order-scan-status:not([data-feedback]) {
   color: var(--muted);
 }
 #order-scan-status:empty {
@@ -623,7 +623,7 @@
   font-size: 11px;
   line-height: 1.6;
   margin: 8px 0 0;
-  color: var(--warning);
+  color: var(--muted);
 }
 .order-payment-hint:empty {
   display: none;
@@ -1339,4 +1339,10 @@
   .shell[data-page="orders"] .order-page-head .shift-banner {
     margin-bottom: 0;
   }
+}
+
+#order-stock-message,
+#confirmation-status,
+[data-void-send-status] {
+  color: var(--danger);
 }

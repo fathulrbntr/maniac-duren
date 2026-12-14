@@ -1693,7 +1693,7 @@ dialog.detail-dialog .record-table td small {
   color: var(--success);
 }
 .clean-difference {
-  color: var(--warning);
+  color: var(--danger);
 }
 .barcode-pages {
   display: flex;

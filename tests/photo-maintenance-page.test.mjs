@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 const button = { disabled: false },
   elements = {};
 for (const id of ["login", "controls", "status", "start", "stop", "logout"])
-  elements[id] = { hidden: false, disabled: false, textContent: "" };
+  elements[id] = { hidden: false, disabled: false, textContent: "", dataset: {} };
 elements.login.querySelector = () => button;
 elements.login.reset = () => {};
 globalThis.document = { getElementById: (id) => elements[id] };
@@ -49,12 +49,14 @@ await import("../pos/pemeliharaan/compress-photos.mjs?test");
 event = { currentTarget: elements.login, preventDefault() {} };
 await elements.login.onsubmit(event);
 assert.equal(elements.status.textContent, "Hanya owner");
+assert.equal(elements.status.dataset.feedback, "error");
 assert.equal(button.disabled, false);
 allowed = true;
 event = { currentTarget: elements.login, preventDefault() {} };
 await elements.login.onsubmit(event);
 assert.equal(elements.login.hidden, true);
 assert.equal(elements.controls.hidden, false);
+assert.equal(elements.status.dataset.feedback, "success");
 assert(
   !calls.some((x) => x.endsWith("/pos_read")),
   "Maintenance login must never load the full POS",

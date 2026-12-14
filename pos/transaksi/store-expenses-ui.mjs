@@ -31,7 +31,7 @@ export function expenseFields(contextFields = "", cashier = false, petty = false
 export function storeExpensesPage(s, store) {
   const branch = s.stores.find((x) => x.id === store && x.locationType === "store");
   if (!branch || !s.access?.sell || !(s.cashierExpenseVersion >= 128) || s.stockDemo)
-    return '<p class="notice">Input pengeluaran belum tersedia di toko ini.</p>';
+    return '<p class="notice" data-feedback="error">Input pengeluaran belum tersedia di toko ini.</p>';
   const rows = (s.myStoreExpenses || []).filter((x) => x.store_id === store);
   const petty = s.pettyCashVersion >= 130;
   const balance = s.pettyBalances?.[store] || 0;
@@ -155,7 +155,7 @@ export function bindStoreExpenses(s, store, ctx) {
       ) {
         form.dataset.dirty = "false";
         ctx.render();
-        ctx.toast("Pengeluaran toko tersimpan.");
+        ctx.toast("Pengeluaran toko tersimpan.", "success");
       }
     } catch (err) {
       error.textContent = err.message;

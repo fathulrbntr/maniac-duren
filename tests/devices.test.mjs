@@ -227,12 +227,12 @@ try {
   assert.equal(await key(input, "Enter"), false);
   assert.equal(await key(input, "Tab"), true);
   assert.match(root.querySelector("#device-scan-status").textContent, /Air mineral/);
-  assert.equal(root.querySelector("#device-scan-status").dataset.scanFeedback, "success");
+  assert.equal(root.querySelector("#device-scan-status").dataset.feedback, "success");
   assert.equal(input.value, "");
   input.value = "0012345";
   await key(input, "Tab");
   assert.match(root.querySelector("#device-scan-status").textContent, /Awalan/);
-  assert.equal(root.querySelector("#device-scan-status").dataset.scanFeedback, "error");
+  assert.equal(root.querySelector("#device-scan-status").dataset.feedback, "error");
   input.value = "MD:0012345#";
   field("scannerEnabled").checked = false;
   await key(input, "Tab");
@@ -299,7 +299,7 @@ try {
   await scan("0012345");
   assert.equal(root.querySelector("#order-draft").textContent, before);
   assert.match(root.querySelector("#order-scan-status").textContent, /Belum ditambahkan/);
-  assert.equal(root.querySelector("#order-scan-status").dataset.scanFeedback, "error");
+  assert.equal(root.querySelector("#order-scan-status").dataset.feedback, "error");
   lot.qty = stock;
   const scanInput = root.querySelector("#order-scan");
   scanInput.value = "0012345";

@@ -137,7 +137,10 @@ export function bindDockSettings(
           temporary.delete(key);
         } catch {
           temporary.set(key, next);
-          toast("Penyimpanan perangkat tidak tersedia. Pilihan berlaku selama sesi ini.");
+          toast(
+            "Penyimpanan perangkat tidak tersedia. Pilihan berlaku selama sesi ini.",
+            "error",
+          );
         }
       }
       const split = Math.ceil((next.length + 1) / 2);

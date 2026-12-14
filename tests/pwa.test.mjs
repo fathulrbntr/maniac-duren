@@ -48,7 +48,7 @@ Object.defineProperty(globalThis, "navigator", {
 });
 const control = () => {
   const button = { hidden: false, disabled: false };
-  const status = { textContent: "", hidden: true };
+  const status = { textContent: "", hidden: true, dataset: {} };
   return {
     hidden: true,
     button,
@@ -128,6 +128,7 @@ try {
   await click();
   assert.match(controls[0].status.textContent, /Belum berhasil/);
   assert(!controls[0].status.hidden);
+  assert.equal(controls[0].status.dataset.feedback, "error");
   const retry = freshOffer();
   await emit("beforeinstallprompt", retry.event);
   assert(controls[0].status.hidden);

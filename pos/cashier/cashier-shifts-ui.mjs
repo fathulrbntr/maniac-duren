@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { periodField, bindDateRange } from "../ui/date-filter-ui.mjs";
 import { filterDateRange } from "../sistem/filter-dates.mjs";
 import { recordReadGuard } from "../ui/record-preview.mjs";
@@ -95,8 +96,9 @@ export function bindShiftBanner(ctx, store, root = document) {
 export function openShiftDialog(ctx, store) {
   const s = ctx.getState();
   if (!(s.cashierShiftVersion >= 83))
-    return ctx.toast("Pasang SQL cashier-shifts-083 terlebih dahulu.");
-  if (activeShift(s)) return ctx.toast("Tutup shift sebelumnya terlebih dahulu.");
+    return ctx.toast("Pasang SQL cashier-shifts-083 terlebih dahulu.", "error");
+  if (activeShift(s))
+    return ctx.toast("Tutup shift sebelumnya terlebih dahulu.", "neutral");
   const d = ctx.modal(
     "Buka kasir",
     `<p><b>${e(s.me?.name)}</b><br>${e(outlet(s, store))}</p>${field("Uang awal di laci (Rp.)", cashInput("openingCash", 0))}${field("Catatan (opsional)", noteInput())}<p class="muted">Hitung uang tunai yang tersedia sebelum mulai melayani. Satu akun memiliki satu shift terbuka.</p>`,
@@ -124,7 +126,7 @@ export function openShiftDialog(ctx, store) {
       );
       d.close();
       ctx.render();
-      ctx.toast("Kasir dibuka. Siap menerima pembayaran.");
+      ctx.toast("Kasir dibuka. Siap menerima pembayaran.", "success");
     } catch (x) {
       error(d, x);
     } finally {
@@ -140,7 +142,7 @@ export async function closeShiftDialog(ctx, key) {
     sh = (await ctx.readShifts({ shiftId: key })).shift;
     if (!sh || sh.closedAt) throw Error("Shift sudah ditutup. Perbarui halaman.");
   } catch (x) {
-    return ctx.toast(x.message);
+    return ctx.toast(x.message, "error");
   }
   const d = ctx.modal(
     "Tutup kasir",
@@ -204,7 +206,7 @@ export async function closeShiftDialog(ctx, key) {
       );
       d.close();
       ctx.render();
-      ctx.toast("Kasir ditutup. Rekap tersimpan di riwayat shift.");
+      ctx.toast("Kasir ditutup. Rekap tersimpan di riwayat shift.", "success");
     } catch (x) {
       error(d, x);
     } finally {
@@ -394,7 +396,7 @@ export function bindShiftsPage(ctx, store) {
       root.querySelector('[data-shift-list="history"]').innerHTML =
         shiftRows(s, data.history.slice(0, 20), false) +
         pager("history", historyOffset, data.history.length > 20);
-      status.textContent = "Diperbarui " + time(data.fetchedAt);
+      setFeedback(status, "Diperbarui " + time(data.fetchedAt), "success");
       bindDetails(ctx, host);
       for (const [suffix, delta] of [
         ["prev", -20],
@@ -406,7 +408,8 @@ export function bindShiftsPage(ctx, store) {
           refresh();
         });
     } catch (x) {
-      if (root.isConnected && version === readVersion) status.textContent = x.message;
+      if (root.isConnected && version === readVersion)
+        setFeedback(status, x.message, "error");
       return false;
     } finally {
       loading = false;
@@ -422,7 +425,11 @@ export function bindShiftsPage(ctx, store) {
     if (loading) return;
     const { from, to, storeId, cashierId } = Object.fromEntries(new FormData(form));
     if (from && from > to) {
-      status.textContent = "Tanggal awal harus sebelum atau sama dengan tanggal akhir.";
+      setFeedback(
+        status,
+        "Tanggal awal harus sebelum atau sama dengan tanggal akhir.",
+        "error",
+      );
       return;
     }
     form.closest("details").open = false;
@@ -466,7 +473,7 @@ function bindDetails(ctx, root) {
           if (kind === "order") showReceipt(ctx, key);
           else ctx.showLegacyReceipt(key);
         } catch (x) {
-          ctx.toast(x.message);
+          ctx.toast(x.message, "error");
         } finally {
           b.disabled = false;
         }
@@ -559,6 +566,6 @@ async function showShiftDetail(ctx, key, current) {
     };
     display(data.entries);
   } catch (x) {
-    ctx.toast(x.message);
+    ctx.toast(x.message, "error");
   }
 }

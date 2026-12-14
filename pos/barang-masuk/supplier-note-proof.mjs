@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { compressPhoto } from "../pemeliharaan/photo-compression.mjs";
 
 const accept = "image/jpeg,image/png,image/webp";
@@ -25,7 +26,7 @@ export function bindNoteProofField(dialog) {
     for (const input of field.querySelectorAll("input")) input.value = "";
     preview.hidden = clear.hidden = true;
     preview.removeAttribute("src");
-    status.textContent = "";
+    setFeedback(status, "", "neutral");
   }
   clear.onclick = reset;
   for (const button of field.querySelectorAll("[data-pick]")) {
@@ -36,7 +37,7 @@ export function bindNoteProofField(dialog) {
       if (!file) return;
       reset();
       clear.hidden = false;
-      status.textContent = "Menyiapkan foto…";
+      setFeedback(status, "Menyiapkan foto…", "neutral");
       const current = compressPhoto(file, "bankReceipt");
       task = current;
       try {
@@ -44,9 +45,9 @@ export function bindNoteProofField(dialog) {
         if (task !== current) return;
         preview.src = photo;
         preview.hidden = false;
-        status.textContent = file.name;
+        setFeedback(status, file.name, "success");
       } catch (error) {
-        if (task === current) status.textContent = error.message;
+        if (task === current) setFeedback(status, error.message, "error");
       }
     };
   }
@@ -72,17 +73,17 @@ export function bindNoteProofViewer(dialog, planId, readProof) {
   const status = dialog.querySelector("[data-view-proof-status]");
   button.onclick = async () => {
     button.disabled = true;
-    status.textContent = "Memuat foto…";
+    setFeedback(status, "Memuat foto…", "neutral");
     try {
       const photo = await readProof(planId);
       if (!photo) throw Error("Foto nota tidak ditemukan.");
       if (!dialog.open) return;
       image.src = photo;
       image.hidden = false;
-      status.textContent = "";
+      setFeedback(status, "", "neutral");
       button.hidden = true;
     } catch (error) {
-      status.textContent = error.message;
+      setFeedback(status, error.message, "error");
     } finally {
       button.disabled = false;
     }

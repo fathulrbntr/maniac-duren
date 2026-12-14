@@ -8,7 +8,13 @@ import { companyName } from "../transaksi/cash-flow.mjs";
 import { branchSupplierPayable } from "../barang-masuk/supplier-notes.mjs";
 import { depositButtons } from "../transaksi/cash-deposits-ui.mjs";
 import { transactions, cashierTransactions } from "../laporan/reports.mjs";
-import { dashboardLocation, dashboardStorePicker } from "../laporan/dashboard-ui.mjs";
+import { dashboardRange, salesTimeline } from "../laporan/dashboard-data.mjs";
+import {
+  dashboardLocation,
+  dashboardStorePicker,
+  salesPlot,
+  bindSalesChart,
+} from "../laporan/dashboard-ui.mjs";
 import { pendingWorkItems } from "../sistem/warehouse-workflow.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 
@@ -82,7 +88,30 @@ function taskCard([view, label, count, documents]) {
   return `<details class="home-work-documents" ${group}><summary class="home-work-card" data-progress="pending">${body}</summary><ul>${documents.map((doc) => `<li><button type="button" data-${action}="${e(doc.id)}">${e(doc.invoiceNo || doc.number || doc.buyer?.name || "Wholesale")}<small>${e(doc.origin?.name || doc.date || (doc.kind === "wholesale" ? doc.id.slice(0, 8) : ""))}${doc.destination ? " → " + e(doc.destination.name) : ""}</small></button></li>`).join("")}</ul></details>`;
 }
 
-export function homePage(s, store, access, titles, locations, hidden) {
+const trendPeriods = [
+  ["day", "Hari ini"],
+  ["last7", "7 hari"],
+  ["last30", "30 hari"],
+];
+function homeTrend(tx, range, period, personal, hidden) {
+  const total = tx.reduce((sum, row) => sum + row.total, 0);
+  const timeline = salesTimeline(tx, range);
+  const interval = timeline.hourly
+    ? "Per 4 jam · WIB"
+    : timeline.step === 1
+      ? "Per hari"
+      : `Per ${timeline.step} hari`;
+  return `<section class="home-panel home-trend" aria-labelledby="home-trend-heading" ${hidden ? "hidden" : ""}>
+    <div class="home-trend-head"><h2 id="home-trend-heading">${personal ? "Penjualan saya" : "Tren penjualan"}</h2>
+      <div role="group" aria-label="Periode penjualan" class="home-trend-periods">${trendPeriods.map(([key, label]) => `<button type="button" data-home-period="${key}" aria-pressed="${period === key}">${label}</button>`).join("")}</div>
+    </div>
+    <div data-home-trend-content data-interval="${period}" data-through="${range.to}">
+      <div class="home-trend-figures"><strong>${money(total)}</strong><span>${num(tx.length)} transaksi · ${interval}</span></div>
+      ${salesPlot({ tx, timeline })}
+    </div>
+  </section>`;
+}
+export function homePage(s, store, access, titles, locations, hidden, period = "last7") {
   const space = access.workspace;
   const central = space === "backoffice";
   const pages = visibleSections(access)
@@ -192,10 +221,14 @@ export function homePage(s, store, access, titles, locations, hidden) {
     .join("");
   const ownSales = salesView === "orders";
   const visibleLocations = new Set(scopedLocations.map((st) => st.id));
+  const range = dashboardRange(period, {}, day);
+  const sales = salesView
+    ? (ownSales ? cashierTransactions(s, store) : transactions(s)).filter(
+        (t) => visibleLocations.has(t.storeId) && t.date >= range.from && t.date <= day,
+      )
+    : [];
   const revenue = salesView
-    ? (ownSales ? cashierTransactions(s, store) : transactions(s))
-        .filter((t) => t.date === day && visibleLocations.has(t.storeId))
-        .reduce((sum, t) => sum + t.total, 0)
+    ? sales.reduce((sum, t) => (t.date === day ? sum + t.total : sum), 0)
     : s.cashDepositToday === day
       ? cash?.salesToday
       : null;
@@ -240,6 +273,7 @@ export function homePage(s, store, access, titles, locations, hidden) {
         : ""
     }</section>
     <div class="home-scope">${locations.length ? dashboardStorePicker(s, store, space, locations) : ""}</div>
+    ${salesView ? homeTrend(sales, range, period, ownSales && !access.reports, hidden && showCash) : ""}
     <section class="home-work" aria-labelledby="home-work" ${queueCards || depositRows ? "" : "hidden"}><h2 id="home-work">Perlu ditindaklanjuti</h2>
       <div class="home-work-grid" ${queueCards ? "" : "hidden"}>${queueCards}</div>
       ${depositRows}
@@ -250,13 +284,47 @@ export function homePage(s, store, access, titles, locations, hidden) {
 
 // Refresh only data-owned regions. A task being used with the keyboard keeps its
 // controls until focus leaves; new data never replaces a picker, menu or dialog.
-export function bindHomeLiveData(root, state, { content, bindActions }) {
+export function bindHomeLiveData(root, state, { content, bindActions, setPeriod }) {
   if (!root) return;
   const work = root.querySelector(".home-work"),
     grid = work.querySelector(".home-work-grid");
   let currentTasks = grid.innerHTML,
     pendingTasks = null,
     latest = state;
+  const trend = root.querySelector(".home-trend");
+  let trendMarkup = trend?.querySelector("[data-home-trend-content]")?.innerHTML;
+  const drawTrend = (next) => {
+    const panel = trend?.querySelector("[data-home-trend-content]");
+    const fresh = next.querySelector("[data-home-trend-content]");
+    if (!panel || !fresh) return;
+    const sameRange =
+      panel.dataset.interval === fresh.dataset.interval &&
+      panel.dataset.through === fresh.dataset.through;
+    if (sameRange && trendMarkup === fresh.innerHTML) return;
+    trendMarkup = fresh.innerHTML;
+    const selected =
+      sameRange && panel.querySelector('[data-dash-bar][aria-pressed="true"]');
+    const focused =
+      panel.contains(document.activeElement) && document.activeElement.dataset.dashBar;
+    panel.replaceWith(fresh);
+    bindSalesChart(fresh, selected?.dataset?.dashBar);
+    if (focused)
+      fresh.querySelector(`[data-dash-bar="${focused}"]`)?.focus({ preventScroll: true });
+  };
+  if (trend) {
+    bindSalesChart(trend);
+    const buttons = trend.querySelectorAll("[data-home-period]");
+    for (const button of buttons)
+      button.onclick = () => {
+        if (button.getAttribute("aria-pressed") === "true") return;
+        setPeriod(button.dataset.homePeriod);
+        for (const option of buttons)
+          option.setAttribute("aria-pressed", String(option === button));
+        const next = document.createElement("div");
+        next.innerHTML = content(latest);
+        drawTrend(next);
+      };
+  }
   const visibility = () => {
     grid.hidden = !grid.children.length;
     work.hidden = grid.hidden && !work.querySelector(".home-deposits");
@@ -285,6 +353,7 @@ export function bindHomeLiveData(root, state, { content, bindActions }) {
     latest = fresh;
     const next = document.createElement("div");
     next.innerHTML = content(fresh);
+    drawTrend(next);
     for (const selector of ["#home-headline", ".home-value", ".home-summary > p"])
       root.querySelector(selector).textContent = next.querySelector(selector).textContent;
     root
@@ -350,6 +419,8 @@ export function bindHome({ setHidden }) {
       eye.setAttribute("aria-label", hide ? "Tampilkan saldo" : "Sembunyikan saldo");
       for (const el of root.querySelectorAll("[data-home-amount]")) el.hidden = hide;
       for (const el of root.querySelectorAll("[data-home-mask]")) el.hidden = !hide;
+      const trend = root.querySelector(".home-trend");
+      if (trend) trend.hidden = hide;
       setHidden(hide);
     };
 }

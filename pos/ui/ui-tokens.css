@@ -236,3 +236,16 @@
     --shadow: none;
   }
 }
+
+:root [data-feedback="neutral"] {
+  --feedback-color: var(--muted);
+  color: var(--feedback-color);
+}
+:root [data-feedback="success"] {
+  --feedback-color: var(--success);
+  color: var(--feedback-color);
+}
+:root [data-feedback="error"] {
+  --feedback-color: var(--danger);
+  color: var(--feedback-color);
+}

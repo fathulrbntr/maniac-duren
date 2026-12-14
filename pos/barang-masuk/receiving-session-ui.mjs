@@ -3,7 +3,11 @@ import { filterDateRange } from "../sistem/filter-dates.mjs";
 import { filterControlContent } from "../ui/workflow-ui.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
-import { prepareBarcodeInput, readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
+import {
+  captureQueuedBarcode,
+  prepareBarcodeInput,
+  readyBarcodeInput,
+} from "../perangkat/barcode-scanner.mjs";
 import { escape as e, id, num, money, today } from "../sistem/core.mjs";
 import {
   invoiceGroup,
@@ -244,7 +248,7 @@ function supplierNoteSummaryPanel(plans, selectedBalance, filter) {
       <div><span>Dalam perjalanan</span><strong>${count(inTransit)}</strong><small>${amount(inTransit)}</small></div>
     </div>
     <small class="note-scope">Nilai barang di luar ongkir</small>
-    <p class="notice" data-note-summary-warning ${unclassified ? "" : "hidden"}>Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(unclassified)} nota lainnya.</p>`,
+    <p class="notice" data-feedback="error" data-note-summary-warning ${unclassified ? "" : "hidden"}>Tagihan dan Lunas hanya mencakup nota dengan data pembayaran lengkap. Periksa ${num(unclassified)} nota lainnya.</p>`,
     )}</div>
   </section>`;
 }
@@ -656,9 +660,7 @@ export function openReceivingSession(
             );
           if (current?.receiving.scans.some((row) => row.barcode === code))
             throw Error(`Barcode ${code} sudah tersimpan.`);
-          const captured = await queue.enqueue(code);
-          if (input.value.trim() === code) input.value = "";
-          if (!input.value) readyBarcodeInput(input);
+          const captured = await captureQueuedBarcode(input, () => queue.enqueue(code));
           feedback.className = captured.duplicate ? "error" : "muted";
           feedback.textContent = captured.duplicate
             ? `Barcode ${code} sudah ada dalam antrean.`
@@ -667,7 +669,7 @@ export function openReceivingSession(
         } catch (err) {
           feedback.className = "error";
           feedback.textContent = err.message;
-          readyBarcodeInput(input);
+          if (input.value.trim() === code) readyBarcodeInput(input);
         }
       };
       input.addEventListener("keydown", (ev) => {

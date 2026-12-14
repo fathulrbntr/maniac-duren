@@ -121,6 +121,7 @@ export function recipeDialog(s, ctx, existing) {
   if (!outputs.length || !inputs.length)
     return ctx.toast(
       "Daftarkan bahan dan item hasil produksi di Master data terlebih dahulu",
+      "neutral",
     );
   const r = existing || {
     id: id(),
@@ -168,7 +169,7 @@ export function recipeDialog(s, ctx, existing) {
   }
   d.querySelector("#add-ingredient").onclick = () => {
     capture();
-    if (rows.length >= 50) return ctx.toast("Maksimal 50 bahan");
+    if (rows.length >= 50) return ctx.toast("Maksimal 50 bahan", "error");
     rows.push({ productId: inputs[0].id, qty: 1 });
     draw();
   };
@@ -198,7 +199,7 @@ export function recipeDialog(s, ctx, existing) {
       ) {
         d.close();
         ctx.render();
-        ctx.toast("Resep tersimpan");
+        ctx.toast("Resep tersimpan", "success");
       }
     } catch (err) {
       d.querySelector("#form-error").textContent = err.message;
@@ -207,10 +208,13 @@ export function recipeDialog(s, ctx, existing) {
 }
 export function receiptDialog(s, store, ctx) {
   if (s.supplierStockVersion >= 122 && !s.stockDemo)
-    return ctx.toast("Buka Penerimaan dan pilih nota supplier untuk mencatat barang.");
+    return ctx.toast(
+      "Buka Penerimaan dan pilih nota supplier untuk mencatat barang.",
+      "neutral",
+    );
   const products = s.products.filter(scalar);
   if (!store || !products.length)
-    return ctx.toast("Pilih cabang dan daftarkan item terlebih dahulu");
+    return ctx.toast("Pilih cabang dan daftarkan item terlebih dahulu", "neutral");
   const requestId = id();
   const d = ctx.modal(
     "Stok bahan / stok awal",
@@ -250,7 +254,7 @@ export function receiptDialog(s, store, ctx) {
     ) {
       d.close();
       ctx.render();
-      ctx.toast("Stok tersimpan");
+      ctx.toast("Stok tersimpan", "success");
     }
   };
 }
@@ -367,7 +371,7 @@ export function bindProduction(view, s, store, ctx) {
     ) {
       f.closest("dialog")?.close();
       ctx.render();
-      ctx.toast("Produksi tersimpan: bahan berkurang dan hasil masuk stok");
+      ctx.toast("Produksi tersimpan: bahan berkurang dan hasil masuk stok", "success");
     }
   };
   document.querySelectorAll("[data-void-production]").forEach(
@@ -389,7 +393,7 @@ export function bindProduction(view, s, store, ctx) {
           ) {
             d.close();
             ctx.render();
-            ctx.toast("Produksi dibatalkan; bahan dikembalikan");
+            ctx.toast("Produksi dibatalkan; bahan dikembalikan", "success");
           }
         };
       }),

@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { bindDialogRefresh } from "../ui/workspace-editor.mjs";
 import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { listSearch, filterControlContent } from "../ui/workflow-ui.mjs";
@@ -226,7 +227,7 @@ function bindSubmit(d, ctx, task) {
       await ctx.mutate(result.action, result.payload, { throwOnError: true });
       d.close();
       ctx.render();
-      ctx.toast(result.message);
+      ctx.toast(result.message, "success");
     } catch (err) {
       error.textContent = err.message;
     } finally {
@@ -431,7 +432,7 @@ function openPacking(s, n, ctx) {
   let revision = n.revision;
   let draftId;
   if (initial) {
-    status.textContent = "Ada transaksi tertunda di perangkat ini.";
+    setFeedback(status, "Ada transaksi tertunda di perangkat ini.", "neutral");
     const saved = initial.payload;
     if (
       ["branch_note_pack", "branch_note_draft"].includes(initial.action) &&
@@ -453,8 +454,11 @@ function openPacking(s, n, ctx) {
         input.value =
           saved.quantities.find((q) => q.productId === input.dataset.quantity)?.qty ?? "";
       if (initial.action === "branch_note_draft") draftId = initial.id;
-      status.textContent =
-        "Data tertunda dipulihkan dari perangkat. Periksa sebelum melanjutkan.";
+      setFeedback(
+        status,
+        "Data tertunda dipulihkan dari perangkat. Periksa sebelum melanjutkan.",
+        "neutral",
+      );
     }
   }
   const draft = document.createElement("button");
@@ -559,7 +563,11 @@ function openPacking(s, n, ctx) {
     form.querySelector("#form-error").textContent = "";
     try {
       syncRevision();
-      scanFeedback(status, event.detail || "Data nota sudah diperbarui.", "success");
+      scanFeedback(
+        status,
+        event.detail || "Data nota sudah diperbarui.",
+        ctx.retryStatus().pending ? "neutral" : "success",
+      );
     } catch (error) {
       scanFeedback(status, error.message, "error");
     }
@@ -700,6 +708,7 @@ function openReview(n, ctx, office) {
               ship: "Kiriman dalam perjalanan.",
               cancel: "Nota transfer dibatalkan.",
             }[action],
+            "success",
           );
         } catch (err) {
           form.querySelector("#form-error").textContent = err.message;

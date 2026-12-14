@@ -1,11 +1,12 @@
 /* Shared workflow colors for cards, wide tables and their status labels. */
-:is([data-progress="pending"], [data-progress-tone="pending"]) {
-  --progress-ink: var(--warning);
-  --progress-fill: var(--warning-bg);
-}
-:is([data-progress="active"], [data-progress-tone="active"]) {
-  --progress-ink: var(--info);
-  --progress-fill: var(--info-bg);
+:is(
+  [data-progress="pending"],
+  [data-progress-tone="pending"],
+  [data-progress="active"],
+  [data-progress-tone="active"]
+) {
+  --progress-ink: var(--muted);
+  --progress-fill: var(--glass-track);
 }
 :is([data-progress="done"], [data-progress-tone="done"]) {
   --progress-ink: var(--success);

@@ -572,7 +572,7 @@
 }
 .inv-summary-copy > small.inv-expired,
 .inv-expired {
-  color: var(--warning);
+  color: var(--danger);
   font-size: 12px;
 }
 .inventory-workspace .inv-add-first-variant,

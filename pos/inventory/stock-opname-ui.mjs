@@ -128,7 +128,7 @@ function bindSave(dialog, ctx, task, onSaved) {
       dialog.dataset.dirty = "false";
       dialog.close();
       ctx.render();
-      ctx.toast?.(operation.message);
+      ctx.toast?.(operation.message, "success");
       onSaved?.();
     } catch (err) {
       error.textContent = err.message;
@@ -279,6 +279,7 @@ export function openStockOpname(s, sessionId, ctx) {
             : action === "submit"
               ? "Hasil diajukan ke Back Office."
               : "Stock opname dibatalkan.",
+          "success",
         );
       } catch (error) {
         dialog.querySelector("#form-error").textContent = error.message;

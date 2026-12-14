@@ -19,7 +19,10 @@ export function openWeighingReceipt(state, store, ctx) {
   const plan = ctx.plan,
     strict = state.warehouseVersion && !state.stockDemo;
   if (strict && !plan)
-    return ctx.toast("Pilih nota supplier dari admin back office terlebih dahulu.");
+    return ctx.toast(
+      "Pilih nota supplier dari admin back office terlebih dahulu.",
+      "neutral",
+    );
   const options = (kind, selected) =>
     state[kind]
       .map(
@@ -29,7 +32,7 @@ export function openWeighingReceipt(state, store, ctx) {
       .join("");
   const products = state.products.filter(isLegacyStock);
   if (!products.length || !state.stores.length)
-    return ctx.toast("Tambahkan produk dan store terlebih dahulu.");
+    return ctx.toast("Tambahkan produk dan store terlebih dahulu.", "neutral");
   const d = ctx.modal(
     "Penerimaan barang",
     `${formSection(1, "Identitas pengiriman", "Isi supplier, nomor nota, tanggal, dan outlet penerima.")}<div class="form-grid receipt-header-fields"><label class="field">Tanggal masuk<input name="date" type="date" value="${today()}" max="${today()}" required></label><label class="field">Store<select name="storeId">${options("stores", store)}</select></label><label class="field">Supplier<select name="supplierId" required>${options("suppliers")}</select></label><label class="field">Nomor nota<input name="invoiceNo" placeholder="Contoh: NOTA-001" maxlength="100" required></label></div>${formSection(2, "Rincian nota & timbang aktual", "Tambahkan semua jenis durian dalam pengiriman. Pilih produk, pilih Timbang, lalu scan label dari timbangan barcode.")}<div class="receipt-section-head"><h3>Produk dalam pengiriman</h3><span data-product-count></span></div><div class="receipt-lines" data-receipt-lines></div><button type="button" class="receipt-add" data-add-product title="Tambah produk">Tambah</button><label class="field receipt-shipping">Ongkir bersama (Rp.)<input name="shippingCost" type="number" min="0" step="any" value="0" required></label><p class="form-help">Ongkir dibagi otomatis menurut berat aktual setiap produk.</p>${formSection(3, "Periksa modal & selesaikan", "Stok masuk setelah seluruh produk ditimbang dan penerimaan dikonfirmasi.")}<div data-weigh-summary class="weigh-summary receipt-total" aria-live="polite"></div><label class="field">Nomor surat jalan / catatan<input name="note" maxlength="300"></label><p class="form-help">Stok seluruh produk masuk sekaligus setelah penurunan barang dikonfirmasi selesai.</p>`,
@@ -191,6 +194,7 @@ export function openWeighingReceipt(state, store, ctx) {
         ctx.render();
         ctx.toast(
           `Nota ${p.invoiceNo} tersimpan · ${lines.length} produk · ${num(t.kg)} kg · ${num(t.pieces)} butir`,
+          "success",
         );
       }
     } catch (err) {

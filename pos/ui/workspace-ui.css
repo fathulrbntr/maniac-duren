@@ -379,7 +379,7 @@ h4 {
   padding-inline: 4px;
   margin-inline-start: auto;
   border-radius: 999px;
-  background: var(--info);
+  background: var(--muted);
   color: var(--surface);
   font-size: 11px;
   font-weight: 700;

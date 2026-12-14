@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { prepareBarcodeInput } from "../perangkat/barcode-scanner.mjs";
@@ -82,7 +83,11 @@ export function bindVariantEditor(
       .forEach((input) => input.addEventListener("input", markDirty));
   }
   function markDirty() {
-    status.textContent = "Klik Susun untuk memperbarui daftar varian sebelum menyimpan.";
+    setFeedback(
+      status,
+      "Klik Susun untuk memperbarui daftar varian sebelum menyimpan.",
+      "neutral",
+    );
   }
   function capture() {
     results.querySelectorAll("[data-variant-row]").forEach((card) => {
@@ -139,9 +144,17 @@ export function bindVariantEditor(
             .forEach((target) => (target.value = input.value));
         }
       capture();
-      status.textContent = "Harga diterapkan ke varian baru. Periksa sebelum menyimpan.";
+      setFeedback(
+        status,
+        "Harga diterapkan ke varian baru. Periksa sebelum menyimpan.",
+        "success",
+      );
     });
-    status.textContent = `${rows.length} varian siap diperiksa. Lengkapi harga yang wajib sebelum menyimpan.`;
+    setFeedback(
+      status,
+      `${rows.length} varian siap diperiksa. Lengkapi harga yang wajib sebelum menyimpan.`,
+      "success",
+    );
   }
   function build() {
     error("");
@@ -242,7 +255,7 @@ export function variantGroupDialog({ groupId, state, modal, mutate, render, toas
       if (await mutate("product_variants_save", payload)) {
         d.close();
         render();
-        toast("Varian baru tersimpan");
+        toast("Varian baru tersimpan", "success");
       }
     } catch (err) {
       error(err.message);
@@ -296,7 +309,7 @@ export function productVariantDialog({ productId, state, modal, mutate, render, 
       if (await mutate("product_variants_save", payload)) {
         d.close();
         render();
-        toast("Varian ditambahkan ke barang");
+        toast("Varian ditambahkan ke barang", "success");
       }
     } catch (err) {
       error(err.message);

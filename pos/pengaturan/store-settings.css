@@ -219,15 +219,15 @@
 .location-name-note {
   display: block;
   margin-top: 5px;
-  color: var(--warning);
+  color: var(--muted);
   font-size: var(--text-xs);
 }
 .location-name-notice {
   padding: 14px 18px;
-  border: 1px solid var(--warning);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--warning-bg);
-  color: var(--warning);
+  background: var(--surface-soft);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 .location-name-notice p {

@@ -549,6 +549,7 @@ function composer() {
   const busy = thread.busy;
   for (const id of ["body", "file", "attach", "clear-file"]) $(id).disabled = busy;
   $("send").disabled = busy || (!text.value.trim() && !thread.file);
+  $("send-state").dataset.feedback = thread.failed ? "error" : "neutral";
   $("send-state").textContent = busy
     ? thread.file
       ? "Mengirim lampiran…"

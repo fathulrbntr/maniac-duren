@@ -188,7 +188,7 @@ function invoiceSummary(view) {
     )
     .join(
       "",
-    )}</div>${view.summary?.incomplete ? '<p class="notice">Nilai invoice belum lengkap. Perbarui data untuk menghitung ringkasan.</p>' : ""}`;
+    )}</div>${view.summary?.incomplete ? '<p class="notice" data-feedback="error">Nilai invoice belum lengkap. Perbarui data untuk menghitung ringkasan.</p>' : ""}`;
 }
 function invoiceSection(s, view, bo, group) {
   const titles = {
@@ -221,7 +221,7 @@ function wholesaleSummary(view, payment, expanded = false) {
       <div><span>Sisa tagihan</span><strong data-invoice-total="remaining">${amount("remaining")}</strong></div>
     </div>
     ${payment === "all" ? "" : `<small class="note-scope">Total ${num(view.activeCount)} invoice dalam periode ini · <b data-invoice-total="total">${amount("total")}</b></small>`}
-    ${view.summary?.incomplete ? '<p class="notice">Nilai invoice belum lengkap. Perbarui data untuk menghitung ringkasan.</p>' : ""}`,
+    ${view.summary?.incomplete ? '<p class="notice" data-feedback="error">Nilai invoice belum lengkap. Perbarui data untuk menghitung ringkasan.</p>' : ""}`,
     expanded,
   );
 }
@@ -277,7 +277,7 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
           `<option value="${k}" ${filters.period === k ? "selected" : ""}>${v}</option>`,
       )
       .join("")}</select>`,
-  )}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<div class="filter-fields filter-field-wide" data-invoice-dates ${filters.period !== "custom" ? "hidden" : ""}>${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}</div><div class="filter-actions"><button type="button" data-invoice-reset>Reset</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode hanya menyaring invoice yang sudah terbit (WIB).${bo ? " Total pembayaran dan sisa tagihan mencakup semua invoice dalam periode ini." : ""}</p></div><p class="notice" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>`;
+  )}${bo ? field("Status pembayaran", `<select data-invoice-payment><option value="all" ${filters.payment === "all" ? "selected" : ""}>Semua pembayaran</option><option value="paid" ${filters.payment === "paid" ? "selected" : ""}>Lunas</option><option value="unpaid" ${filters.payment === "unpaid" ? "selected" : ""}>Belum lunas / sebagian</option></select>`) : ""}<div class="filter-fields filter-field-wide" data-invoice-dates ${filters.period !== "custom" ? "hidden" : ""}>${field("Tanggal awal", `<input data-invoice-from type="date" value="${e(view.period.from)}">`)}${field("Tanggal akhir", `<input data-invoice-to type="date" value="${e(view.period.to)}">`)}</div><div class="filter-actions"><button type="button" data-invoice-reset>Reset</button><button type="button" class="primary" data-invoice-apply>Terapkan</button></div><p class="error" data-invoice-error role="alert">${e(view.period.error)}</p><p class="muted">Periode hanya menyaring invoice yang sudah terbit (WIB).${bo ? " Total pembayaran dan sisa tagihan mencakup semua invoice dalam periode ini." : ""}</p></div><p class="notice" data-feedback="error" data-invoice-missing-dates ${view.missingDates ? "" : "hidden"}>${num(view.missingDates)} invoice belum memiliki tanggal terbit yang valid. Invoice tersebut hanya muncul pada Semua periode.</p></section>`;
   const filter = `<details class="page-filter note-filter" name="wholesale-options" data-document-for="notes" data-invoice-filters><summary class="filter-trigger">${invoiceFilterControl(filters)}</summary>${filterPanel}</details>`;
   if (kind === "wholesale") {
     view.delivery = wholesaleDeliveries(orders, view.cancelled);
@@ -472,7 +472,7 @@ function batchCostInfo(lot) {
 export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
   if (!backOffice(s, ctx.workspace)) return;
   if (!(s.outboundBatchVersion >= 126)) {
-    ctx.toast("Pasang SQL batch barang keluar 126 lalu muat ulang POS.");
+    ctx.toast("Pasang SQL batch barang keluar 126 lalu muat ulang POS.", "error");
     return;
   }
   const locations = s.locations || s.stores;
@@ -510,6 +510,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       branchStock
         ? "Pilih cabang dengan stok siap jual terlebih dahulu."
         : "Lengkapi gudang dan master barang terlebih dahulu.",
+      "neutral",
     );
     return;
   }
@@ -532,7 +533,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
       ? products.filter(isFruit)
       : products;
   if (!formProducts.length) {
-    ctx.toast("Belum ada produk buah untuk nota wholesale.");
+    ctx.toast("Belum ada produk buah untuk nota wholesale.", "error");
     return;
   }
   const initialProduct =
@@ -589,6 +590,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
         f.elements.kind.value = "transfer";
         ctx.toast(
           "Wholesale membutuhkan baris buah. Hapus baris nonbuah yang telah diisi.",
+          "error",
         );
       } else {
         rows.forEach((r, i) => {
@@ -1127,7 +1129,7 @@ export function openOutbound(s, oid, ctx, automatic = false) {
     footer.querySelector("[data-outbound-ready]")?.addEventListener("click", async () => {
       if (working || queue?.status().pending) return;
       if (scanner?.input.value.trim()) {
-        ctx.toast("Tambahkan atau kosongkan barcode terlebih dahulu.");
+        ctx.toast("Tambahkan atau kosongkan barcode terlebih dahulu.", "error");
         return;
       }
       if (
@@ -1136,7 +1138,7 @@ export function openOutbound(s, oid, ctx, automatic = false) {
           (r) => r.kind !== "unit" && !o.items.some((i) => i.productId === r.productId),
         )
       ) {
-        ctx.toast("Scan setiap SKU buah pada nota sebelum mengajukan ke admin.");
+        ctx.toast("Scan setiap SKU buah pada nota sebelum mengajukan ke admin.", "error");
         return;
       }
       if (estimated && units.length) {

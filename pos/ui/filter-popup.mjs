@@ -136,6 +136,15 @@ export function installFilterPopups() {
     },
     true,
   );
+  // A barcode reader or keyboard can move to the list search without pointerdown.
+  document.addEventListener("focusin", (event) => {
+    if (
+      active &&
+      event.target.matches('input[type="search"]') &&
+      !active.panel.contains(event.target)
+    )
+      close();
+  });
   document.addEventListener("keydown", (event) => {
     if (!active || event.defaultPrevented) return;
     if (event.key === "Tab" && !event.shiftKey && event.target === active.trigger) {

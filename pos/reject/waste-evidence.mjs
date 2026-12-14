@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { preparePhoto, photoValue } from "../produk/product-details.mjs";
 import { escape as e } from "../sistem/core.mjs";
 export const proofLabels = {
@@ -46,18 +47,21 @@ export function bindEvidence(form, keys = ["reject", "processed"]) {
         evidence[key] = "";
         showPreview(key);
         status.dataset.error = "false";
-        status.textContent = "Memproses foto…";
+        setFeedback(status, "Memproses foto…", "neutral");
         try {
           const result = await preparePhoto(file, "evidence");
           if (version === versions[key]) {
             evidence[key] = result.photo;
             showPreview(key);
-            status.textContent =
-              "Foto siap disimpan · " + Math.ceil(result.bytes / 1024) + " KB";
+            setFeedback(
+              status,
+              "Foto siap disimpan · " + Math.ceil(result.bytes / 1024) + " KB",
+              "success",
+            );
           }
         } catch (err) {
           if (version === versions[key]) {
-            status.textContent = err.message;
+            setFeedback(status, err.message, "error");
             status.dataset.error = "true";
           }
         } finally {
@@ -79,7 +83,7 @@ export function bindEvidence(form, keys = ["reject", "processed"]) {
         input.value = "";
         const key = input.dataset.proofFile;
         const status = form.querySelector(`[data-proof-status="${key}"]`);
-        status.textContent = initialStatus[key];
+        setFeedback(status, initialStatus[key], "neutral");
         status.dataset.error = "false";
       }
     },
@@ -104,7 +108,7 @@ export function bindEvidenceHistory(state, ctx) {
           try {
             run.evidence = await ctx.loadEvidence(run.id);
           } catch (error) {
-            ctx.toast(error.message);
+            ctx.toast(error.message, "error");
             return;
           } finally {
             b.disabled = false;

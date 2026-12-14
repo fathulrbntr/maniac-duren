@@ -22,27 +22,27 @@ sebagai infrastruktur bersama. Tidak ada repository baru atau salinan aplikasi.
 
 ## Folder POS menurut pekerjaan
 
-| Folder               | Contoh pekerjaan                                                             | Pemilik kode utama                                                                  |
-| -------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `pos/cashier/`       | POS cashier, keranjang, pembayaran, shift, void, settlement, antrean offline | `operations-ui.mjs`, `cashier-ui.mjs`, `checkout-outbox.mjs`, `checkout-sync.mjs`   |
-| `pos/barang-masuk/`  | Nota supplier, bukti nota, penerimaan, timbang dan antrean scan              | `supplier-notes-ui.mjs`, `receiving-session-ui.mjs`, `scan-queue.mjs`, `scan-session.mjs`               |
-| `pos/barang-keluar/` | Nota transfer, penyiapan, wholesale, surat jalan dan penyerahan              | `branch-notes-ui.mjs`, `outbound-ui.mjs`, `receipt-shipment.mjs`                    |
-| `pos/inventory/`     | Stok tersedia/dikirim, jejak batch, stok awal, opname dan modal batch        | `inventory-ui.mjs`, `office-inventory.mjs`, `stock-opname.mjs`, `opening-stock.mjs` |
-| `pos/reject/`        | Scan buah reject, bukti foto, hasil Durpas/Coral, waste dan modal hasil      | `waste-ui.mjs`, `reject-flow.mjs`, `waste-evidence.mjs`                             |
-| `pos/transaksi/`     | Arus kas, setoran, petty cash, pengeluaran dan riwayat                       | `cash-flow.mjs`, `cash-deposits.mjs`, `petty-cash-ui.mjs`, `history-ui.mjs`         |
-| `pos/produk/`        | Master SKU, kategori, varian, foto dan harga jual/modal                      | `catalog-ui.mjs`, `product-dialog.mjs`, `branch-prices.mjs`, `cost-prices.mjs`      |
-| `pos/kitchen/`       | Resep dan produksi                                                           | `production.mjs`, `production-ui.mjs`                                               |
-| `pos/laporan/`       | Dashboard analisis, laporan, dokumen dan ekspor                              | `reports.mjs`, `reports-ui.mjs`, `dashboard-report.mjs`, `report-export.mjs`        |
-| `pos/karyawan/`      | Akun karyawan, absensi dan jadwal                                            | `employees-ui.mjs`                                                                  |
-| `pos/crm/`           | Member dan poin                                                              | `crm.mjs`, `crm-ui.mjs`                                                             |
-| `pos/perangkat/`     | Scanner, timbangan, struk, printer dan layar pelanggan                       | `barcode-scanner.mjs`, `receipt-printer.mjs`, `customer-display.mjs`                |
-| `pos/pengaturan/`    | Profil toko dan metode pembayaran                                            | `store-settings.mjs`, `payment-methods.mjs`                                         |
-| `pos/sistem/`        | Sesi, permission tampilan, navigasi, sinkronisasi dan penghubung stok        | `session.mjs`, `workspaces.mjs`, `live-data.mjs`, `warehouse-flow.mjs`              |
-| `pos/data/`          | Satu dispatcher mutasi ke RPC                                                | `mutations.mjs`                                                                     |
-| `pos/ui/`            | Token, komponen visual, dock dan beranda                                     | `ui-tokens.css`, `ui-system.css`, `system-dock.mjs`, `home-ui.mjs`                  |
-| `pos/pemeliharaan/`  | Pemulihan cache, pemeliharaan foto dan kompresi                              | `pos-recovery.mjs`, `photo-maintenance.mjs`                                         |
-| `pos/demo/`          | Latihan yang masih digunakan dan terisolasi dari produksi                    | `stock-demo.mjs`, `fruit-tracking-demo.mjs`                                         |
-| `pos/server/`        | Login, akun karyawan, konfigurasi dan layar pelanggan di server              | `pos-login.js`, `pos-employee.js`, `pos-display.js`                                 |
+| Folder               | Contoh pekerjaan                                                             | Pemilik kode utama                                                                        |
+| -------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `pos/cashier/`       | POS cashier, keranjang, pembayaran, shift, void, settlement, antrean offline | `operations-ui.mjs`, `cashier-ui.mjs`, `checkout-outbox.mjs`, `checkout-sync.mjs`         |
+| `pos/barang-masuk/`  | Nota supplier, bukti nota, penerimaan, timbang dan antrean scan              | `supplier-notes-ui.mjs`, `receiving-session-ui.mjs`, `scan-queue.mjs`, `scan-session.mjs` |
+| `pos/barang-keluar/` | Nota transfer, penyiapan, wholesale, surat jalan dan penyerahan              | `branch-notes-ui.mjs`, `outbound-ui.mjs`, `receipt-shipment.mjs`                          |
+| `pos/inventory/`     | Stok tersedia/dikirim, jejak batch, stok awal, opname dan modal batch        | `inventory-ui.mjs`, `office-inventory.mjs`, `stock-opname.mjs`, `opening-stock.mjs`       |
+| `pos/reject/`        | Scan buah reject, bukti foto, hasil Durpas/Coral, waste dan modal hasil      | `waste-ui.mjs`, `reject-flow.mjs`, `waste-evidence.mjs`                                   |
+| `pos/transaksi/`     | Arus kas, setoran, petty cash, pengeluaran dan riwayat                       | `cash-flow.mjs`, `cash-deposits.mjs`, `petty-cash-ui.mjs`, `history-ui.mjs`               |
+| `pos/produk/`        | Master SKU, kategori, varian, foto dan harga jual/modal                      | `catalog-ui.mjs`, `product-dialog.mjs`, `branch-prices.mjs`, `cost-prices.mjs`            |
+| `pos/kitchen/`       | Resep dan produksi                                                           | `production.mjs`, `production-ui.mjs`                                                     |
+| `pos/laporan/`       | Dashboard analisis, laporan, dokumen dan ekspor                              | `reports.mjs`, `reports-ui.mjs`, `dashboard-report.mjs`, `report-export.mjs`              |
+| `pos/karyawan/`      | Akun karyawan, absensi dan jadwal                                            | `employees-ui.mjs`                                                                        |
+| `pos/crm/`           | Member dan poin                                                              | `crm.mjs`, `crm-ui.mjs`                                                                   |
+| `pos/perangkat/`     | Scanner, timbangan, struk, printer dan layar pelanggan                       | `barcode-scanner.mjs`, `receipt-printer.mjs`, `customer-display.mjs`                      |
+| `pos/pengaturan/`    | Profil toko dan metode pembayaran                                            | `store-settings.mjs`, `payment-methods.mjs`                                               |
+| `pos/sistem/`        | Sesi, permission tampilan, navigasi, sinkronisasi dan penghubung stok        | `session.mjs`, `workspaces.mjs`, `live-data.mjs`, `warehouse-flow.mjs`                    |
+| `pos/data/`          | Satu dispatcher mutasi ke RPC                                                | `mutations.mjs`                                                                           |
+| `pos/ui/`            | Token, komponen visual, dock dan beranda                                     | `ui-tokens.css`, `ui-system.css`, `system-dock.mjs`, `home-ui.mjs`                        |
+| `pos/pemeliharaan/`  | Pemulihan cache, pemeliharaan foto dan kompresi                              | `pos-recovery.mjs`, `photo-maintenance.mjs`                                               |
+| `pos/demo/`          | Latihan yang masih digunakan dan terisolasi dari produksi                    | `stock-demo.mjs`, `fruit-tracking-demo.mjs`                                               |
+| `pos/server/`        | Login, akun karyawan, konfigurasi dan layar pelanggan di server              | `pos-login.js`, `pos-employee.js`, `pos-display.js`                                       |
 
 `pos/app.js` tetap menjadi penghubung startup, sesi, renderer, dan konteks fitur.
 `pos/index.html`, `manifest.webmanifest`, `sw.js`, dan `shell-assets.js` merupakan
@@ -65,6 +65,8 @@ Tidak ada wrapper JavaScript duplikat untuk setiap modul.
 | `pos/ui/workspace-editor.mjs`                   | `/pos/workspace-editor.mjs` · editor daftar di desktop/tablet dan dialog tengah di ponsel      |
 | `pos/ui/record-preview.mjs`                     | Pemilihan detail pertama pada daftar POS, tab aktif, dan penanda baris terpilih                |
 | `pos/ui/list-scroll.mjs`                        | Gulir daftar POS, ruang untuk filter dan navigasi, serta pemulihan posisi saat data diperbarui |
+| `pos/ui/feedback.mjs`                           | Warna pesan POS dan pemindaian sesuai hasil tindakan                                           |
+| `pos/ui/home-ui.mjs`                            | Beranda, grafik penjualan sesuai akses dan pilihan cabang                                      |
 | `pos/ui/ui-tokens.css`                          | `/pos/ui-tokens.css`                                                                           |
 | `shared/assets/logo.png`                        | `/assets/logo.png`                                                                             |
 | `pos/pemeliharaan/pos-recover.html`             | `/pos-recover.html`                                                                            |

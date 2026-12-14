@@ -332,8 +332,8 @@
   background: var(--danger-bg);
 }
 .attendance-note.early {
-  color: var(--warning);
-  background: var(--warning-bg);
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 .attendance-note.neutral {
   color: var(--muted);

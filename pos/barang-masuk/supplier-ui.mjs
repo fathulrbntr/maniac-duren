@@ -38,7 +38,7 @@ export function supplierDialog(ctx, onSaved = () => {}) {
       d.dataset.dirty = "false";
       d.close();
       onSaved(ctx.getState().suppliers.find((x) => x.id === requestId) || supplier);
-      ctx.toast("Supplier tersimpan");
+      ctx.toast("Supplier tersimpan", "success");
     } catch (err) {
       d.querySelector("#form-error").textContent = err.message;
     } finally {

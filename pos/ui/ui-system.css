@@ -721,15 +721,6 @@ input[type="radio"] {
   min-width: 0;
   padding: 10px 12px;
 }
-[data-scan-feedback="neutral"] {
-  color: var(--muted);
-}
-[data-scan-feedback="success"] {
-  color: var(--success);
-}
-[data-scan-feedback="error"] {
-  color: var(--danger);
-}
 .barcode-field {
   position: relative;
   display: block;
@@ -1028,10 +1019,7 @@ tbody tr:hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--warning);
-}
-.kitchen-lane[data-status="preparing"] > h3::before {
-  background: var(--info);
+  background: var(--muted);
 }
 .kitchen-lane[data-status="ready"] > h3::before {
   background: var(--success);

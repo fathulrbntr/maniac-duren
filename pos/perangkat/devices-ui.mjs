@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { barcodeField, scanFeedback } from "../ui/barcode-field.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
 import { escape as e } from "../sistem/core.mjs";
@@ -121,11 +122,11 @@ export function bindDevices(state, store, ctx) {
     try {
       saveDeviceSettings(values());
       form.dataset.dirty = "false";
-      status.textContent = "Pengaturan tersimpan untuk browser ini.";
+      setFeedback(status, "Pengaturan tersimpan untuk browser ini.", "success");
       form.closest("dialog[data-page-form]")?.close();
-      ctx.toast("Pengaturan perangkat tersimpan.");
+      ctx.toast("Pengaturan perangkat tersimpan.", "success");
     } catch (error) {
-      status.textContent = error.message;
+      setFeedback(status, error.message, "error");
     }
   };
   document.querySelector("#device-reset").onclick = () => {
@@ -136,7 +137,11 @@ export function bindDevices(state, store, ctx) {
     control("scannerEnabled").checked = s.enabled;
     for (const key of ["terminator", "prefix", "suffix"]) control(key).value = s[key];
     form.dataset.dirty = "true";
-    status.textContent = "Isian kembali ke bawaan. Klik Simpan untuk menerapkan.";
+    setFeedback(
+      status,
+      "Isian kembali ke bawaan. Klik Simpan untuk menerapkan.",
+      "neutral",
+    );
   };
   const printButton = document.querySelector("#device-print-test"),
     printStatus = document.querySelector("#device-print-status");
@@ -151,10 +156,13 @@ export function bindDevices(state, store, ctx) {
       receipt.innerHTML = `${receiptHeader(outlet)}<h3>UJI PRINTER · BUKAN TRANSAKSI</h3><p>${e(new Date().toLocaleString("id-ID"))}</p>${saleReceiptTable({ lines: [{ name: "Durpas Bawor 500 gr", qty: 1, unit: "pcs", price: 50000 }], total: 50000, payment: "Tunai", paid: 50000 })}`;
       await fillReceiptLogo(receipt, outlet, { ...ctx, demo: !!state.stockDemo });
       await printReceipt(receipt, settings);
-      printStatus.textContent =
-        "Proses cetak dibuka. Periksa hasil pada printer; browser tidak dapat memastikan kertas sudah tercetak.";
+      setFeedback(
+        printStatus,
+        "Proses cetak dibuka. Periksa hasil pada printer; browser tidak dapat memastikan kertas sudah tercetak.",
+        "success",
+      );
     } catch (error) {
-      printStatus.textContent = error.message;
+      setFeedback(printStatus, error.message, "error");
     } finally {
       printButton.disabled = false;
     }

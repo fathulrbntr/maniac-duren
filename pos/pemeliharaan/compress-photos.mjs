@@ -1,3 +1,4 @@
+import { setFeedback } from "../ui/feedback.mjs";
 import { compressStoredPhotos } from "./photo-maintenance.mjs";
 const $ = (id) => document.getElementById(id);
 let config,
@@ -85,10 +86,14 @@ $("login").onsubmit = async (event) => {
     $("login").reset();
     $("login").hidden = true;
     $("controls").hidden = false;
-    $("status").textContent = "Owner terverifikasi. Pilih folder cadangan untuk mulai.";
+    setFeedback(
+      $("status"),
+      "Owner terverifikasi. Pilih folder cadangan untuk mulai.",
+      "success",
+    );
   } catch (error) {
     session = null;
-    $("status").textContent = error.message;
+    setFeedback($("status"), error.message, "error");
   } finally {
     button.disabled = false;
   }
@@ -96,8 +101,11 @@ $("login").onsubmit = async (event) => {
 $("start").onclick = async () => {
   if (running) return;
   if (typeof window.showDirectoryPicker !== "function") {
-    $("status").textContent =
-      "Buka halaman ini melalui HTTPS di Chrome atau Edge desktop untuk menyimpan cadangan ke folder.";
+    setFeedback(
+      $("status"),
+      "Buka halaman ini melalui HTTPS di Chrome atau Edge desktop untuk menyimpan cadangan ke folder.",
+      "error",
+    );
     return;
   }
   running = true;
@@ -122,7 +130,7 @@ $("start").onclick = async () => {
         crypto.randomUUID().slice(0, 8),
       { create: true },
     );
-    $("status").textContent = "Memeriksa foto…";
+    setFeedback($("status"), "Memeriksa foto…", "neutral");
     const result = await compressStoredPhotos({
       rpc,
       shouldStop: () => stop,
@@ -150,8 +158,11 @@ $("start").onclick = async () => {
       },
       onProgress: (report, item) => {
         last = report;
-        $("status").textContent =
-          `Memproses foto ${labels[item.kind]}…\n` + summary(report);
+        setFeedback(
+          $("status"),
+          `Memproses foto ${labels[item.kind]}…\n` + summary(report),
+          "neutral",
+        );
       },
     });
     const log = await folder.getFileHandle("hasil-kompresi.json", { create: true });
@@ -164,17 +175,23 @@ $("start").onclick = async () => {
       ),
     );
     await stream.close();
-    $("status").textContent =
+    setFeedback(
+      $("status"),
       (result.stopped
         ? "Dihentikan. Foto yang sudah berhasil tetap tersimpan.\n"
         : "Pemeriksaan selesai.\n") +
-      summary(result) +
-      "\nCadangan dan rincian hasil tersimpan di folder pilihan. Muat ulang POS untuk membaca foto terbaru.";
+        summary(result) +
+        "\nCadangan dan rincian hasil tersimpan di folder pilihan. Muat ulang POS untuk membaca foto terbaru.",
+      result.stopped ? "neutral" : "success",
+    );
   } catch (error) {
-    $("status").textContent =
+    setFeedback(
+      $("status"),
       error.name === "AbortError"
         ? "Pemilihan folder dibatalkan."
-        : `Proses berhenti: ${error.message}\n${summary(last)}\nJika koneksi terputus saat menyimpan, hasil terakhir perlu diperiksa. Jalankan ulang setelah masalah teratasi; foto kecil akan dilewati.`;
+        : `Proses berhenti: ${error.message}\n${summary(last)}\nJika koneksi terputus saat menyimpan, hasil terakhir perlu diperiksa. Jalankan ulang setelah masalah teratasi; foto kecil akan dilewati.`,
+      error.name === "AbortError" ? "neutral" : "error",
+    );
   } finally {
     running = false;
     $("start").disabled = false;
@@ -191,7 +208,7 @@ $("logout").onclick = () => {
   expires = 0;
   $("controls").hidden = true;
   $("login").hidden = false;
-  $("status").textContent = "Sesi halaman kompresi ditutup.";
+  setFeedback($("status"), "Sesi halaman kompresi ditutup.", "neutral");
 };
 window.addEventListener("beforeunload", (event) => {
   if (running) {
