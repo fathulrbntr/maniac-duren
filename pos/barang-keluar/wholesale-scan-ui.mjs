@@ -10,7 +10,7 @@ export function wholesaleScanner() {
     <div class="record-section-title"><h3><label for="wholesale-barcode">Penyiapan barcode</label></h3><button type="button" data-wholesale-camera>Aktifkan kamera</button></div>
     <div class="lookup-preview" hidden><video muted playsinline></video><span aria-hidden="true"></span></div>
     <p class="lookup-status" role="status"></p>
-    <div class="supply-scan">${barcodeField('<input id="wholesale-barcode" data-wholesale-scan autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode">')}<button type="button" data-wholesale-add>Scan</button></div>
+    <div class="supply-scan">${barcodeField('<input id="wholesale-barcode" data-wholesale-scan data-editor-refocus autocomplete="off" spellcheck="false" maxlength="256" placeholder="Scan atau ketik barcode">')}<button type="button" data-wholesale-add>Scan</button></div>
     <p data-scan-result role="status"></p>
     <small>Scan buah per butir. Barcode buah tersimpan otomatis. Untuk barang satuan, periksa jumlah fisik sebelum mengirim ke admin.</small>
   </section>`;

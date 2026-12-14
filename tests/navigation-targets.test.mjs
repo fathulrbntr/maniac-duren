@@ -81,6 +81,13 @@ test("store menu counts pending preparation by source branch and clears complete
     badge("wholesale").parentNode.getAttribute("aria-label"),
     /2 nota perlu disiapkan/,
   );
+  const privileged = { ...state, access: { ...access, backoffice: true } };
+  updatePreparationBadges(nav, { ...privileged, me: { role: "admin" } }, "a");
+  assert.equal(badge("wholesale").hidden, true);
+  assert.equal(badge("total").textContent, "1");
+  updatePreparationBadges(nav, { ...privileged, me: { role: "owner" } }, "a");
+  assert.equal(badge("wholesale").hidden, false);
+  assert.equal(badge("wholesale").textContent, "2");
   updatePreparationBadges(nav, state, "b");
   assert.equal(badge("wholesale").hidden, true);
   assert.equal(badge("total").textContent, "1");

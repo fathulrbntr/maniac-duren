@@ -174,6 +174,7 @@ export function showWorkspaceEditor(dialog, requestClose) {
       ) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        dialog.querySelector("[data-editor-refocus]")?.focus();
         return;
       }
       const filter = target.closest(

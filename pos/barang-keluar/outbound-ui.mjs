@@ -11,6 +11,7 @@ import { fruitBatchCosts } from "../barang-masuk/supplier-notes.mjs";
 import { escape as e, id, num, money, today } from "../sistem/core.mjs";
 import {
   backOffice,
+  canPrepareWholesale,
   outboundStatuses,
   shipmentProgress,
   outboundBatches,
@@ -304,7 +305,8 @@ export function outboundPage(s, store, space, kind = null, showCreate = true) {
       </div>${filter}
     </div>${bo ? `<div data-invoice-summary aria-live="polite">${invoiceSummary(view)}</div>` : ""}</section>${["issued", "drafts", "cancelled"].map((group) => `<section class="panel outbound-table-panel" data-invoice-table="${group}" ${group === "issued" ? "" : "hidden"} aria-label="${{ issued: "Invoice sudah diterbitkan", drafts: "Dokumen belum diterbitkan", cancelled: "Dokumen dibatalkan" }[group]}">${invoiceSection(s, view, bo, group)}</section>`).join("")}${!legacy && bo && showCreate ? '<footer class="page-action-row"><button type="button" class="primary" data-outbound-new="">+ Transaksi baru</button></footer>' : ""}</section>`;
 }
-export function bindOutboundPage(s, store, ctx) {
+export function bindOutboundPage(s, store, context) {
+  const ctx = { ...context, activeStoreId: store };
   for (const button of document.querySelectorAll(".home-work [data-outbound-open]")) {
     button.onclick = () => {
       const state = ctx.getState();
@@ -314,7 +316,7 @@ export function bindOutboundPage(s, store, ctx) {
       if (!order || state.stockDemo || !branchWholesale(state, order)) return;
       if (
         !backOffice(state, ctx.workspace) &&
-        (ctx.workspace !== "store" || order.sourceId !== store || !state.access?.stock)
+        (order.sourceId !== store || !canPrepareWholesale(state, ctx.workspace))
       )
         return;
       openOutbound(state, order.id, ctx);
@@ -801,7 +803,9 @@ export function openOutbound(s, oid, ctx) {
   const bo = backOffice(s, ctx.workspace),
     key = o.id;
   const modern = branchWholesale(s, o);
-  const canPack = !bo && (!modern || (!s.access?.backoffice && s.access?.stock));
+  const canPack = modern
+    ? canPrepareWholesale(s, ctx.workspace) && ctx.activeStoreId === o.sourceId
+    : !bo;
   const showScanner = modern && canPack && o.status === "packing";
   const collectionNotice =
     o.collectionAccount === "branch"
@@ -818,18 +822,29 @@ export function openOutbound(s, oid, ctx) {
   let working = false;
   const reopen = () => openOutbound(ctx.getState(), oid, ctx),
     recovery = bindRecovery(d, ctx, key, reopen);
+  const orderPayload = (action, extra) => ({
+    orderId: key,
+    expectedRevision: o.revision,
+    ...(showScanner &&
+    s.access?.backoffice &&
+    ["outbound_scan", "outbound_scan_remove", "outbound_ready"].includes(action)
+      ? { packingStoreId: ctx.activeStoreId }
+      : {}),
+    ...extra,
+  });
   const perform = async (action, extra = {}) => {
     if (working) return false;
     working = true;
     try {
       await saveWorkflow(ctx.getState(), key, ctx, action, {
         id: id(),
-        orderId: key,
-        expectedRevision: o.revision,
-        ...extra,
+        ...orderPayload(action, extra),
       });
       o = ctx.getState().outboundOrders.find((x) => x.id === oid);
-      if (action === "outbound_scan_remove") scanner?.clear();
+      if (action === "outbound_scan_remove" && scanner) {
+        scanner.clear();
+        readyBarcodeInput(scanner.input);
+      }
       d.dataset.dirty = "false";
       d.querySelector("#form-error").textContent = "";
       draw();
@@ -871,14 +886,7 @@ export function openOutbound(s, oid, ctx) {
       paymentMode.onchange = syncPaymentFields;
       syncPaymentFields();
     }
-    submitSession(
-      next,
-      ctx,
-      key,
-      action,
-      (f) => ({ orderId: key, expectedRevision: o.revision, ...extras(f) }),
-      reopen,
-    );
+    submitSession(next, ctx, key, action, (f) => orderPayload(action, extras(f)), reopen);
     bindRecovery(next, ctx, key, reopen);
   };
   const draw = () => {

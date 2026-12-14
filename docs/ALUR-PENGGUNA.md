@@ -74,23 +74,24 @@ Jika Back Office sudah menerima daftar buah yang sama, perangkat mencocokkan
 seluruh barcode dengan nota di server. Jika daftar berbeda, periksa bersama
 Back Office. Jangan menghapus data aplikasi.
 
-## Wholesale di menu Transfer Stok
+## Penyiapan wholesale di cabang
 
-1. Admin membuka **Transfer Stok → Wholesale → + Buat nota**, memilih cabang,
+1. Admin membuka **Back Office → Wholesale → + Buat nota**, memilih cabang,
    pembeli dan pengantar, lalu mencari produk berdasarkan nama atau SKU.
    Isi **Harga jual** sesuai satuan produk. Kolom **Estimasi** boleh dikosongkan.
    Gunakan **+ Tambah produk** untuk menambahkan SKU lain dengan cara yang sama.
    Estimasi membantu toko menyiapkan barang dan bisa disimpan saat stok nol.
    Angka ini tidak mencadangkan stok atau menentukan nilai invoice.
-2. Petugas cabang asal membuka nota di menu penyiapan. Pindai label 26 digit
-   setiap buah dengan pemindai atau kamera. Setiap scan yang tersimpan
+2. Petugas stok atau owner memilih **Toko** dan cabang asal. Di **Wholesale**,
+   buka nota **Disiapkan cabang**. Di bagian **Penyiapan barcode**, pindai
+   label 26 digit setiap buah dengan pemindai atau kamera. Setiap scan yang tersimpan
    mencadangkan buah dan memperbarui berat serta jumlah butir. Hapus scan
    yang salah sebelum memilih **Ajukan ke admin**. Untuk produk nonbuah
    seperti Coral Bawor, masukkan jumlah aktual per SKU. Sistem memeriksa
    stok dan memilih batch FIFO secara otomatis. Jumlah aktual boleh lebih
    kecil atau lebih besar dari estimasi selama stok cukup.
-3. Admin memeriksa berat aktual, batch, jumlah, harga dan total. Jika barang
-   belum sesuai, pilih **Buka ulang penyiapan**. Jika sudah sesuai, pilih
+3. Di **Back Office**, admin memeriksa berat aktual, batch, jumlah, harga dan
+   total. Jika barang belum sesuai, pilih **Buka ulang penyiapan**. Jika sudah sesuai, pilih
    **Setujui & keluarkan barang**, tentukan **Bayar langsung** atau
    **Gantung invoice / piutang**, lalu konfirmasi. Stok cabang berkurang,
    penjualan dan HPP tercatat, invoice dan surat jalan terbit dalam satu

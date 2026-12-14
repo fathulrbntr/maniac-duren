@@ -31,6 +31,7 @@ try {
     "wholesale-invoice-scans-163",
     "wholesale-branch-approval-164",
     "wholesale-estimates-165",
+    "wholesale-store-scanner-172",
   ])
     await f.db.exec(fs.readFileSync(`database/${patch}.sql`, "utf8"));
   const coral = id();
@@ -413,6 +414,74 @@ try {
     0,
   );
   assert(await page.locator(`[data-outbound-open="${orderId}"]:visible`).isVisible());
+  // The owner opens the same unprepared note in the source store.
+  const selectSourceStore = async () => {
+    await openSidebar(page);
+    await page.locator("[data-workspace=store]").click();
+    await openSidebar(page);
+    await page.locator("#active-store").selectOption(f.store);
+  };
+  await selectSourceStore();
+  await nav("wholesale");
+  // A desktop panel opens the first note automatically. Selecting it again
+  // must leave the keyboard scanner ready without a click inside the field.
+  await detail.waitFor({ timeout: 4000 });
+  await page.locator(`[data-outbound-open="${orderId}"]:visible`).click();
+  const ownerInput = page.locator("[data-wholesale-scan]");
+  await ownerInput.waitFor({ timeout: 4000 });
+  assert(await page.locator("[data-outbound-ready]").isVisible());
+  assert.equal(
+    await page
+      .locator(
+        "[data-outbound-issue],[data-outbound-edit],[data-outbound-pay],[data-outbound-cancel]",
+      )
+      .count(),
+    0,
+  );
+  assert(await ownerInput.evaluate((el) => el === document.activeElement));
+  await page.keyboard.type(f.barcodes[0]);
+  await page.keyboard.press("Enter");
+  await detail.locator(".shipment-barcodes > summary").click();
+  const ownerLabel = detail.getByText(f.barcodes[0], { exact: true });
+  await ownerLabel.waitFor({ timeout: 5000 });
+  assert.equal(completed("outbound_scan").actor, f.owner);
+  assert.equal(completed("outbound_scan").payload.packingStoreId, f.store);
+  await page.locator("[data-outbound-ready]").click();
+  await page.locator(`[data-actual-product="${f.unit}"]`).fill("4");
+  await submit();
+  await detail.waitFor();
+  assert.equal(completed("outbound_ready").payload.packingStoreId, f.store);
+  assert.equal(completed("outbound_ready").result.outbound.status, "ready");
+  assert.equal(
+    await page
+      .locator("[data-outbound-issue], [data-outbound-ready], [data-wholesale-scan]")
+      .count(),
+    0,
+  );
+  await page.locator("dialog[open] .modal-head .close").click();
+
+  // Reopen for correction in Back Office, then resume from the store dashboard.
+  await openSidebar(page);
+  await page.locator("[data-workspace=backoffice]").click();
+  await nav("wholesale");
+  await page.locator(`[data-outbound-open="${orderId}"]:visible`).click();
+  await page.locator("[data-outbound-repack]").click();
+  await page.locator("[data-outbound-edit]").waitFor({ timeout: 5000 });
+  assert.equal(completed("outbound_repack").payload.packingStoreId, undefined);
+  await page.locator("dialog[open] .modal-head .close").click();
+  await selectSourceStore();
+  await nav("home");
+  await page
+    .locator(`.home-work [data-outbound-open="${orderId}"]`)
+    .click({ timeout: 4000 });
+  await ownerInput.waitFor({ timeout: 4000 });
+  await detail.locator(".shipment-barcodes > summary").click();
+  await page.getByRole("button", { name: "Hapus barcode " + f.barcodes[0] }).click();
+  await ownerLabel.waitFor({ state: "detached" });
+  assert.equal(completed("outbound_scan_remove").payload.packingStoreId, f.store);
+  assert(await ownerInput.evaluate((el) => el === document.activeElement));
+  await page.locator("dialog[open] .modal-head .close").click();
+
   await login("other");
   assert.equal(
     await page
@@ -506,7 +575,10 @@ try {
   await page.getByRole("button", { name: "Hapus barcode " + f.barcodes[1] }).click();
   await detail.getByText(f.barcodes[1], { exact: true }).waitFor({ state: "detached" });
   assert.match(await detail.innerText(), /1 butir · 2 kg/);
-  assert.equal(mutations.filter((x) => x.action === "outbound_scan").length, 2);
+  assert.equal(
+    mutations.filter((x) => x.action === "outbound_scan" && x.actor === f.worker).length,
+    2,
+  );
   assert.equal(completed("outbound_scan_remove").actor, f.worker);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("[data-outbound-ready]").click();
