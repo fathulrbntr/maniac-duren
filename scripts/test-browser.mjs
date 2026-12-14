@@ -36,6 +36,7 @@ const groups = [
   "warehouse-workflow-browser.mjs",
   "outbound-invoices-browser.mjs",
   "wholesale-completion-browser.mjs",
+  "scan-sessions-browser.mjs",
   "chatroom-browser.mjs",
 ];
 const shard = process.env.POS_BROWSER_SHARD;

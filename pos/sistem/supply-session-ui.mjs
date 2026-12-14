@@ -13,6 +13,34 @@ export function shipmentHeading(title, badge, facts) {
 export function shipmentBarcodes(count, content, open = false) {
   return `<details class="shipment-barcodes"${open ? " open" : ""}><summary><span>Daftar barcode (<span data-barcode-count>${num(count)}</span>)</span></summary><div data-receive-rows>${content}</div></details>`;
 }
+// Keep each scan update bounded for large manifests.
+export function barcodeRows(root, items, tableFor, bind, newestFirst = false) {
+  const box = root.querySelector("[data-receive-rows]");
+  if (!box) return;
+  const size = 50;
+  const last = Math.max(0, Math.ceil(items.length / size) - 1);
+  const show = (page) => {
+    const start = page * size;
+    const rows = newestFirst
+      ? items
+          .slice(Math.max(0, items.length - start - size), items.length - start)
+          .reverse()
+      : items.slice(start, start + size);
+    box.dataset.page = String(page);
+    box.innerHTML =
+      tableFor(rows) +
+      (last
+        ? `<div class="barcode-pages"><button type="button" data-prev-labels ${page ? "" : "disabled"}>Sebelumnya</button><span>${page + 1} / ${last + 1}</span><button type="button" data-next-labels ${page < last ? "" : "disabled"}>Berikutnya</button></div>`
+        : "");
+    if (last) {
+      box.querySelector("[data-prev-labels]").onclick = () => show(Math.max(0, page - 1));
+      box.querySelector("[data-next-labels]").onclick = () =>
+        show(Math.min(last, page + 1));
+    }
+    bind?.(box);
+  };
+  show(Math.min(last, Number(box.dataset.page) || 0));
+}
 export function pageActions(more, label) {
   return `<div class="note-actions"><details class="note-tools"><summary aria-label="${e(label)}">${uiIcon("more")}</summary><div>${more}</div></details></div>`;
 }

@@ -4,6 +4,7 @@ import { warehouseEnabled } from "../sistem/warehouse-flow.mjs";
 import { isWarehouseDocument } from "../sistem/workspaces.mjs";
 import { bindLiveData } from "../sistem/live-data.mjs";
 import { wholesaleRates, wholesaleRateRows } from "./wholesale-scan.mjs";
+import { bindScanQueue } from "../barang-masuk/scan-queue-ui.mjs";
 import { wholesaleScanner, bindWholesaleScanner } from "./wholesale-scan-ui.mjs";
 import { confirmAction } from "../../shared/confirmation.mjs";
 import { prepareBarcodeInput, readyBarcodeInput } from "../perangkat/barcode-scanner.mjs";
@@ -18,6 +19,7 @@ import {
   outboundRateRows,
   outboundBalance,
   saveWorkflow,
+  loadWorkflowPending,
   invoicePeriod,
   invoicePeriods,
   invoiceDate,
@@ -38,6 +40,7 @@ import {
   sessionDialog,
   shipmentHeading,
   shipmentBarcodes,
+  barcodeRows,
   submitSession,
   bindRecovery,
 } from "../sistem/supply-session-ui.mjs";
@@ -402,7 +405,15 @@ export function bindOutboundPage(s, store, context) {
     filters = saveInvoiceFilters(ctx.getState(), store, ctx.workspace, filters);
     draw(ctx.getState(), true);
   };
-  if (compact) bindLiveData(root, s, (fresh) => draw(fresh, false));
+  if (compact)
+    bindLiveData(root, s, (fresh) => {
+      if (
+        !document.querySelector(
+          'dialog[open][data-scan-queue-pending="true"] [data-wholesale-scan]',
+        )
+      )
+        draw(fresh, false);
+    });
   period.onchange = () => {
     root.querySelector("[data-invoice-dates]").hidden = period.value !== "custom";
     const range = invoicePeriod(
@@ -431,7 +442,13 @@ export function bindOutboundPage(s, store, context) {
   };
   root.addEventListener("click", (ev) => {
     const button = ev.target.closest("[data-outbound-open]");
-    if (button) openOutbound(ctx.getState(), button.dataset.outboundOpen, ctx);
+    if (button)
+      openOutbound(
+        ctx.getState(),
+        button.dataset.outboundOpen,
+        ctx,
+        button.hasAttribute("data-opening-preview"),
+      );
   });
 }
 function batchLabel(s, lot) {
@@ -797,7 +814,7 @@ export function openOutboundForm(s, store, ctx, o, defaultKind = null) {
 function paymentFields(amount, recipient = "") {
   return `${recipient}<div class="form-grid">${field("Tanggal pembayaran", `<input name="date" type="date" value="${today()}" max="${today()}" required>`)}${field("Metode", '<select name="method"><option value="transfer">Transfer bank</option><option value="cash">Tunai</option><option value="other">Lainnya</option></select>')}${field("Referensi / penerima", '<input name="reference" minlength="3" maxlength="200" required>')}</div>${amount ? field("Jumlah pembayaran (Rp.)", `<input name="amount" type="number" min="0.01" max="${amount}" step="0.01" value="${amount}" required>`) : ""}<label class="supply-check"><input type="checkbox" name="paymentConfirmed" required> Uang benar-benar sudah diterima.</label>`;
 }
-export function openOutbound(s, oid, ctx) {
+export function openOutbound(s, oid, ctx, automatic = false) {
   let o = s.outboundOrders?.find((x) => x.id === oid);
   if (!o) return;
   const bo = backOffice(s, ctx.workspace),
@@ -819,7 +836,8 @@ export function openOutbound(s, oid, ctx) {
     body = d.querySelector("[data-outbound-detail]"),
     footer = d.querySelector(".modal-actions");
   d.classList.add("shipment-detail");
-  let working = false;
+  let working = false,
+    queue;
   const reopen = () => openOutbound(ctx.getState(), oid, ctx),
     recovery = bindRecovery(d, ctx, key, reopen);
   const orderPayload = (action, extra) => ({
@@ -833,7 +851,7 @@ export function openOutbound(s, oid, ctx) {
     ...extra,
   });
   const perform = async (action, extra = {}) => {
-    if (working) return false;
+    if (working || queue?.status().pending) return false;
     working = true;
     try {
       await saveWorkflow(ctx.getState(), key, ctx, action, {
@@ -863,7 +881,19 @@ export function openOutbound(s, oid, ctx) {
         d,
         () => ctx.getState(),
         () => o,
-        (barcode) => perform("outbound_scan", { barcode }),
+        async (barcode) => {
+          if (working || !queue || o.status !== "packing")
+            throw Error("Tunggu proses nota selesai.");
+          const pending = loadWorkflowPending(ctx.getState(), key);
+          if (
+            pending &&
+            !queue.status().rows.some((row) => row.id === pending.payload.id)
+          )
+            throw Error("Periksa penyimpanan sebelumnya dahulu.");
+          const captured = await queue.enqueue(barcode);
+          void queue.flush();
+          return captured;
+        },
       )
     : null;
   const confirmForm = (action, title, html, extras) => {
@@ -889,6 +919,43 @@ export function openOutbound(s, oid, ctx) {
     submitSession(next, ctx, key, action, (f) => orderPayload(action, extras(f)), reopen);
     bindRecovery(next, ctx, key, reopen);
   };
+  const drawLabels = (packing) =>
+    barcodeRows(
+      body,
+      o.items,
+      (rows) =>
+        recordTable(
+          ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
+          rows.map((i) => [
+            `<code>${e(i.barcode)}</code>`,
+            e(name(ctx.getState(), "products", i.productId)),
+            `${num(i.grams / 1000)} kg`,
+            ...(packing
+              ? [
+                  `<button type="button" aria-label="Hapus barcode ${e(i.barcode)}" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
+                ]
+              : []),
+          ]),
+        ),
+      (box) => {
+        const pending = !!queue?.status().pending;
+        box.querySelectorAll("[data-outbound-remove]").forEach((button) => {
+          button.disabled = pending;
+          button.onclick = () =>
+            perform("outbound_scan_remove", { barcode: button.dataset.outboundRemove });
+        });
+      },
+      !!scanner,
+    );
+  const fruitActual = (productId) => {
+    const matches = o.items.filter((i) => i.productId === productId);
+    return (
+      num(matches.length) +
+      " butir · " +
+      num(matches.reduce((n, i) => n + i.grams, 0) / 1000) +
+      " kg"
+    );
+  };
   const draw = () => {
     const balance = outboundBalance(o),
       packing = canPack && o.status === "packing",
@@ -905,6 +972,7 @@ export function openOutbound(s, oid, ctx) {
     if (scanner && !packing) {
       scanner.stop();
       scanner.root.hidden = true;
+      queue?.syncSession?.(false);
     }
     const reviewed = modern && o.lines?.length > 0;
     const estimated = modern && Object.hasOwn(o.rates[0] || {}, "estimateQty");
@@ -966,8 +1034,6 @@ export function openOutbound(s, oid, ctx) {
                 : modern
                   ? "Sesuai scan cabang"
                   : "Mengikuti barcode (dokumen lama)");
-          const scans =
-            modern && !reviewed ? o.items.filter((i) => i.productId === r.productId) : [];
           const qty =
             r.kind === "unit"
               ? r.qty == null
@@ -976,7 +1042,7 @@ export function openOutbound(s, oid, ctx) {
               : reviewed
                 ? `${num(r.pieces)} butir · ${num(r.kg)} kg`
                 : modern
-                  ? `${num(scans.length)} butir · ${num(scans.reduce((n, i) => n + i.grams, 0) / 1000)} kg`
+                  ? `<span data-scan-product="${e(r.productId)}">${fruitActual(r.productId)}</span>`
                   : "";
           return [
             e(name(ctx.getState(), "products", r.productId)) +
@@ -988,26 +1054,8 @@ export function openOutbound(s, oid, ctx) {
             ...(bo && reviewed ? [money(r.total)] : []),
           ];
         }),
-      )}<p><b>${outboundContents(o)}</b></p></section>${
-        hasFruit
-          ? shipmentBarcodes(
-              o.items.length,
-              recordTable(
-                ["Barcode", "Produk", "Berat", ...(packing ? ["Aksi"] : [])],
-                o.items.map((i) => [
-                  `<code>${e(i.barcode)}</code>`,
-                  e(name(ctx.getState(), "products", i.productId)),
-                  `${num(i.grams / 1000)} kg`,
-                  ...(packing
-                    ? [
-                        `<button type="button" aria-label="Hapus barcode ${e(i.barcode)}" data-outbound-remove="${e(i.barcode)}">Hapus</button>`,
-                      ]
-                    : []),
-                ]),
-              ),
-              barcodesOpen,
-            )
-          : ""
+      )}<p><b data-outbound-total>${outboundContents(o)}</b></p></section>${
+        hasFruit ? shipmentBarcodes(o.items.length, "", barcodesOpen) : ""
       }${
         bo && o.payments?.length
           ? `<h3>Riwayat pembayaran</h3>${recordTable(
@@ -1067,15 +1115,9 @@ export function openOutbound(s, oid, ctx) {
       }
     });
     body.querySelector("[data-outbound-add]")?.addEventListener("click", scan);
-    body
-      .querySelectorAll("[data-outbound-remove]")
-      .forEach(
-        (b) =>
-          (b.onclick = () =>
-            perform("outbound_scan_remove", { barcode: b.dataset.outboundRemove })),
-      );
+    drawLabels(packing);
     footer.querySelector("[data-outbound-ready]")?.addEventListener("click", async () => {
-      if (working) return;
+      if (working || queue?.status().pending) return;
       if (scanner?.input.value.trim()) {
         ctx.toast("Tambahkan atau kosongkan barcode terlebih dahulu.");
         return;
@@ -1216,6 +1258,75 @@ export function openOutbound(s, oid, ctx) {
       .forEach((b) => (b.onclick = () => ctx.printOutbound(o, b.dataset.outboundPrint)));
   };
   draw();
+  if (scanner) {
+    const current = () => ctx.getState().outboundOrders.find((row) => row.id === key);
+    const updateControls = ({ pending }) => {
+      d.querySelectorAll("[data-outbound-ready],[data-outbound-remove]").forEach(
+        (node) => {
+          node.disabled = pending;
+        },
+      );
+    };
+    queue = bindScanQueue(d, ctx, {
+      kind: "wholesale",
+      documentId: key,
+      automatic,
+      reload: () => {
+        o = current();
+        draw();
+      },
+      prepare: (entry) => {
+        const order = current();
+        if (!order || order.status !== "packing" || order.sourceId !== ctx.activeStoreId)
+          throw Error("Nota sudah tidak tersedia untuk scan.");
+        return {
+          id: entry.id,
+          ...orderPayload("outbound_scan", {
+            barcode: entry.code,
+            expectedRevision: order.revision,
+          }),
+          dataEpoch: ctx.getState().dataEpoch,
+        };
+      },
+      send: async (payload, scanCtx) => {
+        const pending = loadWorkflowPending(ctx.getState(), key);
+        if (pending && pending.payload.id !== payload.id)
+          throw Error("Periksa penyimpanan nota sebelumnya dahulu.");
+        await saveWorkflow(ctx.getState(), key, scanCtx, "outbound_scan", payload);
+        const acknowledged = () => {
+          const next = current();
+          return (
+            next?.revision > payload.expectedRevision &&
+            next.items.some((i) => i.barcode === payload.barcode)
+          );
+        };
+        if (!acknowledged()) {
+          await ctx.refresh();
+          if (!acknowledged())
+            throw Error(
+              "Periksa hasil scan di server lalu kirim ulang dengan ID yang sama.",
+            );
+        }
+      },
+      saved: (code) => {
+        o = current();
+        if (!o) return;
+        d.dataset.dirty = String(!!scanner.input.value);
+        d.querySelector("#form-error").textContent = "";
+        if (o.status === "packing") {
+          for (const node of body.querySelectorAll("[data-scan-product]"))
+            node.textContent = fruitActual(node.dataset.scanProduct);
+          body.querySelector("[data-outbound-total]").innerHTML = outboundContents(o);
+          body.querySelector("[data-barcode-count]").textContent = num(o.items.length);
+          drawLabels(true);
+        } else draw();
+        recovery();
+        scanner.saved(code);
+      },
+      changed: updateControls,
+    });
+    scanner.root.append(d.querySelector("[data-scan-queue]"));
+  }
   d.addEventListener("close", () => ctx.render());
   readyBarcodeInput(scanner?.input || body.querySelector("[data-outbound-code]"));
   return d;

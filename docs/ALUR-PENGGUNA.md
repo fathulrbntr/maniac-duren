@@ -62,6 +62,25 @@ Nota dalam proses tetap terlihat saat invoice difilter.
 Arsip **Dokumen distribusi lama** hanya muncul jika ada dokumen distribusi
 gudang. Nota wholesale dari cabang tetap berada di tab **Wholesale**.
 
+## Scan penerimaan supplier, penerimaan transfer dan Wholesale
+
+1. Buka nota di cabang yang menangani barang. Saat kolom scan muncul,
+   satu akun di satu jendela memegang sesi. Akun lain bisa mengerjakan nota
+   berbeda. Untuk bergantian, tunggu antrean kosong lalu tutup pop-up.
+   Di perangkat kedua, tekan **Coba lagi**.
+2. Pindai label satu per satu. POS langsung mengirim setiap barcode secara
+   berurutan. Kolom scan tetap aktif selama menunggu jawaban. Jumlah dan
+   berat terkonfirmasi hanya menghitung barang yang sudah tersimpan di server.
+   Daftar barcode menampilkan 50 baris per halaman.
+3. Bila koneksi terputus, antrean tersimpan di perangkat. Masuk kembali
+   dengan akun dan perangkat yang sama. Buka nota, periksa barcode, lalu pilih
+   **Lanjutkan antrean scan** atau **Kirim ulang scan**. Jangan hapus data
+   aplikasi. Jika perangkat terputus, sesi lepas paling lambat 90 detik
+   setelah konfirmasi sesi terakhir. Periksa antrean lama sebelum bergantian.
+4. Tunggu konfirmasi semua barcode sebelum menyelesaikan penerimaan atau
+   mengajukan Wholesale. Stok penerimaan dibukukan saat diselesaikan, sedangkan
+   barang Wholesale keluar setelah persetujuan Back Office.
+
 ## Memeriksa penyiapan transfer
 
 Jika penyimpanan atau pengajuan terputus, tekan **Periksa transaksi** di

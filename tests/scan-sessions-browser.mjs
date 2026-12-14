@@ -1,0 +1,287 @@
+import assert from "node:assert/strict";
+import { randomUUID as id } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { chromium } from "playwright";
+import { acceptConfirmations } from "./helpers/browser-confirmation.mjs";
+import { openSidebar } from "./helpers/browser-sidebar.mjs";
+import { scanSessionsDatabase } from "./helpers/scan-sessions-db.mjs";
+import { deferred } from "./helpers/scan-queue-fixture.mjs";
+const f = await scanSessionsDatabase();
+const epoch = id(),
+  planId = id(),
+  target = id(),
+  orderId = id(),
+  noteId = id();
+const saved = deferred(),
+  resume = deferred();
+let browser,
+  serial = Promise.resolve(),
+  lost = false;
+const calls = [],
+  errors = [];
+const action = (name, payload) =>
+  f.mutate(name, { id: id(), dataEpoch: epoch, ...payload });
+const label = (i) => "9201031226" + String(200 + i).padStart(6, "0") + "0013002000";
+async function client(actor, store = f.store) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(7000);
+  await acceptConfirmations(page);
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/*", async (route) => {
+    const req = route.request(),
+      url = new URL(req.url()),
+      json = (value) => route.fulfill({ json: value });
+    if (url.pathname === "/api/pos-config")
+      return json({ configured: true, url: "https://test.invalid", key: "fixture" });
+    if (url.pathname === "/api/pos-login")
+      return json({
+        access_token: actor,
+        refresh_token: actor,
+        expires_in: 3600,
+        user: { id: actor },
+      });
+    if (url.pathname.startsWith("/rest/v1/rpc/")) {
+      const rpc = url.pathname.split("/").at(-1),
+        args = req.postDataJSON();
+      const run = serial.then(async () => {
+        await f.as(actor);
+        if (rpc === "pos_read") return f.read();
+        if (rpc === "pos_store_logo") return { logo: null };
+        if (rpc === "pos_product_photos") return [];
+        assert.equal(rpc, "pos_warehouse_mutate");
+        const result = await f.mutate(args.action, args.payload);
+        calls.push(args);
+        return result;
+      });
+      serial = run.catch(() => {});
+      try {
+        const result = await run;
+        if (args.action === "outbound_scan" && args.payload.barcode === f.barcodes[0]) {
+          saved.resolve();
+          await resume.promise;
+        }
+        if (args.action === "receipt_scan" && !lost) {
+          lost = true;
+          return route.abort("failed");
+        }
+        return json(result);
+      } catch (e) {
+        errors.push(e.message);
+        return route.fulfill({
+          status: 400,
+          json: { message: e.message, code: e.code || "P0001" },
+        });
+      }
+    }
+    const file = path.join(
+      process.cwd(),
+      "dist",
+      url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname,
+    );
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({
+      body: fs.readFileSync(file),
+      contentType: /\.m?js$/.test(file)
+        ? "text/javascript"
+        : file.endsWith(".css")
+          ? "text/css"
+          : file.endsWith(".html")
+            ? "text/html"
+            : "image/png",
+    });
+  });
+  await page.goto("https://test.invalid/pos/");
+  await page.locator("[name=identifier]").fill("test");
+  await page.locator("[name=password]").fill("test");
+  await page.locator("#login-form [type=submit]").click();
+  await openSidebar(page);
+  if (actor === f.owner) {
+    await page.locator("[data-workspace=store]").click();
+    await openSidebar(page);
+    await page.locator("#active-store").selectOption(store);
+  }
+  return page;
+}
+async function open(page, view, attr, key) {
+  await openSidebar(page);
+  const btn = page.locator(`#pos-navigation [data-view="${view}"]`);
+  const group = btn.locator("xpath=ancestor::details");
+  if ((await group.count()) && !(await group.evaluate((el) => el.open)))
+    await group.locator("summary").click();
+  await btn.click();
+  await page.locator(`[data-${attr}="${key}"]:visible`).click();
+}
+const close = (p) => p.locator("dialog[open] .modal-head .close").click();
+const type = async (input, code) => {
+  await input.fill(code);
+  await input.press("Enter");
+};
+try {
+  await f.db.query(
+    "update md_supply.operation_epoch set epoch=$1,reset_at=now() where singleton",
+    [epoch],
+  );
+  await action("receipt_plan_save", {
+    id: planId,
+    storeId: f.store,
+    supplierId: f.supplier,
+    date: "2026-12-03",
+    shippingCost: 0,
+    lines: [
+      { productId: f.fruit, purchaseCost: 2000000, expectedKg: 104, expectedPieces: 52 },
+    ],
+  });
+  await action("outbound_save", {
+    orderId,
+    storeId: f.store,
+    kind: "wholesale",
+    buyer: { name: "Uji antrean" },
+    carrier: "Mobil",
+    paymentMode: "pending",
+    rates: [{ productId: f.fruit, unit: "kg", price: 70000, estimateQty: 5 }],
+  });
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.BROWSER_EXECUTABLE || undefined,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+  const worker = await client(f.worker),
+    owner = await client(f.owner);
+  const wholesale = (page) => open(page, "wholesale", "outbound-open", orderId);
+  await wholesale(worker);
+  const input = worker.locator("[data-wholesale-scan]");
+  await input.waitFor();
+  await wholesale(owner);
+  const locked = owner.locator("[data-scan-session]").filter({ hasText: "diproses" });
+  await locked.waitFor();
+  assert(await owner.locator("[data-wholesale-scan]").isHidden());
+  const field = await input.elementHandle();
+  await type(input, f.barcodes[0]);
+  await Promise.race([
+    saved.promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(Error("Missing first scan")), 6000),
+    ),
+  ]);
+  assert(await input.isEnabled());
+  assert(await input.evaluate((el) => el === document.activeElement));
+  assert(await worker.locator("#connection-status").isHidden());
+  assert.equal(
+    (
+      await f.one(
+        "select count(*)::int n from md_supply.outbound_items where order_id=$1",
+        [orderId],
+      )
+    ).n,
+    1,
+  );
+  await type(input, f.barcodes[1]);
+  await worker
+    .locator("[data-scan-queue]")
+    .filter({ hasText: "2 scan menunggu" })
+    .waitFor();
+  await type(input, f.barcodes[1]);
+  await worker.locator("[data-scan-result]").filter({ hasText: "sudah ada" }).waitFor();
+  assert(await worker.locator("[data-outbound-ready]").isDisabled());
+  await input.fill("9201");
+  resume.resolve();
+  await worker
+    .locator("[data-outbound-total]")
+    .filter({ hasText: "2 butir / 5 kg" })
+    .waitFor();
+  assert(
+    await field.evaluate((el) => el === document.activeElement && el.value === "9201"),
+  );
+  assert.equal(calls.filter((x) => x.action === "outbound_scan").length, 2);
+  await input.fill("");
+  const released = worker.waitForResponse((r) =>
+    r.request().postData()?.includes('"command":"close"'),
+  );
+  await close(worker);
+  await released;
+  await owner.locator("[data-scan-session] button").click();
+  await owner.locator("[data-wholesale-scan]").waitFor();
+  assert.match(await owner.locator("[data-outbound-total]").innerText(), /2 butir/);
+  await close(owner);
+  console.log("PASS two users, wholesale scan queue, late ACK and handover");
+  await open(worker, "supplierNotes", "session-open", planId);
+  const scan = worker.locator("[data-session-code]");
+  await scan.waitFor();
+  await type(scan, label(1));
+  await worker.locator("[data-scan-queue-retry]").waitFor();
+  assert(await worker.locator("[data-session-finish]").isDisabled());
+  await worker.locator("[data-scan-queue-retry]").click();
+  await worker.locator("[data-session-count]").filter({ hasText: "1 butir" }).waitFor();
+  const attempts = calls.filter((row) => row.action === "receipt_scan");
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[0], attempts[1]);
+  for (let i = 2; i <= 52; i++) await type(scan, label(i));
+  await worker
+    .locator("[data-session-count]")
+    .filter({ hasText: "52 butir" })
+    .waitFor({ timeout: 25000 });
+  await worker.locator(".shipment-barcodes summary").click();
+  assert.equal(await worker.locator("[data-receiving-barcodes] code").count(), 50);
+  await worker.locator("[data-next-labels]").click();
+  assert.equal(await worker.locator("[data-receiving-barcodes] code").count(), 2);
+  await worker.locator("[data-session-pause]").click();
+  await worker.locator("[data-session-resume]").click();
+  await scan.waitFor();
+  await close(worker);
+  await worker.close();
+  await owner.close();
+  await serial;
+  console.log(
+    "PASS supplier reply loss, retry identity, 52 labels, pagination, pause and resume",
+  );
+  await f.as(f.owner);
+  await action("outbound_cancel", {
+    orderId,
+    expectedRevision: 3,
+    reason: "Uji selesai",
+  });
+  await f.db.query("insert into md_pos_stores(id,name) values($1,'Cabang tujuan uji')", [
+    target,
+  ]);
+  await action("branch_note_create", {
+    id: noteId,
+    storeId: f.store,
+    toStoreId: target,
+    senderEmployeeId: f.worker,
+    lines: [{ productId: f.fruit, qty: 3 }],
+  });
+  await f.as(f.worker);
+  await action("branch_note_pack", {
+    noteId,
+    revision: 0,
+    barcodes: [f.barcodes[1]],
+    quantities: [],
+  });
+  await f.as(f.owner);
+  await action("branch_note_approve", { noteId, revision: 1 });
+  await f.as(f.worker);
+  await action("branch_note_ship", { noteId, revision: 2 });
+  const { transferId } = (await f.read()).branchNotes.find((n) => n.id === noteId);
+  const receiver = await client(f.owner, target);
+  await open(receiver, "receiving", "transfer", transferId);
+  await type(receiver.locator("[data-receive-code]"), f.barcodes[1]);
+  await receiver.locator("[data-receive-message]").filter({ hasText: "cocok" }).waitFor();
+  assert.equal(
+    (
+      await f.one(
+        "select count(*)::int n from md_supply.items where transfer_id=$1 and scanned_at is not null",
+        [transferId],
+      )
+    ).n,
+    1,
+  );
+  await close(receiver);
+  assert.deepEqual(errors, []);
+  console.log("PASS transfer destination confirmation");
+} finally {
+  resume.resolve();
+  await browser?.close();
+  await serial;
+  await f.db.close();
+}
