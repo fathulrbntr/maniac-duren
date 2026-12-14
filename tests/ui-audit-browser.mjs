@@ -525,6 +525,9 @@ async function assertInventoryNumbers(workspace, description) {
   assert.deepEqual(failures, [], `${description}: ${JSON.stringify(failures)}`);
 }
 async function assertLastInventoryCardAboveDock(page, workspace, description) {
+  await workspace
+    .locator(".inv-results")
+    .evaluate((list) => list.scrollTo({ top: list.scrollHeight, behavior: "instant" }));
   await page.evaluate(() =>
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
   );
@@ -3211,6 +3214,7 @@ try {
       path: path.join(output, `inventory-zero-107-${theme}-390.png`),
     });
     await assertLastInventoryCardAboveDock(page, inventory, `${theme} 107-item list`);
+    await nav("home");
   }
 
   const longFruit = {
