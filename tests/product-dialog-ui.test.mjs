@@ -85,6 +85,40 @@ try {
   };
   const drinks = h.state().posCategories.find((c) => c.name === "Minuman").id;
   assert.equal(h.c("sku").value, "");
+  for (const [name, suffix] of [
+    ["Durian Monthong", "BUAH"],
+    ["Coral Monthong", "CORAL"],
+    ["Daging Durian Monthong", "DAGING"],
+    ["Durpas Monthong 500 gr", "DP500"],
+    ["Durpas Monthong 1 kg", "DP1KG"],
+  ]) {
+    await change("name", name, "input");
+    assert.equal(h.c("sku").value, `MD-MONTHONG-${suffix}`);
+  }
+  h.state().products.push({ id: "old", sku: "md-monthong-buah" });
+  await change("name", "Monthong", "input");
+  await change("posCategory", h.fruitCategory);
+  assert.equal(h.c("sku").value, "MD-MONTHONG-BUAH-2");
+  const categoryId = (name) => h.state().posCategories.find((c) => c.name === name).id;
+  await change("posCategory", categoryId("Coral"));
+  await change("itemType", "finished");
+  assert.equal(h.c("sku").value, "MD-MONTHONG-CORAL");
+  await change("posCategory", categoryId("Durpas"));
+  await change("name", "Musang King Fresh 500g", "input");
+  assert.equal(h.c("sku").value, "MD-MK-FRESH-DP500");
+  await change("name", "Durian Kupas Black Thorn Nitrogen 1000 gram", "input");
+  assert.equal(h.c("sku").value, "MD-BT-NITROGEN-DP1KG");
+  await change("name", "Durpas Monthong", "input");
+  await h.d.querySelector("[data-toggle-product-variants]").fire("click");
+  h.d.querySelector("[data-axis-values]").value = "500 gr, 1 kg";
+  await h.d.querySelector("[data-build-variants]").fire("click");
+  assert.deepEqual(
+    h.d.querySelectorAll('[data-value="sku"]').map((row) => row.value),
+    ["MD-MONTHONG-DP500", "MD-MONTHONG-DP1KG"],
+  );
+  console.log("PASS durian catalog SKUs, categories, aliases, weights and variants.");
+
+  h = setup();
   await change("name", "  És   Durian!  ", "input");
   assert.equal(h.c("sku").value, "MD-ES-DURIAN-JUAL");
   await change("posCategory", drinks);
@@ -227,7 +261,7 @@ try {
   assert.equal(h.state().products.length, 2);
   assert.deepEqual(
     h.state().products.map((p) => p.sku),
-    ["MD-MONTHONG-KECIL-BUAH-JUAL", "MD-MONTHONG-BESAR-BUAH-JUAL"],
+    ["MD-MONTHONG-KECIL-BUAH", "MD-MONTHONG-BESAR-BUAH"],
   );
   assert(
     h

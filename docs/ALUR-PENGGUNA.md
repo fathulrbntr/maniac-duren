@@ -51,9 +51,15 @@ keputusan. Lihat [alur dan pengaman void](POS-OPERASIONAL-CEPAT.md).
 ## SKU di Master Barang
 
 Saat menambah barang, isi nama, pilih kategori dan jenis barang. Kolom SKU
-terisi otomatis, misalnya `MD-ES-DURIAN-MINUMAN-MENU`. Jika kategori masih
-**Semua** atau barang berupa bahan internal, kode tidak menyertakan kategori.
-Jika kode sudah dipakai, POS menambahkan `-2`, `-3`, dan seterusnya.
+terisi otomatis. Untuk durian, POS memakai format `MD-VARIETAS-PRODUK`.
+Misalnya, Durian Monthong menjadi `MD-MONTHONG-BUAH`, Coral Monthong menjadi
+`MD-MONTHONG-CORAL` dan Daging Durian Monthong menjadi `MD-MONTHONG-DAGING`.
+Untuk Durpas, tulis berat di nama atau varian. **500 gr** menghasilkan
+`MD-MONTHONG-DP500` dan **1 kg** menghasilkan `MD-MONTHONG-DP1KG`.
+
+Barang lainnya tetap mengikuti nama, kategori dan jenis, misalnya
+`MD-ES-DURIAN-MINUMAN-MENU`. Jika kode sudah dipakai, POS menambahkan
+`-2`, `-3`, dan seterusnya.
 
 Untuk memakai kode sendiri, ketik di kolom SKU. Kosongkan dan tinggalkan kolom
 untuk memakai kode otomatis lagi. Untuk varian, tekan **Susun** setelah
