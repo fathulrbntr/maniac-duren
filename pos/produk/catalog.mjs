@@ -22,8 +22,36 @@ const skuPart = (value) =>
     .replace(/[^A-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-// One allocation pass per preview or variant group. Reserve the category and
-// type before shortening the name, including room for a collision suffix.
+// Match the existing durian catalog, including names built from variant labels.
+function skuParts(name, skuCategory, itemType) {
+  const product = skuPart(name) || "ITEM";
+  if (isMaterial({ itemType })) return [product, skuTypes[itemType]];
+  const category = skuPart(skuCategory);
+  const tagged = product
+    .replace(/^(?:DURIAN|DUREN)-KUPAS-/, "DURPAS-")
+    .match(/^(DURPAS|CORAL|DAGING-DURIAN|DAGING-DUREN)-(.+)$/);
+  const fruit = /^(?:DURIAN|DUREN|BUAH)-/;
+  let form = tagged ? tagged[1].split("-")[0] : category;
+  if (!form && fruit.test(product)) form = "BUAH";
+  if (!["BUAH", "CORAL", "DAGING", "DURPAS"].includes(form)) {
+    const short = category.slice(0, 12).replace(/-$/, "");
+    return [product, [short, skuTypes[itemType]].filter(Boolean).join("-")];
+  }
+  let variety = (tagged?.[2] || product)
+    .replace(fruit, "")
+    .replace(/^MUSANG-KING(?=-|$)/, "MK")
+    .replace(/^BLACK-THORN(?=-|$)/, "BT");
+  if (form === "DURPAS") {
+    const weight = variety.match(/-((?:500|1000)-?(?:G|GR|GRAM)|1-?KG)$/);
+    if (weight) {
+      variety = variety.slice(0, weight.index);
+      form = weight[1].startsWith("500") ? "DP500" : "DP1KG";
+    }
+  }
+  return [variety, form];
+}
+
+// Reserve the suffix before shortening the name, including room for collisions.
 export function createSkuGenerator(products) {
   const taken = new Set(
     products.map((p) =>
@@ -34,11 +62,7 @@ export function createSkuGenerator(products) {
   );
   return ({ name, skuCategory, itemType = "direct" }) => {
     if (!String(name ?? "").trim()) return "";
-    const product = skuPart(name) || "ITEM";
-    const category = isMaterial({ itemType })
-      ? ""
-      : skuPart(skuCategory).slice(0, 12).replace(/-$/, "");
-    const end = [category, skuTypes[itemType]].filter(Boolean).join("-");
+    const [product, end] = skuParts(name, skuCategory, itemType);
     for (let i = 1; ; i++) {
       const suffix = i === 1 ? end : end + "-" + i;
       const prefix = product
