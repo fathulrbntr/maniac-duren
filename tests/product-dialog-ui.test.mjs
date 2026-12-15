@@ -12,9 +12,10 @@ import { makeModal, FormDataAdapter } from "./variant-dom.mjs";
 
 const original = globalThis.FormData;
 globalThis.FormData = FormDataAdapter;
-function setup() {
+function setup(product) {
   let state = {
     ...emptyState(),
+    products: product ? [product] : [],
     posCategories: defaultPosCategories(),
     posCategoryMembershipVersion: 2,
     opsVersion: 19,
@@ -48,7 +49,7 @@ function setup() {
       return true;
     },
   };
-  productDialog(ctx);
+  productDialog({ ...ctx, product });
   const d = modal.latest,
     f = d.querySelector("form"),
     c = (name) => f.elements.namedItem(name);
@@ -77,9 +78,66 @@ function setup() {
   };
 }
 try {
+  let h = setup();
+  const change = async (key, value, event = "change") => {
+    h.c(key).value = value;
+    await h.c(key).fire(event);
+  };
+  const drinks = h.state().posCategories.find((c) => c.name === "Minuman").id;
+  assert.equal(h.c("sku").value, "");
+  await change("name", "  És   Durian!  ", "input");
+  assert.equal(h.c("sku").value, "MD-ES-DURIAN-JUAL");
+  await change("posCategory", drinks);
+  assert.equal(h.c("sku").value, "MD-ES-DURIAN-MINUMAN-JUAL");
+  await change("itemType", "recipe");
+  const base = "MD-ES-DURIAN-MINUMAN-MENU";
+  assert.equal(h.c("sku").value, base);
+  h.state().products.push(
+    { id: "used", sku: base.toLowerCase() },
+    { id: "used-2", sku: base + "-2" },
+  );
+  await change("name", "Es Durian", "input");
+  assert.equal(h.c("sku").value, base + "-3");
+  await change("sku", "CUSTOM-1", "input");
+  await change("name", "Es Durian Susu", "input");
+  await change("itemType", "raw");
+  assert.equal(h.c("sku").value, "CUSTOM-1");
+  await change("sku", "", "blur");
+  assert.equal(h.c("sku").value, "MD-ES-DURIAN-SUSU-BAKU");
+  await change("itemType", "prep");
+  assert.equal(h.c("sku").value, "MD-ES-DURIAN-SUSU-PRODUKSI");
+  await change("itemType", "recipe");
+  await change("name", "Es Durian", "input");
+  h.c("salePrice").value = "22000";
+  h.c("barcode").value = "000237";
+  await h.f.fire("submit");
+  const added = h.state().products.at(-1);
+  assert.equal(added.sku, base + "-3");
+  assert.equal(added.barcode, "000237");
+  assert.deepEqual(posCategoryIds(h.state(), added), [drinks]);
+  h = setup(added);
+  await change("name", "Es Durian Baru", "input");
+  await change("itemType", "finished");
+  assert.equal(h.c("sku").value, added.sku);
+
+  h = setup();
+  await change("name", "A".repeat(85), "input");
+  await change("posCategory", drinks);
+  const long = h.c("sku").value;
+  assert.equal(long.length, 40);
+  h.state().products.push({ id: "long", sku: long });
+  await change("name", "A".repeat(86), "input");
+  assert.match(h.c("sku").value, /-MINUMAN-JUAL-2$/);
+  assert.equal(h.c("sku").value.length, 40);
+  await change("name", "", "input");
+  assert.equal(h.c("sku").value, "");
+  console.log(
+    "PASS automatic SKU: visible category, item type, collision, max length, override, barcode, edit and save.",
+  );
+
   // The visible Add Variant button uses the existing editor without submitting
   // the product. Returning to one product preserves all entered values.
-  let h = setup();
+  h = setup();
   h.fill();
   const toggle = h.d.querySelector("[data-toggle-product-variants]");
   await toggle.fire("click");
@@ -167,11 +225,35 @@ try {
     ["product_variants_save", "pos_category_save"],
   );
   assert.equal(h.state().products.length, 2);
+  assert.deepEqual(
+    h.state().products.map((p) => p.sku),
+    ["MD-MONTHONG-KECIL-BUAH-JUAL", "MD-MONTHONG-BESAR-BUAH-JUAL"],
+  );
   assert(
     h
       .state()
       .products.every((p) => posCategoryIds(h.state(), p).includes(h.fruitCategory)),
   );
+
+  // Rebuilding only changes generated values. A custom SKU also reserves
+  // its place before other rows of this group receive automatic suggestions.
+  const variantSkus = () =>
+    h.d.querySelectorAll('[data-value="sku"]').map((input) => input.value);
+  h = setup();
+  await change("name", "Es Durian", "input");
+  await change("itemType", "finished");
+  await h.d.querySelector("[data-toggle-product-variants]").fire("click");
+  h.d.querySelector("[data-axis-values]").value = "Kecil, Besar";
+  const build = h.d.querySelector("[data-build-variants]");
+  await build.fire("click");
+  assert.deepEqual(variantSkus(), ["MD-ES-DURIAN-KECIL-OLAH", "MD-ES-DURIAN-BESAR-OLAH"]);
+  const reserved = "MD-ES-DURIAN-KECIL-MINUMAN-OLAH";
+  h.d.querySelectorAll('[data-value="sku"]')[1].value = reserved;
+  await change("posCategory", drinks);
+  await build.fire("click");
+  assert.deepEqual(variantSkus(), [reserved + "-2", reserved]);
+  await build.fire("click");
+  assert.deepEqual(variantSkus(), [reserved + "-2", reserved]);
 
   // Raw/prep stock stays outside sale categories; selecting another unit
   // removes the per-piece field from the submitted payload.

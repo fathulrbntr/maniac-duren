@@ -48,6 +48,17 @@ Jika koneksi terputus saat pengiriman, gunakan **Coba lagi** dengan permintaan y
 sama atau perbarui status. Riwayat void menyimpan alasan, pengaju, owner, dan tanggal
 keputusan. Lihat [alur dan pengaman void](POS-OPERASIONAL-CEPAT.md).
 
+## SKU di Master Barang
+
+Saat menambah barang, isi nama, pilih kategori dan jenis barang. Kolom SKU
+terisi otomatis, misalnya `MD-ES-DURIAN-MINUMAN-MENU`. Jika kategori masih
+**Semua** atau barang berupa bahan internal, kode tidak menyertakan kategori.
+Jika kode sudah dipakai, POS menambahkan `-2`, `-3`, dan seterusnya.
+
+Untuk memakai kode sendiri, ketik di kolom SKU. Kosongkan dan tinggalkan kolom
+untuk memakai kode otomatis lagi. Untuk varian, tekan **Susun** setelah
+mengubah pilihan. SKU barang yang sudah disimpan tetap sama saat nama diubah.
+
 ## Nota transfer dan wholesale
 
 Di **Transfer Stok** (Back Office) atau **Siapkan transfer** (Toko), pilih

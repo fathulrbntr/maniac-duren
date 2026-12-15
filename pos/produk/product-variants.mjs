@@ -1,4 +1,9 @@
-import { normalizeProduct, saveProduct, productDefaults } from "./catalog.mjs";
+import {
+  createSkuGenerator,
+  normalizeProduct,
+  saveProduct,
+  productDefaults,
+} from "./catalog.mjs";
 export const MAX_VARIANTS = 60;
 const clean = (value) =>
   String(value ?? "")
@@ -53,7 +58,8 @@ export function buildVariantRows({
   previous = [],
   existing = [],
   products = [],
-  groupId,
+  skuCategory,
+  itemType,
 }) {
   const combos = combinations(axes),
     wanted = new Set(combos.map(optionKey));
@@ -62,8 +68,12 @@ export function buildVariantRows({
   const cache = new Map(
     [...previous, ...existing].map((p) => [optionKey(p.variantOptions), p]),
   );
-  const used = new Set([...products, ...previous, ...existing].map((p) => key(p.sku)));
-  let serial = 0;
+  const manual = (row) => row?.sku?.trim() && row.sku !== row.suggestedSku;
+  const generate = createSkuGenerator([
+    ...products,
+    ...existing,
+    ...previous.filter(manual),
+  ]);
   return combos.map((variantOptions) => {
     const fullName = variantName(name, variantOptions);
     const old = cache.get(optionKey(variantOptions)),
@@ -74,18 +84,8 @@ export function buildVariantRows({
       variantLabel(variantOptions).length > 100
     )
       throw Error("Nama barang beserta varian wajib diisi dan maksimal 100 karakter.");
-    let sku = old?.sku;
-    if (!sku) {
-      const prefix =
-        clean(name)
-          .toUpperCase()
-          .replace(/[^A-Z0-9]+/g, "-")
-          .slice(0, 16) || "ITEM";
-      do {
-        sku = `${prefix}-${groupId.replace(/-/g, "").slice(0, 10)}-${++serial}`;
-      } while (used.has(key(sku)));
-      used.add(key(sku));
-    }
+    const automatic = !registered && !manual(old);
+    const sku = automatic ? generate({ name: fullName, skuCategory, itemType }) : old.sku;
     return {
       ...old,
       id: old?.id || crypto.randomUUID(),
@@ -93,6 +93,7 @@ export function buildVariantRows({
       variant: registered ? old.variant : variantLabel(variantOptions),
       variantOptions,
       sku,
+      suggestedSku: automatic ? sku : undefined,
       barcode: old?.barcode || "",
       existing: registered,
     };
