@@ -7,6 +7,51 @@ export const itemTypes = {
   recipe: "Product Menu",
   finished: "Product Olahan",
 };
+const skuTypes = {
+  direct: "JUAL",
+  raw: "BAKU",
+  prep: "PRODUKSI",
+  recipe: "MENU",
+  finished: "OLAH",
+};
+const skuPart = (value) =>
+  String(value ?? "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+// One allocation pass per preview or variant group. Reserve the category and
+// type before shortening the name, including room for a collision suffix.
+export function createSkuGenerator(products) {
+  const taken = new Set(
+    products.map((p) =>
+      String(p.sku ?? "")
+        .trim()
+        .toUpperCase(),
+    ),
+  );
+  return ({ name, skuCategory, itemType = "direct" }) => {
+    if (!String(name ?? "").trim()) return "";
+    const product = skuPart(name) || "ITEM";
+    const category = isMaterial({ itemType })
+      ? ""
+      : skuPart(skuCategory).slice(0, 12).replace(/-$/, "");
+    const end = [category, skuTypes[itemType]].filter(Boolean).join("-");
+    for (let i = 1; ; i++) {
+      const suffix = i === 1 ? end : end + "-" + i;
+      const prefix = product
+        .slice(0, 40 - "MD--".length - suffix.length)
+        .replace(/-$/, "");
+      const sku = `MD-${prefix}-${suffix}`;
+      if (!taken.has(sku)) {
+        taken.add(sku);
+        return sku;
+      }
+    }
+  };
+}
 export const stockUnits = {
   kg_butir: "Kg + butir",
   kg: "Kilogram",

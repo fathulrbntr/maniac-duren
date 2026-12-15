@@ -1,3 +1,4 @@
+import { posCategories, inPosCategory } from "./pos-categories.mjs";
 import { setFeedback } from "../ui/feedback.mjs";
 import { barcodeField } from "../ui/barcode-field.mjs";
 import { uiIcon } from "../ui/ui-icons.mjs";
@@ -162,13 +163,18 @@ export function bindVariantEditor(
     try {
       if (source && currentOptions().some((o) => !o.name || !o.value))
         throw Error("Isi nama pilihan dan varian barang saat ini.");
+      const common = getCommon();
+      const parent = source || existing[0];
       rows = buildVariantRows({
-        name: getCommon().name,
+        name: common.name,
+        itemType: common.itemType,
+        skuCategory: parent
+          ? posCategories(state).find((c) => inPosCategory(state, parent, c.id))?.name
+          : common.skuCategory,
         axes: allAxes(),
         previous: rows,
         existing: registered(),
         products: state.products,
-        groupId,
       });
       builtSignature = signature();
       drawRows();
@@ -190,7 +196,7 @@ export function bindVariantEditor(
     payload() {
       if (!rows.length || builtSignature !== signature())
         throw Error(
-          "Klik Susun untuk memperbarui daftar varian setelah mengubah nama, jenis, satuan, atau pilihan.",
+          "Klik Susun untuk memperbarui daftar varian setelah mengubah nama, kategori, jenis, satuan, atau pilihan.",
         );
       capture();
       const payload = variantPayload({

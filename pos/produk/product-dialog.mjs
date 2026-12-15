@@ -6,6 +6,7 @@ import { posCategoryName, posCategories, categoryPayload } from "./pos-categorie
 import { variantEditorMarkup, bindVariantEditor } from "./variant-editor.mjs";
 import {
   categories,
+  createSkuGenerator,
   itemTypes,
   stockUnits,
   productDefaults,
@@ -58,7 +59,7 @@ export function productDialog({
  </div>
  ${editing && p.variantGroupId ? `<p class="variant-notice">Varian dari <b>${e(p.variantGroupName)}</b>. Nama lengkap tetap digunakan dalam stok dan Olah Reject.</p>` : ""}
  <fieldset id="single-product-fields"><div class="product-price-grid">
- ${field("SKU", `<input name="sku" value="${e(p.sku || "")}" required maxlength="40" autocomplete="off">`, "product-sku-field")}
+ ${field("SKU", `<input name="sku" value="${e(p.sku || "")}" ${editing ? "required" : 'placeholder="Otomatis"'} maxlength="40" autocomplete="off">`, "product-sku-field")}
  ${field("Barcode", barcodeField(`<input name="barcode" value="${e(p.barcode || "")}" maxlength="80" autocomplete="off" placeholder="Scan barcode produk" title="Opsional. Ketik atau scan barcode.">`), "product-barcode-field")}
  </div><div id="catalog-prices" class="product-price-grid"></div>
  <div class="product-price-grid" ${batchCosts ? "hidden" : ""}>
@@ -96,12 +97,29 @@ export function productDialog({
     };
   const groupId = id(),
     operationId = id();
+  const skuCategory = () => {
+    const field = c("posCategory");
+    if (!field?.value || field.disabled) return "";
+    return (
+      posCategories(getState?.() || state).find((row) => row.id === field.value)?.name ||
+      ""
+    );
+  };
   const getCommon = () => ({
     name: c("name").value,
     itemType: c("itemType").value,
     category: c("category").value,
+    skuCategory: skuCategory(),
     stockUnit: c("stockUnit").value,
   });
+  let suggested = "";
+  function updateSku() {
+    if (editing) return;
+    const input = c("sku");
+    if (input.value.trim() && input.value !== suggested) return;
+    suggested = createSkuGenerator((getState?.() || state).products)(getCommon());
+    input.value = suggested;
+  }
   const editor = !editing
     ? bindVariantEditor(d.querySelector("#variant-product-fields"), {
         getCommon,
@@ -136,7 +154,11 @@ export function productDialog({
   }
   if (editor) {
     c("hasVariants").onchange = toggleVariants;
-    c("name").addEventListener("input", () => editor.markDirty());
+    c("name").addEventListener("input", () => {
+      updateSku();
+      editor.markDirty();
+    });
+    c("sku").addEventListener("blur", updateSku);
     d.querySelector("[data-toggle-product-variants]").onclick = () => {
       c("hasVariants").checked = !c("hasVariants").checked;
       d.dataset.dirty = "true";
@@ -145,11 +167,10 @@ export function productDialog({
     };
   }
   c("posCategory")?.addEventListener("change", () => {
-    const selected = posCategories(state).find(
-      (category) => category.id === c("posCategory").value,
-    );
     d.querySelector("[data-product-category-names]").textContent =
-      selected?.name || "Semua";
+      skuCategory() || "Semua";
+    updateSku();
+    editor?.markDirty();
   });
   const prices = {
     priceKg: p.priceKg ?? "",
@@ -255,6 +276,7 @@ export function productDialog({
     pieceBuy.disabled = !pieceBuyVisible;
     d.querySelector("#scale-barcode-help").hidden = unit.value !== "kg_butir";
     drawStock();
+    updateSku();
     editor?.markDirty();
   }
   c("itemType").onchange = update;
@@ -454,6 +476,7 @@ export function productDialog({
           );
         return;
       }
+      if (!c("sku").value.trim()) updateSku();
       const values = Object.fromEntries(new FormData(f));
       if (locked) {
         values.itemType = p.itemType;
