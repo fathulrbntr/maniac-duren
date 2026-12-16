@@ -37,11 +37,15 @@
   font-size: var(--text-xs);
   margin-top: 12px !important;
 }
+.cash-deposit-dialog,
+.cash-deposit-history {
+  width: calc(100vw - 24px);
+}
 .cash-deposit-dialog {
-  width: min(620px, calc(100vw - 24px));
+  max-width: 620px;
 }
 .cash-deposit-history {
-  width: min(980px, calc(100vw - 24px));
+  max-width: 980px;
 }
 .deposit-balance {
   padding: 14px 16px;
