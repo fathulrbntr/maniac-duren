@@ -81,7 +81,7 @@ const assertCentered = async (dialog) => {
   });
   assert(
     offsets.every((offset) => Math.abs(offset) <= 2),
-    `Dialog pembayaran bergeser ${offsets}`,
+    `Dialog kasir bergeser ${offsets}`,
   );
 };
 const prepare = async (page, note) => {
@@ -344,6 +344,7 @@ try {
   });
   const rejectedRow = queue.locator(`[data-checkout-id="${declined.at(-1).id}"]`);
   await rejectedRow.filter({ hasText: /Ditolak server/ }).waitFor();
+  await assertCentered(queue);
   assert.equal(await rejectedRow.locator("[data-checkout-retry]").count(), 0);
   assert.equal(await rejectedRow.locator("[data-checkout-receipt]").count(), 0);
   await queue.getByRole("button", { name: "Unduh", exact: true }).waitFor();
