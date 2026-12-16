@@ -97,6 +97,8 @@ export async function openDepositDialog(ctx, store) {
   const d = ctx.modal(
     "Setor omzet cabang",
     `<p><b>${e(s.stores.find((x) => x.id === store).name)}</b><br>Kasir: ${e(s.me?.name)}</p><dl class="deposit-balance"><div><dt>Penerimaan hari ini</dt><dd>${balance.receiptsToday == null ? "Belum tersedia" : money(balance.receiptsToday)}</dd></div><div><dt>Total belum disetor</dt><dd>${money(balance.pending)}</dd></div></dl><div class="form-grid">${field("Tanggal setor · otomatis WIB", `<input name="depositDate" type="date" value="${e(data.serverDate)}" readonly aria-readonly="true">`)}${field("Nilai setoran (Rp.)", `<input name="amount" type="number" inputmode="numeric" min="1" max="${Math.floor(balance.pending)}" step="1" required placeholder="Masukkan nilai setoran">`)}</div>${field("Bank tujuan PT", `<input name="bank" list="deposit-bank-list" required minlength="2" maxlength="80" autocomplete="off" placeholder="Contoh: Bank Mandiri"><datalist id="deposit-bank-list">${bankNames.map((b) => `<option value="${e(b)}"></option>`).join("")}</datalist>`)}${field("Bukti transfer atau slip setoran · wajib", uploadField("Unggah bukti setoran", 'name="proof"  accept="image/jpeg,image/png,image/webp" required'))}<p class="muted">JPG, PNG, atau WebP, maksimal 2 MB. Pastikan tanggal, bank, dan nominal pada bukti terbaca.</p><p data-proof-status role="status"></p><img data-proof-preview class="deposit-proof-preview" alt="Pratinjau bukti setoran" hidden><p class="muted">Catat jumlah yang sudah masuk ke rekening PT. Jika menyetor uang dari laci kasir, tutup dan hitung laci terlebih dahulu.</p>`,
+    "Simpan",
+    { centered: true },
   );
   d.classList.add("cash-deposit-dialog");
   const form = d.querySelector("form"),
@@ -193,6 +195,7 @@ export async function showDepositHistory(ctx, store = "") {
     "Riwayat setoran cabang",
     `${filterDisclosure(`<div class="deposit-history-filters filter-fields">${periodField("monthToDate", { monthToDate: true })}${field("Dari tanggal", `<input type="date" data-deposit-from value="${today().slice(0, 8)}01">`)}${field("Sampai tanggal", `<input type="date" data-deposit-to value="${today()}">`)}<div class="filter-actions"><button type="button" data-deposits-filter>Tampilkan</button></div></div>`)}<p data-deposits-status role="status">Memuat setoran…</p><div data-deposit-rows></div><div class="shift-pager"><button type="button" data-deposit-prev disabled>Sebelumnya</button><span data-deposit-page>Halaman 1</span><button type="button" data-deposit-next disabled>Berikutnya</button></div>`,
     "Selesai",
+    { centered: true },
   );
   d.classList.add("cash-deposit-history");
   d.querySelector("form").onsubmit = (ev) => {

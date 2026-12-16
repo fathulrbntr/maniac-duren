@@ -103,6 +103,7 @@ export function openShiftDialog(ctx, store) {
     "Buka kasir",
     `<p><b>${e(s.me?.name)}</b><br>${e(outlet(s, store))}</p>${field("Uang awal di laci (Rp.)", cashInput("openingCash", 0))}${field("Catatan (opsional)", noteInput())}<p class="muted">Hitung uang tunai yang tersedia sebelum mulai melayani. Satu akun memiliki satu shift terbuka.</p>`,
     "Buka",
+    { centered: true },
   );
   d.classList.add("shift-dialog");
   let saving = false;
@@ -148,6 +149,7 @@ export async function closeShiftDialog(ctx, key) {
     "Tutup kasir",
     `<p><b>${e(sh.cashierName)}</b><br>${e(outlet(ctx.getState(), sh.storeId))} · ${e(time(sh.openedAt))}</p><div data-close-summary>${summary(sh)}</div><p class="muted">Kas seharusnya = uang awal + penjualan tunai − refund tunai. Pembayaran non-tunai dan petty cash terpisah dari laci kasir.</p><button type="button" data-recount title="Hitung ulang kas">Ulangi</button>${field("Uang tunai yang dihitung (Rp.)", cashInput("closingCash"))}<p data-cash-difference role="status">Hitung uang tunai di laci, lalu isi jumlah aktual.</p>${field("Catatan / alasan selisih", noteInput())}<p class="muted">Catatan wajib jika ada selisih atau menutup shift kasir lain. Setelah ditutup, buka shift baru untuk pembayaran berikutnya.</p>`,
     "Konfirmasi",
+    { centered: true },
   );
   d.classList.add("shift-dialog");
   const f = d.querySelector("form"),
