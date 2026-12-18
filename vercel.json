@@ -81,6 +81,10 @@
   ],
   "rewrites": [
     {
+      "source": "/timbangan",
+      "destination": "/timbangan/index.html"
+    },
+    {
       "source": "/chatroom",
       "destination": "/chatroom/index.html"
     }
