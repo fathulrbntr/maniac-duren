@@ -2,6 +2,7 @@ import { readyBarcodeInput } from "../../pos/perangkat/barcode-scanner.mjs";
 import { bindBarcodeCamera } from "../../pos/perangkat/barcode-camera.mjs";
 import { uiIcon } from "../../pos/ui/ui-icons.mjs";
 import { duplicateLabel, kg, labelEntry, manualEntry, totals } from "./weighing.mjs";
+import { weighingPdf } from "./weighing-pdf.mjs";
 
 const byId = (id) => document.getElementById(id);
 const barcode = byId("barcode");
@@ -239,23 +240,21 @@ byId("reset").onclick = () =>
   );
 
 byId("download").onclick = () => {
-  const table = [
-    ["Waktu", "Kode barang", "Barcode", "Butir", "Berat (kg)"],
-    ...rows.map((row) => [
-      new Date(row.timestamp).toLocaleString("id-ID"),
-      row.itemCode || "Manual",
-      row.barcode || "",
-      row.pieces,
-      kg(row.grams).replaceAll(".", ""),
-    ]),
-    ["Total", "", "", sum.pieces, kg(sum.grams).replaceAll(".", "")],
-  ];
-  const csv = "\ufeff" + table.map((line) => line.join(";")).join("\r\n");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  link.download = "Timbangan-" + Date.now() + ".csv";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  try {
+    const now = new Date();
+    const part = (n) => String(n).padStart(2, "0");
+    const day = [now.getFullYear(), part(now.getMonth() + 1), part(now.getDate())].join(
+      "-",
+    );
+    const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(part).join("");
+    const link = document.createElement("a");
+    link.download = `Timbangan-${day}-${time}.pdf`;
+    link.href = URL.createObjectURL(weighingPdf(rows, now));
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    link.click();
+  } catch {
+    feedback("PDF gagal dibuat. Hasil timbang masih tersedia. Coba unduh lagi.", true);
+  }
   focusInput();
 };
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { weighingPdf } from "../web/timbangan/weighing-pdf.mjs";
 import {
   duplicateLabel,
   kg,
@@ -61,4 +62,29 @@ test("berat manual adalah berat gabungan, akurat hingga satu gram", () => {
     assert.throws(() => manualEntry(bad, 1));
   for (const bad of [0, -1, 2.5, "", "2100030011743", tracking])
     assert.throws(() => manualEntry("1,5", bad));
+});
+
+test("PDF mempertahankan kode lengkap dan total untuk scan serta input manual", async () => {
+  assert.throws(() => weighingPdf([]), /Belum ada/);
+  const file = weighingPdf([labelEntry(tracking), manualEntry("1,006", 3)]);
+  assert.equal(file.type, "application/pdf");
+  const pdf = await file.text();
+  assert.ok(pdf.startsWith("%PDF-1.4"));
+  assert.ok(pdf.includes("(" + tracking + ")"));
+  for (const value of ["0007", "Manual", "2,240 kg", "4", "1,234", "1,006"])
+    assert.ok(pdf.includes("(" + value + ") Tj"));
+  const offset = Number(pdf.match(/startxref\n(\d+)/)[1]);
+  assert.equal(pdf.slice(offset, offset + 4), "xref");
+});
+
+test("PDF melanjutkan rincian ke halaman berikut tanpa mengulang label", async () => {
+  const rows = Array.from({ length: 24 }, () => manualEntry("1", 1));
+  const full = await weighingPdf(rows).text();
+  assert.match(full, /Halaman 1 dari 1/);
+  const longer = await weighingPdf([...rows, labelEntry(tracking)]).text();
+  assert.match(longer, /Halaman 1 dari 2/);
+  assert.match(longer, /Halaman 2 dari 2/);
+  assert.ok(longer.indexOf(tracking) > longer.indexOf("Halaman 1 dari 2"));
+  assert.equal(longer.split(tracking).length, 2);
+  assert.equal(longer.match(/25,234 kg/g).length, 2);
 });
