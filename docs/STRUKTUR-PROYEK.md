@@ -9,6 +9,7 @@ sebagai infrastruktur bersama. Tidak ada repository baru atau salinan aplikasi.
 | Folder                 | Isi dan tanggung jawab                                                    |
 | ---------------------- | ------------------------------------------------------------------------- |
 | `web/`                 | Halaman publik, CSS/JS website, katalog `menu/`, dan foto website         |
+| `web/timbangan/`       | Timbang lokal per tab dari label CAS atau input manual, tanpa akses stok  |
 | `web/chatroom/`        | Chat karyawan, grup dan media privat melalui RPC `md_chatroom`            |
 | `pos/`                 | Aplikasi operasional, modul per fungsi, aset POS, dan implementasi server |
 | `shared/`              | Konfirmasi bersama serta logo yang digunakan website dan POS              |
