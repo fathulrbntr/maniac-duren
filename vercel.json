@@ -6,12 +6,48 @@
   "outputDirectory": "dist",
   "redirects": [
     {
+      "source": "/timbangan",
+      "destination": "/manualbackup",
+      "permanent": false
+    },
+    {
+      "source": "/timbangan/:path*",
+      "destination": "/manualbackup",
+      "permanent": false
+    },
+    {
       "source": "/rejectreport",
       "destination": "https://docs.google.com/forms/d/e/1FAIpQLSeju0UwrZD2Q9daJIN7if6GotCGq0fWhsFrxT3IpWsd9n_omg/viewform",
       "permanent": false
     }
   ],
   "headers": [
+    {
+      "source": "/manualbackup/sw.js",
+      "headers": [
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/manualbackup"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/manualbackup/:path*",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; connect-src 'self'"
+        }
+      ]
+    },
     {
       "source": "/pos/manifest.webmanifest",
       "headers": [
@@ -81,8 +117,8 @@
   ],
   "rewrites": [
     {
-      "source": "/timbangan",
-      "destination": "/timbangan/index.html"
+      "source": "/manualbackup",
+      "destination": "/manualbackup/index.html"
     },
     {
       "source": "/chatroom",
