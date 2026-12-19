@@ -9,7 +9,7 @@ sebagai infrastruktur bersama. Tidak ada repository baru atau salinan aplikasi.
 | Folder                 | Isi dan tanggung jawab                                                    |
 | ---------------------- | ------------------------------------------------------------------------- |
 | `web/`                 | Halaman publik, CSS/JS website, katalog `menu/`, dan foto website         |
-| `web/timbangan/`       | Timbang lokal per tab dari label CAS atau input manual, tanpa akses stok  |
+| `web/manualbackup/`    | Timbangan, invoice, surat jalan, dan pengeluaran lokal tanpa koneksi POS  |
 | `web/chatroom/`        | Chat karyawan, grup dan media privat melalui RPC `md_chatroom`            |
 | `pos/`                 | Aplikasi operasional, modul per fungsi, aset POS, dan implementasi server |
 | `shared/`              | Konfirmasi bersama serta logo yang digunakan website dan POS              |
@@ -97,3 +97,17 @@ digantikan, serta fixture dan font yang tidak digunakan. Modul aktif, tes
 perilaku, SQL, font yang digunakan beserta lisensinya, serta aset aplikasi
 dipertahankan. Rincian perbaikan dan batas verifikasi tersedia pada
 [AUDIT-SISTEM-20261205.md](AUDIT-SISTEM-20261205.md).
+
+## Manual Backup
+
+Buka `/manualbackup`. Alamat lama `/timbangan` dialihkan ke sana. Semua isian
+manual. Sesi lama yang masih ada di tab yang sama dipindahkan sekali saat dibuka.
+Data tersimpan di IndexedDB `md-manualbackup` per browser dan perangkat.
+Simpan salinan berkala melalui **Cadangan → Ekspor JSON**. Pulihkan dari file
+akan menampilkan jumlah dokumen dan meminta konfirmasi sebelum mengganti data
+lokal. File memuat data pelanggan dan transaksi dalam teks biasa.
+
+Buka saat online dan tunggu **Siap offline** sebelum memutus koneksi.
+Service worker dibatasi ke `/manualbackup`. Naikkan versi cache di
+`web/manualbackup/sw.js` jika mengubah aset aplikasi. Tidak ada sinkronisasi
+dengan stok, kas, atau akun POS. Uji fitur dengan `node --test tests/manualbackup.test.mjs`.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#104936" />
+    <base href="/manualbackup/" />
+    <title>Manual Backup · Maniac Duren</title>
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="stylesheet" href="./manual.css" />
+    <script type="module" src="./manual-ui.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/assets/logo.png" alt="Maniac Duren" /></div>
+      <h1>Manual Backup</h1>
+      <button id="theme" class="square" type="button" aria-label="Mode gelap"></button>
+      <button id="backup" aria-label="Cadangan data" disabled>
+        <span>Cadangan</span>
+      </button>
+    </header>
+    <nav aria-label="Menu utama" hidden></nav>
+    <main id="workspace" aria-live="off"><p role="status">Membuka data lokal…</p></main>
+    <footer><span id="device"></span><span id="offline"></span></footer>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <dialog id="ask" aria-labelledby="ask-title"></dialog>
+    <div id="message" role="status" hidden></div>
+  </body>
+</html>
