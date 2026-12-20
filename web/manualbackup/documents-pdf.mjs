@@ -164,21 +164,24 @@ export function documentPdf(doc) {
       field("Kendaraan", doc.vehicle);
       field("Referensi", doc.reference);
     }
+    const showPieces = invoice && doc.items.some((item) => item.pieces);
     const columns = [
       [42, "No."],
       [74, "Barang"],
+      ...(showPieces ? [[180, "Butir"]] : []),
       [invoice ? 235 : 425, "Kuantitas"],
     ];
     if (invoice) columns.push([334, "Harga satuan"], [464, "Jumlah"]);
     table(
       columns,
       doc.items.map((item) => {
-        const names = wrap(item.name, invoice ? 17 : 38);
+        const names = wrap(item.name, showPieces ? 11 : invoice ? 17 : 38);
         return { item, names, height: 13 + names.length * 13 };
       }),
       ({ item, names }, top, i) => {
         text(42, top, i + 1, 9);
         lines(74, top, names);
+        if (showPieces) text(180, top, item.pieces?.toLocaleString("id-ID") ?? "-", 9);
         text(
           invoice ? 235 : 425,
           top,

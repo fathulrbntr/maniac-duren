@@ -4,11 +4,13 @@ import {
   balance,
   dateLabel,
   day,
+  isWeight,
   kg,
   manualEntry,
   methods,
   moneyInput,
   newRecord,
+  pieceCount,
   quantity,
   restoreFile,
   rupiah,
@@ -539,14 +541,22 @@ function editor(existing, source) {
   );
   const form = $("#editor", scope),
     list = $("#items", form);
+  function lineAmounts(group) {
+    const qty = thousandths($('[name="qty"]', group).value);
+    return invoice
+      ? { qty, price: moneyInput($('[name="price"]', group).value) }
+      : { qty };
+  }
   function parseLine(group) {
-    const value = (name) => $(`[name="${name}"]`, group).value.trim();
     const item = {
-      name: value("item"),
-      qty: thousandths(value("qty")),
-      unit: value("unit"),
+      name: $('[name="item"]', group).value.trim(),
+      unit: $('[name="unit"]', group).value,
+      ...lineAmounts(group),
     };
-    if (invoice) item.price = moneyInput(value("price"));
+    if (invoice && isWeight(item.unit)) {
+      const count = $('[name="pieces"]', group).value.trim();
+      if (count) item.pieces = pieceCount(count);
+    }
     return item;
   }
   function calculate() {
@@ -556,7 +566,7 @@ function editor(existing, source) {
     for (const group of list.children) {
       const sum = $("output", group);
       try {
-        const line = subtotal(parseLine(group));
+        const line = subtotal(lineAmounts(group));
         total += line;
         sum.textContent = rupiah(line);
       } catch {
@@ -572,9 +582,22 @@ function editor(existing, source) {
     const group = document.createElement("div");
     group.className = "line";
     group.innerHTML = `<div class="row">${field("Nama barang", "item", item.name, 'required placeholder="Contoh: Monthong"')}${square("remove", "Hapus barang", "trash")}</div>
-      <div class="row inputs">${field("Kuantitas", "qty", item.qty ? String(item.qty / 1000).replace(".", ",") : "", 'inputmode="decimal" required placeholder="0"')}
+      <div class="row inputs">${field('<span class="qty-label">Kuantitas</span>', "qty", item.qty ? String(item.qty / 1000).replace(".", ",") : "", 'inputmode="decimal" required placeholder="0"')}
       ${select("Satuan", "unit", units, item.unit)}
+      ${invoice ? field("Butir", "pieces", item.pieces, 'inputmode="numeric" placeholder="Opsional"') : ""}
       ${invoice ? amountField("Harga satuan (Rp)", "price", item.price) : ""}</div>${invoice ? "<output></output>" : ""}`;
+    if (invoice) {
+      const unit = $('[name="unit"]', group);
+      const pieces = $('[name="pieces"]', group);
+      const syncUnit = () => {
+        const weighed = isWeight(unit.value);
+        $(".qty-label", group).textContent = weighed ? "Berat" : "Kuantitas";
+        pieces.disabled = !weighed;
+        pieces.closest("label").hidden = !weighed;
+      };
+      unit.oninput = syncUnit;
+      syncUnit();
+    }
     list.append(group);
     on(
       "remove",
@@ -660,7 +683,7 @@ function detail(doc) {
         : `<div class="items">${doc.items
             .map(
               (i) => `
-      <div class="split"><span>${escape(i.name)}${invoice ? `<small>${quantity(i)} × ${rupiah(i.price)}</small>` : ""}</span><b>${invoice ? rupiah(subtotal(i)) : quantity(i)}</b></div>`,
+      <div class="split"><span>${escape(i.name)}${invoice ? `<small>${i.pieces ? i.pieces.toLocaleString("id-ID") + " butir · " : ""}${quantity(i)} × ${rupiah(i.price)}</small>` : ""}</span><b>${invoice ? rupiah(subtotal(i)) : quantity(i)}</b></div>`,
             )
             .join("")}</div>`
     }

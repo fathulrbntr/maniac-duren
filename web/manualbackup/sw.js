@@ -1,6 +1,6 @@
 // Keep each release together. Change this version when the manual app changes.
 const prefix = "md-manualbackup-";
-const release = prefix + "v1";
+const release = prefix + "v2";
 const home = "/manualbackup";
 const assets = [
   home + "/index.html",

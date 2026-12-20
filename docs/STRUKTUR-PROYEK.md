@@ -103,6 +103,10 @@ dipertahankan. Rincian perbaikan dan batas verifikasi tersedia pada
 Buka `/manualbackup`. Alamat lama `/timbangan` dialihkan ke sana. Semua isian
 manual. Sesi lama yang masih ada di tab yang sama dipindahkan sekali saat dibuka.
 Data tersimpan di IndexedDB `md-manualbackup` per browser dan perangkat.
+Pada invoice, barang dalam kg atau g dapat mencantumkan jumlah butir per baris.
+Subtotal tetap dihitung dari berat dikali harga satuan. Kolom butir bersifat
+opsional sehingga invoice dan cadangan lama tetap dapat dibuka.
+
 Simpan salinan berkala melalui **Cadangan → Ekspor JSON**. Pulihkan dari file
 akan menampilkan jumlah dokumen dan meminta konfirmasi sebelum mengganti data
 lokal. File memuat data pelanggan dan transaksi dalam teks biasa.

@@ -85,14 +85,18 @@ export function thousandths(raw) {
   const [whole, decimals = ""] = value.split(".");
   return integer(Number(whole + decimals.padEnd(3, "0")));
 }
-export function manualEntry(weight, count, name = "", timestamp = Date.now()) {
+export const isWeight = (unit) => unit === "kg" || unit === "g";
+export function pieceCount(count) {
   check(
     /^\d{1,9}$/.test(String(count).trim()) && Number(count) > 0,
     "Jumlah butir harus berupa bilangan bulat positif.",
   );
+  return Number(count);
+}
+export function manualEntry(weight, count, name = "", timestamp = Date.now()) {
   return {
     grams: thousandths(weight),
-    pieces: Number(count),
+    pieces: pieceCount(count),
     name: string(name, 80),
     timestamp,
   };
@@ -190,7 +194,13 @@ export function validateRecord(r) {
         item.qty % 1000 === 0,
         "Jumlah " + item.unit + " harus berupa bilangan bulat.",
       );
-    if (r.kind === "invoice") integer(item.price);
+    if (r.kind === "invoice") {
+      integer(item.price);
+      if (Object.hasOwn(item, "pieces")) {
+        check(isWeight(item.unit) && typeof item.pieces === "number");
+        pieceCount(item.pieces);
+      }
+    }
   }
   if (r.kind === "delivery") {
     string(r.address, 240, true);

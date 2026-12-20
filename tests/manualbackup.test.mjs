@@ -10,6 +10,7 @@ import {
   kg,
   thousandths,
   moneyInput,
+  pieceCount,
   subtotal,
   backupFile,
   restoreFile,
@@ -84,6 +85,29 @@ test("nominal Indonesia dan pembulatan tepat per baris", () => {
   assert.equal(moneyInput("75.000,00"), 75000);
   for (const bad of ["1.5", "-900", "0", "3,2", "1e6", Number.MAX_SAFE_INTEGER + 1])
     assert.throws(() => moneyInput(bad));
+});
+test("butir opsional tersimpan di invoice dan PDF tanpa mengubah nilai tagihan", async () => {
+  const weighed = {
+    ...invoice,
+    items: [{ ...invoice.items[0], pieces: pieceCount("12") }, invoice.items[1]],
+  };
+  const [restored] = restoreFile(backupFile([addPayment(weighed, payment)]));
+  assert.deepEqual(restored.items, weighed.items);
+  assert.deepEqual(balance(restored), balance(partial));
+  const pdf = await documentPdf(restored).text();
+  for (const value of ["(Butir)", "(12)", "21,642 kg", "Rp. 3.679.140,00"])
+    assert.ok(pdf.includes(value));
+  assert.doesNotMatch(await documentPdf(invoice).text(), /\(Butir\)/);
+});
+test("jumlah butir tambahan hanya untuk berat dan harus bulat positif", () => {
+  const item = { ...invoice.items[0], pieces: 12, unit: "g" };
+  const validate = (line) => validateRecords([{ ...invoice, items: [line] }]);
+  validate(item);
+  for (const pieces of [0, -1, 1.5, 1000000000, "12", null])
+    assert.throws(() => validate({ ...item, pieces }));
+  for (const value of ["0", "2,5", "-1", "1e3", "1000000000"])
+    assert.throws(() => pieceCount(value), /butir/);
+  assert.throws(() => validate({ ...item, unit: "butir", qty: 2000 }));
 });
 test("belum bayar, sebagian, lunas, lalu tolak pembayaran ganda dan kelebihan", () => {
   assert.equal(balance(invoice).status, "Belum bayar");
