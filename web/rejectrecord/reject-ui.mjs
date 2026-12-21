@@ -14,6 +14,7 @@ import {
   outputValues,
   calculation,
   validateRecord,
+  filterChoices,
   filterRecords,
   summary,
   reportSheets,
@@ -86,6 +87,7 @@ function modal(title, body, wide = false) {
     <button class="round" id="close" aria-label="Tutup">${icon("close")}</button></div>${body}<p id="modal-error" role="alert"></p>`;
   $("#close").onclick = () => dialog.close();
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
 }
 function confirm(title, body, action, danger = false) {
   return new Promise((resolve) => {
@@ -337,11 +339,20 @@ async function save(event) {
 function filtered() {
   return filterRecords(rows, filter, $("#search").value);
 }
+function periodText(label, from, to) {
+  if (!from && !to) return "";
+  if (from === to) return label + " " + dateText(from);
+  if (!from) return label + " sampai " + dateText(to);
+  if (!to) return label + " mulai " + dateText(from);
+  return label + " " + dateText(from) + " – " + dateText(to);
+}
 function scopeText() {
   return [
     filter.branch || "Semua cabang",
-    filter.from && "Mulai " + dateText(filter.from),
-    filter.to && "s.d. " + dateText(filter.to),
+    filter.supplier && "Supplier " + filter.supplier,
+    filter.product,
+    periodText("Masuk", filter.receivedFrom, filter.receivedTo),
+    periodText("Reject", filter.from, filter.to),
     $("#search").value.trim(),
   ]
     .filter(Boolean)
@@ -379,44 +390,72 @@ async function refresh(broadcast = false) {
   historyList();
   if (broadcast) channel?.postMessage("changed");
 }
-function showFilter() {
+function dateFields(title, from, to) {
+  return `<fieldset class="period">
+    <legend>${title}</legend>
+    <div class="dates">
+      <label>Dari<input type="date" name="${from}" max="${today()}"></label>
+      <label>Sampai<input type="date" name="${to}" max="${today()}"></label>
+    </div>
+    <div class="presets"><button type="button" data-days="1">Hari ini</button><button type="button" data-days="0">Kemarin</button><button type="button" data-days="7">7 hari</button><button type="button" data-days="30">30 hari</button></div>
+  </fieldset>`;
+}
+function showFilter(report = false) {
   modal(
-    "Filter riwayat",
+    report ? "Filter laporan" : "Filter riwayat",
     `
     <form id="range">
       <label>Cabang<select name="branch"><option value="">Semua cabang</option>${options(branches)}</select></label>
-      <div class="presets"><button type="button" data-days="1">Hari ini</button><button type="button" data-days="0">Kemarin</button><button type="button" data-days="7">7 hari</button><button type="button" data-days="30">30 hari</button></div>
-      <div class="dates"><label>Dari<input type="date" name="from" max="${today()}"></label><label>Sampai<input type="date" name="to" max="${today()}"></label></div>
+      <label>Supplier<input type="search" name="supplier" list="supplier-options" maxlength="100" autocomplete="off" placeholder="Semua supplier"></label>
+      <datalist id="supplier-options">${options(filterChoices(rows, "supplier"))}</datalist>
+      <label>Jenis durian<input type="search" name="product" list="durian-options" maxlength="100" autocomplete="off" placeholder="Semua jenis durian"></label>
+      <datalist id="durian-options">${options(filterChoices(rows, "product"))}</datalist>
+      ${dateFields("Tanggal buah masuk", "receivedFrom", "receivedTo")}
+      ${dateFields("Tanggal reject", "from", "to")}
       <div class="line"><button type="button" id="unfilter">Reset</button><button class="primary">Terapkan</button></div>
     </form>`,
   );
   const range = $("#range");
-  for (const key of ["branch", "from", "to"])
-    range.elements.namedItem(key).value = filter[key] || "";
-  $(".presets").onclick = (event) => {
-    const days = Number(event.target.dataset.days);
-    if (Number.isNaN(days)) return;
-    const before = (n) =>
-      new Date(Date.parse(today()) - 86400000 * n).toISOString().slice(0, 10);
-    range.elements.from.value = before(days ? days - 1 : 1);
-    range.elements.to.value = before(days ? 0 : 1);
-  };
-  $("#unfilter").onclick = () => {
-    filter = {};
-    $("#search").value = "";
+  for (const control of range.querySelectorAll("[name]"))
+    control.value = filter[control.name] || "";
+  for (const period of range.querySelectorAll(".period")) {
+    const [from, to] = period.querySelectorAll("input");
+    $(".presets", period).onclick = (event) => {
+      const days = Number(event.target.dataset.days);
+      if (Number.isNaN(days)) return;
+      const before = (n) =>
+        new Date(Date.parse(today()) - 86400000 * n).toISOString().slice(0, 10);
+      from.value = before(days ? days - 1 : 1);
+      to.value = before(days ? 0 : 1);
+      $("#modal-error").textContent = "";
+    };
+  }
+  function apply(next) {
+    filter = next;
     historyList();
-    dialog.close();
+    if (report) showReport();
+    else dialog.close();
+  }
+  $("#unfilter").onclick = () => {
+    $("#search").value = "";
+    apply({});
   };
   range.onsubmit = (event) => {
     event.preventDefault();
     const next = Object.fromEntries(new FormData(range));
-    if (next.from && next.to && next.from > next.to) {
-      $("#modal-error").textContent = "Tanggal awal melebihi tanggal akhir.";
-      return;
+    next.supplier = next.supplier.trim();
+    next.product = next.product.trim();
+    for (const period of range.querySelectorAll(".period")) {
+      const [from, to] = period.querySelectorAll("input");
+      if (from.value && to.value && from.value > to.value) {
+        $("#modal-error").textContent =
+          $("legend", period).textContent +
+          " harus dimulai sebelum atau pada tanggal akhir.";
+        from.focus();
+        return;
+      }
     }
-    filter = next;
-    historyList();
-    dialog.close();
+    apply(next);
   };
 }
 function metrics(t) {
@@ -494,7 +533,8 @@ async function detail(r) {
 }
 function showReport() {
   const list = filtered().filter((r) => !r.voided);
-  const body = `<p>${e(scopeText())} · ${list.length} proses selesai</p>${metrics(summary(list))}
+  const scope = `<p>${e(scopeText())} · ${list.length} proses selesai</p>`;
+  const body = `${metrics(summary(list))}
     ${
       list.length
         ? `<div class="table-wrap"><table><thead><tr><th>Tanggal reject / Cabang</th><th>Tanggal buah masuk</th><th>Produk / Supplier</th><th>Pengolah / Keterangan</th><th>Butir</th><th>Reject</th><th>500 gr</th><th>1 kg</th><th>Coral</th><th>Hasil</th><th>Sisa</th></tr></thead>
@@ -510,24 +550,19 @@ function showReport() {
     }`;
   modal(
     "Laporan reject manual",
-    body +
-      `<div class="line report-buttons"><button id="change-filter">${icon("filter")}Filter</button>
+    `<div class="line report-scope">${scope}<button id="change-filter" class="${Object.values(filter).some(Boolean) ? "selected" : ""}">${icon("filter")}Filter</button></div>` +
+      body +
+      `<div class="line report-buttons">
     <button id="print" ${list.length ? "" : "disabled"}>${icon("printer")}Cetak / PDF</button>
     <button class="primary" id="excel" ${list.length ? "" : "disabled"}>${icon("download")}Excel</button></div>`,
     true,
   );
-  $("#change-filter").onclick = () => {
-    showFilter();
-    $("#range").addEventListener("submit", () => {
-      if (!dialog.open) showReport();
-    });
-    $("#unfilter").addEventListener("click", showReport);
-  };
+  $("#change-filter").onclick = () => showFilter(true);
   $("#excel").onclick = () =>
     downloadWorkbook(reportSheets(list), "Rekap-reject-" + today());
   $("#print").onclick = () => {
     $("#paper").innerHTML =
-      "<strong>MANIAC DUREN</strong><h1>Laporan reject manual</h1>" + body;
+      "<strong>MANIAC DUREN</strong><h1>Laporan reject manual</h1>" + scope + body;
     window.print();
   };
 }
@@ -684,7 +719,7 @@ async function start() {
       clearForm();
   };
   $("#search").oninput = historyList;
-  $("#filter").onclick = showFilter;
+  $("#filter").onclick = () => showFilter();
   $("#report").onclick = showReport;
   $("#history").onclick = async (event) => {
     const id = event.target.closest("[data-id]")?.dataset.id;

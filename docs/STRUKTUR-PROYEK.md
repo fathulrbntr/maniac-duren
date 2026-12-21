@@ -131,7 +131,10 @@ Entri dan foto tersimpan di IndexedDB `md-rejectrecord` pada browser dan
 perangkat ini. Draf bertahan saat tab dimuat ulang. Tidak ada akses ke API
 atau stok POS. Pemindaian label dengan nomor seri yang sama dicegah oleh
 indeks unik. Pembatalan menyimpan riwayat dan melepaskan nomor seri.
-Pencarian dan filter berlaku pada riwayat, Excel dan cetak A4. Laporan hanya
+Di **Laporan → Filter**, pilih atau ketik supplier dan jenis durian. Rentang
+tanggal buah masuk dan tanggal reject dapat digunakan sendiri atau bersamaan
+dengan filter cabang. Ketika periode masuk dipilih, catatan tanpa tanggal
+masuk tidak dihitung. Filter berlaku pada riwayat, Excel dan cetak A4. Laporan hanya
 menghitung proses selesai. Gunakan **Cadangan** untuk ekspor dan pulihkan
 JSON berisi seluruh riwayat dan foto. Pemulihan menambahkan catatan baru,
 melewati ID yang sudah ada dan membatalkan impor bila nomor seri bentrok.

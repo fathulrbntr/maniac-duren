@@ -220,13 +220,42 @@ export function readBackup(data) {
     return result;
   });
 }
+const normalized = (value) => (value || "").trim().replace(/\s+/g, " ").toLowerCase();
+export function filterChoices(records, key) {
+  const names = new Map();
+  for (const record of records) {
+    const value = normalized(record[key]);
+    if (value && !names.has(value)) names.set(value, record[key].trim());
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
+}
+function matchName(records, key, query) {
+  const target = normalized(query);
+  if (!target) return () => true;
+  // An existing name is an exact selection, even when it prefixes another name.
+  if (records.some((r) => normalized(r[key]) === target))
+    return (r) => normalized(r[key]) === target;
+  const words = target.split(" ");
+  return (r) => {
+    const name = normalized(r[key]);
+    return words.every((word) => name.includes(word));
+  };
+}
+function inPeriod(value, from, to) {
+  if (!from && !to) return true;
+  return !!value && (!from || value >= from) && (!to || value <= to);
+}
 export function filterRecords(records, filter, search = "") {
+  const supplier = matchName(records, "supplier", filter.supplier);
+  const product = matchName(records, "product", filter.product);
   const words = search.trim().toLowerCase().split(/\s+/);
   return records.filter((r) => {
     if (
       (filter.branch && r.branch !== filter.branch) ||
-      (filter.from && r.date < filter.from) ||
-      (filter.to && r.date > filter.to)
+      !supplier(r) ||
+      !product(r) ||
+      !inPeriod(r.receivedDate, filter.receivedFrom, filter.receivedTo) ||
+      !inPeriod(r.date, filter.from, filter.to)
     )
       return false;
     if (!search.trim()) return true;
