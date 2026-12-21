@@ -60,7 +60,11 @@ let db,
   busy = false,
   notification;
 const pending = new Set();
-const scanTip = "Scan satu per satu dari batch yang sama.";
+const scanTip = "Scan buah sejenis dengan tanggal masuk yang sama.";
+function limitReceiptDate() {
+  const date = field("date").value;
+  field("receivedDate").max = date && date <= today() ? date : today();
+}
 const draftKey = "md-rejectrecord-draft-v1";
 const channel =
   typeof BroadcastChannel === "function" ? new BroadcastChannel("md-rejectrecord") : null;
@@ -265,6 +269,7 @@ function clearForm() {
   form.reset();
   field("processor").value = processor;
   field("date").value = today();
+  limitReceiptDate();
   fruit = [];
   photos = {};
   scanner.value = "";
@@ -353,7 +358,8 @@ function historyList() {
           (r) => `
     <button class="entry" data-id="${r.id}">
       <span><strong>${e(r.product)}</strong><small class="${r.voided ? "muted" : "success"}">● ${r.voided ? "Dibatalkan" : "Selesai"}</small></span>
-      <span><small>${e(r.branch)} · ${dateText(r.date)}</small><b>${r.pieces} butir · ${kg(r.grams)}</b></span>
+      <span><small>${e(r.branch)} · Reject ${dateText(r.date)}</small><b>${r.pieces} butir · ${kg(r.grams)}</b></span>
+      ${r.receivedDate ? `<small>Tanggal buah masuk ${dateText(r.receivedDate)}</small>` : ""}
       <small>${r.supplier ? e(r.supplier) + " · " : ""}Pengolah ${e(r.processor)} · Hasil ${kg(r.result)}</small>
     </button>`,
         )
@@ -447,8 +453,8 @@ async function detail(r) {
   modal(
     r.product,
     `
-    <p>${e(r.branch)} · ${dateText(r.date)} · Pengolah ${e(r.processor)}</p>
-    <p>Supplier ${e(r.supplier || "—")} · Batch ${e(r.batch || "—")}</p>
+    <p>${e(r.branch)} · Reject ${dateText(r.date)} · Pengolah ${e(r.processor)}</p>
+    <p>Supplier ${e(r.supplier || "—")} · Tanggal buah masuk ${r.receivedDate ? dateText(r.receivedDate) : "—"}${r.batch ? " · Batch lama " + e(r.batch) : ""}</p>
     ${r.voided ? '<p class="error">Dibatalkan · Dikecualikan dari laporan</p>' : ""}
     ${metrics({ ...r, ...r.outputs })}
     <h3>Keterangan buah reject</h3><p>${e(r.reason)}</p>
@@ -491,12 +497,12 @@ function showReport() {
   const body = `<p>${e(scopeText())} · ${list.length} proses selesai</p>${metrics(summary(list))}
     ${
       list.length
-        ? `<div class="table-wrap"><table><thead><tr><th>Tanggal / Cabang</th><th>Produk / Supplier</th><th>Pengolah / Keterangan</th><th>Butir</th><th>Reject</th><th>500 gr</th><th>1 kg</th><th>Coral</th><th>Hasil</th><th>Sisa</th></tr></thead>
+        ? `<div class="table-wrap"><table><thead><tr><th>Tanggal reject / Cabang</th><th>Tanggal buah masuk</th><th>Produk / Supplier</th><th>Pengolah / Keterangan</th><th>Butir</th><th>Reject</th><th>500 gr</th><th>1 kg</th><th>Coral</th><th>Hasil</th><th>Sisa</th></tr></thead>
     <tbody>${list
       .map(
         (
           r,
-        ) => `<tr><td>${dateText(r.date)}<small>${e(r.branch)}</small></td><td>${e(r.product)}<small>${e([r.supplier, r.batch].filter(Boolean).join(" · "))}</small></td>
+        ) => `<tr><td>${dateText(r.date)}<small>${e(r.branch)}</small></td><td>${r.receivedDate ? dateText(r.receivedDate) : "—"}</td><td>${e(r.product)}<small>${e(r.supplier)}${r.batch ? " · Batch lama " + e(r.batch) : ""}</small></td>
       <td>${e(r.processor)}<small>${e(r.reason)}</small></td><td>${r.pieces}</td><td>${kg(r.grams)}</td><td>${r.outputs.durpas500} pcs</td><td>${r.outputs.durpas1000} pcs</td><td>${kg(r.outputs.coral)}</td><td>${kg(r.result)}</td><td>${kg(r.loss)}</td></tr>`,
       )
       .join("")}</tbody></table></div>`
@@ -614,6 +620,7 @@ async function start() {
   branch.onchange = draft;
   form.oninput = (event) => {
     if (event.target.type === "file") return;
+    if (event.target === field("date")) limitReceiptDate();
     $("#validation").textContent = "";
     preview();
     draft();
@@ -712,7 +719,9 @@ async function start() {
     const saved = JSON.parse(sessionStorage.getItem(draftKey));
     if (saved) {
       branch.value = saved.branch;
-      for (const [key, value] of Object.entries(saved.data)) field(key).value = value;
+      for (const [key, value] of Object.entries(saved.data)) {
+        if (field(key)) field(key).value = value;
+      }
       fruit = saved.fruit.map((x) => readLabel(x.barcode, x.grams));
       photos = saved.photos;
       for (const key of Object.keys(proofNames)) showPhoto(key);
@@ -722,6 +731,7 @@ async function start() {
   } catch {
     feedback("Draf tidak terbaca. Periksa kembali isian.", true);
   }
+  limitReceiptDate();
   for (const id of ["add", "report", "filter", "backup"]) $("#" + id).disabled = false;
   drawScans();
   if (matchMedia("(pointer:fine)").matches) scanner.focus();

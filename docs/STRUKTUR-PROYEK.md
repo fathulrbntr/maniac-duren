@@ -122,7 +122,9 @@ dengan stok, kas, atau akun POS. Uji fitur dengan `node --test tests/manualbacku
 Buka `/rejectrecord`, pilih cabang dan isi pengolah. Scan dengan Enter atau Tab,
 atau tekan **Tambah**. Label CAS 92 dan 21 mengisi berat serta kode barang.
 Nama produk bisa dikoreksi atau diisi sendiri. Kode lainnya memerlukan berat
-manual. Satu proses untuk satu jenis dan batch. Lampirkan foto buah serta foto
+manual. Pisahkan proses per jenis dan tanggal buah masuk. Tanggal masuk
+opsional dan tidak boleh melewati tanggal reject. Kode batch lama tetap
+tersedia pada detail dan laporan. Lampirkan foto buah serta foto
 setiap hasil yang jumlahnya positif. Hasil nol perlu konfirmasi waste total.
 
 Entri dan foto tersimpan di IndexedDB `md-rejectrecord` pada browser dan
