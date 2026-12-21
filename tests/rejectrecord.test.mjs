@@ -30,7 +30,7 @@ function example() {
     processor: "Uji",
     product: fruitNames["0001"],
     supplier: "Contoh",
-    batch: "A-01",
+    receivedDate: "2025-01-01",
     reason: "Terlalu matang",
     fruit: [readLabel(a), readLabel(b)],
     outputs: outputValues({ durpas500: 1, durpas1000: 1, coral: "0,125" }),
@@ -128,4 +128,32 @@ test("Simpan antartab, batalkan, pulihkan, dan gagalkan impor konflik secara ato
   assert.equal(summary(await db.list()).pieces, 0);
   await tab.add(validateRecord(example()));
   assert.equal(summary(await db.list()).pieces, 2);
+});
+
+test("Tanggal masuk terpisah dari tanggal reject, tanggal timbang dan referensi lama", () => {
+  const doc = example();
+  doc.receivedDate = doc.date;
+  const { record } = validateRecord(doc);
+  assert.equal(record.receivedDate, "2025-01-02");
+  assert.equal(record.fruit[0].packedDate, "2025-01-01");
+  assert.throws(
+    () => validateRecord({ ...doc, receivedDate: "2025-01-03" }),
+    /setelah tanggal reject/,
+  );
+  assert.throws(
+    () => validateRecord({ ...doc, receivedDate: "2024-02-31" }),
+    /tidak valid/,
+  );
+  assert.equal(validateRecord({ ...doc, receivedDate: "" }).record.receivedDate, "");
+  const old = { ...doc, receivedDate: undefined, batch: "A-01" };
+  const [legacy] = readBackup({ type: "md-rejectrecord", version: 1, entries: [old] });
+  assert.equal(legacy.record.receivedDate, "");
+  assert.equal(legacy.record.batch, "A-01");
+  assert.equal(filterRecords([record], {}, "2025-01-02").length, 1);
+  for (const sheet of reportSheets([record, legacy.record]).slice(1)) {
+    assert.equal(sheet.headers[4], "Tanggal buah masuk");
+    assert.equal(sheet.rows[0][4], doc.receivedDate);
+    assert.equal(sheet.rows.at(-1)[4], "");
+    assert.equal(sheet.rows.at(-1).at(-1), "A-01");
+  }
 });

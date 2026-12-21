@@ -117,6 +117,14 @@ export function calculation(fruit, outputs) {
   return { pieces: fruit.length, grams, result, loss: grams - result };
 }
 
+function validDate(value) {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  );
+}
+
 export function validateRecord(doc) {
   check(typeof doc?.id === "string" && /^[a-f0-9-]{36}$/i.test(doc.id));
   check(Number.isSafeInteger(doc.created) && doc.created > 0);
@@ -124,12 +132,12 @@ export function validateRecord(doc) {
   check(branches.includes(doc.branch), "Pilih cabang.");
   const date = field(doc.date, "tanggal", 10, 10);
   check(
-    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-      Number.isFinite(Date.parse(date)) &&
-      new Date(date).toISOString().slice(0, 10) === date &&
-      date <= today(),
+    validDate(date) && date <= today(),
     "Tanggal reject tidak valid atau melebihi hari ini.",
   );
+  const receivedDate = field(doc.receivedDate ?? "", "tanggal buah masuk", 0, 10);
+  check(!receivedDate || validDate(receivedDate), "Tanggal buah masuk tidak valid.");
+  check(receivedDate <= date, "Tanggal buah masuk tidak boleh setelah tanggal reject.");
   const processor = field(doc.processor, "nama pengolah", 1);
   check(
     Array.isArray(doc.fruit) && doc.fruit.length,
@@ -152,7 +160,8 @@ export function validateRecord(doc) {
   }
   const product = field(doc.product, "nama produk", 1);
   const supplier = field(doc.supplier, "supplier");
-  const batch = field(doc.batch, "batch");
+  // Keep legacy references as text. A label's packing date is not a receipt date.
+  const batch = field(doc.batch ?? "", "batch");
   const outputs = {};
   for (const { key, unit } of wasteOutputs) {
     const n = doc.outputs?.[key];
@@ -180,7 +189,8 @@ export function validateRecord(doc) {
     processor,
     product,
     supplier,
-    batch,
+    receivedDate,
+    ...(batch ? { batch } : {}),
     reason,
     fruit,
     outputs,
@@ -223,6 +233,7 @@ export function filterRecords(records, filter, search = "") {
     const text = [
       r.product,
       r.supplier,
+      r.receivedDate,
       r.batch,
       r.processor,
       r.reason,
@@ -273,8 +284,25 @@ export function reportSheets(rows) {
     r.loss / 1000,
     r.grams ? Math.round((10000 * r.result) / r.grams) / 100 : 0,
   ];
-  const common = ["Tanggal", "Cabang", "Produk", "Supplier", "Batch", "Pengolah"];
-  const fields = (r) => [r.date, r.branch, r.product, r.supplier, r.batch, r.processor];
+  const common = [
+    "Tanggal reject",
+    "Cabang",
+    "Produk",
+    "Supplier",
+    "Tanggal buah masuk",
+    "Pengolah",
+  ];
+  const fields = (r) => [
+    r.date,
+    r.branch,
+    r.product,
+    r.supplier,
+    r.receivedDate || "",
+    r.processor,
+  ];
+  const hasLegacy = active.some((r) => r.batch);
+  const legacyHeader = hasLegacy ? ["Batch lama"] : [];
+  const legacyValue = (r) => (hasLegacy ? [r.batch || ""] : []);
   return [
     {
       name: "Ringkasan",
@@ -283,12 +311,13 @@ export function reportSheets(rows) {
     },
     {
       name: "Rekap reject",
-      headers: [...common, ...headers, "Keterangan", "ID proses"],
+      headers: [...common, ...headers, "Keterangan", "ID proses", ...legacyHeader],
       rows: active.map((r) => [
         ...fields(r),
         ...values({ ...r, ...r.outputs }),
         r.reason,
         r.id,
+        ...legacyValue(r),
       ]),
     },
     {
@@ -300,6 +329,7 @@ export function reportSheets(rows) {
         "Tanggal timbang",
         "Berat (kg)",
         "ID proses",
+        ...legacyHeader,
       ],
       rows: active.flatMap((r) =>
         r.fruit.map((x) => [
@@ -309,6 +339,7 @@ export function reportSheets(rows) {
           x.packedDate,
           x.grams / 1000,
           r.id,
+          ...legacyValue(r),
         ]),
       ),
     },

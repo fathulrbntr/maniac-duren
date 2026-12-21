@@ -395,7 +395,7 @@ code {
   display: grid;
   grid-template-columns:
     minmax(0, 1fr) minmax(145px, 1fr) minmax(225px, 1.55fr) minmax(0, 1fr)
-    minmax(0, 1fr);
+    minmax(145px, 1fr);
   gap: 12px;
   margin-top: 16px;
 }
@@ -653,8 +653,8 @@ th {
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
-td:nth-child(-n + 3),
-th:nth-child(-n + 3) {
+td:nth-child(-n + 4),
+th:nth-child(-n + 4) {
   text-align: left;
   white-space: normal;
   min-width: 105px;

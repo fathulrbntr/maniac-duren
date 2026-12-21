@@ -1,7 +1,7 @@
 // Cache only the public files used by this page, never requests for POS data.
 const home = "/rejectrecord";
 const prefix = "md-rejectrecord-";
-const release = prefix + "v1";
+const release = prefix + "v2";
 const assets = [
   home + "/index.html",
   home + "/reject.css",
