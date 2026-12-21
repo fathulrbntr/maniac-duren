@@ -588,15 +588,56 @@ dialog .line:not(.heading, .fruit-line) {
   gap: 8px;
   flex-wrap: wrap;
 }
+#range {
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.period {
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0 0;
+  padding: 6px 0 0;
+}
+.period legend {
+  font-weight: 750;
+  padding: 0 10px 0 0;
+}
 .presets {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+  margin-top: 8px;
 }
 .presets button {
   font-size: 12px;
-  padding: 0 12px;
-  min-height: 38px;
+  padding: 0 2px;
+  min-height: 36px;
+}
+dialog #range .line {
+  margin-top: 4px;
+}
+dialog .line.report-scope {
+  flex-wrap: nowrap;
+  margin-top: 0;
+}
+.report-scope p {
+  margin: 0;
+}
+.report-scope button {
+  flex: none;
+}
+dialog .line.report-buttons {
+  justify-content: flex-end;
+}
+@media (max-width: 390px) {
+  #range input[type="date"] {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+  .presets button {
+    font-size: 11px;
+  }
 }
 .dates,
 .metrics,

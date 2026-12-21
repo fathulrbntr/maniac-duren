@@ -5,6 +5,7 @@ import "fake-indexeddb/auto";
 import {
   calculation,
   checkScan,
+  filterChoices,
   filterRecords,
   fruitNames,
   outputValues,
@@ -156,4 +157,47 @@ test("Tanggal masuk terpisah dari tanggal reject, tanggal timbang dan referensi 
     assert.equal(sheet.rows.at(-1)[4], "");
     assert.equal(sheet.rows.at(-1).at(-1), "A-01");
   }
+});
+
+test("Filter laporan memisahkan supplier, jenis durian dan dua periode tanggal", () => {
+  const { record } = validateRecord(example());
+  const rows = [
+    record,
+    { ...record, supplier: "Contoh Jaya" },
+    { ...record, supplier: "contoh", product: "Durian Monthong Premium" },
+    { ...record, product: "Durian Musang King Fresh" },
+    { ...record, receivedDate: "2024-12-31" },
+    { ...record, receivedDate: undefined, batch: "A-01" },
+    { ...record, date: "2025-01-03" },
+    { ...record, branch: "Jababeka" },
+    { ...record, supplier: "" },
+  ];
+  assert.deepEqual(filterChoices(rows, "supplier"), ["Contoh", "Contoh Jaya"]);
+  assert.deepEqual(filterChoices(rows, "product"), [
+    "Durian Monthong",
+    "Durian Monthong Premium",
+    "Durian Musang King Fresh",
+  ]);
+  assert.equal(filterRecords(rows, { supplier: "  CONTOH " }).length, 7);
+  assert.equal(filterRecords(rows, { product: "king musang" }).length, 1);
+  assert.equal(filterRecords(rows, { receivedTo: "2024-12-31" }).length, 1);
+  assert.equal(filterRecords(rows, { receivedFrom: "2025-01-01" }).length, 7);
+  assert.equal(filterRecords(rows, { receivedFrom: "2025-01-02" }).length, 0);
+  assert.equal(filterRecords(rows, {}).length, 9);
+  const combined = {
+    supplier: "Contoh",
+    product: "Durian Monthong",
+    branch: "Harapan Indah",
+    receivedFrom: "2025-01-01",
+    receivedTo: "2025-01-01",
+    from: "2025-01-02",
+    to: "2025-01-02",
+  };
+  const filtered = filterRecords(rows, combined, "uji");
+  assert.deepEqual(filtered, [record]);
+  assert.equal(filterRecords(rows, combined, "tidak ada").length, 0);
+  const [totals, details, codes] = reportSheets(filtered);
+  assert.equal(totals.rows[0][0], 1);
+  assert.equal(details.rows.length, 1);
+  assert.equal(codes.rows.length, record.fruit.length);
 });
