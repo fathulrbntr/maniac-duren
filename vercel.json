@@ -23,6 +23,32 @@
   ],
   "headers": [
     {
+      "source": "/rejectrecord/sw.js",
+      "headers": [
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/rejectrecord"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/rejectrecord/:path*",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'; img-src 'self' data: blob:"
+        }
+      ]
+    },
+    {
       "source": "/manualbackup/sw.js",
       "headers": [
         {
@@ -123,6 +149,10 @@
     {
       "source": "/chatroom",
       "destination": "/chatroom/index.html"
+    },
+    {
+      "source": "/rejectrecord",
+      "destination": "/rejectrecord/index.html"
     }
   ]
 }

@@ -10,6 +10,7 @@ sebagai infrastruktur bersama. Tidak ada repository baru atau salinan aplikasi.
 | ---------------------- | ------------------------------------------------------------------------- |
 | `web/`                 | Halaman publik, CSS/JS website, katalog `menu/`, dan foto website         |
 | `web/manualbackup/`    | Timbangan, invoice, surat jalan, dan pengeluaran lokal tanpa koneksi POS  |
+| `web/rejectrecord/`    | Rekap reject lokal, bukti foto, riwayat, laporan dan cadangan             |
 | `web/chatroom/`        | Chat karyawan, grup dan media privat melalui RPC `md_chatroom`            |
 | `pos/`                 | Aplikasi operasional, modul per fungsi, aset POS, dan implementasi server |
 | `shared/`              | Konfirmasi bersama serta logo yang digunakan website dan POS              |
@@ -115,3 +116,24 @@ Buka saat online dan tunggu **Siap offline** sebelum memutus koneksi.
 Service worker dibatasi ke `/manualbackup`. Naikkan versi cache di
 `web/manualbackup/sw.js` jika mengubah aset aplikasi. Tidak ada sinkronisasi
 dengan stok, kas, atau akun POS. Uji fitur dengan `node --test tests/manualbackup.test.mjs`.
+
+## Reject manual
+
+Buka `/rejectrecord`, pilih cabang dan isi pengolah. Scan dengan Enter atau Tab,
+atau tekan **Tambah**. Label CAS 92 dan 21 mengisi berat serta kode barang.
+Nama produk bisa dikoreksi atau diisi sendiri. Kode lainnya memerlukan berat
+manual. Satu proses untuk satu jenis dan batch. Lampirkan foto buah serta foto
+setiap hasil yang jumlahnya positif. Hasil nol perlu konfirmasi waste total.
+
+Entri dan foto tersimpan di IndexedDB `md-rejectrecord` pada browser dan
+perangkat ini. Draf bertahan saat tab dimuat ulang. Tidak ada akses ke API
+atau stok POS. Pemindaian label dengan nomor seri yang sama dicegah oleh
+indeks unik. Pembatalan menyimpan riwayat dan melepaskan nomor seri.
+Pencarian dan filter berlaku pada riwayat, Excel dan cetak A4. Laporan hanya
+menghitung proses selesai. Gunakan **Cadangan** untuk ekspor dan pulihkan
+JSON berisi seluruh riwayat dan foto. Pemulihan menambahkan catatan baru,
+melewati ID yang sudah ada dan membatalkan impor bila nomor seri bentrok.
+
+Untuk pemakaian offline, buka saat online dan tunggu **Siap offline**.
+Perbarui versi cache dan daftar aset di `web/rejectrecord/sw.js` saat
+dependensi berubah. Uji dengan `node --test tests/rejectrecord.test.mjs`.
