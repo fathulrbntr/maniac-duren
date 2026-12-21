@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#192926" />
+    <title>Reject manual · Maniac Duren</title>
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="stylesheet" href="/rejectrecord/reject.css" />
+    <script type="module" src="/rejectrecord/reject-ui.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <strong>MANIAC DUREN</strong>
+        <h1>Reject manual</h1>
+      </div>
+      <label class="branch pill"
+        ><span data-icon="store"></span
+        ><select id="branch" aria-label="Cabang" required>
+          <option value="">Pilih cabang</option>
+        </select></label
+      >
+      <button id="backup" disabled aria-label="Cadangan data">
+        <span data-icon="backup"></span><span>Cadangan</span>
+      </button>
+      <button
+        id="theme"
+        class="round"
+        aria-label="Mode terang"
+        data-icon="light"
+      ></button>
+    </header>
+    <main>
+      <section class="scan panel">
+        <div class="line">
+          <h2><span class="step">1</span>Scan buah reject</h2>
+          <button
+            id="reset"
+            class="round"
+            aria-label="Kosongkan formulir"
+            title="Kosongkan formulir"
+            data-icon="reset"
+          ></button>
+        </div>
+        <form id="scanner" class="line">
+          <label class="pill grow"
+            ><span data-icon="scan"></span>
+            <input
+              id="barcode"
+              aria-label="Barcode buah reject"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Scan barcode"
+            />
+          </label>
+          <button id="add" disabled>Tambah</button>
+        </form>
+        <p id="feedback" role="status">Membuka data lokal…</p>
+        <div id="scans" hidden>
+          <div class="line"><b id="count"></b><small id="code"></small></div>
+          <div id="labels"></div>
+        </div>
+      </section>
+      <section class="panel process">
+        <h2>Proses reject</h2>
+        <form id="process" novalidate>
+          <div class="metadata">
+            <label
+              >Pengolah<input
+                name="processor"
+                placeholder="Nama pengolah"
+                maxlength="100"
+                list="people"
+                required
+            /></label>
+            <label>Tanggal reject<input name="date" type="date" required /></label>
+            <label
+              >Produk<input
+                name="product"
+                placeholder="Otomatis dari label"
+                list="products"
+                maxlength="100"
+                required
+            /></label>
+            <label
+              >Supplier<input
+                name="supplier"
+                placeholder="Nama supplier"
+                list="suppliers"
+                maxlength="100"
+            /></label>
+            <label
+              >Batch<input name="batch" placeholder="No. batch / nota" maxlength="100"
+            /></label>
+          </div>
+          <datalist id="products"></datalist><datalist id="people"></datalist
+          ><datalist id="suppliers"></datalist>
+          <h3><span class="step">2</span>Catat hasil olahan</h3>
+          <div id="outputs"></div>
+          <p id="balance" role="status">Scan buah untuk mengisi hasil olahan.</p>
+          <h3>
+            <span class="step">3</span
+            ><label for="reason">Keterangan buah reject *</label>
+          </h3>
+          <div class="line note">
+            <input
+              class="grow"
+              id="reason"
+              name="reason"
+              placeholder="Tulis kondisi buah"
+              required
+              minlength="3"
+              maxlength="300"
+            />
+            <span id="reject-photo"></span>
+          </div>
+          <div class="actions line">
+            <p id="validation" role="alert"></p>
+            <button type="submit" class="primary" id="save" disabled>Simpan</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel history">
+        <div class="line">
+          <h2>Riwayat reject</h2>
+          <button id="report" disabled><span data-icon="report"></span>Laporan</button>
+        </div>
+        <div class="line">
+          <label class="pill grow"
+            ><span data-icon="search"></span
+            ><input
+              id="search"
+              type="search"
+              placeholder="Cari produk, supplier, atau pengolah…"
+              aria-label="Cari riwayat reject"
+          /></label>
+          <button id="filter" disabled><span data-icon="filter"></span>Filter</button>
+        </div>
+        <p id="criteria" hidden></p>
+        <div id="history"></div>
+      </section>
+    </main>
+    <footer>
+      <span data-icon="display"></span><span>Data di perangkat ini saja</span
+      ><span>·</span><span>Stok POS tidak berubah</span><span id="offline"></span>
+    </footer>
+    <dialog id="dialog" aria-labelledby="title"></dialog>
+    <dialog id="confirm" aria-labelledby="question"></dialog>
+    <div id="message" role="status" hidden></div>
+    <div id="paper"></div>
+  </body>
+</html>
